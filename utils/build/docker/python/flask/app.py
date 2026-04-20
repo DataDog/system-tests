@@ -104,6 +104,7 @@ if os.environ.get("CONFIG_CHAINING_TEST", "").lower() == "true":
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.constants import MANUAL_DROP_KEY
 from ddtrace.constants import MANUAL_KEEP_KEY
+from ddtrace.internal import telemetry
 from ddtrace.internal.datastreams import data_streams_processor
 from ddtrace.internal.datastreams.processor import DsmPathwayCodec
 from ddtrace.data_streams import set_consume_checkpoint
@@ -2417,3 +2418,13 @@ def sca_requests_vulnerable_call_alt():
     except Exception:
         pass
     return "OK"
+
+
+@app.route("/flush")
+def flush():
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    tracer.flush()
+    telemetry.telemetry_writer.periodic(force_flush=True)
+    return Response("OK")
