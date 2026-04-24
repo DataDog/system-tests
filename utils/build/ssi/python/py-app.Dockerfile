@@ -12,4 +12,4 @@ ARG PIP_INDEX_URL=https://depot-read-api-python.us1.ddbuild.io/datadog/python/@c
 ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 RUN pip install django
 EXPOSE 18080
-CMD python -m django runserver --noreload 0.0.0.0:18080
+CMD ["python", "-m", "django", "runserver", "--noreload", "0.0.0.0:18080"]
