@@ -14,3 +14,5 @@ ADD utils/build/docker/php/common/install_ddtrace.sh /install_ddtrace.sh
 
 ADD binaries* /binaries/
 RUN /install_ddtrace.sh 1
+
+RUN echo "#!/bin/bash\nexec dumb-init /entrypoint.sh" > /binaries/app.sh
