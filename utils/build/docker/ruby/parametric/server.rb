@@ -904,6 +904,8 @@ def handle_ffe_evaluation(req, res)
       reason: details.reason,
       errorCode: details.error_code,
       flagMetadata: details.flag_metadata,
+      variant: details.variant,
+      errorMessage: details.error_message,
       providerStatus: ffe_provider_status(client)
     }.to_json)
   rescue => e
