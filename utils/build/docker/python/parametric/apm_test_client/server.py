@@ -1610,6 +1610,7 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
         value = default_value
         reason = "DEFAULT"
         error_code = None
+        flag_metadata = None
 
         # The test passes the span it created, as a string. Activate it during the
         # evaluation, so the span enrichment hook finds its root span (as the Node.js app does).
@@ -1633,6 +1634,7 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
                     value = details.value
                     reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
                     error_code = getattr(details.error_code, "value", details.error_code)
+                    flag_metadata = details.flag_metadata
             except Exception:
                 value = default_value
                 reason = "ERROR"
@@ -1643,6 +1645,7 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
                 "reason": reason,
                 "errorCode": error_code,
                 "providerStatus": openfeature_client.get_provider_status().value,
+                "flagMetadata": flag_metadata,
             },
             status_code=200,
         )
