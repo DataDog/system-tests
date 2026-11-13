@@ -2845,6 +2845,7 @@ manifest:
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart_With_Extract_First::test_baggage: *ref_5_56_0
   tests/parametric/test_ffe/test_configuration_sources.py: *ref_6_8_0
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Missing_Api_Key::test_default_endpoint_fails_fast
+  tests/parametric/test_ffe/test_dependent_flag_hooks.py: incomplete_test_app (No failing OpenFeature after-hook adapter)
   :  # TODO: a lower version might be supported
     - declaration: missing_feature (Requires a release containing dd-trace-js#11111)
       component_version: <6.25.0
