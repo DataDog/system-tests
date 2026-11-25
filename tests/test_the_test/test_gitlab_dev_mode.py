@@ -16,7 +16,6 @@ from utils.ci.gitlab.build_pipeline import (
     build,
     main,
 )
-from utils.ci.gitlab.jobs import load_dev_binaries
 from utils.ci.gitlab import validate_param_env
 from utils.const import COMPONENT_GROUPS
 
@@ -145,12 +144,6 @@ class Test_GitlabDevMode:
             "AGENT_TARGET_BRANCH": "7.70.x",
         }
 
-    def test_github_token_only_where_needed(self, tmp_path: Path) -> None:
-        assert _main_with_params(tmp_path, {"SYSTEM_TESTS_E2E_DEV_MODE": "true"}, library="golang") == 0
-
-        variables = _chunk(tmp_path)["system_tests_dev_binaries_golang"]["variables"]
-        assert variables["SYSTEM_TESTS_DEV_BINARIES_GITHUB_TOKEN"] == "true"
-
     @pytest.mark.parametrize(
         ("environ", "error"),
         [
@@ -237,22 +230,22 @@ class Test_GitlabDevMode:
         job = child_pipeline[".system_tests_dev_binaries"]
 
         assert job["extends"] == ".system_tests_base"
-        assert job["script"] == ["python utils/ci/gitlab/run_job.py load_dev_binaries"]
-        # the path the job script writes to, and the one the other jobs copy the binaries from
+        # like the "Get dev artifacts" step of the GitHub workflow, each fetch bounded
+        assert job["script"][1:4] == [
+            "timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh agent",
+            'timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"',
+            f'mv binaries "$CI_PROJECT_DIR/{DEV_BINARIES_PATH}"',
+        ]
+        # the path the other jobs copy the binaries from
         assert job["artifacts"]["paths"] == [f"{DEV_BINARIES_PATH}/"]
-        assert load_dev_binaries.ARTIFACT_PATH == DEV_BINARIES_PATH
-        assert job["id_tokens"]["DDOCTOSTS_ID_TOKEN"] == {"aud": "dd-octo-sts"}
-        # the job timeout leaves time for all the attempts: getting the token, then loading the library (loading the
-        # agent only writes its image name)
-        token_time = load_dev_binaries.GITHUB_TOKEN_ATTEMPTS * (load_dev_binaries.GITHUB_TOKEN_TIMEOUT_SECONDS + 5)
-        load_time = load_dev_binaries.LOAD_ATTEMPTS * (
-            load_dev_binaries.LOAD_TIMEOUT_SECONDS + load_dev_binaries.RETRY_DELAY_SECONDS * 2
-        )
-        assert int(job["timeout"].split()[0]) * 60 > token_time + load_time
-        # its own retry, not the default one: a timeout is not retried, it would last the job timeout again
-        assert job["retry"]["max"] == 2
-        assert "stuck_or_timeout_failure" not in job["retry"]["when"]
-        assert "stuck_or_timeout_failure" in child_pipeline["default"]["retry"]["when"]
+        # no GitHub credentials
+        assert "id_tokens" not in job
+        assert int(job["timeout"].split()[0]) * 60 > 600
+        # retried once, also when the fetch fails or times out ("timeout" exits with 124: a script failure), or when
+        # the job times out (e.g. a stalled clone of system-tests): unlike the default retry
+        assert job["retry"]["max"] == 1
+        assert {"script_failure", "job_execution_timeout"} <= set(job["retry"]["when"])
+        assert not {"script_failure", "job_execution_timeout"} & set(child_pipeline["default"]["retry"]["when"])
 
 
 BRANCHES = ["main", "user/my-branch", "7.70.x", "v1.2+build", "$CI_JOB_TOKEN", "-x", "a b", "", "a;b"]

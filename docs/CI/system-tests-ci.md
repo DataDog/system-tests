@@ -51,7 +51,7 @@ On a pipeline of another branch than main run from the GitLab UI (or the API), n
 
 The variable is not `SYSTEM_TESTS_DEV_MODE`: as a pipeline variable, it would also reach the jobs of the parent pipeline that run pytest. The generated jobs get `SYSTEM_TESTS_DEV_MODE=true` (manifest check of `conftest.py`) and `SYSTEM_TESTS_REPORT_ENVIRONMENT=dev`.
 
-In dev mode, each library gets a `system_tests_dev_binaries_<library>` job, which runs `utils/scripts/load-binary.sh` for the agent and for the library (`utils/ci/gitlab/jobs/load_dev_binaries.py`). The build, run and parametric jobs of the library download its artifacts, like they download the binaries of upstream jobs. Each `load-binary.sh` call is killed after 10 minutes and retried, its curl calls have a connection and transfer timeout, and its git clones are aborted if they stall.
+In dev mode, each library gets a `system_tests_dev_binaries_<library>` job, which runs `utils/scripts/load-binary.sh` for the agent and for the library, like the "Get dev artifacts" step of the GitHub workflow. The build, run and parametric jobs of the library download its artifacts, like they download the binaries of upstream jobs. Each `load-binary.sh` call is killed after 10 minutes, the job after 15 minutes, and the job is retried once if it fails or times out.
 
 The dev agent image (`datadog/agent-dev`) is not in the image mirror: the run jobs pull it from Docker Hub. The mirror can't mirror it yet, as it pins each image to the digest it had when it was added to `mirror_images.lock.yaml`, while `datadog/agent-dev:master-py3` changes with every commit of the agent.
 
@@ -60,5 +60,3 @@ The dev mode is rejected (the pipeline generation fails):
 * with `binaries_artifacts` or `binaries_artifact_path`: both give the binaries to test
 * for libraries that need GitHub credentials the GitLab jobs don't have yet: `cpp_httpd`, `cpp_nginx`, `python_lambda` and `nodejs_lambda` (artifacts of GitHub workflows of other repositories), and the `c` and `auto_inject` target branches (internal repositories)
 * for libraries without a dev version: `java_otel`, `nodejs_otel`, `python_otel` and `otel_collector`
-
-For `golang`, `load-binary.sh` calls the GitHub API: the job gets a read-only GitHub token from `dd-octo-sts` (`gitlab.github-access.read` policy, only available to pipelines of DataDog/system-tests), and calls it unauthenticated if it can't get one.

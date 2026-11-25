@@ -190,27 +190,27 @@ def library_jobs(
 
 # Dev mode: like _system_tests_dev_mode of the GitHub workflows, the agent and the libraries are tested on their dev
 # version (last commit of their main branch, or of a target branch), fetched by utils/scripts/load-binary.sh in a
-# dev binaries job per library (utils/ci/gitlab/jobs/load_dev_binaries.py).
+# dev binaries job per library (.system_tests_dev_binaries in child-pipeline.yml).
 DEV_BINARIES_PATH = "dev-binaries"  # artifacts of .system_tests_dev_binaries, relative to $CI_PROJECT_DIR
 
-# Libraries whose dev binaries load-binary.sh fetches without any GitHub credentials, or with a token scoped to
-# DataDog/system-tests only (the value: True to get one, see jobs/load_dev_binaries.py).
-DEV_MODE_LIBRARIES: dict[str, bool] = {
-    "c": False,  # only without target branch: see DEV_MODE_UNSUPPORTED_TARGET_BRANCHES
-    "cpp": False,
-    "cpp_kong": False,
-    "dotnet": False,
-    # GitHub API, on the public DataDog/dd-trace-go: works unauthenticated too, with a lower rate limit
-    "golang": True,
-    "java": False,
-    "java_lambda": False,
-    "nodejs": False,
-    "php": False,
-    "python": False,
-    "ruby": False,
-    "ruby_lambda": False,
-    "rust": False,
-}
+# Libraries whose dev binaries load-binary.sh fetches without any GitHub credentials
+DEV_MODE_LIBRARIES: frozenset[str] = frozenset(
+    (
+        "c",  # only without target branch: see DEV_MODE_UNSUPPORTED_TARGET_BRANCHES
+        "cpp",
+        "cpp_kong",
+        "dotnet",
+        "golang",
+        "java",
+        "java_lambda",
+        "nodejs",
+        "php",
+        "python",
+        "ruby",
+        "ruby_lambda",
+        "rust",
+    )
+)
 # Why the other libraries can't run in dev mode yet
 DEV_MODE_UNSUPPORTED_LIBRARIES: dict[str, str] = {
     **dict.fromkeys(
@@ -250,8 +250,6 @@ def dev_binaries_variables(library: str, target_branches: Mapping[str, str]) -> 
         variables["LIBRARY_TARGET_BRANCH"] = branch
     if branch := target_branches.get("agent"):
         variables["AGENT_TARGET_BRANCH"] = branch
-    if DEV_MODE_LIBRARIES[library]:
-        variables["SYSTEM_TESTS_DEV_BINARIES_GITHUB_TOKEN"] = "true"  # noqa: S105 (not a secret)
     return variables
 
 
