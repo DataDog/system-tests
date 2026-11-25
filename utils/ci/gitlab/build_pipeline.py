@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterator, Mapping, Sequence
 
 TEMPLATES_FILE = "utils/ci/gitlab/templates.yml"
 CHILD_PIPELINE_FILE = "utils/ci/gitlab/child-pipeline.yml"
@@ -100,13 +100,18 @@ def library_jobs(
     Each end-to-end job of the params (see EndToEndScheduler and split_scenarios_into_jobs) gets a run job, that runs
     all its scenarios.
 
-    In dev mode (target_branches is not None, see check_dev_mode), the binaries come from a dev binaries job of the
-    library, in this pipeline, instead of upstream jobs.
+    Dev leg (target_branches is not None, see check_dev_mode): the binaries come from a dev binaries job of the
+    library, in this pipeline, instead of upstream jobs. Job names get a _dev suffix, and the jobs running tests get
+    SYSTEM_TESTS_DEV_MODE (read by conftest.py, like in the GitHub workflows), so that the jobs of both legs can share
+    a pipeline.
     """
     endtoend_defs = params.get("endtoend_defs", {})
     parametric = params["parametric"]
+    dev = target_branches is not None
+    suffix = DEV_JOB_SUFFIX if dev else ""
+    dev_variables = {"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"} if dev else {}
 
-    if target_branches is not None:
+    if dev:
         upstream_needs = [{"job": _dev_binaries_job_name(library), "artifacts": True}]
         copy_binaries = {"SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": DEV_BINARIES_PATH}
     else:
@@ -129,7 +134,7 @@ def library_jobs(
     )
 
     for weblog in prebuilt_weblogs:
-        jobs[_build_job_name(library, weblog)] = _job(
+        jobs[_build_job_name(library, weblog, suffix)] = _job(
             ".system_tests_build",
             variables=_weblog_variables(library, weblog) | copy_binaries,
             needs=upstream_needs,
@@ -138,22 +143,26 @@ def library_jobs(
     for job_def in endtoend_defs.get("parallel_jobs", []):
         weblog = job_def["weblog"]
         scenarios: list[str] = job_def["scenarios"]
-        variables = _weblog_variables(library, weblog) | {
-            "SYSTEM_TESTS_SCENARIOS": ",".join(scenarios),
-            # run build.sh before run.sh: it loads the image of the build job, or builds it if there is none
-            "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": _bool(job_def.get("weblog_build_required", True)),
-        }
+        variables = (
+            _weblog_variables(library, weblog)
+            | {
+                "SYSTEM_TESTS_SCENARIOS": ",".join(scenarios),
+                # run build.sh before run.sh: it loads the image of the build job, or builds it if there is none
+                "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": _bool(job_def.get("weblog_build_required", True)),
+            }
+            | dev_variables
+        )
         if weblog in prebuilt_weblogs:
-            needs = [{"job": _build_job_name(library, weblog), "artifacts": True}]
+            needs = [{"job": _build_job_name(library, weblog, suffix), "artifacts": True}]
         else:
             variables |= copy_binaries
             needs = upstream_needs
 
         if len(scenarios) == 1:
-            name = f"system_tests_run_{library}_{scenarios[0]}_{weblog}"
+            name = f"system_tests_run_{library}_{scenarios[0]}_{weblog}{suffix}"
             timeout = None  # the one of .system_tests_run
         else:
-            name = f"system_tests_run_{library}_{weblog}_{job_def['weblog_instance']}"
+            name = f"system_tests_run_{library}_{weblog}_{job_def['weblog_instance']}{suffix}"
             timeout = _grouped_run_job_timeout(job_def)
         jobs[name] = _job(
             [".system_tests_run", *test_mixins],
@@ -165,7 +174,7 @@ def library_jobs(
 
     if parametric["enable"]:
         for group in parametric["job_matrix"]:
-            jobs[f"system_tests_run_{library}_PARAMETRIC_{group}"] = _job(
+            jobs[f"system_tests_run_{library}_PARAMETRIC_{group}{suffix}"] = _job(
                 [".system_tests_parametric", *test_mixins],
                 variables={
                     "TEST_LIBRARY": library,
@@ -173,7 +182,8 @@ def library_jobs(
                     "SYSTEM_TESTS_PARAMETRIC_JOB_COUNT": str(parametric["job_count"]),
                     "SYSTEM_TESTS_PARAMETRIC_WORKERS": str(parametric["workers"]),
                 }
-                | copy_binaries,
+                | copy_binaries
+                | dev_variables,
                 needs=upstream_needs,
             )
 
@@ -188,10 +198,13 @@ def library_jobs(
     return jobs
 
 
-# Dev mode: like _system_tests_dev_mode of the GitHub workflows, the agent and the libraries are tested on their dev
-# version (last commit of their main branch, or of a target branch), fetched by utils/scripts/load-binary.sh in a
-# dev binaries job per library (.system_tests_dev_binaries in child-pipeline.yml).
+# Dev leg: like the dev version of the GitHub workflows, the agent and the libraries are tested on their dev version
+# (last commit of their main branch, or of a target branch), fetched by utils/scripts/load-binary.sh in a dev binaries
+# job per library (.system_tests_dev_binaries in child-pipeline.yml). Either alone (dev_mode), or alongside the prod
+# leg (dev_leg, e.g. on the PR pipelines of system-tests).
 DEV_BINARIES_PATH = "dev-binaries"  # artifacts of .system_tests_dev_binaries, relative to $CI_PROJECT_DIR
+DEV_JOB_SUFFIX = "_dev"
+DEV_PARAMS_DIR = "dev"  # params of the dev leg, in a sub-folder of the params folder
 
 # Libraries whose dev binaries load-binary.sh fetches without any GitHub credentials
 DEV_MODE_LIBRARIES: frozenset[str] = frozenset(
@@ -223,12 +236,13 @@ DEV_MODE_UNSUPPORTED_LIBRARIES: dict[str, str] = {
         "allowed to read them: no dd-octo-sts policy provides one to GitLab jobs yet",
     ),
 }
-# Target branch map keys that can't be used yet
+# Target branch map keys that can't be used yet, and the library they prevent from running in dev mode
 DEV_MODE_UNSUPPORTED_TARGET_BRANCHES: dict[str, str] = dict.fromkeys(
     ("c", "auto_inject"),
     "load-binary.sh resolves it in an internal repository (DataDog/dd-trace-c, DataDog/auto_inject), which needs "
     "a GitHub token allowed to read it: no dd-octo-sts policy provides one to GitLab jobs yet",
 )
+DEV_MODE_UNSUPPORTED_TARGET_BRANCH_LIBRARY = "c"
 # Branch names are written in the generated YAML, and read by load-binary.sh: no character GitLab would expand ($)
 TARGET_BRANCH_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/+-]*")
 # The "agent" entry is not a branch: load-binary.sh uses it as the tag of datadog/agent-dev (master-py3 by default).
@@ -253,9 +267,11 @@ def dev_binaries_variables(library: str, target_branches: Mapping[str, str]) -> 
     return variables
 
 
-def parse_target_branch_map(value: str) -> dict[str, str]:
+def parse_target_branch_map(value: str, *, strict: bool = True) -> dict[str, str]:
     """Parse the target branch map of the dev mode: JSON object {library or "agent": branch}, like
     _system_tests_library_target_branch_map of the GitHub workflows (e.g. {"python": "my-branch"}).
+
+    Not strict (dev leg): the keys of DEV_MODE_UNSUPPORTED_TARGET_BRANCHES are accepted, see check_dev_mode.
     """
     if not value.strip():
         return {}
@@ -279,27 +295,45 @@ def parse_target_branch_map(value: str) -> dict[str, str]:
                 f"target_branch_map: agent: {branch!r} is not a datadog/agent-dev image tag. It is the tag, not the "
                 "branch: e.g. master-py3, or my-name-my-branch-py3 for the branch my.name/my-branch"
             )
-        if key in DEV_MODE_UNSUPPORTED_TARGET_BRANCHES:
+        if strict and key in DEV_MODE_UNSUPPORTED_TARGET_BRANCHES:
             raise InputError(
                 f"target_branch_map: {key} can't have a target branch: {DEV_MODE_UNSUPPORTED_TARGET_BRANCHES[key]}"
             )
     return mapping
 
 
-def check_dev_mode(inputs: argparse.Namespace) -> dict[str, str]:
-    """Check that the dev mode can be used with the other inputs, and return the target branch map."""
+def check_dev_mode(inputs: argparse.Namespace) -> tuple[list[str], dict[str, str], dict[str, str]]:
+    """Check that the dev mode (dev_mode, or dev_leg) can be used with the other inputs.
+
+    Return the libraries of the dev leg, the target branch map, and the libraries without a dev leg with the reason.
+    Alone (dev_mode), a library that can't run in dev mode is an error. Alongside the prod leg (dev_leg), it only
+    gets no dev leg: the prod leg runs as without dev leg.
+    """
+    name = "dev_mode" if inputs.dev_mode else "dev_leg"
     if inputs.binaries_artifacts or inputs.binaries_artifact_path:
         # both give the binaries to test: rather than one silently winning, ask for one of them
         raise InputError(
-            "dev_mode can't be used with binaries_artifacts or binaries_artifact_path: the dev mode tests the dev "
+            f"{name} can't be used with binaries_artifacts or binaries_artifact_path: the dev mode tests the dev "
             "binaries it fetches, binaries_artifacts the binaries of upstream jobs"
         )
-    if unsupported := [library for library in inputs.libraries if library not in DEV_MODE_LIBRARIES]:
-        reasons = (
-            f"{library}: {DEV_MODE_UNSUPPORTED_LIBRARIES.get(library, 'unknown library')}" for library in unsupported
-        )
-        raise InputError(f"dev_mode is not supported for: {'; '.join(reasons)}")
-    return parse_target_branch_map(inputs.target_branch_map)
+    target_branches = parse_target_branch_map(inputs.target_branch_map, strict=inputs.dev_mode)
+
+    skipped = {
+        library: DEV_MODE_UNSUPPORTED_LIBRARIES.get(library, "unknown library")
+        for library in inputs.libraries
+        if library not in DEV_MODE_LIBRARIES
+    }
+    if unsupported_keys := sorted(DEV_MODE_UNSUPPORTED_TARGET_BRANCHES.keys() & target_branches.keys()):
+        library = DEV_MODE_UNSUPPORTED_TARGET_BRANCH_LIBRARY
+        if library in inputs.libraries:
+            skipped[library] = (
+                f"target branch of {', '.join(unsupported_keys)}: "
+                f"{DEV_MODE_UNSUPPORTED_TARGET_BRANCHES[unsupported_keys[0]]}"
+            )
+    if inputs.dev_mode and skipped:
+        reasons = "; ".join(f"{library}: {reason}" for library, reason in skipped.items())
+        raise InputError(f"dev_mode is not supported for: {reasons}")
+    return [library for library in inputs.libraries if library not in skipped], target_branches, skipped
 
 
 def _runner_tags(scenarios: list[str]) -> list[str] | None:
@@ -324,8 +358,8 @@ def _upstream_artifact_jobs(binaries_artifacts: str, binaries_artifact: str) -> 
     return []
 
 
-def _build_job_name(library: str, weblog: str) -> str:
-    return f"system_tests_build_{library}_{weblog}"
+def _build_job_name(library: str, weblog: str, suffix: str = "") -> str:
+    return f"system_tests_build_{library}_{weblog}{suffix}"
 
 
 def _weblog_variables(library: str, weblog: str) -> dict[str, str]:
@@ -360,6 +394,27 @@ def to_yaml(pipeline: dict) -> str:
     return "\n".join(yaml.safe_dump({key: value}, sort_keys=False, width=1000) for key, value in pipeline.items())
 
 
+def _load_params(libraries: Sequence[str], params_dir: Path) -> dict[str, dict]:
+    all_params: dict[str, dict] = {}
+    for library in libraries:
+        params_file = params_dir / f"params_{library}.json"
+        if not params_file.exists():
+            print(f"ERROR: params file not found for library '{library}': {params_file}", file=sys.stderr)  # noqa: T201
+            sys.exit(1)
+        all_params[library] = json.loads(params_file.read_text())
+    return all_params
+
+
+def _split_into_jobs(all_params: dict[str, dict], *, endtoend_job_count: int, desired_execution_time: int) -> None:
+    if endtoend_job_count > 0:
+        EndToEndScheduler(all_params).schedule(job_count=endtoend_job_count)
+    elif desired_execution_time > 0:
+        job_count = EndToEndScheduler(all_params).schedule(max_job_time=desired_execution_time)
+        print(f"desired_execution_time of {desired_execution_time}s: {job_count} end-to-end jobs")  # noqa: T201
+    else:
+        split_scenarios_into_jobs(all_params)
+
+
 def build(
     libraries: list[str],
     params_dir: Path,
@@ -375,6 +430,8 @@ def build(
     pipeline_variables: Mapping[str, str] | None = None,
     endtoend_job_count: int = 0,
     desired_execution_time: int = -1,
+    prod: bool = True,
+    dev_libraries: Sequence[str] = (),
     target_branches: Mapping[str, str] | None = None,
 ) -> None:
     """Render pipeline chunk files into *output_dir*, one per chunk.
@@ -383,25 +440,18 @@ def build(
     endtoend_job_count jobs, or else until they all fit in desired_execution_time (main() checks that only one of
     them is set). Otherwise, each scenario gets its own run job.
 
-    target_branches: only in dev mode (None otherwise), the target branch map (see library_jobs).
+    prod: run the prod leg of the libraries, from the params of params_dir
+    dev_libraries: libraries that also get a dev leg (see library_jobs), from the params of params_dir/dev. Both legs
+        are split into jobs separately: the prod leg is split as without dev leg. The jobs of both legs of a library
+        are in the same chunk
+    target_branches: the target branch map of the dev leg
     """
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    all_params: dict[str, dict] = {}
-    for library in libraries:
-        params_file = params_dir / f"params_{library}.json"
-        if not params_file.exists():
-            print(f"ERROR: params file not found for library '{library}': {params_file}", file=sys.stderr)  # noqa: T201
-            sys.exit(1)
-        all_params[library] = json.loads(params_file.read_text())
-
-    if endtoend_job_count > 0:
-        EndToEndScheduler(all_params).schedule(job_count=endtoend_job_count)
-    elif desired_execution_time > 0:
-        job_count = EndToEndScheduler(all_params).schedule(max_job_time=desired_execution_time)
-        print(f"desired_execution_time of {desired_execution_time}s: {job_count} end-to-end jobs")  # noqa: T201
-    else:
-        split_scenarios_into_jobs(all_params)
+    all_params = _load_params(libraries if prod else [], params_dir)
+    dev_params = _load_params(dev_libraries, params_dir / DEV_PARAMS_DIR)
+    for params in (all_params, dev_params):
+        _split_into_jobs(params, endtoend_job_count=endtoend_job_count, desired_execution_time=desired_execution_time)
 
     # Assign libraries to chunks via simple round-robin
     chunk_libraries: dict[int, list[str]] = {i: [] for i in range(chunks)}
@@ -425,14 +475,23 @@ def build(
             pipeline_variables=pipeline_variables or {},
         )
         for library in chunk_libs:
-            pipeline |= library_jobs(
-                library,
-                all_params[library],
-                push_to_test_optimization=push_to_test_optimization,
-                binaries_artifact_path=binaries_artifact_path,
-                binaries_artifacts=binaries_artifacts,
-                target_branches=target_branches,
-            )
+            if prod:
+                pipeline |= library_jobs(
+                    library,
+                    all_params[library],
+                    push_to_test_optimization=push_to_test_optimization,
+                    binaries_artifact_path=binaries_artifact_path,
+                    binaries_artifacts=binaries_artifacts,
+                )
+            if library in dev_params:
+                pipeline |= library_jobs(
+                    library,
+                    dev_params[library],
+                    push_to_test_optimization=push_to_test_optimization,
+                    binaries_artifact_path="",
+                    binaries_artifacts="",
+                    target_branches=target_branches or {},
+                )
 
         chunk_file.write_text(to_yaml(pipeline))
 
@@ -595,8 +654,9 @@ OVERRIDE_VARIABLES = {
     "pipeline_start_time": "SYSTEM_TESTS_PIPELINE_START_TIME",
     "library_weblog_scenarios": "LIBRARY_WEBLOG_SCENARIOS",
     # not SYSTEM_TESTS_DEV_MODE, read by conftest.py: as a pipeline variable, it would reach all the jobs of the
-    # parent pipeline running pytest. The generated jobs get SYSTEM_TESTS_DEV_MODE (see child_pipeline_variables)
+    # parent pipeline running pytest. The jobs of the dev leg get SYSTEM_TESTS_DEV_MODE (see library_jobs)
     "dev_mode": "SYSTEM_TESTS_E2E_DEV_MODE",
+    "dev_leg": "SYSTEM_TESTS_E2E_DEV_LEG",
     "target_branch_map": "SYSTEM_TESTS_E2E_TARGET_BRANCH_MAP",
 }
 
@@ -635,18 +695,19 @@ def resolve_inputs(args: argparse.Namespace, environ: Mapping[str, str]) -> argp
             setattr(resolved, name, int(value))
         except ValueError:
             raise InputError(f"{name}: expected an integer, got {value!r}") from None
-    for name in ("push_to_test_optimization", "skip_empty_scenario", "split_pipeline", "dev_mode"):
+    for name in ("push_to_test_optimization", "skip_empty_scenario", "split_pipeline", "dev_mode", "dev_leg"):
         setattr(resolved, name, str(getattr(resolved, name)).lower() == "true")
 
     return resolved
 
 
-def compute_params(library: str, inputs: argparse.Namespace, params_dir: Path) -> None:
-    """Write params_<library>.json, the scenarios/weblogs/parametric matrix of one library."""
+def compute_params(library: str, inputs: argparse.Namespace, params_dir: Path, *, dev: bool = False) -> None:
+    """Write params_<library>.json, the scenarios/weblogs/parametric matrix of one library (of its dev leg if dev)."""
     _compute_workflow_parameters(
         library,
         inputs,
         params_dir / f"params_{library}.json",
+        dev=dev,
         scenarios=inputs.scenarios,
         scenario_groups=inputs.scenario_groups,
         excluded_scenarios=inputs.excluded_scenarios,
@@ -663,6 +724,7 @@ def _compute_workflow_parameters(
     scenario_groups: list[str],
     excluded_scenarios: list[str],
     weblogs: list[str],
+    dev: bool,
 ) -> None:
     command = [
         sys.executable,
@@ -685,7 +747,7 @@ def _compute_workflow_parameters(
         "--parametric-workers",
         str(inputs.parametric_workers),
         # ci_environment dev: binaries_artifact and weblogs of the dev mode, like the GitHub workflows
-        *(("--system-tests-dev-mode", "true") if inputs.dev_mode else ()),
+        *(("--system-tests-dev-mode", "true") if dev else ()),
         # one end-to-end job per weblog (no --desired-execution-time), with the time of each scenario, split into run
         # jobs by build()
         "--include-scenarios-times",
@@ -757,7 +819,12 @@ def merge_params(weblog_params: list[dict], parametric_params: dict | None) -> d
 
 
 def compute_mapped_params(
-    library: str, weblog_scenarios: dict[str, list[str]], inputs: argparse.Namespace, params_dir: Path
+    library: str,
+    weblog_scenarios: dict[str, list[str]],
+    inputs: argparse.Namespace,
+    params_dir: Path,
+    *,
+    dev: bool = False,
 ) -> None:
     """Write params_<library>.json for a library of library_weblog_scenarios.
 
@@ -778,6 +845,7 @@ def compute_mapped_params(
             scenario_groups=groups,
             excluded_scenarios=excluded,
             weblogs=[weblog],
+            dev=dev,
         )
         params = json.loads(output.read_text())
         if not params["endtoend_defs"]["parallel_jobs"]:
@@ -798,6 +866,7 @@ def compute_mapped_params(
             scenario_groups=[],
             excluded_scenarios=[],
             weblogs=[],
+            dev=dev,
         )
         parametric_params = json.loads(output.read_text())
         if not parametric_params["parametric"]["enable"]:
@@ -878,6 +947,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "workflows dev mode). Can't be used with --binaries-artifacts/--binaries-artifact-path",
     )
     parser.add_argument(
+        "--dev-leg",
+        default="false",
+        help="Also run the dev version of the agent and of the libraries, alongside the prod one (see --dev-mode): "
+        "libraries that can't run in dev mode only get the prod one. --dev-mode takes precedence",
+    )
+    parser.add_argument(
         "--target-branch-map",
         default="",
         help='Dev mode only: JSON object {library or "agent": branch} of the branches to fetch the dev binaries '
@@ -896,8 +971,6 @@ def child_pipeline_variables(inputs: argparse.Namespace, environ: Mapping[str, s
         "SYSTEM_TESTS_SKIP_EMPTY_SCENARIO": _bool(inputs.skip_empty_scenario),
         # read by the job scripts to report the total duration
         "SYSTEM_TESTS_GENERATED_PIPELINE_START_TIME": inputs.pipeline_start_time,
-        # read by conftest.py, like in the GitHub workflows: only in dev mode, to keep the pipeline unchanged otherwise
-        **({"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"} if inputs.dev_mode else {}),
     }
 
 
@@ -930,13 +1003,18 @@ def main(argv: list[str] | None = None, environ: Mapping[str, str] | None = None
             return 1
         inputs.libraries = [*inputs.libraries, *mapping]
 
-    target_branches: dict[str, str] | None = None
-    if inputs.dev_mode:
+    # dev_mode: the dev leg only. dev_leg: the dev leg alongside the prod leg. dev_mode takes precedence
+    prod = not inputs.dev_mode
+    dev_libraries: list[str] = []
+    target_branches: dict[str, str] = {}
+    if inputs.dev_mode or inputs.dev_leg:
         try:
-            target_branches = check_dev_mode(inputs)
+            dev_libraries, target_branches, skipped = check_dev_mode(inputs)
         except InputError as error:
             print(f"❌ {error}", file=sys.stderr)  # noqa: T201
             return 1
+        for library, reason in skipped.items():
+            print(f"⚠️ {library}: no dev leg, {reason}")  # noqa: T201
     elif inputs.target_branch_map:
         print("❌ target_branch_map can only be used in dev mode", file=sys.stderr)  # noqa: T201
         return 1
@@ -957,11 +1035,16 @@ def main(argv: list[str] | None = None, environ: Mapping[str, str] | None = None
 
     if inputs.params_dir is None:
         params_dir = output_dir
-        for library in inputs.libraries:
-            if library in mapping:
-                compute_mapped_params(library, mapping[library], inputs, params_dir)
-            else:
-                compute_params(library, inputs, params_dir)
+        legs = [(params_dir, False)] if prod else []
+        if dev_libraries:
+            legs.append((params_dir / DEV_PARAMS_DIR, True))
+        for leg_dir, dev in legs:
+            leg_dir.mkdir(parents=True, exist_ok=True)
+            for library in dev_libraries if dev else inputs.libraries:
+                if library in mapping:
+                    compute_mapped_params(library, mapping[library], inputs, leg_dir, dev=dev)
+                else:
+                    compute_params(library, inputs, leg_dir, dev=dev)
     else:
         params_dir = Path(inputs.params_dir)
 
@@ -979,6 +1062,8 @@ def main(argv: list[str] | None = None, environ: Mapping[str, str] | None = None
         pipeline_variables=child_pipeline_variables(inputs, environ),
         endtoend_job_count=inputs.endtoend_job_count,
         desired_execution_time=inputs.desired_execution_time,
+        prod=prod,
+        dev_libraries=dev_libraries,
         target_branches=target_branches,
     )
     return 0

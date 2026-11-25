@@ -95,6 +95,18 @@ GOLDEN_CASES: dict[str, tuple[list[str], dict[str, str]]] = {
         ],
         {"LIBRARIES": "python php"},
     ),
+    # the default case, with a dev leg (params of the dev leg in the dev sub-folder, the same as the prod ones)
+    "dev_leg": (
+        [
+            "--push-to-test-optimization",
+            "true",
+            "--force-execute",
+            "tests/a.py::Test_A",
+            "--pipeline-start-time",
+            "1000",
+        ],
+        {"LIBRARIES": "python php", "SYSTEM_TESTS_E2E_DEV_LEG": "true"},
+    ),
     "upstream_grouped_split": (
         ["--binaries-artifacts", "build_a;build b", "--binaries-artifact-path", "out/bin", "--split-pipeline", "true"],
         {"LIBRARIES": "python php", "SYSTEM_TESTS_ENDTOEND_JOB_COUNT": "3"},
@@ -106,9 +118,9 @@ GOLDEN_CASES: dict[str, tuple[list[str], dict[str, str]]] = {
 @pytest.mark.parametrize("case", sorted(GOLDEN_CASES))
 @pytest.mark.parametrize("dev_mode", [{}, {"SYSTEM_TESTS_E2E_DEV_MODE": "false"}])
 def test_generated_chunks_match_golden_files(tmp_path: Path, case: str, dev_mode: dict[str, str]) -> None:
-    """Without dev mode, the generated chunks are byte-identical to the golden files.
+    """The generated chunks are byte-identical to the golden files.
 
-    The golden files were generated before the dev mode was added. When the generated pipeline is meant to change,
+    The golden files of the cases without dev leg were generated before the dev mode was added. When the generated pipeline is meant to change,
     regenerate them: run main() with the arguments of GOLDEN_CASES, --stage e2e --ci-image img --ref abc
     --params-dir tests/test_the_test/gitlab_pipeline_golden, and CI_PIPELINE_ID=42 in the environment.
     """
@@ -121,3 +133,16 @@ def test_generated_chunks_match_golden_files(tmp_path: Path, case: str, dev_mode
     assert sorted(path.name for path in out.glob("*.yml")) == golden
     for name in golden:
         assert (out / name).read_bytes() == (GOLDEN_DIR / case / name).read_bytes(), name
+
+
+@scenarios.test_the_test
+def test_dev_leg_golden_file_has_the_default_prod_leg() -> None:
+    """Without its dev jobs, the dev_leg golden file is the default one: the dev leg leaves the prod leg unchanged."""
+    default = yaml.safe_load((GOLDEN_DIR / "default" / "generated-pipeline-chunk-0.yml").read_text())
+    dev_leg = yaml.safe_load((GOLDEN_DIR / "dev_leg" / "generated-pipeline-chunk-0.yml").read_text())
+
+    dev_jobs = {name for name in dev_leg if name.endswith("_dev") or name.startswith("system_tests_dev_binaries_")}
+    assert {name: job for name, job in dev_leg.items() if name not in dev_jobs} == default
+    assert {name.removesuffix("_dev") for name in dev_jobs if name.endswith("_dev")} == {
+        name for name in default if name.startswith("system_tests_")
+    }

@@ -174,6 +174,7 @@ CHECKS: list[tuple[str, object]] = [
     ("BINARIES_ARTIFACT_PATH", validate_path),
     ("SYSTEM_TESTS_PIPELINE_START_TIME", validate_positive_int),
     ("SYSTEM_TESTS_E2E_DEV_MODE", validate_bool),
+    ("SYSTEM_TESTS_E2E_DEV_LEG", validate_bool),
     ("SYSTEM_TESTS_E2E_TARGET_BRANCH_MAP", validate_target_branch_map),
 ]
 

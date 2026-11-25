@@ -1,4 +1,6 @@
-"""Tests for the dev mode of the GitLab end-to-end pipeline (build_pipeline.py, SYSTEM_TESTS_E2E_DEV_MODE)."""
+"""Tests for the dev mode of the GitLab end-to-end pipeline (build_pipeline.py): the dev leg, alone
+(SYSTEM_TESTS_E2E_DEV_MODE) or alongside the prod leg (SYSTEM_TESTS_E2E_DEV_LEG).
+"""
 
 import hashlib
 import json
@@ -19,6 +21,8 @@ from utils.ci.gitlab.build_pipeline import (
 from utils.ci.gitlab import validate_param_env
 from utils.const import COMPONENT_GROUPS
 
+DEV_VARIABLES = {"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"}
+
 
 def _params(library_weblogs: dict[str, str], *, parametric: bool = True) -> dict:
     """Params with a prebuilt weblog (build_mode: prebuild, in parallel_weblogs) and a local one, per weblog name."""
@@ -35,10 +39,19 @@ def _params(library_weblogs: dict[str, str], *, parametric: bool = True) -> dict
     }
 
 
-def _build(tmp_path: Path, library: str, *, target_branches: dict[str, str] | None) -> dict:
-    (tmp_path / f"params_{library}.json").write_text(json.dumps(_params({"flask": "prebuild", "uwsgi": "local"})))
+def _write_params(params_dir: Path, libraries: list[str], params: dict) -> None:
+    """The same params for both legs (params of the dev leg are in the dev sub-folder)."""
+    for folder in (params_dir, params_dir / "dev"):
+        folder.mkdir(parents=True, exist_ok=True)
+        for library in libraries:
+            (folder / f"params_{library}.json").write_text(json.dumps(params))
+
+
+def _build(tmp_path: Path, library: str, *, prod: bool = False) -> dict:
+    """Dev leg of one library, alone unless prod."""
+    _write_params(tmp_path, [library], _params({"flask": "prebuild", "uwsgi": "local"}))
     out = tmp_path / "out"
-    build([library], tmp_path, out, stage="e2e", ci_image="img", chunks=1, target_branches=target_branches)
+    build([library], tmp_path, out, stage="e2e", ci_image="img", chunks=1, prod=prod, dev_libraries=[library])
     return yaml.safe_load((out / "generated-pipeline-chunk-0.yml").read_text())
 
 
@@ -52,12 +65,17 @@ def _main(tmp_path: Path, *args: str, environ: dict[str, str]) -> int:
 
 def _main_with_params(tmp_path: Path, environ: dict[str, str], library: str = "python") -> int:
     """main() with pre-computed params: only the checks and the generation are tested."""
-    (tmp_path / f"params_{library}.json").write_text(json.dumps(_params({"flask": "prebuild"})))
+    libraries = environ.get("LIBRARIES", library).split()
+    _write_params(tmp_path, libraries, _params({"flask": "prebuild"}))
     return _main(tmp_path, "--params-dir", str(tmp_path), environ={"LIBRARIES": library, **environ})
 
 
-def _chunk(tmp_path: Path) -> dict:
-    return yaml.safe_load((tmp_path / "out" / "generated-pipeline-chunk-0.yml").read_text())
+def _chunk(tmp_path: Path, index: int = 0) -> dict:
+    return yaml.safe_load((tmp_path / "out" / f"generated-pipeline-chunk-{index}.yml").read_text())
+
+
+def _jobs(pipeline: dict) -> set[str]:
+    return {name for name in pipeline if name.startswith("system_tests_")}
 
 
 @scenarios.test_the_test
@@ -68,17 +86,17 @@ class Test_GitlabDevMode:
         pipeline = _chunk(tmp_path)
 
         assert not [name for name in pipeline if "dev" in name]
-        assert "SYSTEM_TESTS_DEV_MODE" not in pipeline["variables"]
-        assert "SYSTEM_TESTS_REPORT_ENVIRONMENT" not in pipeline["variables"]
+        assert "SYSTEM_TESTS_DEV_MODE" not in str(pipeline)
         assert "needs" not in pipeline["system_tests_build_python_flask"]
 
+    @pytest.mark.parametrize("variable", ["SYSTEM_TESTS_E2E_DEV_MODE", "SYSTEM_TESTS_E2E_DEV_LEG"])
     @pytest.mark.parametrize("value", ["false", "False", ""])
-    def test_off_values(self, tmp_path: Path, value: str) -> None:
-        assert _main_with_params(tmp_path, {"SYSTEM_TESTS_E2E_DEV_MODE": value}) == 0
+    def test_off_values(self, tmp_path: Path, variable: str, value: str) -> None:
+        assert _main_with_params(tmp_path, {variable: value}) == 0
         assert "system_tests_dev_binaries_python" not in _chunk(tmp_path)
 
     def test_dev_binaries_job_feeds_all_jobs_of_the_library(self, tmp_path: Path) -> None:
-        pipeline = _build(tmp_path, "python", target_branches={})
+        pipeline = _build(tmp_path, "python")
         dev_job = "system_tests_dev_binaries_python"
         dev_needs = [{"job": dev_job, "artifacts": True}]
 
@@ -91,35 +109,48 @@ class Test_GitlabDevMode:
         # jobs downloading the dev binaries copy them into binaries/: build jobs, run jobs of local weblogs and
         # parametric jobs. Run jobs of prebuilt weblogs get them from the artifacts of their build job
         for name in (
-            "system_tests_build_python_flask",
-            "system_tests_run_python_DEFAULT_uwsgi",
-            "system_tests_run_python_PARAMETRIC_1",
-            "system_tests_run_python_PARAMETRIC_2",
+            "system_tests_build_python_flask_dev",
+            "system_tests_run_python_DEFAULT_uwsgi_dev",
+            "system_tests_run_python_PARAMETRIC_1_dev",
+            "system_tests_run_python_PARAMETRIC_2_dev",
         ):
             assert pipeline[name]["needs"] == dev_needs, name
             assert pipeline[name]["variables"]["SYSTEM_TESTS_BINARIES_ARTIFACT_PATH"] == DEV_BINARIES_PATH, name
-        run_prebuilt = pipeline["system_tests_run_python_DEFAULT_flask"]
-        assert run_prebuilt["needs"] == [{"job": "system_tests_build_python_flask", "artifacts": True}]
+        run_prebuilt = pipeline["system_tests_run_python_DEFAULT_flask_dev"]
+        assert run_prebuilt["needs"] == [{"job": "system_tests_build_python_flask_dev", "artifacts": True}]
         assert "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH" not in run_prebuilt["variables"]
         # no cross-pipeline needs: there is no upstream job
         assert not [job for job in pipeline.values() if isinstance(job, dict) and "pipeline" in str(job.get("needs"))]
 
+    def test_dev_variables_only_on_jobs_running_tests(self, tmp_path: Path) -> None:
+        """SYSTEM_TESTS_DEV_MODE (read by conftest.py) is set on the jobs of the dev leg, not pipeline-wide: both
+        legs can share a pipeline.
+        """
+        pipeline = _build(tmp_path, "python", prod=True)
+
+        assert "SYSTEM_TESTS_DEV_MODE" not in pipeline["variables"]
+        for name in _jobs(pipeline):
+            variables = pipeline[name]["variables"]
+            runs_tests = name.startswith("system_tests_run_")
+            if runs_tests and name.endswith("_dev"):
+                assert variables.items() >= DEV_VARIABLES.items(), name
+            else:
+                assert not DEV_VARIABLES.keys() & variables.keys(), name
+
     def test_no_dev_binaries_job_without_other_jobs(self, tmp_path: Path) -> None:
-        params = _params({}, parametric=False)
-        (tmp_path / "params_python.json").write_text(json.dumps(params))
-        build(["python"], tmp_path, tmp_path / "out", stage="e2e", ci_image="img", chunks=1, target_branches={})
+        _write_params(tmp_path, ["python"], _params({}, parametric=False))
+        build(["python"], tmp_path, tmp_path / "out", stage="e2e", ci_image="img", chunks=1, dev_libraries=["python"])
         assert "system_tests_dev_binaries_python" not in _chunk(tmp_path)
 
-    def test_dev_mode_variables(self, tmp_path: Path) -> None:
-        """Run jobs get SYSTEM_TESTS_DEV_MODE (read by conftest.py), like the GitHub workflows."""
+    def test_dev_mode_alone(self, tmp_path: Path) -> None:
         assert _main_with_params(tmp_path, {"SYSTEM_TESTS_E2E_DEV_MODE": "true"}) == 0
-        pipeline = _chunk(tmp_path)
-
-        assert pipeline["variables"]["SYSTEM_TESTS_DEV_MODE"] == "true"
-        assert pipeline["variables"]["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == "dev"
-        assert pipeline["system_tests_build_python_flask"]["needs"] == [
-            {"job": "system_tests_dev_binaries_python", "artifacts": True}
-        ]
+        assert _jobs(_chunk(tmp_path)) == {
+            "system_tests_dev_binaries_python",
+            "system_tests_build_python_flask_dev",
+            "system_tests_run_python_DEFAULT_flask_dev",
+            "system_tests_run_python_PARAMETRIC_1_dev",
+            "system_tests_run_python_PARAMETRIC_2_dev",
+        }
 
     @pytest.mark.parametrize("tag", ["master-py3", "my-name-my-branch-py3", "7.70.x", "nightly-main-92824ec3-py3"])
     def test_agent_tags(self, tmp_path: Path, tag: str) -> None:
@@ -130,9 +161,10 @@ class Test_GitlabDevMode:
         assert _main_with_params(tmp_path, environ) == 0
         assert _chunk(tmp_path)["system_tests_dev_binaries_python"]["variables"]["AGENT_TARGET_BRANCH"] == tag
 
-    def test_target_branch_map(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("variable", ["SYSTEM_TESTS_E2E_DEV_MODE", "SYSTEM_TESTS_E2E_DEV_LEG"])
+    def test_target_branch_map(self, tmp_path: Path, variable: str) -> None:
         environ = {
-            "SYSTEM_TESTS_E2E_DEV_MODE": "true",
+            variable: "true",
             # the branches of other libraries are ignored, like in the GitHub workflows
             "SYSTEM_TESTS_E2E_TARGET_BRANCH_MAP": '{"python": "user/my-branch", "agent": "7.70.x", "java": "other"}',
         }
@@ -179,7 +211,7 @@ class Test_GitlabDevMode:
         assert "target_branch_map can only be used in dev mode" in capsys.readouterr().err
 
     def test_compute_workflow_parameters_in_dev_mode(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """compute-workflow-parameters.py gets --system-tests-dev-mode in dev mode only, nothing else changes."""
+        """compute-workflow-parameters.py gets --system-tests-dev-mode for the dev leg only, nothing else changes."""
         commands: list[list[str]] = []
 
         class _Result:
@@ -191,34 +223,27 @@ class Test_GitlabDevMode:
             return _Result()
 
         monkeypatch.setattr(build_pipeline.subprocess, "run", record)
-        for dev_mode in ("false", "true"):
-            environ = {"LIBRARIES": "python", "SYSTEM_TESTS_E2E_DEV_MODE": dev_mode}
-            assert _main(tmp_path / dev_mode, environ=environ) == 0
+        assert _main(tmp_path, environ={"LIBRARIES": "python", "SYSTEM_TESTS_E2E_DEV_LEG": "true"}) == 0
 
-        # the output folder is the only other difference
-        default, dev = ([arg for arg in command if not arg.startswith(str(tmp_path))] for command in commands)
-        assert "--system-tests-dev-mode" not in default
-        assert [arg for arg in dev if arg not in ("--system-tests-dev-mode", "true")] == default
+        out = tmp_path / "out"
+        outputs = [command[command.index("--output") + 1] for command in commands]
+        assert outputs == [str(out / "params_python.json"), str(out / "dev" / "params_python.json")]
+        # the output is the only other difference
+        prod, dev = ([arg for arg in command if not arg.startswith(str(tmp_path))] for command in commands)
+        assert "--system-tests-dev-mode" not in prod
+        assert [arg for arg in dev if arg not in ("--system-tests-dev-mode", "true")] == prod
         assert dev[dev.index("--system-tests-dev-mode") + 1] == "true"
 
     def test_weblogs_of_the_dev_environment(self, tmp_path: Path) -> None:
-        """With the real compute-workflow-parameters.py: the dev mode gets the weblogs of the dev environment."""
+        """With the real compute-workflow-parameters.py: the dev leg gets the weblogs of the dev environment."""
         mapping = '{"golang": {"net-http-span-pool": ["DEFAULT"]}}'
-        for dev_mode in ("false", "true"):
-            out = tmp_path / dev_mode
-            assert (
-                _main(out, "--library-weblog-scenarios", mapping, environ={"SYSTEM_TESTS_E2E_DEV_MODE": dev_mode}) == 0
-            )
-            jobs = {name for name in _chunk(out) if name.startswith("system_tests_")}
-            if dev_mode == "true":
-                assert jobs == {
-                    "system_tests_dev_binaries_golang",
-                    "system_tests_build_golang_net-http-span-pool",
-                    "system_tests_run_golang_DEFAULT_net-http-span-pool",
-                }
-            else:
-                # its tracer support is not released yet: not run in prod
-                assert jobs == set()
+        assert _main(tmp_path, "--library-weblog-scenarios", mapping, environ={"SYSTEM_TESTS_E2E_DEV_LEG": "true"}) == 0
+        # its tracer support is not released yet: not run in prod
+        assert _jobs(_chunk(tmp_path)) == {
+            "system_tests_dev_binaries_golang",
+            "system_tests_build_golang_net-http-span-pool_dev",
+            "system_tests_run_golang_DEFAULT_net-http-span-pool_dev",
+        }
 
     def test_dev_mode_libraries_are_up_to_date(self) -> None:
         """Each library is either supported in dev mode, or has a reason not to be."""
@@ -248,6 +273,100 @@ class Test_GitlabDevMode:
         assert not {"script_failure", "job_execution_timeout"} & set(child_pipeline["default"]["retry"]["when"])
 
 
+@scenarios.test_the_test
+class Test_GitlabDevLeg:
+    """The dev leg alongside the prod leg (SYSTEM_TESTS_E2E_DEV_LEG), e.g. on the PR pipelines of system-tests."""
+
+    def test_prod_leg_is_unchanged(self, tmp_path: Path) -> None:
+        assert _main_with_params(tmp_path / "prod", {"LIBRARIES": "python php"}) == 0
+        assert (
+            _main_with_params(tmp_path / "both", {"LIBRARIES": "python php", "SYSTEM_TESTS_E2E_DEV_LEG": "true"}) == 0
+        )
+        prod, both = _chunk(tmp_path / "prod"), _chunk(tmp_path / "both")
+
+        dev_jobs = {name for name in _jobs(both) if name.endswith("_dev") or name.startswith("system_tests_dev_")}
+        assert {name: job for name, job in both.items() if name not in dev_jobs} == prod
+        assert {name.removesuffix("_dev") for name in dev_jobs if name.endswith("_dev")} == _jobs(prod)
+        assert {name for name in dev_jobs if not name.endswith("_dev")} == {
+            "system_tests_dev_binaries_python",
+            "system_tests_dev_binaries_php",
+        }
+
+    @pytest.mark.parametrize(
+        ("libraries", "target_branch_map", "without_dev_leg"),
+        [
+            ("python cpp_nginx", "", "cpp_nginx"),
+            ("python python_otel", "", "python_otel"),
+            ("python python_lambda", "", "python_lambda"),
+            # resolved in internal repositories
+            ("python c", '{"c": "my-branch"}', "c"),
+            ("python c", '{"auto_inject": "my-branch"}', "c"),
+        ],
+    )
+    def test_libraries_without_dev_leg(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        libraries: str,
+        target_branch_map: str,
+        without_dev_leg: str,
+    ) -> None:
+        """They are rejected by the dev mode alone, but only get no dev leg: their prod leg still runs."""
+        environ = {
+            "LIBRARIES": libraries,
+            "SYSTEM_TESTS_E2E_DEV_LEG": "true",
+            "SYSTEM_TESTS_E2E_TARGET_BRANCH_MAP": target_branch_map,
+        }
+        assert _main_with_params(tmp_path, environ) == 0
+        jobs = _jobs(_chunk(tmp_path))
+
+        assert f"⚠️ {without_dev_leg}: no dev leg" in capsys.readouterr().out
+        assert f"system_tests_build_{without_dev_leg}_flask" in jobs
+        assert not [job for job in jobs if without_dev_leg in job and job.endswith("_dev")]
+        assert f"system_tests_dev_binaries_{without_dev_leg}" not in jobs
+        assert "system_tests_build_python_flask_dev" in jobs
+
+    def test_c_keeps_its_dev_leg_without_target_branch(self, tmp_path: Path) -> None:
+        environ = {"LIBRARIES": "c", "SYSTEM_TESTS_E2E_DEV_LEG": "true", "SYSTEM_TESTS_E2E_TARGET_BRANCH_MAP": ""}
+        assert _main_with_params(tmp_path, environ) == 0
+        assert "system_tests_dev_binaries_c" in _chunk(tmp_path)
+
+    def test_dev_mode_takes_precedence(self, tmp_path: Path) -> None:
+        environ = {"SYSTEM_TESTS_E2E_DEV_MODE": "true", "SYSTEM_TESTS_E2E_DEV_LEG": "true"}
+        assert _main_with_params(tmp_path, environ) == 0
+        assert all(name.endswith("_dev") or "dev_binaries" in name for name in _jobs(_chunk(tmp_path)))
+
+    def test_rejected_with_upstream_binaries(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        environ = {"SYSTEM_TESTS_E2E_DEV_LEG": "true", "BINARIES_ARTIFACTS": "build_python"}
+        assert _main_with_params(tmp_path, environ) == 1
+        assert "dev_leg can't be used with binaries_artifacts" in capsys.readouterr().err
+
+    def test_both_legs_of_a_library_in_the_same_chunk(self, tmp_path: Path) -> None:
+        environ = {"LIBRARIES": "python php golang", "SYSTEM_TESTS_E2E_DEV_LEG": "true"}
+        assert _main_with_params(tmp_path, {**environ, "SYSTEM_TESTS_SPLIT_PIPELINE": "true"}) == 0
+
+        for index, library in enumerate(("python", "php", "golang")):
+            jobs = _jobs(_chunk(tmp_path, index))
+            assert all(f"_{library}_" in f"{job}_" for job in jobs), (index, jobs)
+            assert f"system_tests_dev_binaries_{library}" in jobs
+            assert f"system_tests_build_{library}_flask" in jobs
+
+    def test_both_legs_are_split_separately(self, tmp_path: Path) -> None:
+        """With endtoend_job_count, each leg gets the same split: the prod leg is split as without dev leg."""
+        params = _params({"flask": "prebuild"})
+        params["endtoend_defs"]["parallel_jobs"][0]["scenarios"] = ["DEFAULT", "SAMPLING", "IPV6"]
+        _write_params(tmp_path, ["python"], params)
+        environ = {"LIBRARIES": "python", "SYSTEM_TESTS_ENDTOEND_JOB_COUNT": "2"}
+        assert _main(tmp_path / "prod", "--params-dir", str(tmp_path), environ=environ) == 0
+        environ["SYSTEM_TESTS_E2E_DEV_LEG"] = "true"
+        assert _main(tmp_path / "both", "--params-dir", str(tmp_path), environ=environ) == 0
+
+        prod_runs = {job for job in _jobs(_chunk(tmp_path / "prod")) if job.startswith("system_tests_run_")}
+        both_runs = {job for job in _jobs(_chunk(tmp_path / "both")) if job.startswith("system_tests_run_")}
+        assert len(prod_runs) == 4  # 2 end-to-end jobs and 2 parametric jobs
+        assert both_runs == prod_runs | {f"{job}_dev" for job in prod_runs}
+
+
 BRANCHES = ["main", "user/my-branch", "7.70.x", "v1.2+build", "$CI_JOB_TOKEN", "-x", "a b", "", "a;b"]
 
 
@@ -257,13 +376,36 @@ class Test_GitlabDevModeParamEnv:
     param.env, written by validate_param_env.py.
     """
 
+    @pytest.mark.parametrize("name", ["SYSTEM_TESTS_E2E_DEV_MODE", "SYSTEM_TESTS_E2E_DEV_LEG"])
     @pytest.mark.parametrize(
         ("value", "is_valid"),
         [("true", True), ("false", True), ("TRUE", False), ("yes", False), ("1", False)],
     )
-    def test_validate_dev_mode(self, value: str, *, is_valid: bool) -> None:
-        validator = dict(validate_param_env.CHECKS)["SYSTEM_TESTS_E2E_DEV_MODE"]
-        assert (validator("SYSTEM_TESTS_E2E_DEV_MODE", value) == []) is is_valid  # type: ignore[operator]
+    def test_validate_booleans(self, name: str, value: str, *, is_valid: bool) -> None:
+        validator = dict(validate_param_env.CHECKS)[name]
+        assert (validator(name, value) == []) is is_valid  # type: ignore[operator]
+
+    def test_param_env_fits_in_a_dotenv_report(self) -> None:
+        """GitLab ignores the dotenv reports with more than 20 variables: param.env must fit, all variables set."""
+        assert len(validate_param_env.CHECKS) <= 20
+
+    def test_dev_leg_written_to_param_env_and_read_by_build_pipeline(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for name, _ in validate_param_env.CHECKS:
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("LIBRARIES", "python")
+        monkeypatch.setenv("SYSTEM_TESTS_E2E_DEV_LEG", "true")
+        monkeypatch.chdir(tmp_path)
+
+        validate_param_env.main()
+
+        param_env = (tmp_path / "param.env").read_text().splitlines()
+        assert param_env == ["LIBRARIES=python", "SYSTEM_TESTS_E2E_DEV_LEG=true"]
+        environ = dict(line.split("=", 1) for line in param_env)
+        assert _main_with_params(tmp_path, environ) == 0
+        jobs = _jobs(_chunk(tmp_path))
+        assert {"system_tests_build_python_flask", "system_tests_build_python_flask_dev"} <= jobs
 
     @pytest.mark.parametrize(
         ("value", "error"),
