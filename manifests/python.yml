@@ -1187,11 +1187,19 @@ manifest:
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_Threats:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.13.0-dev
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
     - weblog_declaration:
         aiohttp: v4.18.0-rc1
         tornado: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security.py: v4.6.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.9.0
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_ApiSecurity:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
@@ -1212,6 +1220,10 @@ manifest:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
   tests/appsec/smoke_tests/test_security_otlp.py: v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.11.0
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_ApiSecurity:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
