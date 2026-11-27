@@ -4,3 +4,4 @@ extend-exclude = ["overlay/tests", "overlay/docs"]
 
 [lint.per-file-ignores]
 "tools/*" = ["INP001", "T201"]
+"harness/*" = ["INP001", "T201"]

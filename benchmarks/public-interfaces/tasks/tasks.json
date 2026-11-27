@@ -53,6 +53,16 @@
         "Test_SingleSpan"
       ],
       "output_path": "tests/apm_tracing_e2e/test_single_span.py"
+    },
+    {
+      "id": "info_service_source",
+      "kind": "end-to-end, run-time info in a decorator (weblog variant), SQL span of a side database",
+      "scenario": "INTEGRATIONS",
+      "reference": "tests/integrations/test_service_overrides.py",
+      "reference_scope": [
+        "Test_SqlServiceNameSource"
+      ],
+      "output_path": "tests/integrations/test_service_overrides.py"
     }
   ]
 }
