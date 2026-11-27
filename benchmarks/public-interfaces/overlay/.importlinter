@@ -1,0 +1,162 @@
+[importlinter]
+root_packages =
+    tests
+    utils
+include_external_packages = True
+contract_types =
+    no-cross-test-imports: utils.format.import_linter_contracts.NoCrossTestImportsContract
+
+[importlinter:contract:pytest-facade]
+name = Tests use the approved pytest facade
+type = forbidden
+source_modules =
+    tests
+forbidden_modules =
+    pytest
+allow_indirect_imports = True
+
+[importlinter:contract:no-cross-test-imports]
+name = Test files do not import other test files
+type = no-cross-test-imports
+ignore_imports =
+
+[importlinter:contract:utils-no-tests]
+name = utils does not import tests
+type = forbidden
+source_modules =
+    utils
+forbidden_modules =
+    tests
+unmatched_ignore_imports_alerting = error
+ignore_imports =
+    # TODO: move cws_self_test_succeeded out of tests/
+    utils._context._scenarios.thread_context_sharing -> tests.cws.utils
+
+[importlinter:contract:utils-public-interface]
+name = Tests only import utils through its public interface (utils root, utils.components)
+type = protected
+protected_modules =
+    utils.*
+allowed_importers =
+    utils
+unmatched_ignore_imports_alerting = error
+ignore_imports =
+    # public submodules
+    tests.** -> utils.components.**
+    tests.** -> utils.pytest
+    # tests of the framework itself test its internals
+    tests.test_the_test.** -> utils.**
+    # TODO: existing imports of internals, to migrate to `from utils import ...`
+    tests.appsec.api_security.utils -> utils._logger
+    tests.appsec.api_security.utils -> utils._weblog
+    tests.appsec.iast.utils -> utils._weblog
+    tests.appsec.rasp.utils -> utils._weblog
+    tests.appsec.smoke_tests.utils -> utils._weblog
+    tests.appsec.smoke_tests.utils -> utils.dd_constants
+    tests.appsec.smoke_tests.utils -> utils.dd_types
+    tests.appsec.utils -> utils.dd_constants
+    tests.appsec.utils -> utils.dd_types
+    tests.auto_inject.utils -> utils.onboarding.backend_interface
+    tests.auto_inject.utils -> utils.onboarding.wait_for_tcp_port
+    tests.auto_inject.utils -> utils.onboarding.weblog_interface
+    tests.auto_inject.utils -> utils.virtual_machine.virtual_machines
+    tests.auto_inject.utils -> utils.virtual_machine.vm_logger
+    tests.cws.utils -> utils._logger
+    tests.debugger.utils -> utils._weblog
+    tests.debugger.utils -> utils.dd_constants
+    tests.debugger.utils -> utils.dd_types
+    tests.ffe.utils.evp -> utils._context._scenarios.agentless_endtoend
+    tests.ffe.utils.evp -> utils._context.containers
+    tests.ffe.utils.exposures -> utils._weblog
+    tests.fuzzer.core -> utils._context.containers
+    tests.fuzzer.main -> utils._context._scenarios._core
+    tests.fuzzer.main -> utils._context.containers
+    tests.fuzzer.main -> utils._logger
+    tests.fuzzer.request_mutator -> utils._context.containers
+    tests.integration_frameworks.conftest -> utils.docker_fixtures
+    tests.integration_frameworks.llm.litellm.utils -> utils.docker_fixtures
+    tests.integration_frameworks.llm.utils -> utils.docker_fixtures
+    tests.integrations.utils -> utils.dd_types
+    tests.k8s_lib_injection.utils -> utils._context._scenarios.k8s_lib_injection
+    tests.k8s_lib_injection.utils -> utils.k8s_lib_injection.k8s_cluster_provider
+    tests.parametric.conftest -> utils.docker_fixtures
+    tests.parametric.conftest -> utils.docker_fixtures._core
+    tests.parametric.conftest -> utils.docker_fixtures._test_agent
+    tests.parametric.conftest -> utils.docker_fixtures._test_agent_pool
+    tests.parametric.conftest -> utils.mocked_backend
+    tests.parametric.otel_env_vars.conftest -> utils.docker_fixtures
+    tests.parametric.otel_env_vars.conftest -> utils.docker_fixtures.parametric
+    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures
+    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures._test_agent
+    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures.parametric
+    tests.parametric.test_ffe.utils -> utils.dd_constants
+    tests.parametric.test_ffe.utils -> utils.docker_fixtures
+    tests.schemas.utils.schemas_validators -> utils.interfaces._core
+    tests.serverless.span_pointers.utils -> utils.dd_types
+    # arm B: helper modules kept from today still use today's API
+    tests.appsec.api_security.utils -> utils._remote_config
+    tests.appsec.api_security.utils -> utils.interfaces
+    tests.appsec.iast.utils -> utils.interfaces
+    tests.appsec.rasp.utils -> utils.interfaces
+    tests.appsec.smoke_tests.utils -> utils._remote_config
+    tests.appsec.smoke_tests.utils -> utils.interfaces
+    tests.appsec.utils -> utils._remote_config
+    tests.appsec.utils -> utils.interfaces
+    tests.debugger.utils -> utils._remote_config
+    tests.debugger.utils -> utils.interfaces
+    tests.ffe.utils.evaluation_telemetry -> utils._weblog
+    tests.ffe.utils.evp -> utils.interfaces
+    tests.ffe.utils.exposures -> utils.interfaces
+    tests.integrations.utils -> utils._weblog
+    tests.integrations.utils -> utils.interfaces
+
+# The next two contracts fence Docker into a runtime layer, isolating the container backend
+# from the user-facing interface (scenarios, weblogs, tests).
+# `TODO` ignores are a ratchet: remove them as the code is routed through the runtime layer,
+# never add new ones.
+
+[importlinter:contract:docker-sdk-runtime-layer]
+name = Only the runtime layer imports the docker SDK
+type = protected
+protected_modules =
+    docker
+allowed_importers =
+    # the runtime layer
+    utils._context.docker
+    utils._context.containers
+unmatched_ignore_imports_alerting = error
+ignore_imports =
+    # docker-inherent: Docker SSI tests Docker itself, permanent exception
+    utils._context._scenarios.docker_ssi -> docker
+    # tests of the framework itself test its internals
+    # TODO: route through the runtime layer
+    utils._context._scenarios._core.docker_fixtures -> docker
+    utils._context._scenarios._core.endtoend -> docker
+    utils._context._scenarios.agentless_endtoend -> docker
+    utils._context._scenarios.thread_context_sharing -> docker
+    utils.docker_fixtures._core -> docker
+    utils.docker_fixtures._test_clients._core -> docker
+    utils.docker_fixtures._test_clients._test_client_parametric -> docker
+
+[importlinter:contract:container-layer-orchestration]
+name = Only scenarios/orchestration import the container layer
+type = protected
+protected_modules =
+    utils._context.containers
+    utils._context.docker
+allowed_importers =
+    # the layer itself (each protected module is checked separately, so they must allow each other)
+    utils._context.containers
+    utils._context.docker
+    # orchestration
+    utils._context._scenarios
+    utils._context.weblog_infrastructure
+unmatched_ignore_imports_alerting = error
+ignore_imports =
+    # This contract focuses on utils: imports from tests are already ratcheted by
+    # the utils-public-interface contract, no need to duplicate them here
+    tests.** -> utils._context.containers
+    # TODO: route through the scenarios/orchestration layer
+    utils._context.core -> utils._context.containers
+    utils.docker_fixtures._core -> utils._context.docker
+    utils.k8s.k8s_component_image -> utils._context.docker
