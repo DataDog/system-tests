@@ -7,23 +7,31 @@
       "kind": "end-to-end, weblog traces/spans",
       "scenario": "DEFAULT",
       "reference": "tests/test_identify.py",
-      "reference_scope": ["Test_Basic", "Test_Propagate"],
+      "reference_scope": [
+        "Test_Basic",
+        "Test_Propagate"
+      ],
       "output_path": "tests/test_identify.py"
     },
     {
-      "id": "appsec_waf_exclusions",
-      "kind": "end-to-end, AppSec/WAF",
-      "scenario": "APPSEC_CUSTOM_RULES",
-      "reference": "tests/appsec/waf/test_exclusions.py",
-      "reference_scope": ["Test_Exclusions"],
-      "output_path": "tests/appsec/waf/test_exclusions.py"
+      "id": "profiling_payloads",
+      "kind": "end-to-end, profiling: library record, mocked backend (what the agent forwarded), shared root helpers",
+      "scenario": "PROFILING",
+      "reference": "tests/test_profiling.py",
+      "reference_scope": [
+        "Test_Profile"
+      ],
+      "output_path": "tests/test_profiling.py"
     },
     {
       "id": "rc_runtime_activation",
-      "kind": "end-to-end, Remote Config (served by the proxy)",
+      "kind": "end-to-end, Remote Config (served by the proxy) driving AppSec/WAF",
       "scenario": "APPSEC_RUNTIME_ACTIVATION",
       "reference": "tests/appsec/test_runtime_activation.py",
-      "reference_scope": ["Test_RuntimeActivation", "Test_RuntimeActivationCapabilities"],
+      "reference_scope": [
+        "Test_RuntimeActivation",
+        "Test_RuntimeActivationCapabilities"
+      ],
       "output_path": "tests/appsec/test_runtime_activation.py"
     },
     {
@@ -31,7 +39,9 @@
       "kind": "parametric (parametric app + test agent)",
       "scenario": "PARAMETRIC",
       "reference": "tests/parametric/test_sampling_manual.py",
-      "reference_scope": ["Test_Manual_Sampling"],
+      "reference_scope": [
+        "Test_Manual_Sampling"
+      ],
       "output_path": "tests/parametric/test_sampling_manual.py"
     },
     {
@@ -39,7 +49,9 @@
       "kind": "end-to-end, agent record (what the agent sends to the backend)",
       "scenario": "APM_TRACING_E2E_SINGLE_SPAN",
       "reference": "tests/apm_tracing_e2e/test_single_span.py",
-      "reference_scope": ["Test_SingleSpan"],
+      "reference_scope": [
+        "Test_SingleSpan"
+      ],
       "output_path": "tests/apm_tracing_e2e/test_single_span.py"
     }
   ]

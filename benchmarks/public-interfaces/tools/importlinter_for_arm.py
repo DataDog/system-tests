@@ -1,7 +1,11 @@
 """Compute the `.importlinter` of an arm, from the one of a stripped tree (held-out tests deleted).
 
-Both arms: drop the ignore lines whose importer no longer exists (the deleted `test_*.py` files), since
+Both arms: drop the ignore lines that match no import anymore (those of the deleted `test_*.py` files), since
 `unmatched_ignore_imports_alerting = error` would reject them.
+
+Arm A, on top: today's real rules for new tests. The per-file ratchet lines of today's tests are replaced by one
+general line per internal module that tests commonly import (ARM_A_GENERAL), so a new test can import them as
+today's tests do.
 
 Arm B, on top: tests may import only the `utils` root, `utils.pytest` and `utils.components.*`. The blanket
 ignores of today's public submodules (`utils.interfaces`, `utils.waf_rules`) are dropped, and the helper
@@ -17,6 +21,28 @@ import sys
 PUBLIC_CONTRACT = "[importlinter:contract:utils-public-interface]"
 ARM_B_DROPPED = {"tests.** -> utils.interfaces", "tests.** -> utils.waf_rules"}
 ARM_B_ALLOWED = ["utils.pytest", "utils.components"]
+
+# Arm A: internal modules that existing tests on main import for their constants, types and helpers (each by
+# 3+ test files, plus utils.waf_rules, a public submodule today). Today each test file has its own ratchet line;
+# the stripped tree has none of those files, so arm A gets one general line per module instead.
+ARM_A_GENERAL = [
+    "utils._weblog",
+    "utils.buddies",
+    "utils.dd_constants",
+    "utils.dd_types",
+    "utils.docker_fixtures",
+    "utils.docker_fixtures._test_agent",
+    "utils.docker_fixtures.parametric",
+    "utils.docker_fixtures.spec.trace",
+    "utils.docker_fixtures.spec.tracecontext",
+    "utils.interfaces._library.miscs",
+    "utils.mocked_backend",
+    "utils.mocked_backend.ffe",
+    "utils.proxy.mocked_response",
+    "utils.telemetry",
+    "utils.telemetry_utils",
+    "utils.waf_rules",
+]
 
 
 def pattern_to_regex(pattern: str) -> re.Pattern[str]:
@@ -77,6 +103,27 @@ def helper_ignores(imports: list[tuple[str, str]], existing: list[str]) -> list[
     return sorted(needed)
 
 
+def public_contract_bounds(lines: list[str]) -> tuple[int, int]:
+    start = lines.index(PUBLIC_CONTRACT + "\n")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    return start, end
+
+
+def arm_a(lines: list[str]) -> list[str]:
+    start, end = public_contract_bounds(lines)
+    result = lines[:start]
+    for line in lines[start:end]:
+        if line.startswith("unmatched_ignore_imports_alerting"):
+            # the general lines below may have no importer in the stripped tree
+            result.append("unmatched_ignore_imports_alerting = none\n")
+            continue
+        result.append(line)
+        if line.strip() == "# public submodules":
+            result.append("    # arm A: internal modules that existing tests import for constants, types and helpers\n")
+            result.extend(f"    tests.** -> {module}\n" for module in ARM_A_GENERAL)
+    return result + lines[end:]
+
+
 def arm_b(lines: list[str], imports: list[tuple[str, str]]) -> list[str]:
     start = lines.index(PUBLIC_CONTRACT + "\n")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
@@ -112,8 +159,7 @@ def main(arm: str, tree: Path) -> None:
     lines = (tree / ".importlinter").read_text(encoding="utf-8").splitlines(keepends=True)
     imports = direct_imports(build_graph(tree))
     lines = strip_unmatched(lines, imports)
-    if arm == "b":
-        lines = arm_b(lines, imports)
+    lines = arm_a(lines) if arm == "a" else arm_b(lines, imports)
     sys.stdout.write("".join(lines))
 
 

@@ -1,17 +1,15 @@
-> Tests reach the RC API through `utils.components.proxy.live` (`rc_state`, `send_state`... when the proxy serves remote config to the library, the default) or `utils.components.mocked_backend.live` (when the agent gets it from the mocked backend), and read what the library reported in `utils.components.weblog.record.remote_config`: see [components-api.md](./components-api.md). `utils.remote_config` and `interfaces` must not be imported by tests (`lint-imports` fails).
-
-The RC API is the official way to interact with remote config. It allows to build and send RC payloads to the library during setup phase, and send request before/after each state change.
+The RC API is the official way to interact with remote config. It allows to build and send RC payloads to the library during setup phase, and send request before/after each state change. It lives on the component that serves remote config: `utils.components.proxy.live` or `utils.components.mocked_backend.live` (see [components-api.md](./components-api.md)).
 
 ## Setting RC configuration files
 
 ### Example
 
 ``` python
-from utils import remote_config
+from utils.components import proxy
 
 
-# Use the tracer RC state singleton for scenarios with rc_api_enabled=True (default)
-rc_state = remote_config.tracer_rc_state
+# The proxy serves remote config to the library for scenarios with rc_api_enabled=True (default)
+rc_state = proxy.live.rc_state
 
 config = {
     "rules_data": [
@@ -28,18 +26,18 @@ rc_state.set_config(f"datadog/2/ASM_DATA-base/ASM_DATA-base/config", config)
 rc_state.apply()
 ```
 
-### RC State Singletons
+### RC states
 
-There are two RC state singletons depending on the scenario configuration:
+There are two RC states, on two components, depending on the scenario configuration:
 
-#### `remote_config.tracer_rc_state`
+#### `proxy.live.rc_state`
 
 Use this for scenarios that send RC configs via the legacy proxy mock at `/v0.7/config`.
 This is the default for most appsec and feature flag scenarios.
 
 **Requirements:** The scenario must have `rc_api_enabled=True` (and NOT `rc_backend_enabled=True`).
 
-#### `remote_config.backend_rc_state`
+#### `mocked_backend.live.rc_state`
 
 Use this for scenarios that send RC configs via the mocked backend at `/api/v0.1/configurations` (protobuf).
 This is used for debugger scenarios and other scenarios that require the agent's RC backend path.
@@ -87,9 +85,10 @@ Here is an example a scenario activating/deactivating ASM:
 Here is the test code performing that test. Please note variables `activate_ASM_command` and `deactivate_ASM_command`: see the previous paragraph to understand how to build them.
 
 ```python
-from utils import weblog, interfaces, scenarios, remote_config
+from utils import scenarios, RemoteConfigApplyState
+from utils.components import proxy, weblog
 
-rc_state = remote_config.tracer_rc_state
+rc_state = proxy.live.rc_state
 
 @scenarios.asm_deactivated  # in this scenario, ASM is deactivated
 class Test_RemoteConfigSequence:
@@ -97,33 +96,35 @@ class Test_RemoteConfigSequence:
 
     def setup_asm_switch_on_switch_off(self):
         # at initiation, ASM is disabled
-        self.first_request = weblog.get("/waf/", headers={"User-Agent": "Arachni/v1"})
+        self.first_request = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})
 
         # this function will send a RC payload to the library, and wait for a confirmation from the library
         self.config_states_activation = rc_state.set_config(path, asm_enabled).apply()
-        self.second_request = weblog.get("/waf/", headers={"User-Agent": "Arachni/v1"})
+        self.second_request = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})
 
         # now deactivate the WAF by deleting the RC file, and check that it does not catch anything
         self.config_states_deactivation = rc_state.del_config(path).apply()
-        self.third_request = weblog.get("/waf/", headers={"User-Agent": "Arachni/v1"})
+        self.third_request = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})
 
     def test_asm_switch_on_switch_off():
         # first check that both config state are ok, otherwise, next assertions will fail with cryptic messages
-        assert self.config_states_activation.state == remote_config.ApplyState.ACKNOWLEDGED
-        assert self.config_states_deactivation.state == remote_config.ApplyState.ACKNOWLEDGED
+        assert self.config_states_activation.state == RemoteConfigApplyState.ACKNOWLEDGED
+        assert self.config_states_deactivation.state == RemoteConfigApplyState.ACKNOWLEDGED
         # for non empty config, you can also check for details of files
-        assert self.config_states_activation["asm_features_activation"]["apply_state"] == remote_config.ApplyState.ACKNOWLEDGED, self.config_states_activation
+        assert self.config_states_activation["asm_features_activation"]["apply_state"] == RemoteConfigApplyState.ACKNOWLEDGED, self.config_states_activation
 
-        interfaces.library.assert_no_appsec_event(self.first_request)
-        interfaces.library.assert_waf_attack(self.second_request)
-        interfaces.library.assert_no_appsec_event(self.third_request)
+        weblog.record.appsec.assert_no_appsec_event(self.first_request)
+        weblog.record.appsec.assert_waf_attack(self.second_request)
+        weblog.record.appsec.assert_no_appsec_event(self.third_request)
 ```
 
 To use this feature, you must use an `EndToEndScenario` with `rc_api_enabled=True`.
 
 ### API
 
-#### `send_state(raw_payload, *, wait_for_acknowledged_status: bool = True) -> dict[str, dict[str, Any]]`
+#### `proxy.live.send_state(raw_payload, *, wait_for_acknowledged_status: bool = True) -> RemoteConfigStateResults`
+
+(`mocked_backend.live.send_state` for scenarios with `rc_backend_enabled=True`.)
 
 Sends a remote config payload to the library and waits for the config to be applied.
 Then returns a dictionary with the state of each requested file as returned by the library.
@@ -143,9 +144,9 @@ Arguments:
 
 ## Assertions
 
-During the test phase `interfaces.library` offers some helpers to perform high level assertions
+During the test phase `weblog.record.remote_config` offers some helpers to perform high level assertions on what the library reported
 
-### `interfaces.library.assert_rc_apply_state`
+### `weblog.record.remote_config.assert_rc_apply_state`
 
 Check that all config_id/product have the expected apply_state returned by the library
 Very simplified version of the assert_rc_targets_version_states
@@ -155,14 +156,14 @@ Very simplified version of the assert_rc_targets_version_states
 * `apply_state`: expected apply_state for this config.
 
 
-### `interfaces.library.assert_rc_targets_version_states`
+### `weblog.record.remote_config.assert_rc_targets_version_states`
 
 Check that for a given targets_version, the config states is the one expected
 
 Example :
 
 ``` python
-interfaces.library.assert_rc_targets_version_states(
+weblog.record.remote_config.assert_rc_targets_version_states(
     targets_version=self.TARGETS_VERSION,
     config_states=[
         {

@@ -32,28 +32,41 @@ LITERAL_REWRITES = {
 }
 
 
-def rewrite(source: str) -> str | None:
+def rewrite(source: str, path: Path) -> str | None:
+    """Rewrite every `from utils import ...` of a removed name, at any depth (functions, TYPE_CHECKING blocks).
+
+    `import utils` followed by `utils.weblog` can't be rewritten line by line: it raises instead, so a new
+    helper using it gets noticed.
+    """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
     edits: list[tuple[int, int, str]] = []
-    for node in tree.body:
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "utils"
+            and node.attr in REPLACEMENTS
+        ):
+            raise ValueError(f"{path}:{node.lineno}: `utils.{node.attr}` through `import utils`, rewrite it by hand")
         if not (isinstance(node, ast.ImportFrom) and node.module == "utils" and node.level == 0):
             continue
         moved = [a for a in node.names if a.name in REPLACEMENTS]
         if not moved:
             continue
+        indent = " " * node.col_offset
         kept = [a for a in node.names if a.name not in REPLACEMENTS]
         new_lines = []
         if kept:
             names = ", ".join(a.name if a.asname is None else f"{a.name} as {a.asname}" for a in kept)
-            new_lines.append(f"from utils import {names}\n")
+            new_lines.append(f"{indent}from utils import {names}\n")
         for alias in moved:
             line = REPLACEMENTS[alias.name]
             target = alias.asname or alias.name
             if target != alias.name:
                 line = line.rsplit(" as ", 1)[0] if " as " in line else line
                 line = f"{line} as {target}"
-            new_lines.append(line + "\n")
+            new_lines.append(f"{indent}{line}\n")
         edits.append((node.lineno - 1, node.end_lineno or node.lineno, "".join(new_lines)))
 
     if not edits:
@@ -72,7 +85,7 @@ def main(repo: Path, overlay: Path) -> None:
         if literal:
             assert literal[0] in source, f"{path}: expected import line not found"
             source = source.replace(*literal)
-        result = rewrite(source)
+        result = rewrite(source, path)
         if result is None and literal:
             result = source
         if result is None:

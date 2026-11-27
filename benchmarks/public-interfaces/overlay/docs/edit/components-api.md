@@ -71,9 +71,9 @@ Live actions return results: `HttpResponse` and `GrpcResponse` (exported by `uti
 - Pass them to records as selectors: a record then returns only the data linked to that request.
 
 ```python
-self.r = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})   # setup
-weblog.record.appsec.assert_waf_attack(self.r)                            # test: the weblog's library
-agent.record.get_spans(self.r)                                            # test: what the agent sent
+self.r = weblog.live.get("/users", params={"user": "1"})   # setup
+weblog.record.traces.get_spans(self.r)                      # test: what the weblog's library sent
+agent.record.get_spans(self.r)                              # test: what the agent sent
 ```
 
 ## Examples
@@ -107,19 +107,20 @@ or if none returns `True`.
 from utils.components import weblog
 
 
-class Test_Waf:
-    def setup_attack(self):
-        self.r = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})
+class Test_Body:
+    def setup_xss_in_body(self):
+        self.r = weblog.live.post("/waf", data={"value": "<script>alert(1)</script>"})
 
-    def setup_no_attack(self):
-        self.r_ok = weblog.live.get("/waf/")
+    def test_xss_in_body(self):
+        weblog.record.appsec.assert_waf_attack(self.r, address="server.request.body")
 
-    def test_attack(self):
-        weblog.record.appsec.assert_waf_attack(self.r, rule=weblog.record.appsec.rules.security_scanner.ua0_600_12x)
+        def has_triggers(span, appsec_data):
+            return len(appsec_data["triggers"]) > 0
 
-    def test_no_attack(self):
-        weblog.record.appsec.assert_no_appsec_event(self.r_ok)
+        weblog.record.appsec.validate_one_appsec(self.r, has_triggers)
 ```
+
+Rule ids of the default WAF rules are in `weblog.record.appsec.rules`, grouped by category.
 
 ### Remote config
 
@@ -128,26 +129,27 @@ agent gets it from the backend instead, use `mocked_backend.live` the same way. 
 (apply states, capabilities) is in `weblog.record.remote_config`.
 
 ```python
-from utils import RemoteConfigApplyState
 from utils.components import proxy, weblog
 
-BLOCKED_IP = "1.2.3.4"
+CONFIG = {
+    "service_target": {"service": "weblog", "env": "system-tests"},
+    "lib_config": {"tracing_tags": ["team:apm"]},
+}
 
 
 class Test_RC:
-    def setup_main(self):
-        config = {"rules_data": [{"id": "blocked_ips", "type": "ip_with_expiration", "data": [{"value": BLOCKED_IP}]}]}
-        proxy.live.rc_state.set_config("datadog/2/ASM_DATA/blocked_ips/config", config)
-        self.config_state = proxy.live.rc_state.apply()   # waits for the library to acknowledge it
-        self.r = weblog.live.get("/waf/", headers={"X-Forwarded-For": BLOCKED_IP})
+    def setup_tags(self):
+        proxy.live.rc_state.set_config("datadog/2/APM_TRACING/my-config/config", CONFIG).apply()
+        self.r = weblog.live.get("/")
 
-    def test_main(self):
-        assert self.config_state.state == RemoteConfigApplyState.ACKNOWLEDGED
-        assert self.r.status_code == 403
+    def test_tags(self):
+        span = weblog.record.traces.get_root_span(self.r)
+        assert span["meta"]["team"] == "apm"
 ```
 
-`proxy.live.rc_state.reset()` removes every config; `set_config`, `del_config` and `reset` return the state, so
-calls chain: `proxy.live.rc_state.reset().set_config(path, config).apply()`.
+`apply()` sends the state, waits for the library to acknowledge it and returns a `RemoteConfigStateResults`.
+`set_config`, `del_config` and `reset` return the state, so calls chain:
+`proxy.live.rc_state.reset().set_config(path, config).apply()`. See [remote-config.md](./remote-config.md).
 
 ### What the agent sent to the backend
 
@@ -160,12 +162,12 @@ class Test_Agent:
         self.r = weblog.live.get("/")
 
     def test_main(self):
-        for _, span in agent.record.get_spans(self.r):
-            assert span.get_span_service() == "weblog"
+        agent.record.assert_trace_exists(self.r)
+        assert list(agent.record.get_stats(resource="GET /")), "no stats for this resource"
 ```
 
-Agent spans are wrappers over the agent's payload formats: read them with `get_span_name()`, `meta`,
-`metrics`, `get("parentID")`...
+Agent spans and traces (`DataDogAgentSpan`, `DataDogAgentTrace`) wrap the payload formats the agent uses: use
+their methods rather than raw keys.
 
 ### Mocked responses
 
