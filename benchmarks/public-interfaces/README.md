@@ -17,5 +17,6 @@ held-out reference test and the task's `checklist.md` scores it.
 | `tasks/<id>/checklist.md` | what the reviewer scores |
 | [`overlay/`](overlay/) | files copied into arm B (see [NOTES.md](NOTES.md) for the list) |
 | [`NOTES.md`](NOTES.md) | API mapping, RFC gaps and ambiguities, open questions |
+| [`tools/`](tools/) | `check_arm.sh` (builds an arm tree, runs `lint-imports` and `mypy`), generators of the overlaid `.importlinter` and helper modules |
 
 The harness (building the arms, running the agents, reviewing) is not written yet.

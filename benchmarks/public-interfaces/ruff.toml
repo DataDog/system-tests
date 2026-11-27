@@ -1,6 +1,6 @@
 extend = "../../pyproject.toml"
-# copies of repository files with only their imports rewritten: checked where they come from
-extend-exclude = ["overlay/tests"]
+# copies of repository files with a few edits: checked like where they come from (docs/ is not linted)
+extend-exclude = ["overlay/tests", "overlay/docs"]
 
 [lint.per-file-ignores]
 "tools/*" = ["INP001", "T201"]
