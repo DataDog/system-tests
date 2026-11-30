@@ -96,8 +96,8 @@ coverage with [independent protobuf rules](../parametric/test_ffe/core-provider-
 local readiness, per-call contexts, codec metadata, rejected replacement retention,
 and isolation between two provider instances. Both fresh-process adapters reject
 unexpected network connections. Python uses proposed public APIs for FFL-3848;
-its class remains `missing_feature` with no assumed release. The file-level Python
-gate still excludes the advanced Node probes. No precomputed format, tracking
+its class remains `missing_feature` with no assumed release. A separate Python
+class gate excludes the advanced Node probes. No precomputed format, tracking
 factory, dependent-flag evaluator, raw UFC JSON startup mode, or Python fetch helper
 is implemented by this adapter. Python pre-fork and writer lifecycle tests belong
 in the SDK repository. Use Python 3.12 for the system-tests runner and a containing

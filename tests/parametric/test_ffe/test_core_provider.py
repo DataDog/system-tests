@@ -29,7 +29,10 @@ BASELINE_WIRES = json.loads((Path(__file__).parent / "core-provider-baseline-wir
 
 @pytest.fixture
 def library_env(mocked_backend: MockedBackendServer) -> dict[str, str]:
-    return {"SYSTEM_TESTS_FFE_RULES_BASE_URL": mocked_backend.ffe_library_base_url}
+    return {
+        "SYSTEM_TESTS_FFE_RULES_BASE_URL": mocked_backend.ffe_library_base_url,
+        "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+    }
 
 
 def assert_evaluation(result: dict[str, Any], *, value: bool, variant: str, reason: str) -> None:

@@ -8,7 +8,9 @@ import sys
 from unittest.mock import patch
 
 from utils import pytest, scenarios
+from utils._context.component_version import Version
 from utils.build.docker.python.parametric.apm_test_client import ffe_core_provider as probe
+from utils.manifest import Manifest, TestDeclaration
 
 
 @scenarios.test_the_test
@@ -81,3 +83,13 @@ print(json.dumps({'httpRequests': observer.http_requests, 'networkAttempts': obs
         timeout=10,
     )
     assert json.loads(child.stdout) == {"httpRequests": 1, "networkAttempts": 1}
+
+
+@scenarios.test_the_test
+def test_python_provider_baseline_has_only_its_missing_feature_gate() -> None:
+    manifest = Manifest({"python": Version("99.0.0")}, "parametric")
+    path = "tests/parametric/test_ffe/test_core_provider.py"
+    baseline = manifest.get_declarations(f"{path}::Test_FFE_Core_Provider_Rules_Baseline::test_local_rules_bootstrap")
+    advanced = manifest.get_declarations(f"{path}::Test_FFE_Core_Provider::test_synchronous_bootstrap")
+    assert [declaration.value for declaration in baseline] == [TestDeclaration.MISSING_FEATURE]
+    assert [declaration.value for declaration in advanced] == [TestDeclaration.INCOMPLETE_TEST_APP]

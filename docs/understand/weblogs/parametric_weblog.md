@@ -1033,6 +1033,8 @@ Both adapters reject and count network connection attempts before SDK imports;
 baseline responses include `networkAttempts` as well as HTTP request counts.
 These guards observe Node's `net.Socket.connect` and Python's HTTP/socket APIs;
 they do not intercept arbitrary native-code network system calls.
+The tests disable unrelated instrumentation telemetry through `library_env`,
+so the Python package's ordinary telemetry startup is not attributed to this provider.
 
 Python implements only these baseline operations. Its parent runs the child
 with `python -I`, removes bootstrap/interactive Python environment variables,
