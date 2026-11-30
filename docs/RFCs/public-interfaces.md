@@ -133,7 +133,7 @@ Parametric tests keep their model: each test gets its own test agent from the `t
 
 | Group | Content |
 |-------|---------|
-| top level | the agent itself: `clear`, `info`, `vcr_context`, `requests` (raw requests of every product); the instance facts tests pass to the library (`host`, ports, `container_name`, `network`), live since they belong to a running instance |
+| top level | the agent itself: `clear()` drops what the agent recorded for every product (the remote config it serves stays), `info`, `vcr_context`, `requests` (raw requests of every product); the instance facts tests pass to the library (`host`, ports, `container_name`, `network`), live since they belong to a running instance |
 | `traces` | `get`, `wait_for_num`, `wait_for_num_spans`, `set_delay`, `uses_v1_payloads`, `find_trace`, `find_span`... |
 | `remote_config` | `set`, `add`, `requests`, `wait_for_apply_state`, `wait_for_capabilities`, `assert_capabilities`, `to_sdk_config_payload`... |
 | `telemetry` | events, configurations by origin, metrics, runtime id, and their waits |
@@ -148,12 +148,13 @@ test_agent.set_remote_config(path=path, payload=rc_config)
 test_agent.wait_for_rc_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=config_id)
 
 # proposed
-traces = test_agent.traces.wait_for_num(num=1, clear=True)
+traces = test_agent.traces.wait_for_num(num=1)
+test_agent.clear()
 test_agent.remote_config.set(path=path, payload=rc_config)
 test_agent.remote_config.wait_for_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=config_id)
 ```
 
-- `clear=True`, on any group, drops what the agent recorded for every product, not only that group's. The remote config it serves stays.
+- Group methods take no `clear=` parameter, since the agent has no per-product clear: tests call `test_agent.clear()` after the wait, as today's helpers do right after it returns.
 - `traces()`, `telemetry()` and `logs()` are methods today (21 calls to `test_agent.traces(...)`). The groups taking these names stay callable as deprecated aliases during the migration, then the call form is removed under a ratchet.
 - `TestAgent` is today's `TestAgentAPI` under its public name, so the ~75 helper functions taking one keep working.
 
@@ -221,7 +222,7 @@ Every step ships on its own and leaves CI green.
    - runtime info: split `context` into the read-only view and the internal setter, and move per-component facts to `info`, keeping aliases;
    - side effects: make singletons lazy and move resource allocation to scenario setup;
    - build API: create `utils.build_api` and move `build.sh`, `utils/scripts` and `utils/ci` onto it.
-3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area. The flat methods stay as aliases, with a ratchet.
+3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area, and turns the 58 `clear=True` calls into the wait followed by `test_agent.clear()`. The flat methods stay as aliases, with a ratchet.
 4. **Converge components** on the component API (lifecycle for a scenario or a single test, test handle with live, record and info parts), one at a time: proxy, mocked backend, agent, test agent, weblog, parametric app, side containers. Move their image builds to the build API.
 5. **Drop the root re-exports of handles** once their ratchet is empty.
 6. **Document** each interface for its audience (`docs/edit/`, `docs/internals/`) and point the AI rules (`docs/ai/`) at them.
@@ -337,7 +338,9 @@ from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
         with test_library.dd_start_span(name="env_name") as span:
             pass
         test_library.dd_flush()
-        trace = test_agent.traces.find_trace(test_agent.traces.wait_for_num(num=1, clear=True), span.trace_id)
+        traces = test_agent.traces.wait_for_num(num=1)
+        test_agent.clear()
+        trace = test_agent.traces.find_trace(traces, span.trace_id)
         assert_sampling_rate(trace, ENV_SAMPLING_RULE_RATE)
 
         test_agent.remote_config.set(path=f"datadog/2/APM_TRACING/{config_id}/config", payload=rc_config)
