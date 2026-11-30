@@ -1068,7 +1068,7 @@ Python activation remains `missing_feature` until a containing SDK is verified.
 
 `operation: "tracking-hooks"` runs a separate child without the offline network
 guard. It calls `create_datadog_tracking_hooks()` and registers its public hooks
-on `DataDogCoreProvider`; only the explicitly initialized group owns writers.
+on `DatadogCoreProvider`; only the explicitly initialized group owns writers.
 The request includes `wire` and `scenario`: `switches`, `generations`, `ownership`,
 or `late-error`. `switches` accepts `exposureLogging` and `evaluationLogging`.
 `generations` also accepts `replacementWire`. All scenarios return actual

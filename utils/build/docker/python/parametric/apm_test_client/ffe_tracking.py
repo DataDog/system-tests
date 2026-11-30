@@ -33,7 +33,7 @@ def run_probe(options: dict[str, Any]) -> dict[str, Any]:
     from openfeature import api
     from openfeature.evaluation_context import EvaluationContext
     from openfeature.hook import Hook
-    from ddtrace.openfeature import DataDogCoreProvider, configuration_from_string, create_datadog_tracking_hooks
+    from ddtrace.openfeature import DatadogCoreProvider, configuration_from_string, create_datadog_tracking_hooks
 
     class Reject(Hook):
         def after(self, *_args: Any, **_kwargs: Any) -> None:
@@ -43,7 +43,7 @@ def run_probe(options: dict[str, Any]) -> dict[str, Any]:
         exposure_logging=options.get("exposureLogging", True),
         evaluation_logging=options.get("evaluationLogging", True),
     )
-    provider = DataDogCoreProvider(configuration_from_string(options["wire"]), hooks=tracking.hooks)
+    provider = DatadogCoreProvider(configuration_from_string(options["wire"]), hooks=tracking.hooks)
     register = getattr(api, "set_provider_and_wait", api.set_provider)
     register(provider, domain="tracked-core")
     client = api.get_client("tracked-core")
@@ -97,7 +97,7 @@ def run_probe(options: dict[str, Any]) -> dict[str, Any]:
                 phases.append([evaluate(), evaluate()])
             outcome = {"phases": phases}
         elif scenario == "ownership":
-            other = DataDogCoreProvider(configuration_from_string(options["wire"]), hooks=tracking.hooks)
+            other = DatadogCoreProvider(configuration_from_string(options["wire"]), hooks=tracking.hooks)
             register(other, domain="other-tracked-core")
             other_client = api.get_client("other-tracked-core")
             first = evaluate()
