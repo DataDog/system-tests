@@ -62,9 +62,11 @@ setup:
   script:
     # dd_ci_retry: see templates.yml
     - dd_ci_retry --allow-failure 15 datadog-ci tag --level job --tags "system-tests.job_type:dev_binaries"
-    # timeout kills the process group of load-binary.sh, curl and docker included
-    - timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh agent
-    - timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"
+    # timeout kills the process group of load-binary.sh, curl and docker included. 300s: in the GitHub dev runs, the
+    # same two calls take at most 26s at p99 for all libraries but php (p99 190s, 0.35% over 300s, Nov 2026). Both
+    # calls (2 x 310s) fit in the job timeout, with time left for the setup of the job
+    - timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh agent
+    - timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"
     # where artifacts are collected, see DEV_BINARIES_PATH in build_pipeline.py
     - mv binaries "$CI_PROJECT_DIR/dev-binaries"
     - ls -la "$CI_PROJECT_DIR/dev-binaries"

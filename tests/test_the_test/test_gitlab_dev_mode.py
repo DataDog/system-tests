@@ -271,15 +271,18 @@ class Test_GitlabDevMode:
         assert job["extends"] == ".system_tests_base"
         # like the "Get dev artifacts" step of the GitHub workflow, each fetch bounded
         assert job["script"][1:4] == [
-            "timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh agent",
-            'timeout --kill-after=10s 600 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"',
+            "timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh agent",
+            'timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"',
             f'mv binaries "$CI_PROJECT_DIR/{DEV_BINARIES_PATH}"',
         ]
         # the path the other jobs copy the binaries from
         assert job["artifacts"]["paths"] == [f"{DEV_BINARIES_PATH}/"]
         # no GitHub credentials
         assert "id_tokens" not in job
-        assert int(job["timeout"].split()[0]) * 60 > 600
+        # both fetches, killed at their timeout, leave at least 4 minutes of the job timeout for the setup of the job
+        fetch_time = sum(300 + 10 for line in job["script"] if line.startswith("timeout --kill-after=10s 300 "))
+        assert fetch_time == 620
+        assert int(job["timeout"].split()[0]) * 60 - fetch_time >= 240
         # retried once, also when the fetch fails or times out ("timeout" exits with 124: a script failure), or when
         # the job times out (e.g. a stalled clone of system-tests): unlike the default retry
         assert job["retry"]["max"] == 1
