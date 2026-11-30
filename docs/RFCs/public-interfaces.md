@@ -88,7 +88,7 @@ Parts grouped by product take the helper in the product module, flat parts take 
 
 End-to-end tests run in two phases: `setup_*` methods run while the scenario is up, then `post_setup` stops every container, then `test_*` methods run. `--replay` skips the setup and loads the same data from the log folder. So:
 
-- `test_*` methods use the **record** only. An action there happens after the components stopped, and not at all in replay;
+- `test_*` methods use the **record** only. An action there runs after the components stopped, in a normal run as in replay, so it reaches nothing;
 - `setup_*` methods use **live** and may read the **record**, which then holds what was captured so far. Polling it to decide whether to act again is legitimate (see the appendix).
 
 Some records only exist once the component stopped: stdout is read from log files that are complete only then. Those record members raise an explicit error when called before the component stopped, rather than returning partial or missing data.
@@ -196,7 +196,7 @@ Out of this RFC's scope, each to be designed on its own:
 - **Imports without side effects.** Today `import utils` builds the `weblog`, `context` and `scenarios` singletons, and the Docker SSI scenarios bind a socket at import. Lazy singletons (PEP 562), resources built only when a scenario is selected, and a test importing each interface under an audit hook (PEP 578) with an allow-list that only shrinks.
 - **Checks that the API is used as intended**, beyond import-linter:
   - a static phase check: an AST checker in `./format.sh` flags a live name in a `test_*` method (a prototype found 12 hits in 1,446 test methods, all resolved by this layout);
-  - replay mode in CI (`utils/scripts/replay_scenarios.sh` exists, CI doesn't run it), which fails on what the checker can't see; which scenarios, and whether that is enough without a runtime guard;
+  - replay mode already runs on every system-tests PR (`utils/scripts/replay_scenarios.sh` after each end-to-end job), for every scenario but PARAMETRIC, OTEL_INTEGRATIONS and INTEGRATION_FRAMEWORKS. It is existing coverage for the record side: a test method that needs setup state that isn't restored, or data missing from the log folder, fails there. It doesn't catch every live call in a test method, which a normal run doesn't either: a weblog request returns a response without status instead of raising, and `wait_for` returns `True` in replay; a remote config call to the proxy does raise. Left open: whether that is enough without a runtime guard, and what covers the scenarios it skips, parametric among them;
   - contract tests of the API itself;
   - explicit handles for end-to-end tests, like parametric ones, so that the rule holds by construction: setup receives live and record, the test receives the record only, as different types. `setup_*` methods are called without arguments (`conftest.py`), so the plugin would inject handles by parameter name. It costs about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and gives one parameter name a type that depends on the phase. `context` and decorators stay global either way.
 
