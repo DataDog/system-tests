@@ -70,9 +70,15 @@ and reports nothing.
   added where today's code has none (`weblog.get` is untyped today: mypy checks more in B than in A).
   Docstrings carried over where today's code has one, none added where it has none, except a one-line module
   docstring per part and two classes that don't exist today (`Session`, `LogsRecord`).
-- **Re-exports** for data types, enums, result classes, mock classes and the two fixture-provided clients
-  (`TestAgent` = `TestAgentAPI`, `ParametricApp` = `ParametricTestClientApi`). The RFC says fixtures return the
-  live handles unchanged; transcribing ~150 methods into stubs would only add drift.
+- **Re-exports** for data types, enums, result classes, mock classes and the parametric client
+  (`ParametricApp` = `ParametricTestClientApi`). The RFC says fixtures return the live handles unchanged.
+- **`TestAgent` is a stub class** since RFC `e4b8ffe28`: today's ~45 flat methods of `TestAgentAPI` become product
+  groups (`traces`, `remote_config`, `telemetry`, `stats`, `otlp`, `llmobs`, `logs`, `flares`), names without the
+  product prefix, no `clear=` parameter (call `clear()` after a wait), shared helpers attached to their group as the
+  same objects. The internal methods the RFC lists (`rebind_request`, `reset_remote_config`, `snapshot_context`,
+  `log_path`, HTTP plumbing, `count_telemetry_events`) are not in the stub. Arm B models the end state, so the flat
+  methods (deprecated aliases during the RFC's migration) aren't in it either. The parametric conftest keeps
+  typing its fixture with today's `TestAgentAPI`, which it builds.
 - **Names kept** from today: `weblog.record.remote_config.get_rc_capabilities`, not `get_capabilities`. The RFC
   says only the access path changes. Renamed only where the RFC's own examples rename:
   `send_mocked_tracer_responses` → `proxy.live.send_mocked_responses`, `tracer_rc_state` → `proxy.live.rc_state`,
@@ -120,7 +126,7 @@ and reports nothing.
 | `remote_config.tracer_rc_state`, `send_state(target="tracer")`, `send_*_command`, `build_*_command`, `send_sequential_commands`, `library_supports_sdk_configuration`, `ClientConfig`, `_RemoteConfigState` | `p.live.rc_state`, `p.live.send_state`, `p.live.*`, `p.live.RemoteConfigState` |
 | `remote_config.RemoteConfigStateResults` | `p.RemoteConfigStateResults`, `mb.RemoteConfigStateResults` |
 | `utils.proxy.mocked_response.send_mocked_tracer_responses`, `*MockedTracerResponse` | `p.live.send_mocked_responses`, `p.live.*MockedTracerResponse` |
-| `TestAgentAPI`, `AgentRequest`, `AgentRequestV06Stats` (`utils.docker_fixtures`) | `ta.live.TestAgent`, `ta.live.AgentRequest`, `ta.live.AgentRequestV06Stats` |
+| `TestAgentAPI`, `AgentRequest`, `AgentRequestV06Stats` (`utils.docker_fixtures`) | `ta.live.TestAgent` (grouped: `wait_for_num_traces` → `traces.wait_for_num`, `wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`, `set_remote_config` → `remote_config.set`, `get_v06_stats_requests` → `stats.requests`, `metrics()` → `otlp.metrics`, `get_tracer_flares` → `flares.get`...), `ta.live.AgentRequest`, `ta.live.AgentRequestV06Stats` |
 | `utils.docker_fixtures.spec.trace` (`find_*`, `span_has_no_parent`, span tag keys, v0.6 stats types...), `spec.remoteconfig.human_readable_capabilities`, `Span`, `Trace` | `ta.live.*` |
 | `interfaces.test_agent.get_traces`, `get_telemetry_*`, `get_crash*`, `get_injection_metadata_for_autoinject` | `ta.record.*` |
 | `interfaces.test_agent.wait_for_crash_reports` | `ta.live.wait_for_crash_reports` |

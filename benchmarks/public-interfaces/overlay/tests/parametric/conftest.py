@@ -11,8 +11,7 @@ import yaml
 
 from utils import scenarios, logger
 from utils.components.parametric_app.live import ParametricApp as APMLibrary
-from utils.components.test_agent.live import TestAgent as TestAgentAPI
-from utils.docker_fixtures import docker_run, new_test_id
+from utils.docker_fixtures import TestAgentAPI, docker_run, new_test_id
 from utils.docker_fixtures._test_agent import DEFAULT_OTLP_HTTP_PORT, DEFAULT_OTLP_GRPC_PORT
 from utils.docker_fixtures._core import get_host_port
 from utils.docker_fixtures._test_agent_pool import WorkerAgentPool

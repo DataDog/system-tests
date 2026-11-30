@@ -191,7 +191,7 @@ Fixtures give the live handles: `test_library` (`ParametricApp`), `test_agent` (
 ```python
 from utils import features, pytest, scenarios
 from utils.components.parametric_app.live import ParametricApp
-from utils.components.test_agent.live import TestAgent, find_only_span
+from utils.components.test_agent.live import TestAgent
 
 
 @scenarios.parametric
@@ -202,9 +202,28 @@ class Test_Span:
         with test_library, test_library.dd_start_span(name="op") as span:   # leaving `test_library` flushes
             span.set_meta("key", "value")
 
-        span = find_only_span(test_agent.wait_for_num_traces(1))
+        span = test_agent.traces.find_only_span(test_agent.traces.wait_for_num(1))
         assert span["service"] == "svc"
 ```
+
+### The test agent
+
+`TestAgent` is grouped by product. Each group holds that product's reads, actions and waits, and the helpers on its
+data (the same functions as in `utils.components.test_agent.live`):
+
+| Group | Content |
+|-------|---------|
+| `test_agent.traces` | `get`, `wait_for_num`, `wait_for_num_spans`, `set_delay`, `uses_v1_payloads`, `find_trace`, `find_span`... |
+| `test_agent.remote_config` | `set`, `add`, `requests`, waits on apply states and capabilities, payload helpers |
+| `test_agent.telemetry` | events, configurations by origin, metrics, runtime id, and their waits |
+| `test_agent.stats` | v0.6 stats requests and their wait |
+| `test_agent.otlp` | OTLP requests and metrics |
+| `test_agent.llmobs`, `.logs`, `.flares` | requests and their waits |
+
+At the top level: `clear()`, `info()`, `requests()` (raw requests of every product), `vcr_context()`, and the
+instance's `host`, ports, `container_name` and `network`. Group methods don't clear anything: when a later wait must
+only see new data, call `test_agent.clear()` after the previous wait. `clear()` keeps the remote config the agent
+serves.
 
 ### Component facts
 
@@ -230,7 +249,7 @@ assert span_meta["db.user"] == postgresql.info.db_user
 | `remote_config.tracer_rc_state` | `proxy.live.rc_state` |
 | `remote_config.backend_rc_state` | `mocked_backend.live.rc_state` |
 | `send_mocked_tracer_responses(...)` | `proxy.live.send_mocked_responses(...)` |
-| `TestAgentAPI`, `find_trace`, `find_span`... | `utils.components.test_agent.live` (`TestAgent`) |
+| `TestAgentAPI` and its flat methods (`wait_for_num_traces(..., clear=True)`...), `find_trace`... | `TestAgent` in `utils.components.test_agent.live`, grouped by product (`test_agent.traces.wait_for_num(...)` then `test_agent.clear()`; `test_agent.traces.find_trace`) |
 | `ParametricTestClientApi`, `LogLevel` | `utils.components.parametric_app.live` (`ParametricApp`) |
 | `context.library` | `weblog.info.library` or `parametric_app.info.library` (`context.library` still works) |
 | shared constants, enums and helpers (`utils.dd_constants`, `remote_config` payload helpers...) | each component module that uses them (see [Shared helpers](#shared-helpers)) |

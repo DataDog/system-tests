@@ -7,8 +7,6 @@ This enables us to write unit/integration-style test cases that can be shared.
 Example (the test API is described in [components-api.md](../../edit/components-api.md)):
 
 ```python
-from utils.components.test_agent.live import find_span, find_trace, find_span_in_traces, find_first_span_in_trace_payload, find_root_span
-
 @pytest.mark.parametrize("library_env", [{"DD_ENV": "prod"}])
 def test_datadog_spans(library_env, test_library, test_agent):
     with test_library:
@@ -21,30 +19,30 @@ def test_datadog_spans(library_env, test_library, test_agent):
 
     # Waits for 2 traces to be captured and avoids sorting the received spans by start time
     # Here we want to perserve the order of spans to easily access the chunk root span (first span in payload)
-    traces = test_agent.wait_for_num_traces(2, sort_by_start=False)
+    traces = test_agent.traces.wait_for_num(2, sort_by_start=False)
     assert len(traces) == 2, traces
 
-    trace1 = find_trace(traces, s1.trace_id)
+    trace1 = test_agent.traces.find_trace(traces, s1.trace_id)
     assert len(trace1) == 2
 
-    span1 = find_span(trace1, s1.span_id)
+    span1 = test_agent.traces.find_span(trace1, s1.span_id)
     # Ensure span1 is the root span of trace1
-    assert span1 == find_root_span(trace1)
+    assert span1 == test_agent.traces.find_root_span(trace1)
     assert span1["name"] == "operation"
 
-    span2 = find_span(trace1, s2.span_id)
+    span2 = test_agent.traces.find_span(trace1, s2.span_id)
     assert span2["name"] == "operation1"
     assert span2["service"] == "hello"
 
     # Chunk root span can be span1 or span2 depending on how the trace was serialized
     # This span will contain trace level tags (ex: _dd.p.tid)
-    first_span = find_first_span_in_trace_payload(trace1)
+    first_span = test_agent.traces.find_first_span_in_trace_payload(trace1)
     # Make sure trace level tags exist on the chunk root span
     assert "language" in first_span["meta"]
     assert first_span["meta"]["env"] == "prod"
 
     # Get one span from the list of captured traces
-    ospan = find_span_in_traces(traces, os1.trace_id, os1.span_id)
+    ospan = test_agent.traces.find_span_in_traces(traces, os1.trace_id, os1.span_id)
     assert ospan["resource"] == "otel_rocks"
     assert ospan["meta"]["env"] == "prod"
 ```
@@ -262,7 +260,7 @@ Below is an overview of how the testing architecture is structured:
 
 An example of how to get a span from the test agent:
 ```python
-span = find_only_span(test_agent.wait_for_num_traces(1))
+span = test_agent.traces.find_only_span(test_agent.traces.wait_for_num(1))
 ```
 
 This architecture allows us to ensure that all tracers conform to the same interface and behavior, making it easier to maintain consistency across different languages and implementations.

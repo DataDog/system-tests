@@ -2,7 +2,7 @@
 
 Arm B's `utils/__init__.py` drops today's handles (`weblog`, `HttpResponse`, `remote_config`). Helper modules
 kept in both arms (`tests/**/utils.py`...) still use today's API: only their import lines change, to import
-the same objects from where they live. The parametric conftest also takes its fixture types from the public
+the same objects from where they live. The parametric conftest also takes the parametric app's type from the public
 interface (LITERAL_REWRITES). Writes the rewritten copies under overlay/.
 
 Usage: python tools/rewrite_helpers.py <repo root> <overlay dir>
@@ -26,8 +26,8 @@ LITERAL_REWRITES = {
         "from utils.docker_fixtures import TestAgentAPI, ParametricTestClientApi as APMLibrary, "
         "docker_run, new_test_id\n",
         "from utils.components.parametric_app.live import ParametricApp as APMLibrary\n"
-        "from utils.components.test_agent.live import TestAgent as TestAgentAPI\n"
-        "from utils.docker_fixtures import docker_run, new_test_id\n",
+        # the fixture builds today's TestAgentAPI; TestAgent, its public form grouped by product, is a stub
+        "from utils.docker_fixtures import TestAgentAPI, docker_run, new_test_id\n",
     ),
 }
 
