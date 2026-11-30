@@ -19,6 +19,7 @@ import re
 import sys
 
 PUBLIC_CONTRACT = "[importlinter:contract:utils-public-interface]"
+BENCH_OVERLAY = Path(__file__).resolve().parent.parent / "overlay"
 ARM_B_DROPPED = {"tests.** -> utils.interfaces", "tests.** -> utils.waf_rules"}
 ARM_B_ALLOWED = ["utils.pytest", "utils.components"]
 
@@ -152,7 +153,28 @@ def arm_b(lines: list[str], imports: list[tuple[str, str]]) -> list[str]:
     if extra:
         new_section.append("    # arm B: helper modules kept from today still use today's API\n")
         new_section.extend(f"    {line}\n" for line in extra)
-    return lines[:start] + new_section + tail + lines[end:]
+    return lines[:start] + new_section + tail + lines[end:] + info_contract()
+
+
+def info_contract() -> list[str]:
+    """RFC enforcement table: a component's `info` never imports its `live` or `record` (or any other's)."""
+    components = BENCH_OVERLAY / "utils" / "components"
+    info = sorted(f"utils.components.{p.parent.name}.info" for p in components.glob("*/info.py"))
+    handles = sorted(
+        [f"utils.components.{p.parent.name}.{p.stem}" for p in components.glob("*/live.py")]
+        + [f"utils.components.{p.parent.name}.record" for p in components.glob("*/record.py")]
+        + [f"utils.components.{p.parent.parent.name}.record" for p in components.glob("*/record/__init__.py")]
+    )
+    return [
+        "\n",
+        "[importlinter:contract:info-no-live-record]\n",
+        "name = A component's info never imports live or record\n",
+        "type = forbidden\n",
+        "source_modules =\n",
+        *(f"    {m}\n" for m in info),
+        "forbidden_modules =\n",
+        *(f"    {m}\n" for m in sorted(handles)),
+    ]
 
 
 def main(arm: str, tree: Path) -> None:

@@ -45,7 +45,8 @@ The weblog's record is grouped by product: `weblog.record.traces`, `.appsec`, `.
 A helper, constant, enum or type that several components use is found in each component module that does the
 action or holds the record it works with. It is the same object everywhere (one implementation, re-exported), so
 pick the module of the component you are working with. For instance `SamplingPriority` is in
-`weblog.record.traces`, `agent.record` and `test_agent.live`: the three places where spans are read. Look in the
+`weblog.record.traces`, `agent.record`, and `test_agent.live` and its `traces` group: the places where spans are
+read. Look in the
 module you already use before writing a helper yourself.
 
 Import style is up to you:
@@ -219,6 +220,9 @@ data (the same functions as in `utils.components.test_agent.live`):
 | `test_agent.stats` | v0.6 stats requests and their wait |
 | `test_agent.otlp` | OTLP requests and metrics |
 | `test_agent.llmobs`, `.logs`, `.flares` | requests and their waits |
+
+In SSI scenarios, where a test agent replaces the agent for the whole run, `test_agent.record` reads what it
+received (collected once the scenario ran).
 
 At the top level: `clear()`, `info()`, `requests()` (raw requests of every product), `vcr_context()`, and the
 instance's `host`, ports, `container_name` and `network`. Group methods don't clear anything: when a later wait must

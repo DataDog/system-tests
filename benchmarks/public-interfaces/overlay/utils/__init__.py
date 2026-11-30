@@ -6,8 +6,8 @@
 
 Component handles, and the helpers, constants and types that go with them, are in `utils.components`
 (`from utils.components import weblog`). This root holds the metadata API (decorators, features, scenarios),
-the runtime info shared by all components (`context`), `ValidationError` and `logger`. `from utils import pytest`
-gives the approved pytest facade.
+the runtime info shared by all components (`context`) and `ValidationError`. `from utils import pytest` gives the
+approved pytest facade. `logger` is a case-by-case exception: tests and their helpers use it.
 """
 
 # metadata API
@@ -30,7 +30,7 @@ from utils._context.core import context
 
 from utils.interfaces._core import ValidationError
 
-# kept: today's root exports it, and the helper modules kept from today import it from here
+# case-by-case exception to the minimal root: tests and their helpers use it
 from utils._logger import logger
 
 __all__ = [

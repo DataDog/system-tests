@@ -160,3 +160,27 @@ ignore_imports =
     utils._context.core -> utils._context.containers
     utils.docker_fixtures._core -> utils._context.docker
     utils.k8s.k8s_component_image -> utils._context.docker
+
+[importlinter:contract:info-no-live-record]
+name = A component's info never imports live or record
+type = forbidden
+source_modules =
+    utils.components.agent.info
+    utils.components.parametric_app.info
+    utils.components.postgresql.info
+    utils.components.weblog.info
+forbidden_modules =
+    utils.components.agent.live
+    utils.components.agent.record
+    utils.components.buddies.live
+    utils.components.buddies.record
+    utils.components.mocked_backend.live
+    utils.components.mocked_backend.record
+    utils.components.parametric_app.live
+    utils.components.postgresql.live
+    utils.components.postgresql.record
+    utils.components.proxy.live
+    utils.components.test_agent.live
+    utils.components.test_agent.record
+    utils.components.weblog.live
+    utils.components.weblog.record

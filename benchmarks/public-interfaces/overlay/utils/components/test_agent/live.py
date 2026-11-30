@@ -124,6 +124,8 @@ class Traces:
     id_to_int = staticmethod(id_to_int)
     extract_trace_id_from_otel_span = staticmethod(extract_trace_id_from_otel_span)
     is_same_boolean = staticmethod(is_same_boolean)
+    SamplingPriority = SamplingPriority
+    SAMPLING_PRIORITY_KEY = SAMPLING_PRIORITY_KEY
 
 
 class RemoteConfig:
@@ -166,6 +168,8 @@ class RemoteConfig:
     resolve_sdk_configuration_support = staticmethod(resolve_sdk_configuration_support)
     resolve_sdk_configuration_contract = staticmethod(resolve_sdk_configuration_contract)
     human_readable_capabilities = staticmethod(human_readable_capabilities)
+    Capabilities = Capabilities
+    RemoteConfigApplyState = RemoteConfigApplyState
 
 
 class Telemetry:
