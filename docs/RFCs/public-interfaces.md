@@ -6,53 +6,37 @@
 
 ### Context
 
-system-tests has no boundary between its internals (`utils/`) and the code that uses them:
+Tests have no boundary with the internals of `utils/`:
 
-- **Tests**: outside `tests/test_the_test/`, about 400 import lines in 209 files reach into `utils.<submodule>`, private ones included (`utils._weblog`, `utils._context.containers`...).
-- **Scenario definitions** import containers, the Docker layer, constants, ports and the logger from wherever they live.
-- **Build tooling** (`build.sh`, `utils/scripts`, `utils/ci`, external tools) picks internals such as `utils.const.COMPONENT_GROUPS` or `utils._context.containers.dockerfile_image_list`.
-- **`context`** is both the state scenarios write and the object tests read, internals included (`context._scenarios`, `context.containers`).
+- Outside `tests/test_the_test/`, about 400 import lines in 209 test files reach into `utils.<submodule>`, private ones included (`utils._weblog`, `utils._context.containers`...).
+- `context` is both the state scenarios write and the object tests read, internals included (`context._scenarios`, `context.containers`).
 
-Import-linter contracts have started to fence some boundaries (`utils-public-interface`, `utils-no-tests`, `docker-sdk-runtime-layer`, `container-layer-orchestration`), each with a ratchet. This RFC describes the target they converge to.
+Import-linter contracts have started to fence the test side: tests only import `utils` through its root (`utils-public-interface`, #8675, ratchet being reduced in #8676), and `utils` never imports `tests` (`utils-no-tests`, #8678). This RFC describes the test API they converge to.
 
 ### Issue
 
-- Any refactor of `utils/` can break unrelated tests or scenarios, and reviewers can't tell what users depend on.
-- Nothing says what a test author, a scenario author or a build script should use, so newcomers and AI agents copy the neighbouring import and internal usage spreads.
+- Any refactor of `utils/` can break unrelated tests, and reviewers can't tell what tests depend on.
+- Nothing says what a test author should use, so newcomers and AI agents copy the neighbouring import and internal usage spreads.
 - Mocks (proxy mocked responses, mocked backend, remote config) are spread across `utils/proxy`, `utils/mocked_backend` and `utils/interfaces`, with no owner and no single way to reach them.
 
 ### Proposition
 
-Six public interfaces, each with an audience and an explicit `__all__`. Everything else in `utils/` is internal, and import-linter blocks it.
+One public interface for test authors, the **test API**, with an explicit `__all__` in each module. Everything else in `utils/` is internal to tests, and import-linter blocks it. Scenario authors, component authors and build tooling get their own interfaces later (see Future work).
 
-| Interface | Audience | Content |
-|-----------|----------|---------|
-| **Test API** | test authors | `utils.components.<component>.live`, `.record` and `.info` (see below). At the `utils` root, kept minimal: re-exports of the metadata API and runtime info, `ValidationError`, `utils.pytest`, `logger` |
-| **Metadata API** | test authors, tooling | decorators (`bug`, `missing_feature`...), `features`, read-only scenario registry |
-| **Runtime info** | test and metadata APIs | read-only facts fixed for the run: scenario-level ones in `context` (scenario, weblog variant), per-component ones in each component's `info` (versions, library name, credentials) |
-| **Scenario API** | scenario authors | scenario base classes, component definitions, constants, ports |
-| **Component API** | component authors | lifecycle and optional test handle |
-| **Build API** | `build.sh`, CI, external tools | listing components, weblogs and scenarios, base images, building images |
+Tests reach `utils` through two places:
 
-#### Layering
+| Place | Content |
+|-------|---------|
+| `utils` root, kept minimal | re-exports of the metadata API (decorators such as `bug` and `missing_feature`, `features`, `scenarios`) and of runtime info (`context`), `ValidationError`, `utils.pytest`, `logger` |
+| `utils.components.<component>` | the component's `live`, `record` and `info` parts, and the results of its live actions (see below) |
 
 ```
-tests/ ──┬──▶ utils root ──re-exports──▶ Metadata API ──▶ Runtime info ◀── written by ──┐
-         │        └──────re-exports─────────────────────────▲                           │
-         ├──▶ utils.components.<component>.live ───┐                                    │
-         └──▶ utils.components.<component>.record ─┤                         scenario core (internal)
-                                                   ▼                                    │
-                                         component test handles                         │
-                                                   ▲                                    │
-scenario definitions ──▶ Scenario API ──────▶ components ──▶ Component API ──▶ runtime layer (Docker)
-                                                   ▲
-build.sh, CI, tools ──▶ Build API ── builds images of
+tests/ ──┬──▶ utils root ──re-exports──▶ metadata API, runtime info (context)
+         └──▶ utils.components.<component> ──▶ .live, .record, .info
 ```
 
-- The metadata API depends only on runtime info (`context` and the components' `info` parts), so decorators evaluate conditions (`@bug(context.library < "java@1.2")`) without the test API. `info` imports neither `live` nor `record`.
-- The `utils` root re-exports the metadata API and runtime info: `from utils import features, scenarios, context, bug` stays valid. Besides them it holds only `ValidationError`, `utils.pytest` and `logger` (used by tests and their helpers); anything else there needs a case-by-case reason.
-- Scenario definitions import only the scenario API, never the test API.
-- Only the scenario core writes runtime info, through an internal module.
+- Runtime info is the read-only facts fixed for the run: scenario-level ones in `context` (scenario, weblog variant), per-component ones in each component's `info` (versions, library name, credentials). Decorators evaluate conditions on it (`@bug(context.library < "java@1.2")`), so `info` imports neither `live` nor `record`.
+- `from utils import features, scenarios, context, bug` stays valid. Besides the metadata API and runtime info, the root holds only `ValidationError`, `utils.pytest` and `logger` (used by tests and their helpers); anything else there needs a case-by-case reason.
 
 #### Components
 
@@ -92,7 +76,7 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 
 A mock belongs to the component that performs it, a capture to the component whose output it is. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (the `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the weblog's record carries everything its library sends (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `weblog.record.appsec.assert_waf_attack(...)`, `weblog.record.telemetry...`. Authors know the product they test as well as the components.
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (today's `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the weblog's record carries everything its library sends (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `weblog.record.appsec.assert_waf_attack(...)`, `weblog.record.telemetry...`. Authors know the product they test as well as the components.
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
@@ -111,6 +95,8 @@ Some records only exist once the component stopped: stdout is read from log file
 
 Parametric tests run while their containers are up and use live only, so there is nothing to check.
 
+Import-linter works on modules, not methods, so it can't check this rule. Checks that the API is used as intended are future work.
+
 What a setup method keeps for its test (`self.r = ...`) is handed from `setup_x` to `test_x` on the same test instance, not shared with other tests. `SetupProperties` persists it per test item in `setup_properties.json`, and replay restores it. Besides plain JSON values computed in setup, only three types cross today: `HttpResponse`, `GrpcResponse` and `RemoteConfigStateResults`.
 
 **Results.** These are the only things shared by the two parts, and the only content of the component root (`utils.components.weblog` for the responses, the component applying remote config for its results):
@@ -119,15 +105,11 @@ What a setup method keeps for its test (`self.r = ...`) is handed from `setup_x`
 - usable as a selector by any component's record (`weblog.record.appsec.assert_waf_attack(self.r)`, `agent.record.traces.get_spans(self.r)`);
 - serialized through a common protocol (`to_json`, `from_json`, key), so a component adds a result type without changing the whitelist in `_PropertiesEncoder`.
 
-**Static check.** An AST checker run by `./format.sh`, with a ratchet. It classifies `setup_*` and `test_*` methods by name and resolves each name to its module, through the import or the attribute chain. A live name in a `test_*` method is a violation; that is the only rule. Helpers in the same file inherit the phase of their callers, and tests can't import each other (`no-cross-test-imports`). On today's tests (1,102 setup and 1,446 test methods), a name-level prototype found no weblog call in a test method. Its 12 hits were `wait_for` (live) and an enum (neutral), both resolved by this layout.
-
-**Replay.** What the checker can't see (`getattr`, handles passed as values) fails in replay mode, where tests only have the record. Running some scenarios in replay mode in CI replaces a runtime guard (`utils/scripts/replay_scenarios.sh` exists, CI doesn't run it).
-
 The appendix shows the API in use on today's tests, including cases it fits less well.
 
 #### Test agent client
 
-Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; whether end-to-end should move to explicit handles is an open question.
+Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; moving end-to-end to explicit handles is future work.
 
 `TestAgent` stays the public type of the fixture. Its ~45 flat methods become product groups, each holding that product's reads, actions and waits side by side, plus the shared helpers on that data (the same objects as above). Group names drop the product prefix (`wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`), so completion on `test_agent.remote_config.` shows the wait next to the reads it replaces.
 
@@ -169,23 +151,11 @@ Only what tests use is public. The rest becomes internal:
 
 #### `context`
 
-`context` becomes the scenario-level part of runtime info (scenario, weblog variant), re-exported by the root under its current name. Per-component facts move to the components' `info`, and `context` keeps aliases to them for existing tests (`context.library` reads the target component's info). Reads stay as they are. Writes go through an internal setter used only by the scenario core. Attributes exposing internals (`context._scenarios`, `context.containers`, `context.get_container_by_dd_integration_name`) are replaced by component `info` (configuration, see the appendix) or component handles. Read-only is enforced by types (properties, frozen dataclasses), not at runtime.
+`context` becomes the scenario-level part of runtime info (scenario, weblog variant), re-exported by the root under its current name. Per-component facts move to the components' `info`, and `context` keeps aliases to them for existing tests (`context.library` reads the target component's info). Reads stay as they are, and tests can't write. Attributes exposing internals (`context._scenarios`, `context.containers`, `context.get_container_by_dd_integration_name`) are replaced by component `info` (configuration, see the appendix) or component handles. Read-only is enforced by types (properties, frozen dataclasses), not at runtime.
 
-#### Build API
+**Pro:** one reviewable list for test authors; internals and components can be refactored freely; enforced in CI by `./format.sh`.
 
-The build moves from shell to Python. `utils.build_api` has a single CLI (`python -m utils.build_api <command>`) that shell scripts and external tools call. It builds component images, so its consumers are components and CI, not scenarios. It must be importable without the test runtime.
-
-#### Imports have no side effects
-
-Importing a public interface, or anything behind it, only makes symbols available: no sockets, files, threads, processes, environment changes, logging setup, port allocation or runtime objects. Effects happen in explicit calls: scenario setup, fixtures, CLI commands.
-
-Today `import utils` builds the `weblog`, `context` and `scenarios` singletons, and through `scenarios` every scenario and container object. The Docker SSI scenarios bind a socket at import (`_get_free_port()` in `docker_ssi.py`), and `utils/const/__main__.py` avoids importing `utils` altogether.
-
-Singletons become lazy (PEP 562 module `__getattr__`, or accessors), and scenarios build their resources only when selected. A test imports each interface in a fresh interpreter under an audit hook (PEP 578) and fails on sockets, subprocesses, file writes, environment changes, new threads or logging handlers. Third-party effects and today's violations are allow-listed, and the list only shrinks.
-
-**Pro:** one reviewable list per audience; internals, components and the container backend can be refactored freely; enforced in CI by `./format.sh`.
-
-**Cost:** a mostly mechanical migration of about 400 test import lines and the scenario definitions, over several PRs; every new public helper needs a re-export, in each component module that uses it.
+**Cost:** a mostly mechanical migration of about 400 test import lines and ~720 test agent call sites, over several PRs; every new public helper needs a re-export, in each component module that uses it.
 
 ## Implementation
 
@@ -193,53 +163,50 @@ Singletons become lazy (PEP 562 module `__getattr__`, or accessors), and scenari
 
 An interface module contains only imports, re-exports and `__all__`. Names used only in annotations are re-exported under `if TYPE_CHECKING:`, as #8676 does in `utils/__init__.py`.
 
-Working names (open, see below): `utils.components.<component>.live`, `.record` and `.info`, `utils` (root re-exports), `utils.metadata`, `utils.runtime_info`, `utils.scenario_api`, `utils.component_api`, `utils.build_api`.
+Working names (open, see below): `utils` (root re-exports), `utils.components.<component>.live`, `.record` and `.info`.
 
 ### Enforcement with import-linter
 
-Each boundary is a `protected` or `forbidden` contract with `unmatched_ignore_imports_alerting = error`. Existing violations are `ignore_imports` with a `TODO`, and the list only shrinks. External tools can't be enforced from this repo, so the build API is documented as their only supported surface.
+Each boundary is a `protected` or `forbidden` contract with `unmatched_ignore_imports_alerting = error`. Existing violations are `ignore_imports` with a `TODO`, and the list only shrinks.
 
 | Boundary | Contract | Status |
 |----------|----------|--------|
-| tests → `utils` root and `utils.components.*` only | `utils-public-interface` (protected) | merged for the root (#8675), ratchet being reduced (#8676) |
+| tests → `utils` root, `utils.pytest` and `utils.components.*` only | `utils-public-interface` (protected) | merged for the root (#8675), ratchet being reduced (#8676) |
 | `utils` never imports `tests` | `utils-no-tests` (forbidden) | merged (#8678) |
-| Docker only in the runtime layer | `docker-sdk-runtime-layer`, `container-layer-orchestration` | merged (#8679) |
-| scenario definitions → scenario API only | protected | in review (#8681) |
-| components → component API, never test or scenario APIs | forbidden | to do |
-| metadata API → runtime info only (`context`, `utils.components.*.info`) | forbidden | to do |
 | `info` never imports `live` or `record` | forbidden | to do |
-| runtime info written only by the scenario core | protected (internal setter module) | to do |
-| build tooling → build API only | protected | to do |
+
+The ratchet is the migration's progress measure: each step below removes `ignore_imports` lines, and none are added.
 
 ### Migration plan
 
 Every step ships on its own and leaves CI green.
 
-1. **Boundaries only.** Add the contracts above with today's violations as ratchets, and the import side-effect test with today's effects allow-listed. No code moves.
-2. **Centralise re-exports**, each move removing ratchet lines:
-   - test API: create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `weblog.live` and `agent.live`; `interfaces.*` queries to the record parts). Re-export shared helpers, constants and types in each component module that uses them. Rewrite test imports with a codemod, area by area. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet. Add the static check and run some scenarios in replay mode in CI;
-   - scenario API: re-export what definitions use most (`_logger`, `_context.constants`, `_context.containers`, `_context.component_version`, `interfaces`, `proxy.ports`). The infrastructure-heavy definitions (docker_ssi, k8s, VM, docker_fixtures) may get a sub-API per backend;
-   - runtime info: split `context` into the read-only view and the internal setter, and move per-component facts to `info`, keeping aliases;
-   - side effects: make singletons lazy and move resource allocation to scenario setup;
-   - build API: create `utils.build_api` and move `build.sh`, `utils/scripts` and `utils/ci` onto it.
+1. **Boundaries only.** Add the contracts above with today's violations as ratchets. No code moves.
+2. **Component modules.** Create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `weblog.live` and `agent.live`; `interfaces.*` queries to the record parts). Re-export shared helpers, constants and types in each component module that uses them, and move per-component facts to `info`, keeping aliases on `context`. Rewrite test imports with a codemod, area by area, each move removing ratchet lines. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet.
 3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area, and turns the 58 `clear=True` calls into the wait followed by `test_agent.clear()`. The flat methods stay as aliases, with a ratchet.
-4. **Converge components** on the component API (lifecycle for a scenario or a single test, test handle with live, record and info parts), one at a time: proxy, mocked backend, agent, test agent, weblog, parametric app, side containers. Move their image builds to the build API.
-5. **Drop the root re-exports of handles** once their ratchet is empty.
-6. **Document** each interface for its audience (`docs/edit/`, `docs/internals/`) and point the AI rules (`docs/ai/`) at them.
+4. **Drop the root re-exports of handles** once their ratchet is empty.
+5. **Document** the test API for test authors (`docs/edit/`) and point the AI rules (`docs/ai/`) at it.
+
+## Future work
+
+Out of this RFC's scope, each to be designed on its own:
+
+- **Other interfaces.** A scenario API for scenario definitions (base classes, component definitions, constants, ports; its contract is in review in #8681), a component API (lifecycle and test handle; components never import the test or scenario APIs), and a build API (`utils.build_api`, one CLI for `build.sh`, CI and external tools). The Docker SDK is already fenced into a runtime layer (#8679).
+- **Metadata API and runtime info as modules.** The metadata API in its own module, depending only on runtime info, maybe with declarative conditions shared with manifests (`@bug(library="java@<1.2")`). `context` split into a read-only view and an internal setter used only by the scenario core, each with its contract.
+- **Imports without side effects.** Today `import utils` builds the `weblog`, `context` and `scenarios` singletons, and the Docker SSI scenarios bind a socket at import. Lazy singletons (PEP 562), resources built only when a scenario is selected, and a test importing each interface under an audit hook (PEP 578) with an allow-list that only shrinks.
+- **Checks that the API is used as intended**, beyond import-linter:
+  - a static phase check: an AST checker in `./format.sh` flags a live name in a `test_*` method (a prototype found 12 hits in 1,446 test methods, all resolved by this layout);
+  - replay mode in CI (`utils/scripts/replay_scenarios.sh` exists, CI doesn't run it), which fails on what the checker can't see; which scenarios, and whether that is enough without a runtime guard;
+  - contract tests of the API itself;
+  - explicit handles for end-to-end tests, like parametric ones, so that the rule holds by construction: setup receives live and record, the test receives the record only, as different types. `setup_*` methods are called without arguments (`conftest.py`), so the plugin would inject handles by parameter name. It costs about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and gives one parameter name a type that depends on the phase. `context` and decorators stay global either way.
 
 ## Open questions
 
-- Which scenarios should run in replay mode in CI, and is that enough without a runtime guard?
 - Should the weblog's record hold the requests and responses seen by the test runner, so that live actions return only a reference and tests read everything from the record (`weblog.record.response(self.r).status_code`)? Only a key would cross the boundary, at the cost of more verbose reads. Tests that only use results as selectors wouldn't change.
-- Module names and layout: modules under `utils/`, or root packages (`scenarios/`, `components/`) next to `tests/`?
-- Should the metadata API also accept declarative conditions (`@bug(library="java@<1.2")`), so that decorators and manifests share one format?
+- Module names and layout: `utils.components`, or a root package `components/` next to `tests/`?
 - Should the parametric app client (`ParametricTestClientApi`) be a public type, as `TestAgent` is, or only reachable through fixtures?
 - In parametric tests, what the library sent is read from the test agent. Should the parametric app's live part expose it instead (backed by the test agent), mirroring `weblog.live`?
 - Should `tests/test_the_test/` keep unrestricted access to internals?
-- Should end-to-end tests receive their handles explicitly, like parametric ones? Today the handles are module-level objects (`weblog = _Weblog()` in `utils/_weblog.py`, `interfaces.*`), configured once per run by the scenario. `test_*` methods are pytest tests and could take fixtures; `setup_*` methods are called by the plugin without arguments (`conftest.py`), so it would inject handles by parameter name.
-  - Gain: the phase rule holds by construction, since setup receives live and record and the test receives the record only, as different types (`WeblogHandle`, `WeblogRecord`). That could replace the static check and replay in CI as enforcement, and makes end-to-end and parametric tests alike.
-  - Cost: about 1,100 setup and 1,450 test signatures, plus the helper modules under `tests/`; our own injection for setups; the same parameter name with a type that depends on the phase.
-  - `context` and decorators stay global either way, since they are evaluated at import.
 
 ## Appendix: examples
 
@@ -395,7 +362,7 @@ class Test_Postgres(_BaseDbIntegrationsTestClass):
             assert span_meta["db.user"].casefold() == db_container.db_user.casefold()
 ```
 
-The database user is fixed for the run, so it's info, usable in both phases and in replay. The class holds the component rather than a string, which the static check can resolve (`getattr(components, name)` also works, since `info` is neutral):
+The database user is fixed for the run, so it's info, usable in both phases and in replay. The class holds the component rather than a string, which a static phase check could resolve (see Future work; `getattr(components, name)` also works, since `info` is neutral):
 
 ```python
 # proposed
