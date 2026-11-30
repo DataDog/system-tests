@@ -5,7 +5,7 @@ const { writeFileSync } = require('node:fs')
 const { createRequire } = require('node:module')
 
 async function main () {
-  const { operation: requestedOperation, wire, replacementWire, contexts, fetchOptions, format, clientFingerprint, invalidWires } = JSON.parse(process.argv[2])
+  const { operation: requestedOperation, wire, replacementWire, contexts, fetchOptions, format, clientFingerprint, invalidWires, queries } = JSON.parse(process.argv[2])
   const baseline = requestedOperation.startsWith('baseline-')
   const operation = baseline ? requestedOperation.slice('baseline-'.length) : requestedOperation
   let networkAttempts = 0
@@ -101,6 +101,36 @@ async function main () {
       outcome = { startup, rejected }
     } else if (operation === 'bootstrap') {
       outcome = { startup, results: await Promise.all(contexts.map(context => evaluate(context))) }
+    } else if (operation === 'evaluate') {
+      const methods = { boolean: 'getBooleanDetails', string: 'getStringDetails', integer: 'getNumberDetails', number: 'getNumberDetails', object: 'getObjectDetails' }
+      outcome = {
+        startup,
+        results: await Promise.all(queries.map(query => client[methods[query.type]](query.flagKey, query.defaultValue, query.context)))
+      }
+    } else if (operation === 'update') {
+      const notifications = []
+      client.addHandler(ProviderEvents.ConfigurationChanged, () => {
+        notifications.push({ status: client.providerStatus, result: evaluate(contexts[0]) })
+      })
+      const before = await evaluate(contexts[0])
+      provider.setConfiguration(configurationFromString(replacementWire))
+      const after = await evaluate(contexts[0])
+      const snapshot = configurationToString(provider.getConfiguration())
+      let invalidRejected = false
+      try {
+        provider.setConfiguration(configurationFromString('private-invalid-wire'))
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error
+        invalidRejected = true
+      }
+      const unchanged = configurationToString(provider.getConfiguration()) === snapshot
+      const afterInvalid = await evaluate(contexts[0])
+      provider.setConfiguration(configurationFromString(wire))
+      outcome = {
+        startup, before, after, invalidRejected, unchanged, afterInvalid,
+        rollback: await evaluate(contexts[0]),
+        notifications: await Promise.all(notifications.map(async event => ({ ...event, result: await event.result })))
+      }
     } else if (operation === 'overlap') {
       const observations = []
       let arrivals = 0

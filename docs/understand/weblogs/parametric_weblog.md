@@ -1026,9 +1026,19 @@ The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
 This does not test tracer hook attachment or delivery to an intake.
 
 The shared rules baseline uses `baseline-bootstrap`, `baseline-roundtrip`,
-`baseline-invalid-codec`, and `baseline-isolation`, with no dependent flags or
+`baseline-invalid-codec`, `baseline-isolation`, `baseline-evaluate`, and
+`baseline-update`, with no dependent flags or
 precomputation. `baseline-isolation` takes `replacementWire`, registers two
 providers with opposite results, and replaces their configurations separately.
+`baseline-evaluate` accepts `queries`: each has `flagKey`, `type` (`boolean`,
+`string`, `integer`, `number`, or `object`), `defaultValue`, and `context`.
+The adapters select the public typed getter and return the actual details.
+Node uses its numeric getter for integer and number reads; Python uses its
+integer and float getters. `baseline-update` returns `before`, `after`,
+`afterInvalid`, `rollback`, `invalidRejected`, `unchanged`, and configuration-change
+`notifications`, each with observed status and evaluation. Rejected baseline
+replacements also report `unchanged` by serializing the active configuration
+before and after the attempt.
 Both adapters reject and count network connection attempts before SDK imports;
 baseline responses include `networkAttempts` as well as HTTP request counts.
 These guards observe Node's `net.Socket.connect` and Python's HTTP/socket APIs;
@@ -1038,13 +1048,14 @@ so the Python package's ordinary telemetry startup is not attributed to this pro
 
 Python implements only these baseline operations. Its parent runs the child
 with `python -I`, removes bootstrap/interactive Python environment variables,
-and applies the same 10-second deadline. It calls the proposed public
+and applies the same 10-second deadline. It calls the public
 `ddtrace.openfeature` exports `DataDogCoreProvider`, `configuration_from_string`,
 and `configuration_to_string`, plus `get_configuration()` / `set_configuration()`.
-These spellings are provisional under FFL-3848; missing APIs must fail, not fall
+Missing APIs must fail, not fall
 back to internal configuration or a fake provider. OpenFeature is pinned to 0.8.3
 by the Python parametric app, where `api.set_provider()` blocks for initialization.
-Python evaluates supplied contexts through a thread pool and maps its existing
+Where available, registration uses `api.set_provider_and_wait()`. Python evaluates
+supplied contexts through a thread pool and maps its existing
 `allocation_key` metadata name to the probe's `__dd_allocation_key` alias.
 It reports actual status and default provider-hook count, without requiring
 Node-specific event counters, dependency sidecars or exception class names.

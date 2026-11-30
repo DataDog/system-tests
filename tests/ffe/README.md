@@ -94,8 +94,13 @@ Standalone precomputation helper coverage is a separate change in [#8267](https:
 `Test_FFE_Core_Provider_Rules_Baseline` in the same file adds Node/Python contract
 coverage with [independent protobuf rules](../parametric/test_ffe/core-provider-baseline-wires.md):
 local readiness, per-call contexts, codec metadata, rejected replacement retention,
-and isolation between two provider instances. Both fresh-process adapters reject
-unexpected network connections. Python uses proposed public APIs for FFL-3848;
+and isolation between two provider instances. It also checks typed reads and
+errors, doLog=false, serial ID zero, post-publication update notifications, and
+rollback using the same assertions for both SDKs. The
+[parity fixtures](../parametric/test_ffe/core-provider-parity-wires.md) expose
+nested-attribute, prefix, and hashed-membership decoder gaps through separate
+Python method gates, not weaker expected results. Both fresh-process adapters
+reject unexpected network connections. Python uses public APIs for FFL-3848;
 its class remains `missing_feature` with no assumed release. A separate Python
 class gate excludes the advanced Node probes. No precomputed format, tracking
 factory, dependent-flag evaluator, raw UFC JSON startup mode, or Python fetch helper

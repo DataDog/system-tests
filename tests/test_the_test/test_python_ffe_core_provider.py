@@ -54,6 +54,12 @@ def test_python_provider_probe_preserves_child_failures(error: subprocess.Subpro
 
 
 @scenarios.test_the_test
+def test_python_provider_probe_rejects_unknown_operations_before_sdk_imports() -> None:
+    with pytest.raises(ValueError, match="Unsupported standalone Python provider operation"):
+        probe.run_probe({"operation": "private-unknown-operation"}, probe.NetworkObserver())
+
+
+@scenarios.test_the_test
 def test_python_provider_probe_blocks_real_network_apis() -> None:
     script = """
 import http.client

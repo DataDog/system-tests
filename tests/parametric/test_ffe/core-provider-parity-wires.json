@@ -1,0 +1,34 @@
+{
+  "typed": {
+    "version": 1,
+    "rules": {
+      "response": "CgASBHByb2QabwoJdGVzdC1mbGFnEmIQBBoCKAEaBAgBKAAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoARpxCgtzdHJpbmctZmxhZxJiEAEaAhAEGgQIARAFIioKCmFsbG9jYXRpb24QABoMEgoKBHNhbHQQARhkIgoKBAgAEGQYByABKAEiKAoIZmFsbGJhY2saDBIKCgRzYWx0EAEYZCIMCgQIABBkEAEYByACKAEaewoMaW50ZWdlci1mbGFnEmsQAhoCGCoaDQgBGPn//////////wEiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoARp/CgtudW1iZXItZmxhZxJwEAMaCSEAAAAAAAD0PxoLCAEhAAAAAAAABMAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoARpxCgtvYmplY3QtZmxhZxJiEAUaAjAAGgQIATABIioKCmFsbG9jYXRpb24QABoMEgoKBHNhbHQQARhkIgoKBAgAEGQYByABKAEiKAoIZmFsbGJhY2saDBIKCgRzYWx0EAEYZCIMCgQIABBkEAEYByACKAEabAoKcXVpZXQtZmxhZxJeEAQaAigBGgQIASgAIigKCmFsbG9jYXRpb24QABoMEgoKBHNhbHQQARhkIgoKBAgAEGQYByABIiYKCGZhbGxiYWNrGgwSCgoEc2FsdBABGGQiDAoECAAQZBABGAcgAhp2ChB6ZXJvLXNlcmlhbC1mbGFnEmIQBBoCKAEaBAgBKAAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgAIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgAIAIoASIGEgQKAggDIgIKACoCb24qA29mZioCVVMqB2NvdW50cnkqCGNoZWNrb3V0KgZsZWdhY3kyBF5VUyQ6CQoBMQoBMgoBM0IveyJuZXN0ZWQiOnsiZW5hYmxlZCI6dHJ1ZX0sImxpc3QiOlswLGZhbHNlLCIiXX1CJ3sibmVzdGVkIjp7ImVuYWJsZWQiOmZhbHNlfSwibGlzdCI6WzFdfUoFKgMSAQI=",
+      "fetchedAt": 1793318400000,
+      "etag": "parity-fixture"
+    }
+  },
+  "nested": {
+    "version": 1,
+    "rules": {
+      "response": "CgASBHByb2QabwoJdGVzdC1mbGFnEmIQBBoCKAEaBAgBKAAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoASIKEggKAggECgIIAyICCgAqAm9uKgNvZmYqAlVTKgdjb3VudHJ5Kgdwcm9maWxlMgReVVMkOgkKATEKATIKATNKBSoDEgEC",
+      "fetchedAt": 1793318400000,
+      "etag": "parity-fixture"
+    }
+  },
+  "prefix": {
+    "version": 1,
+    "rules": {
+      "response": "CgASBHByb2QabwoJdGVzdC1mbGFnEmIQBBoCKAEaBAgBKAAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoASIGEgQKAggDIgIKACoCb24qA29mZioCVVMqB2NvdW50cnkyBF5VUyQ6CQoBMQoBMgoBM0oGSgQQARgC",
+      "fetchedAt": 1793318400000,
+      "etag": "parity-fixture"
+    }
+  },
+  "hashed": {
+    "version": 1,
+    "rules": {
+      "response": "CgASBHByb2QabwoJdGVzdC1mbGFnEmIQBBoCKAEaBAgBKAAiKgoKYWxsb2NhdGlvbhAAGgwSCgoEc2FsdBABGGQiCgoECAAQZBgHIAEoASIoCghmYWxsYmFjaxoMEgoKBHNhbHQQARhkIgwKBAgAEGQQARgHIAIoASIGEgQKAggDIgIKACoCb24qA29mZioCVVMqB2NvdW50cnkyBF5VUyQ6CQoBMQoBMgoBM0okMiIaIJsgLsvG1FxtiQHZiakYh4OXo+udAOj0gCL8BRsZ0hod",
+      "fetchedAt": 1793318400000,
+      "etag": "parity-fixture"
+    }
+  }
+}
