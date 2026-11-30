@@ -1050,7 +1050,8 @@ they do not intercept arbitrary native-code network system calls.
 The tests disable unrelated instrumentation telemetry through `library_env`,
 so the Python package's ordinary telemetry startup is not attributed to this provider.
 
-Python implements only these baseline operations. Its parent runs the child
+Python implements these baseline operations and the optional `tracking-hooks`
+operation below. Its parent runs the child
 with `python -I`, removes bootstrap/interactive Python environment variables,
 and applies the same 10-second deadline. It calls the public
 `ddtrace.openfeature` exports `DatadogCoreProvider`, `configuration_from_string`,
@@ -1064,6 +1065,19 @@ supplied contexts through a thread pool and maps its existing
 It reports actual status and default provider-hook count, without requiring
 Node-specific event counters, dependency sidecars or exception class names.
 Python activation remains `missing_feature` until a containing SDK is verified.
+
+`operation: "tracking-hooks"` runs a separate child without the offline network
+guard. It calls `create_datadog_tracking_hooks()` and registers its public hooks
+on `DataDogCoreProvider`; only the explicitly initialized group owns writers.
+The request includes `wire` and `scenario`: `switches`, `generations`, `ownership`,
+or `late-error`. `switches` accepts `exposureLogging` and `evaluationLogging`.
+`generations` also accepts `replacementWire`. All scenarios return actual
+evaluation details before initialization and after idempotent shutdown, plus
+their intermediate results. No event counters are synthesized by the adapter:
+tests read the existing test Agent's recorded EVP payloads independently.
+No private writer flush, source mutation, transport replacement, or Datadog
+network destination is used. Node's standalone delivery-hook adapter remains
+explicitly gated until its public integration exists.
 
 #### `POST /ffe/fetch-rules-configuration`
 
