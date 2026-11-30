@@ -27,7 +27,7 @@ Six public interfaces, each with an audience and an explicit `__all__`. Everythi
 
 | Interface | Audience | Content |
 |-----------|----------|---------|
-| **Test API** | test authors | `utils.components.<component>.live`, `.record` and `.info` (see below). At the `utils` root: helpers on data that several components actually use, `ValidationError`, `utils.pytest`, re-exports of the metadata API and runtime info |
+| **Test API** | test authors | `utils.components.<component>.live`, `.record` and `.info` (see below). At the `utils` root, kept minimal: re-exports of the metadata API and runtime info, `ValidationError`, `utils.pytest` |
 | **Metadata API** | test authors, tooling | decorators (`bug`, `missing_feature`...), `features`, read-only scenario registry |
 | **Runtime info** | test and metadata APIs | read-only facts fixed for the run: scenario-level ones in `context` (scenario, weblog variant), per-component ones in each component's `info` (versions, library name, credentials) |
 | **Scenario API** | scenario authors | scenario base classes, component definitions, constants, ports |
@@ -50,7 +50,7 @@ build.sh, CI, tools ──▶ Build API ── builds images of
 ```
 
 - The metadata API depends only on runtime info (`context` and the components' `info` parts), so decorators evaluate conditions (`@bug(context.library < "java@1.2")`) without the test API. `info` imports neither `live` nor `record`.
-- The `utils` root re-exports the metadata API and runtime info: `from utils import features, scenarios, context, bug` stays valid.
+- The `utils` root re-exports the metadata API and runtime info: `from utils import features, scenarios, context, bug` stays valid. Besides them it holds only `ValidationError` and `utils.pytest`; anything else there needs a case-by-case reason.
 - Scenario definitions import only the scenario API, never the test API.
 - Only the scenario core writes runtime info, through an internal module.
 
@@ -92,7 +92,15 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 
 A mock belongs to the component that performs it, a capture to the component whose output it is. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (the `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the weblog's record carries everything its library sends (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `weblog.record.appsec.assert_waf_attack(...)`, `weblog.record.telemetry...`. Authors know the product they test as well as the components. A data helper, constant, enum or type moves to the `utils` root only once several components actually use it. Until then it stays with its only user: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives in `utils.components.test_agent.live`. `context` is at the root too.
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (the `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the weblog's record carries everything its library sends (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `weblog.record.appsec.assert_waf_attack(...)`, `weblog.record.telemetry...`. Authors know the product they test as well as the components.
+
+**Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
+
+- remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live`, `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `weblog.record.remote_config`;
+- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in `weblog.record.profiling` and `mocked_backend.record`;
+- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `weblog.record.traces`, `agent.record.traces` and `test_agent.live`.
+
+Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives in `utils.components.test_agent.live` only. Today's helpers stay public under their names; only their import path changes.
 
 End-to-end tests run in two phases: `setup_*` methods run while the scenario is up, then `post_setup` stops every container, then `test_*` methods run. `--replay` skips the setup and loads the same data from the log folder. So:
 
@@ -135,7 +143,7 @@ Singletons become lazy (PEP 562 module `__getattr__`, or accessors), and scenari
 
 **Pro:** one reviewable list per audience; internals, components and the container backend can be refactored freely; enforced in CI by `./format.sh`.
 
-**Cost:** a mostly mechanical migration of about 400 test import lines and the scenario definitions, over several PRs; every new public helper needs a re-export.
+**Cost:** a mostly mechanical migration of about 400 test import lines and the scenario definitions, over several PRs; every new public helper needs a re-export, in each component module that uses it.
 
 ## Implementation
 
@@ -167,7 +175,7 @@ Every step ships on its own and leaves CI green.
 
 1. **Boundaries only.** Add the contracts above with today's violations as ratchets, and the import side-effect test with today's effects allow-listed. No code moves.
 2. **Centralise re-exports**, each move removing ratchet lines:
-   - test API: create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `weblog.live` and `agent.live`; `interfaces.*` queries to the record parts). Rewrite test imports with a codemod, area by area. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet. Add the static check and run some scenarios in replay mode in CI;
+   - test API: create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `weblog.live` and `agent.live`; `interfaces.*` queries to the record parts). Re-export shared helpers, constants and types in each component module that uses them. Rewrite test imports with a codemod, area by area. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet. Add the static check and run some scenarios in replay mode in CI;
    - scenario API: re-export what definitions use most (`_logger`, `_context.constants`, `_context.containers`, `_context.component_version`, `interfaces`, `proxy.ports`). The infrastructure-heavy definitions (docker_ssi, k8s, VM, docker_fixtures) may get a sub-API per backend;
    - runtime info: split `context` into the read-only view and the internal setter, and move per-component facts to `info`, keeping aliases;
    - side effects: make singletons lazy and move resource allocation to scenario setup;
