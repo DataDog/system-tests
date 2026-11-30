@@ -30,6 +30,7 @@ system_tests_run_php_apache-mod-8.0_1:
     SYSTEM_TESTS_WEBLOG: apache-mod-8.0
     SYSTEM_TESTS_SCENARIOS: DEFAULT,THREAD_CONTEXT_SHARING
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'false'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: custom
     SYSTEM_TESTS_BINARIES_ARTIFACT_PATH: out/bin
   needs:
   - job: build_a

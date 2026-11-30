@@ -44,6 +44,7 @@ system_tests_run_python_flask-poc_1:
     SYSTEM_TESTS_WEBLOG: flask-poc
     SYSTEM_TESTS_SCENARIOS: APPSEC_BLOCKING,DEFAULT,SAMPLING
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: custom
   needs:
   - job: system_tests_build_python_flask-poc
     artifacts: true
@@ -57,6 +58,7 @@ system_tests_run_python_DEFAULT_uwsgi-poc:
     SYSTEM_TESTS_WEBLOG: uwsgi-poc
     SYSTEM_TESTS_SCENARIOS: DEFAULT
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: custom
     SYSTEM_TESTS_BINARIES_ARTIFACT_PATH: out/bin
   needs:
   - job: build_a
@@ -75,6 +77,7 @@ system_tests_run_python_PARAMETRIC_1:
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
     SYSTEM_TESTS_BINARIES_ARTIFACT_PATH: out/bin
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: custom
   needs:
   - job: build_a
     artifacts: true
@@ -92,6 +95,7 @@ system_tests_run_python_PARAMETRIC_2:
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
     SYSTEM_TESTS_BINARIES_ARTIFACT_PATH: out/bin
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: custom
   needs:
   - job: build_a
     artifacts: true

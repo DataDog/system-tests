@@ -206,6 +206,8 @@ class Test_BuildPipeline:
                 "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": "false",
                 "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": "bin",
                 "SYSTEM_TESTS_SCENARIOS": "GO_PROXIES_DEFAULT",
+                # binaries of upstream jobs: the custom CI environment, for Test Optimization
+                "SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom",
             },
             "needs": [{"job": "envoy-binaries", "artifacts": True, "pipeline": "$UPSTREAM_PIPELINE_ID"}],
         }

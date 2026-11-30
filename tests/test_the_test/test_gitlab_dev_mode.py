@@ -87,6 +87,8 @@ class Test_GitlabDevMode:
 
         assert not [name for name in pipeline if "dev" in name]
         assert "SYSTEM_TESTS_DEV_MODE" not in str(pipeline)
+        environments = {pipeline[name]["variables"].get("SYSTEM_TESTS_REPORT_ENVIRONMENT") for name in _jobs(pipeline)}
+        assert environments == {"prod", None}  # None: build jobs
         assert "needs" not in pipeline["system_tests_build_python_flask"]
 
     @pytest.mark.parametrize("variable", ["SYSTEM_TESTS_E2E_DEV_MODE", "SYSTEM_TESTS_E2E_DEV_LEG"])
@@ -124,18 +126,30 @@ class Test_GitlabDevMode:
 
     def test_dev_variables_only_on_jobs_running_tests(self, tmp_path: Path) -> None:
         """SYSTEM_TESTS_DEV_MODE (read by conftest.py) is set on the jobs of the dev leg, not pipeline-wide: both
-        legs can share a pipeline.
+        legs can share a pipeline. Like in the GitHub workflows, the jobs running tests of both legs get their CI
+        environment (SYSTEM_TESTS_REPORT_ENVIRONMENT, used to tag their results in Test Optimization).
         """
         pipeline = _build(tmp_path, "python", prod=True)
 
         assert "SYSTEM_TESTS_DEV_MODE" not in pipeline["variables"]
+        assert "SYSTEM_TESTS_REPORT_ENVIRONMENT" not in pipeline["variables"]
         for name in _jobs(pipeline):
             variables = pipeline[name]["variables"]
-            runs_tests = name.startswith("system_tests_run_")
-            if runs_tests and name.endswith("_dev"):
+            if not name.startswith("system_tests_run_"):
+                assert not DEV_VARIABLES.keys() & variables.keys(), name
+            elif name.endswith("_dev"):
                 assert variables.items() >= DEV_VARIABLES.items(), name
             else:
-                assert not DEV_VARIABLES.keys() & variables.keys(), name
+                assert variables["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == "prod", name
+                assert "SYSTEM_TESTS_DEV_MODE" not in variables, name
+
+    def test_ci_environment_of_upstream_binaries(self, tmp_path: Path) -> None:
+        """Binaries of upstream jobs: the custom CI environment, like compute-workflow-parameters.py."""
+        assert _main_with_params(tmp_path, {"BINARIES_ARTIFACTS": "build_python"}) == 0
+        pipeline = _chunk(tmp_path)
+
+        for name in ("system_tests_run_python_DEFAULT_flask", "system_tests_run_python_PARAMETRIC_1"):
+            assert pipeline[name]["variables"]["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == "custom", name
 
     def test_no_dev_binaries_job_without_other_jobs(self, tmp_path: Path) -> None:
         _write_params(tmp_path, ["python"], _params({}, parametric=False))

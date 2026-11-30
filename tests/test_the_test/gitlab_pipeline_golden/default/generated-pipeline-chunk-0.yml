@@ -37,6 +37,7 @@ system_tests_run_python_APPSEC_BLOCKING_flask-poc:
     SYSTEM_TESTS_WEBLOG: flask-poc
     SYSTEM_TESTS_SCENARIOS: APPSEC_BLOCKING
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
   needs:
   - job: system_tests_build_python_flask-poc
     artifacts: true
@@ -50,6 +51,7 @@ system_tests_run_python_DEFAULT_flask-poc:
     SYSTEM_TESTS_WEBLOG: flask-poc
     SYSTEM_TESTS_SCENARIOS: DEFAULT
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
   needs:
   - job: system_tests_build_python_flask-poc
     artifacts: true
@@ -63,6 +65,7 @@ system_tests_run_python_SAMPLING_flask-poc:
     SYSTEM_TESTS_WEBLOG: flask-poc
     SYSTEM_TESTS_SCENARIOS: SAMPLING
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
   needs:
   - job: system_tests_build_python_flask-poc
     artifacts: true
@@ -76,6 +79,7 @@ system_tests_run_python_DEFAULT_uwsgi-poc:
     SYSTEM_TESTS_WEBLOG: uwsgi-poc
     SYSTEM_TESTS_SCENARIOS: DEFAULT
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'true'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
 
 system_tests_run_python_PARAMETRIC_1:
   extends:
@@ -86,6 +90,7 @@ system_tests_run_python_PARAMETRIC_1:
     SYSTEM_TESTS_PARAMETRIC_GROUP: '1'
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
 
 system_tests_run_python_PARAMETRIC_2:
   extends:
@@ -96,6 +101,7 @@ system_tests_run_python_PARAMETRIC_2:
     SYSTEM_TESTS_PARAMETRIC_GROUP: '2'
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
 
 system_tests_run_php_DEFAULT_apache-mod-8.0:
   extends:
@@ -106,6 +112,7 @@ system_tests_run_php_DEFAULT_apache-mod-8.0:
     SYSTEM_TESTS_WEBLOG: apache-mod-8.0
     SYSTEM_TESTS_SCENARIOS: DEFAULT
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'false'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
 
 system_tests_run_php_THREAD_CONTEXT_SHARING_apache-mod-8.0:
   extends:
@@ -116,5 +123,6 @@ system_tests_run_php_THREAD_CONTEXT_SHARING_apache-mod-8.0:
     SYSTEM_TESTS_WEBLOG: apache-mod-8.0
     SYSTEM_TESTS_SCENARIOS: THREAD_CONTEXT_SHARING
     SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED: 'false'
+    SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
   tags:
   - docker-in-docker:amd64-cws

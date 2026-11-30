@@ -104,13 +104,15 @@ def library_jobs(
     library, in this pipeline, instead of upstream jobs. Job names get a _dev suffix, and the jobs running tests get
     SYSTEM_TESTS_DEV_MODE (read by conftest.py, like in the GitHub workflows), so that the jobs of both legs can share
     a pipeline.
+
+    Like in the GitHub workflows, the jobs running tests get the CI environment in SYSTEM_TESTS_REPORT_ENVIRONMENT: dev,
+    custom (binaries of upstream jobs) or prod. Their results are tagged with it in Test Optimization (see
+    jobs/push_to_test_optimization.py).
     """
     endtoend_defs = params.get("endtoend_defs", {})
     parametric = params["parametric"]
     dev = target_branches is not None
     suffix = DEV_JOB_SUFFIX if dev else ""
-    dev_variables = {"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"} if dev else {}
-
     if dev:
         upstream_needs = [{"job": _dev_binaries_job_name(library), "artifacts": True}]
         copy_binaries = {"SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": DEV_BINARIES_PATH}
@@ -123,6 +125,11 @@ def library_jobs(
             if upstream_jobs and binaries_artifact_path
             else {}
         )
+    # variables of the jobs running tests, like compute-workflow-parameters.py sets ci_environment
+    if dev:
+        test_variables = {"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"}
+    else:
+        test_variables = {"SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom" if upstream_jobs else "prod"}
     test_mixins = [".push_to_test_optimization"] if push_to_test_optimization else []
 
     jobs: dict[str, dict] = {}
@@ -150,7 +157,7 @@ def library_jobs(
                 # run build.sh before run.sh: it loads the image of the build job, or builds it if there is none
                 "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": _bool(job_def.get("weblog_build_required", True)),
             }
-            | dev_variables
+            | test_variables
         )
         if weblog in prebuilt_weblogs:
             needs = [{"job": _build_job_name(library, weblog, suffix), "artifacts": True}]
@@ -183,7 +190,7 @@ def library_jobs(
                     "SYSTEM_TESTS_PARAMETRIC_WORKERS": str(parametric["workers"]),
                 }
                 | copy_binaries
-                | dev_variables,
+                | test_variables,
                 needs=upstream_needs,
             )
 

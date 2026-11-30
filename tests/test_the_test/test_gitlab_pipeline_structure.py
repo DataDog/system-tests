@@ -120,7 +120,8 @@ GOLDEN_CASES: dict[str, tuple[list[str], dict[str, str]]] = {
 def test_generated_chunks_match_golden_files(tmp_path: Path, case: str, dev_mode: dict[str, str]) -> None:
     """The generated chunks are byte-identical to the golden files.
 
-    The golden files of the cases without dev leg were generated before the dev mode was added. When the generated pipeline is meant to change,
+    The golden files of the cases without dev leg were generated before the dev mode was added, then only gained the
+    SYSTEM_TESTS_REPORT_ENVIRONMENT of the jobs running tests (their CI environment, for Test Optimization). When the generated pipeline is meant to change,
     regenerate them: run main() with the arguments of GOLDEN_CASES, --stage e2e --ci-image img --ref abc
     --params-dir tests/test_the_test/gitlab_pipeline_golden, and CI_PIPELINE_ID=42 in the environment.
     """
