@@ -155,20 +155,18 @@ MSSQL, Mongo, Kafka, RabbitMQ...). See gaps below.
 
 Hit while writing the stubs. Numbered for reference in the RFC discussion.
 
-1. **The agent's record is outdated in the RFC table** (being fixed in the RFC now). It says "what it sent, captured by the proxy
-   (`interfaces.agent` today)". `interfaces.agent` was removed in #8340: what the agent sends is received by the
-   mocked backend (`interfaces.mocked_backend`). The table's mocked backend row says "captured backend payloads",
-   i.e. the same data. By "a capture belongs to the component whose output it is", decoded agent payloads are
-   `agent.record`; that leaves `mocked_backend.record` with raw requests only. Chosen here: `agent.record` gets
-   the decoded getters (with `with_api_key` kept), `mocked_backend.record` gets `get_data`/`get_api_key`/validators.
+1. **The agent's record** (resolved in RFC `8f43657d9`). The table said "captured by the proxy
+   (`interfaces.agent` today)", removed in #8340. The agent row now reads what it forwarded to the backend, captured
+   by the mocked backend, plus its stdout, as `agent.record` in the stubs. The proxy row now says its captures are
+   the weblog's record only (the stubs' proxy has no record). Still open, for Nicolas to decide: what
+   `mocked_backend.record` holds (a raw view of every request the backend received, as in the stubs, or product
+   reads too); the stubs are unchanged for now.
 2. **Agentless scenarios break the capture rule.** There the library sends straight to the mocked backend: by the
    RFC rule that is the weblog's output, but today the same getters (`interfaces.mocked_backend.get_traces`) read
    it, told apart only by `with_api_key`. Either `weblog.record` grows backend-side getters, or the rule says
    "captured by" rather than "output of".
-3. **Records the RFC says don't exist.** Resolved for the test agent: the RFC's test agent row now has the SSI
-   record (`interfaces.test_agent` today), as `test_agent.record` in the stubs. Still open (being fixed in the RFC
-   now): postgres's row says "record: none", but `interfaces.postgres` (its stdout) exists; added as
-   `postgresql.record`.
+3. **Records the RFC said don't exist** (resolved: the test agent's SSI record in `e4b8ffe28`, postgresql's
+   stdout in `8f43657d9`). Both match the stubs (`test_agent.record`, `postgresql.record.stdout`).
 4. **One component, two shapes.** The test agent is a per-test fixture instance (`TestAgent`) in parametric tests
    and a scenario singleton in SSI ones; the mocked backend is a fixture (`MockedBackendServer`, with
    `.client.ffe_*`) in parametric tests and module functions in end-to-end ones. The RFC's module-level
@@ -219,13 +217,15 @@ Hit while writing the stubs. Numbered for reference in the RFC discussion.
     uses `agent.record.traces.get_spans(self.r)`, but only says the weblog's record is grouped. The stubs keep
     `agent.record.get_spans` flat (12 methods, as `interfaces.mocked_backend` today). The RFC should say which
     records are grouped, and from what size.
-19. **Process tags validators placement** (being fixed in the RFC now). The RFC bullet lists
-    `weblog.record.profiling` and `mocked_backend.record`; tests validate process tags on more records (see
-    Deliberate differences).
-20. **Stale open question** (being fixed in the RFC now): "Should the parametric app client be a public type, as
-    `TestAgent` is?" The RFC's own appendix already imports `ParametricApp` from `parametric_app.live`, as the
-    stubs do.
-
+19. **Process tags validators placement** (resolved in RFC `8f43657d9`: in every record part that holds process
+    tags). Two remaining differences with the stubs, both from earlier choices: the RFC names
+    `weblog.record.debugger`, a group the stubs don't have (debugger payloads are read through `weblog.record`'s raw
+    access, which re-exports the validators), and `agent.record.traces`, where the stubs' agent record is flat
+    (gap 18).
+20. **Open question narrowed** (in RFC `8f43657d9`). "Should the parametric clients (`TestAgentAPI`,
+    `ParametricTestClientApi`) be public types?" was stale for the test agent, settled by the "Test agent client"
+    section. It now asks only about the parametric app client (`ParametricTestClientApi`), and stays open. The stubs
+    expose it as `parametric_app.live.ParametricApp`, as the RFC's appendix does.
 ## Deliberate differences from the RFC
 
 Extras in the stubs that the RFC doesn't list, each kept on purpose:
@@ -243,9 +243,9 @@ Extras in the stubs that the RFC doesn't list, each kept on purpose:
 - `weblog.record.logs` as a group (stdout and the tracer log files), like the product groups.
 - `mocked_backend.live.MockedBackend` (the parametric fixture's type) and the `ffe_*` functions (the FFE control
   endpoints of the scenario's mocked backend).
-- Process tags validators in every record that holds process tags (`weblog.record`, `.profiling`, `.telemetry`,
-  `.remote_config`, `agent.record`, `mocked_backend.record`), beyond the RFC bullet: today's tests validate them on
-  all of these (gap 19).
+- Process tags validators: the RFC (`8f43657d9`) now lists every record part that holds process tags. The stubs put
+  them in `weblog.record` (raw access, used for debugger payloads) instead of a `weblog.record.debugger` group, and
+  in the flat `agent.record` (gap 19).
 
 ## Benchmark design notes and open questions
 
