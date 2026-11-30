@@ -16,6 +16,18 @@ from utils.proxy.mocked_response import (
     SequentialRemoteConfigJsonMockedTracerResponse,
     StaticJsonMockedTracerResponse,
 )
+from utils._remote_config import (
+    APM_TRACING_CAPABILITIES,
+    APM_TRACING_ENV_VAR_NAMES,
+    LEGACY_APM_TRACING_CAPABILITIES,
+    resolve_sdk_configuration_contract,
+    resolve_sdk_configuration_support,
+    to_sdk_config_payload,
+)
+from utils.dd_constants import (
+    Capabilities,
+    RemoteConfigApplyState,
+)
 
 # Remote config
 
@@ -168,8 +180,13 @@ def send_mocked_responses(mocks: Sequence[MockedTracerResponse]) -> None:
 
 
 __all__ = [
+    "APM_TRACING_CAPABILITIES",
+    "APM_TRACING_ENV_VAR_NAMES",
+    "LEGACY_APM_TRACING_CAPABILITIES",
+    "Capabilities",
     "ClientConfig",
     "MockedTracerResponse",
+    "RemoteConfigApplyState",
     "RemoteConfigState",
     "SequentialJsonMockedTracerResponse",
     "SequentialRemoteConfigJsonMockedTracerResponse",
@@ -180,6 +197,8 @@ __all__ = [
     "build_symdb_command",
     "library_supports_sdk_configuration",
     "rc_state",
+    "resolve_sdk_configuration_contract",
+    "resolve_sdk_configuration_support",
     "send_apm_tracing_command",
     "send_combined_apm_tracing_and_debugger_command",
     "send_debugger_command",
@@ -187,4 +206,5 @@ __all__ = [
     "send_sequential_commands",
     "send_state",
     "send_symdb_command",
+    "to_sdk_config_payload",
 ]

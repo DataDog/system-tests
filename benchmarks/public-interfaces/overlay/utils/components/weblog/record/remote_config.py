@@ -7,6 +7,10 @@ The remote config itself is served by the proxy, see `utils.components.proxy.liv
 from collections.abc import Callable
 
 from utils.dd_constants import Capabilities, RemoteConfigApplyState
+from utils.interfaces._library.miscs import (
+    validate_process_tags,
+    validate_process_tags_svc,
+)
 
 
 def validate_one_remote_configuration(validator: Callable[[dict], bool]) -> None:
@@ -52,10 +56,14 @@ def assert_rc_targets_version_states(targets_version: int, config_states: list) 
 
 
 __all__ = [
+    "Capabilities",
+    "RemoteConfigApplyState",
     "assert_rc_apply_state",
     "assert_rc_capability",
     "assert_rc_targets_version_states",
     "get_rc_capabilities",
     "validate_all_remote_configuration",
     "validate_one_remote_configuration",
+    "validate_process_tags",
+    "validate_process_tags_svc",
 ]

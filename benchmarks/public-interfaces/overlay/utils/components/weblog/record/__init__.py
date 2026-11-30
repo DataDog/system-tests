@@ -17,6 +17,10 @@ from utils.components.weblog.record import (
     telemetry,
     traces,
 )
+from utils.interfaces._library.miscs import (
+    validate_process_tags,
+    validate_process_tags_svc,
+)
 
 
 def get_data(path_filters: Iterable[str] | str | None = None) -> Iterator[dict]: ...
@@ -79,4 +83,6 @@ __all__ = [
     "traces",
     "validate_all",
     "validate_one",
+    "validate_process_tags",
+    "validate_process_tags_svc",
 ]

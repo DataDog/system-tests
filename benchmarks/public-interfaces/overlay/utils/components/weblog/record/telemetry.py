@@ -2,6 +2,10 @@
 """Telemetry the weblog's library sent to the agent."""
 
 from collections.abc import Callable, Iterator
+from utils.interfaces._library.miscs import (
+    validate_process_tags,
+    validate_process_tags_svc,
+)
 
 LIFECYCLE_EVENTS: list[str]
 
@@ -36,5 +40,7 @@ __all__ = [
     "get_telemetry_configurations",
     "get_telemetry_data",
     "get_telemetry_metric_series",
+    "validate_process_tags",
+    "validate_process_tags_svc",
     "validate_telemetry",
 ]

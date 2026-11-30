@@ -12,6 +12,18 @@ from utils._remote_config import _RemoteConfigState as RemoteConfigState
 from utils.mocked_backend import MockedBackendServer as MockedBackend
 from utils.mocked_backend._backend_ffe import MockedBackendFFEStatus, ResponseFormat
 from utils.proxy.mocked_response import MockedBackendResponse
+from utils._remote_config import (
+    APM_TRACING_CAPABILITIES,
+    APM_TRACING_ENV_VAR_NAMES,
+    LEGACY_APM_TRACING_CAPABILITIES,
+    resolve_sdk_configuration_contract,
+    resolve_sdk_configuration_support,
+    to_sdk_config_payload,
+)
+from utils.dd_constants import (
+    Capabilities,
+    RemoteConfigApplyState,
+)
 
 # Remote config
 
@@ -93,9 +105,14 @@ def wait(timeout: int) -> None: ...
 
 
 __all__ = [
+    "APM_TRACING_CAPABILITIES",
+    "APM_TRACING_ENV_VAR_NAMES",
+    "LEGACY_APM_TRACING_CAPABILITIES",
+    "Capabilities",
     "MockedBackend",
     "MockedBackendFFEStatus",
     "MockedBackendResponse",
+    "RemoteConfigApplyState",
     "RemoteConfigState",
     "ResponseFormat",
     "ffe_get_status",
@@ -105,8 +122,11 @@ __all__ = [
     "ffe_set_responses",
     "ffe_use_suite",
     "rc_state",
+    "resolve_sdk_configuration_contract",
+    "resolve_sdk_configuration_support",
     "send_state",
     "set_mocked_responses",
+    "to_sdk_config_payload",
     "wait",
     "wait_for",
 ]

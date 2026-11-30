@@ -2,11 +2,11 @@
 
 Tests reach system-tests through two places only:
 
-- the `utils` root: decorators (`bug`, `missing_feature`, `irrelevant`, `flaky`, `rfc`...), `features`,
-  `scenarios`, `context`, `logger`, `ValidationError`, constants and enums shared by several components
-  (`Capabilities`, `RemoteConfigApplyState`, `SamplingPriority`, `SAMPLING_PRIORITY_KEY`...), and the pytest
-  facade (`from utils import pytest`);
-- `utils.components.<component>`: one package per component a scenario starts.
+- the `utils` root, kept minimal: decorators (`bug`, `missing_feature`, `irrelevant`, `flaky`, `rfc`...),
+  `features`, `scenarios`, `context`, `logger`, `ValidationError`, and the pytest facade
+  (`from utils import pytest`);
+- `utils.components.<component>`: one package per component a scenario starts, with everything a test needs
+  around that component: actions, records, and the helpers, constants and types that go with them.
 
 Anything else under `utils/` is internal. `lint-imports` (run by `./format.sh`) fails on a test that imports it.
 
@@ -39,6 +39,14 @@ Each component has up to three parts, each in its own module:
 
 The weblog's record is grouped by product: `weblog.record.traces`, `.appsec`, `.telemetry`, `.remote_config`,
 `.profiling`, `.open_telemetry`, and `.logs` (its stdout and tracer log files).
+
+### Shared helpers
+
+A helper, constant, enum or type that several components use is found in each component module that does the
+action or holds the record it works with. It is the same object everywhere (one implementation, re-exported), so
+pick the module of the component you are working with. For instance `SamplingPriority` is in
+`weblog.record.traces`, `agent.record` and `test_agent.live`: the three places where spans are read. Look in the
+module you already use before writing a helper yourself.
 
 Import style is up to you:
 
@@ -225,4 +233,4 @@ assert span_meta["db.user"] == postgresql.info.db_user
 | `TestAgentAPI`, `find_trace`, `find_span`... | `utils.components.test_agent.live` (`TestAgent`) |
 | `ParametricTestClientApi`, `LogLevel` | `utils.components.parametric_app.live` (`ParametricApp`) |
 | `context.library` | `weblog.info.library` or `parametric_app.info.library` (`context.library` still works) |
-| shared constants and enums of `utils.dd_constants` | `utils` root |
+| shared constants, enums and helpers (`utils.dd_constants`, `remote_config` payload helpers...) | each component module that uses them (see [Shared helpers](#shared-helpers)) |

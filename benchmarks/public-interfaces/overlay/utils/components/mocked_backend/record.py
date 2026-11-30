@@ -5,6 +5,10 @@ Decoded payloads sent by the agent are in `utils.components.agent.record`.
 """
 
 from collections.abc import Callable, Iterable, Iterator
+from utils.interfaces._library.miscs import (
+    validate_process_tags,
+    validate_process_tags_svc,
+)
 
 
 def get_data(path_filters: Iterable[str] | str | None = None, *, with_api_key: str | None = None) -> Iterator[dict]:
@@ -45,4 +49,12 @@ def assert_request_header(path_filters: list[str] | str, header_name_pattern: st
     """
 
 
-__all__ = ["assert_request_header", "get_api_key", "get_data", "validate_all", "validate_one"]
+__all__ = [
+    "assert_request_header",
+    "get_api_key",
+    "get_data",
+    "validate_all",
+    "validate_one",
+    "validate_process_tags",
+    "validate_process_tags_svc",
+]

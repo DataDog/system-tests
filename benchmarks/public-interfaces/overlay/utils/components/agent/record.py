@@ -11,6 +11,26 @@ from typing import Any
 from utils._weblog import HttpResponse
 from utils.components._logs import LogsRecord
 from utils.dd_types import AgentTraceFormat, DataDogAgentSpan, DataDogAgentTrace
+from utils.dd_constants import (
+    SAMPLING_PRIORITY_KEY,
+    SINGLE_SPAN_SAMPLING_MAX_PER_SEC,
+    SINGLE_SPAN_SAMPLING_MECHANISM,
+    SINGLE_SPAN_SAMPLING_MECHANISM_VALUE,
+    SINGLE_SPAN_SAMPLING_RATE,
+    TRACE_SOURCE_PROPAGATION_KEY,
+    SamplingMechanism,
+    SamplingPriority,
+    TraceSource,
+    SpanKind,
+    StatusCode,
+)
+from utils.dd_types import (
+    is_same_boolean,
+)
+from utils.interfaces._library.miscs import (
+    validate_process_tags,
+    validate_process_tags_svc,
+)
 
 stdout: LogsRecord
 """Standard output of the agent. Complete only once the agent stopped: reading it before raises an error."""
@@ -88,10 +108,21 @@ def assert_headers_presence(
 
 
 __all__ = [
+    "SAMPLING_PRIORITY_KEY",
+    "SINGLE_SPAN_SAMPLING_MAX_PER_SEC",
+    "SINGLE_SPAN_SAMPLING_MECHANISM",
+    "SINGLE_SPAN_SAMPLING_MECHANISM_VALUE",
+    "SINGLE_SPAN_SAMPLING_RATE",
+    "TRACE_SOURCE_PROPAGATION_KEY",
     "AgentTraceFormat",
     "DataDogAgentSpan",
     "DataDogAgentTrace",
     "LogsRecord",
+    "SamplingMechanism",
+    "SamplingPriority",
+    "SpanKind",
+    "StatusCode",
+    "TraceSource",
     "assert_headers_presence",
     "assert_trace_exists",
     "get_appsec_data",
@@ -104,5 +135,8 @@ __all__ = [
     "get_stats",
     "get_telemetry_data",
     "get_traces",
+    "is_same_boolean",
     "stdout",
+    "validate_process_tags",
+    "validate_process_tags_svc",
 ]

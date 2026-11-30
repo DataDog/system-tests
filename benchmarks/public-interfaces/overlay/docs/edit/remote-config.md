@@ -85,8 +85,9 @@ Here is an example a scenario activating/deactivating ASM:
 Here is the test code performing that test. Please note variables `activate_ASM_command` and `deactivate_ASM_command`: see the previous paragraph to understand how to build them.
 
 ```python
-from utils import scenarios, RemoteConfigApplyState
+from utils import scenarios
 from utils.components import proxy, weblog
+from utils.components.proxy.live import RemoteConfigApplyState
 
 rc_state = proxy.live.rc_state
 

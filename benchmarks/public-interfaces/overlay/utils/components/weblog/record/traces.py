@@ -5,6 +5,22 @@ from collections.abc import Callable, Iterator
 
 from utils._weblog import GrpcResponse, HttpResponse
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace, DataDogSpanLink, LibraryTraceFormat
+from utils.dd_constants import (
+    SAMPLING_PRIORITY_KEY,
+    SINGLE_SPAN_SAMPLING_MAX_PER_SEC,
+    SINGLE_SPAN_SAMPLING_MECHANISM,
+    SINGLE_SPAN_SAMPLING_MECHANISM_VALUE,
+    SINGLE_SPAN_SAMPLING_RATE,
+    TRACE_SOURCE_PROPAGATION_KEY,
+    SamplingMechanism,
+    SamplingPriority,
+    TraceSource,
+    SpanKind,
+    StatusCode,
+)
+from utils.dd_types import (
+    is_same_boolean,
+)
 
 trace_paths: list[str]
 """Agent endpoints the library sends traces to."""
@@ -97,10 +113,21 @@ def assert_trace_id_uniqueness() -> None: ...
 
 
 __all__ = [
+    "SAMPLING_PRIORITY_KEY",
+    "SINGLE_SPAN_SAMPLING_MAX_PER_SEC",
+    "SINGLE_SPAN_SAMPLING_MECHANISM",
+    "SINGLE_SPAN_SAMPLING_MECHANISM_VALUE",
+    "SINGLE_SPAN_SAMPLING_RATE",
+    "TRACE_SOURCE_PROPAGATION_KEY",
     "DataDogLibrarySpan",
     "DataDogLibraryTrace",
     "DataDogSpanLink",
     "LibraryTraceFormat",
+    "SamplingMechanism",
+    "SamplingPriority",
+    "SpanKind",
+    "StatusCode",
+    "TraceSource",
     "add_span_tag_validation",
     "assert_receive_request_root_trace",
     "assert_trace_exists",
@@ -109,6 +136,7 @@ __all__ = [
     "get_root_spans",
     "get_spans",
     "get_traces",
+    "is_same_boolean",
     "trace_paths",
     "validate_all_spans",
     "validate_all_traces",

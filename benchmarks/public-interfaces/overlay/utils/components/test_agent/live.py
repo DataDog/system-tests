@@ -43,28 +43,68 @@ from utils.docker_fixtures.spec.trace import (
     span_link_trace_id_equals,
     span_link_trace_ids_equal,
 )
+from utils._remote_config import (
+    APM_TRACING_CAPABILITIES,
+    APM_TRACING_ENV_VAR_NAMES,
+    LEGACY_APM_TRACING_CAPABILITIES,
+    resolve_sdk_configuration_contract,
+    resolve_sdk_configuration_support,
+    to_sdk_config_payload,
+)
+from utils.dd_constants import (
+    Capabilities,
+    RemoteConfigApplyState,
+)
+from utils.dd_constants import (
+    SAMPLING_PRIORITY_KEY,
+    SINGLE_SPAN_SAMPLING_MAX_PER_SEC,
+    SINGLE_SPAN_SAMPLING_MECHANISM,
+    SINGLE_SPAN_SAMPLING_MECHANISM_VALUE,
+    SINGLE_SPAN_SAMPLING_RATE,
+    TRACE_SOURCE_PROPAGATION_KEY,
+    SamplingMechanism,
+    SamplingPriority,
+    TraceSource,
+)
+from utils.dd_types import (
+    is_same_boolean,
+)
 
 
 def wait_for_crash_reports(timeout: float = 10, poll_interval: float = 0.1, settle_time: float = 1) -> list[dict]: ...
 
 
 __all__ = [
+    "APM_TRACING_CAPABILITIES",
+    "APM_TRACING_ENV_VAR_NAMES",
     "AUTO_DROP_KEY",
     "AUTO_KEEP_KEY",
+    "LEGACY_APM_TRACING_CAPABILITIES",
     "MANUAL_DROP_KEY",
     "MANUAL_KEEP_KEY",
     "ORIGIN",
     "SAMPLING_AGENT_PRIORITY_RATE",
     "SAMPLING_DECISION_MAKER_KEY",
     "SAMPLING_LIMIT_PRIORITY_RATE",
+    "SAMPLING_PRIORITY_KEY",
     "SAMPLING_RULE_PRIORITY_RATE",
+    "SINGLE_SPAN_SAMPLING_MAX_PER_SEC",
+    "SINGLE_SPAN_SAMPLING_MECHANISM",
+    "SINGLE_SPAN_SAMPLING_MECHANISM_VALUE",
+    "SINGLE_SPAN_SAMPLING_RATE",
     "SPAN_MEASURED_KEY",
+    "TRACE_SOURCE_PROPAGATION_KEY",
     "USER_KEEP",
     "AgentRequest",
     "AgentRequestV06Stats",
+    "Capabilities",
+    "RemoteConfigApplyState",
+    "SamplingMechanism",
+    "SamplingPriority",
     "Span",
     "TestAgent",
     "Trace",
+    "TraceSource",
     "V06StatsAggr",
     "V06StatsBucket",
     "V06StatsPayload",
@@ -80,10 +120,14 @@ __all__ = [
     "find_trace",
     "human_readable_capabilities",
     "id_to_int",
+    "is_same_boolean",
+    "resolve_sdk_configuration_contract",
+    "resolve_sdk_configuration_support",
     "retrieve_span_events",
     "retrieve_span_links",
     "span_has_no_parent",
     "span_link_trace_id_equals",
     "span_link_trace_ids_equal",
+    "to_sdk_config_payload",
     "wait_for_crash_reports",
 ]
