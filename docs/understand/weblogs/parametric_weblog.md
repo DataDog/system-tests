@@ -1049,7 +1049,7 @@ so the Python package's ordinary telemetry startup is not attributed to this pro
 Python implements only these baseline operations. Its parent runs the child
 with `python -I`, removes bootstrap/interactive Python environment variables,
 and applies the same 10-second deadline. It calls the public
-`ddtrace.openfeature` exports `DataDogCoreProvider`, `configuration_from_string`,
+`ddtrace.openfeature` exports `DatadogCoreProvider`, `configuration_from_string`,
 and `configuration_to_string`, plus `get_configuration()` / `set_configuration()`.
 Missing APIs must fail, not fall
 back to internal configuration or a fake provider. OpenFeature is pinned to 0.8.3

@@ -68,14 +68,14 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
     from openfeature.evaluation_context import EvaluationContext
 
     # Missing public APIs must fail; do not substitute internal providers.
-    from ddtrace.openfeature import DataDogCoreProvider, configuration_from_string, configuration_to_string
+    from ddtrace.openfeature import DatadogCoreProvider, configuration_from_string, configuration_to_string
 
     configuration = configuration_from_string(options["wire"])
     serialized = None
     if operation == "baseline-roundtrip":
         serialized = configuration_to_string(configuration)
         configuration = configuration_from_string(serialized)
-    provider = DataDogCoreProvider(configuration)
+    provider = DatadogCoreProvider(configuration)
     register = getattr(api, "set_provider_and_wait", api.set_provider)
     register(provider, domain="offline-provider")
     client = api.get_client("offline-provider")
@@ -172,7 +172,7 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
                 "notifications": notifications,
             }
         else:
-            second = DataDogCoreProvider(configuration_from_string(options["replacementWire"]))
+            second = DatadogCoreProvider(configuration_from_string(options["replacementWire"]))
             register(second, domain="other-provider")
             other = api.get_client("other-provider")
 
