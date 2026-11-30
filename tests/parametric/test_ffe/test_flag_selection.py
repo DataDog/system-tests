@@ -83,9 +83,10 @@ def _applies_to(case: dict[str, Any], platform: str) -> bool:
 def _agentless_env(mocked_backend: MockedBackendServer, flag_selection: object) -> dict[str, str]:
     env = {
         "DD_API_KEY": scenarios.parametric.dd_api_key,
+        "DD_ENV": EXPECTED_DD_ENV,
         "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
         "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE": "agentless",
-        "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": mocked_backend.ffe_library_config_url,
+        "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": mocked_backend.ffe_library_config_endpoint,
         "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_POLL_INTERVAL_SECONDS": "1",
     }
     if flag_selection is not None:
