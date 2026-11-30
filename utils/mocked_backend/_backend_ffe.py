@@ -384,9 +384,14 @@ def _response_for_response(
     raise ValueError(f"Unsupported JSON response: {response}")
 
 
+def ffe_library_config_endpoint(base_url: str) -> str:
+    """The host and path a library uses for agentless configuration requests."""
+    return f"{base_url}{CONFIG_PATH}"
+
+
 def ffe_library_config_url(base_url: str) -> str:
-    """The URL a library must use to fetch its agentless configuration from the mocked backend at base_url"""
-    return f"{base_url}{CONFIG_PATH}?{CONFIG_QUERY}"
+    """A complete agentless configuration URL for direct fixture requests."""
+    return f"{ffe_library_config_endpoint(base_url)}?{CONFIG_QUERY}"
 
 
 def _strip_config_path(url: str) -> str:
@@ -461,6 +466,10 @@ class MockedBackendServerFfeMixin(_Base):
     @property
     def ffe_library_config_url(self) -> str:
         return ffe_library_config_url(self.ffe_library_base_url)
+
+    @property
+    def ffe_library_config_endpoint(self) -> str:
+        return ffe_library_config_endpoint(self.ffe_library_base_url)
 
     def ffe_get_requests(self) -> list[MockedBackendFFERequest]:
         """Return captured FFE requests, excluding the fixture's control requests."""

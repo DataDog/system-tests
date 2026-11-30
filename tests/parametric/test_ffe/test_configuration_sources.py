@@ -28,6 +28,7 @@ from utils.docker_fixtures import TestAgentAPI
 from utils.mocked_backend import MockedBackendServer
 from utils.mocked_backend.ffe import (
     CONFIG_PATH,
+    EXPECTED_DD_ENV,
     MockedBackendFFEStatus,
 )
 
@@ -124,7 +125,8 @@ def library_env(request: pytest.FixtureRequest, mocked_backend: MockedBackendSer
                 params["request_timeout"]
             )
         env |= agentless_env
-        env[AGENTLESS_BASE_URL] = mocked_backend.ffe_library_config_url
+        env["DD_ENV"] = EXPECTED_DD_ENV
+        env[AGENTLESS_BASE_URL] = mocked_backend.ffe_library_config_endpoint
 
     return env
 

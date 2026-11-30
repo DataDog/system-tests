@@ -15,7 +15,7 @@ from utils._context.containers import MOCKED_BACKEND_DOMAIN, ServerlessInitConta
 from utils._context.docker import get_docker_client
 from utils._logger import logger
 from utils._weblog import weblog
-from utils.mocked_backend.ffe import MockedBackendFFEStatus, ffe_library_config_url
+from utils.mocked_backend.ffe import EXPECTED_DD_ENV, MockedBackendFFEStatus, ffe_library_config_endpoint
 
 from ._core import DdTraceEndToEndScenario, FakeDatadogKey, ScenarioGroup, scenario_groups as all_scenario_groups
 
@@ -86,7 +86,8 @@ class _AgentlessEndToEndScenario(DdTraceEndToEndScenario):
         # The tested library fetches its agentless configuration from the mocked backend container
         self.weblog_infra.library_container.environment |= {
             "DD_API_KEY": self.weblog_api_key,
-            "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": ffe_library_config_url(
+            "DD_ENV": EXPECTED_DD_ENV,
+            "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": ffe_library_config_endpoint(
                 self.mocked_backend_container.container_url
             ),
             # The mocked backend serves HTTPS, with a certificate signed by the CA of this bundle
