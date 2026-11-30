@@ -215,6 +215,11 @@ Hit while writing the stubs. Numbered for reference in the RFC discussion.
   `profiling_payloads` (`tests/test_profiling.py`) after review: 3 of 5 tasks used `/waf` with a scanner user
   agent. AppSec stays covered by `rc_runtime_activation`, whose assertions are WAF events. The README's examples
   avoid the held-out tests' endpoints, attacks, RC products and checklist items.
+- **Rebalanced toward harder tasks after pass 1** (all arms met every required item on the first six). Added
+  `parametric_rc_sampling_override`, `agent_client_stats` and `rc_debugger_unsubscribe` (after
+  `agent_rate_rule_miss` in pass 2); retired `parametric_manual_keep`, `e2e_identify` and `agent_single_span`.
+  The README's RC and agent examples were changed again so that they stay away from the new tasks (no APM_TRACING
+  config, no stats).
 - **Specs name the weblog endpoints** (`/identify`, `/e2e_single_span`...) and product values (RC paths, tag
   values): the benchmark measures the test API, not weblog discovery.
 - **Leaks of the held-out tests** in files that stay in both arms: `manifests/*.yml` and

@@ -16,6 +16,19 @@ with mypy run on the whole tree from the repository root (`mypy`, no file argume
 `lint-imports` doesn't catch `from utils import weblog` in arm B, and `pyproject.toml`'s `follow_imports = "skip"`
 makes `mypy <file>` check nothing.
 
+## Tasks
+
+The default set (`tasks` in [`tasks/tasks.json`](tasks/tasks.json)): `profiling_payloads`, `rc_runtime_activation`,
+`info_service_source`, `agent_rate_rule_miss`, `parametric_rc_sampling_override`, `agent_client_stats`,
+`rc_debugger_unsubscribe`. Retired after pass 1 as too easy: `parametric_manual_keep`, `e2e_identify`,
+`agent_single_span`, in [`tasks/retired/`](tasks/retired/) (`retired_tasks` in tasks.json), still runnable by
+explicit id to reproduce pass 1.
+
+Both arms remove **every** `tests/**/test_*.py`, not only the references of the current tasks, so retiring a task
+doesn't change the arms: its reference stays removed like every other test. Restoring only the retired references
+would make the arms differ from pass 1's, and give the agent three full tests to copy from that the other held-out
+tests don't get.
+
 An agent gets a task's `spec.md` and writes the test. A reviewer with the full repo, the RFC, the
 held-out reference test and the task's `checklist.md` scores it.
 

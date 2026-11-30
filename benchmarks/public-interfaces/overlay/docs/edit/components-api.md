@@ -131,20 +131,17 @@ agent gets it from the backend instead, use `mocked_backend.live` the same way. 
 ```python
 from utils.components import proxy, weblog
 
-CONFIG = {
-    "service_target": {"service": "weblog", "env": "system-tests"},
-    "lib_config": {"tracing_tags": ["team:apm"]},
-}
+BLOCKED_IP = "1.2.3.4"
 
 
 class Test_RC:
-    def setup_tags(self):
-        proxy.live.rc_state.set_config("datadog/2/APM_TRACING/my-config/config", CONFIG).apply()
-        self.r = weblog.live.get("/")
+    def setup_blocked_ip(self):
+        config = {"rules_data": [{"id": "blocked_ips", "type": "ip_with_expiration", "data": [{"value": BLOCKED_IP}]}]}
+        proxy.live.rc_state.set_config("datadog/2/ASM_DATA/blocked_ips/config", config).apply()
+        self.r = weblog.live.get("/", headers={"X-Forwarded-For": BLOCKED_IP})
 
-    def test_tags(self):
-        span = weblog.record.traces.get_root_span(self.r)
-        assert span["meta"]["team"] == "apm"
+    def test_blocked_ip(self):
+        assert self.r.status_code == 403
 ```
 
 `apply()` sends the state, waits for the library to acknowledge it and returns a `RemoteConfigStateResults`.
@@ -163,7 +160,6 @@ class Test_Agent:
 
     def test_main(self):
         agent.record.assert_trace_exists(self.r)
-        assert list(agent.record.get_stats(resource="GET /")), "no stats for this resource"
 ```
 
 Agent spans and traces (`DataDogAgentSpan`, `DataDogAgentTrace`) wrap the payload formats the agent uses: use

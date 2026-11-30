@@ -267,6 +267,10 @@ def parse_transcript(stdout: str) -> dict[str, Any]:
 # --- steps ----------------------------------------------------------------------------------------------------
 
 
+def task_dir(task: dict[str, Any]) -> Path:
+    return BENCH / "tasks" / task.get("dir", task["id"])
+
+
 def pristine_arm(pass_dir: Path, arm: str) -> Path:
     dest = pass_dir / "arms" / f"arm-{arm}"
     if not dest.exists():
@@ -284,7 +288,7 @@ def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> Non
     work = run_dir / "work"
     shutil.copytree(pristine, work, symlinks=True)
 
-    spec = (BENCH / "tasks" / task["id"] / "spec.md").read_text()
+    spec = (task_dir(task) / "spec.md").read_text()
     prompt = AGENT_PROMPT.format(spec=spec.strip())
     (run_dir / "prompt.md").write_text(prompt)
     start = time.time()
@@ -315,8 +319,8 @@ def run_review(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> No
     shutil.copy(RFC, work / "repo" / "docs" / "RFCs" / "public-interfaces.md")
     review = work / "review"
     review.mkdir()
-    shutil.copy(BENCH / "tasks" / task["id"] / "spec.md", review / "spec.md")
-    shutil.copy(BENCH / "tasks" / task["id"] / "checklist.md", review / "checklist.md")
+    shutil.copy(task_dir(task) / "spec.md", review / "spec.md")
+    shutil.copy(task_dir(task) / "checklist.md", review / "checklist.md")
     shutil.copytree(run_dir / "agent_output", review / "agent_output", dirs_exist_ok=True)
     (review / "agent_output").mkdir(exist_ok=True)
     if arm == "b":
@@ -411,7 +415,14 @@ def main() -> None:
 
     pass_dir = RESULTS / args.pass_id
     pass_dir.mkdir(parents=True, exist_ok=True)
-    tasks = [t for t in TASKS["tasks"] if not args.tasks or t["id"] in args.tasks]
+    if args.tasks:  # explicit ids may name retired tasks, to reproduce earlier passes
+        known = TASKS["tasks"] + TASKS.get("retired_tasks", [])
+        tasks = [t for t in known if t["id"] in args.tasks]
+        missing = set(args.tasks) - {t["id"] for t in tasks}
+        if missing:
+            parser.error(f"unknown task(s): {sorted(missing)}")
+    else:
+        tasks = TASKS["tasks"]
     if args.dry_run:
         dry_run(pass_dir, args.arms)
         return
