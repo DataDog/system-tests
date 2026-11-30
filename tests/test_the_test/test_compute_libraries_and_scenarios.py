@@ -183,6 +183,44 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    BENCHMARK_FILES = (
+        "benchmarks/public-interfaces/README.md",
+        "benchmarks/public-interfaces/harness/Dockerfile",
+        "benchmarks/public-interfaces/harness/run_pass.py",
+        "benchmarks/public-interfaces/overlay/.importlinter",
+        "benchmarks/public-interfaces/overlay/tests/parametric/conftest.py",
+        "benchmarks/public-interfaces/overlay/utils/__init__.py",
+        "benchmarks/public-interfaces/tasks/tasks.json",
+        "benchmarks/public-interfaces/tools/check_arm.sh",
+    )
+
+    def test_benchmarks_do_not_select_scenarios_nor_libraries(self):
+        inputs = build_inputs(list(self.BENCHMARK_FILES))
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
+    @set_env("GITLAB_CI", "true")
+    @set_env("CI_PIPELINE_SOURCE", "pull_request")
+    @set_env("CI_COMMIT_REF_NAME", "")
+    def test_benchmarks_do_not_select_scenarios_on_gitlab(self):
+        inputs = build_inputs(list(self.BENCHMARK_FILES))
+
+        assert process(inputs) == [
+            'CI_PIPELINE_SOURCE="pull_request"',
+            'CI_COMMIT_REF_NAME=""',
+            'ssi_libraries=""',
+            'scenarios="DEFAULT"',
+            'scenarios_groups=""',
+        ]
+
     def test_review_learning_files_do_not_select_scenarios(self):
         inputs = build_inputs(
             [
