@@ -1,16 +1,10 @@
-from __future__ import annotations
-
 import time
-from typing import TYPE_CHECKING
 
 import requests
 
 from utils import logger, context
-from utils.k8s._kubernetes import client
+from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo, client
 from utils._context._scenarios.k8s_lib_injection import K8sScenario, K8sScenarioWithClusterProvider
-
-if TYPE_CHECKING:
-    from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
 
 
 def get_dev_agent_traces(k8s_cluster_info: K8sClusterInfo, retry: int = 10) -> list:
