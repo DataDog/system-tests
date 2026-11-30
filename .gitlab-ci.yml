@@ -471,6 +471,10 @@ system_tests_param:
       source set_vars.sh
     - export EXCLUDED_SCENARIOS='DEBUGGER_EXPRESSION_LANGUAGE'
     - export SYSTEM_TESTS_PUSH_TO_TEST_OPTIMIZATION=true
+    # TEMP (PR #8624, revert before merging): run the dev leg next to the prod leg, on DEFAULT, for the libraries
+    # using the most different load-binary.sh paths, instead of the selection computed from the changes
+    - export SYSTEM_TESTS_E2E_DEV_LEG=true
+    - export LIBRARIES='python golang dotnet php java c' SCENARIOS='DEFAULT' SCENARIO_GROUPS='' LIBRARY_WEBLOG_SCENARIOS=''
 
 build_ci_image:
   image: registry.ddbuild.io/system-tests/image-builder:496bc0863a74
