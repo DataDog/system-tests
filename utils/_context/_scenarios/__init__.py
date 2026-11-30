@@ -65,6 +65,7 @@ from .appsec_rasp import (
     AppsecRaspWithoutDownstreamBodyAnalysisUsingSampleRate,
     AppsecStandaloneRasp,
 )
+from .security_smoke import SecuritySmoke, SecuritySmokeOtlp
 from .appsec_standalone import (
     AppsecApmStandalone,
     AppsecStandalone,
@@ -303,6 +304,8 @@ class _Scenarios:
     appsec_auto_events_rc = AppsecAutoEventsRc()
     runtime_sca_reachability = RuntimeScaReachability()
     appsec_standalone = AppsecStandalone()
+    security_smoke = SecuritySmoke()
+    security_smoke_otlp = SecuritySmokeOtlp()
     appsec_apm_standalone = AppsecApmStandalone()
     appsec_standalone_apm_standalone = AppsecStandaloneApmStandalone()
     # Combined scenario for API Security in standalone mode
@@ -426,7 +429,6 @@ def _main():
     data = {
         scenario.name: {
             "name": scenario.name,
-            "doc": scenario.doc,
             "github_workflow": scenario.github_workflow,
             "scenario_groups": scenario.scenario_groups,
         }

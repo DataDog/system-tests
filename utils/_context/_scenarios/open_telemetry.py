@@ -38,7 +38,6 @@ class _OpenTelemetryScenario(DockerScenario):
         self,
         name: str,
         *,
-        doc: str,
         weblog_env: dict | None = None,
         include_agent: bool = True,
         include_collector: bool = True,
@@ -47,7 +46,6 @@ class _OpenTelemetryScenario(DockerScenario):
     ) -> None:
         super().__init__(
             name,
-            doc=doc,
             github_workflow="endtoend",
             scenario_groups=[scenario_groups.all, scenario_groups.open_telemetry],
             weblog_categories=[WeblogCategory.open_telemetry],
@@ -100,12 +98,14 @@ class _OpenTelemetryScenario(DockerScenario):
 
         interfaces.open_telemetry.configure(self.host_log_folder, replay=self.replay)
         interfaces.library_dotnet_managed.configure(self.host_log_folder, replay=self.replay)
+        interfaces.library_java_tracer.configure(self.host_log_folder, replay=self.replay)
 
         if not self.replay:
             self.warmups.insert(0, self._start_interface_watchdog)
             self.warmups.append(self._wait_for_app_readiness)
 
-        self.warmups.append(self._set_components)
+        # agent and library versions are read from their images, they are known before the containers start
+        self._set_components()
 
     def _set_components(self):
         self.components["agent"] = self.agent_version
@@ -179,6 +179,7 @@ class _OpenTelemetryScenario(DockerScenario):
             interfaces.mocked_backend.check_deserialization_errors()
 
         interfaces.library_dotnet_managed.load_data()
+        interfaces.library_java_tracer.load_data()
 
     def _wait_interface(self, interface: ProxyBasedInterfaceValidator, timeout: int):
         logger.terminal.write_sep("-", f"Wait for {interface} ({timeout}s)")
@@ -215,6 +216,11 @@ class _OpenTelemetryScenario(DockerScenario):
 
 
 class OtelIntegrations(_OpenTelemetryScenario):
+    """We use the open telemetry library to automatically instrument the weblogs instead of using the DD library.This
+    scenario represents this case in the integration with different external systems, for example the interaction
+    with sql database.
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "OTEL_INTEGRATIONS",
@@ -234,11 +240,5 @@ class OtelIntegrations(_OpenTelemetryScenario):
                 MongoContainer,
                 CassandraContainer,
                 PostgresContainer,
-            ),
-            doc=(
-                "We use the open telemetry library to automatically instrument the weblogs instead of using the DD "
-                "library."
-                "This scenario represents this case in the integration with different external systems, for example "
-                "the interaction with sql database."
             ),
         )
