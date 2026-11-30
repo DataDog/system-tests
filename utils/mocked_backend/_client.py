@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import requests
 
-from ._backend_ffe import MockedBackendFFEStatus, ResponseFormat, validate_responses
+from ._backend_ffe import MockedBackendFFERequest, MockedBackendFFEStatus, ResponseFormat, validate_responses
 from ._utils import CONTROL_URL_PREFIX
 
 _FFE_CONTROL_PATH = f"{CONTROL_URL_PREFIX}/ffe"
@@ -79,3 +79,8 @@ class MockedBackendClient:
         response = requests.get(f"{self.base_url}{_FFE_CONTROL_PATH}/status", timeout=5, verify=self.verify)
         response.raise_for_status()
         return cast("MockedBackendFFEStatus", response.json())
+
+    def ffe_get_requests(self) -> list[MockedBackendFFERequest]:
+        response = requests.get(f"{self.base_url}{_FFE_CONTROL_PATH}/requests", timeout=5, verify=self.verify)
+        response.raise_for_status()
+        return cast("list[MockedBackendFFERequest]", response.json()["requests"])
