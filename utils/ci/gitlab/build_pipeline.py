@@ -106,8 +106,8 @@ def library_jobs(
     a pipeline.
 
     Like in the GitHub workflows, the jobs running tests get the CI environment in SYSTEM_TESTS_REPORT_ENVIRONMENT: dev,
-    custom (binaries of upstream jobs) or prod. Their results are tagged with it in Test Optimization (see
-    jobs/push_to_test_optimization.py).
+    or the one of the params (miscs.ci_environment: prod, or custom for the binaries of upstream jobs). Their results
+    are tagged with it in Test Optimization (see jobs/push_to_test_optimization.py).
     """
     endtoend_defs = params.get("endtoend_defs", {})
     parametric = params["parametric"]
@@ -125,11 +125,12 @@ def library_jobs(
             if upstream_jobs and binaries_artifact_path
             else {}
         )
-    # variables of the jobs running tests, like compute-workflow-parameters.py sets ci_environment
+    # variables of the jobs running tests. The CI environment of the prod leg is the one of
+    # compute-workflow-parameters.py (prod, or custom with binaries_artifacts), which always writes it in the params
     if dev:
         test_variables = {"SYSTEM_TESTS_DEV_MODE": "true", "SYSTEM_TESTS_REPORT_ENVIRONMENT": "dev"}
     else:
-        test_variables = {"SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom" if upstream_jobs else "prod"}
+        test_variables = {"SYSTEM_TESTS_REPORT_ENVIRONMENT": params["miscs"]["ci_environment"]}
     test_mixins = [".push_to_test_optimization"] if push_to_test_optimization else []
 
     jobs: dict[str, dict] = {}

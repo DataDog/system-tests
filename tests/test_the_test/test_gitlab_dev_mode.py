@@ -34,7 +34,7 @@ def _params(library_weblogs: dict[str, str], *, parametric: bool = True) -> dict
                 for weblog in library_weblogs
             ],
         },
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {"enable": parametric, "job_count": 2, "job_matrix": [1, 2], "workers": 4},
     }
 
@@ -143,13 +143,29 @@ class Test_GitlabDevMode:
                 assert variables["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == "prod", name
                 assert "SYSTEM_TESTS_DEV_MODE" not in variables, name
 
-    def test_ci_environment_of_upstream_binaries(self, tmp_path: Path) -> None:
-        """Binaries of upstream jobs: the custom CI environment, like compute-workflow-parameters.py."""
-        assert _main_with_params(tmp_path, {"BINARIES_ARTIFACTS": "build_python"}) == 0
+    @pytest.mark.parametrize("ci_environment", ["prod", "custom"])
+    def test_ci_environment_comes_from_the_params(self, tmp_path: Path, ci_environment: str) -> None:
+        """The CI environment of the prod leg is the one compute-workflow-parameters.py wrote in the params."""
+        params = _params({"flask": "prebuild"})
+        params["miscs"]["ci_environment"] = ci_environment
+        _write_params(tmp_path, ["python"], params)
+        assert _main(tmp_path, "--params-dir", str(tmp_path), environ={"LIBRARIES": "python"}) == 0
         pipeline = _chunk(tmp_path)
 
         for name in ("system_tests_run_python_DEFAULT_flask", "system_tests_run_python_PARAMETRIC_1"):
-            assert pipeline[name]["variables"]["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == "custom", name
+            assert pipeline[name]["variables"]["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == ci_environment, name
+
+    @pytest.mark.parametrize(("binaries_artifacts", "ci_environment"), [("", "prod"), ("build_python", "custom")])
+    def test_ci_environment_of_compute_workflow_parameters(
+        self, tmp_path: Path, binaries_artifacts: str, ci_environment: str
+    ) -> None:
+        """With the real compute-workflow-parameters.py: custom with the binaries of upstream jobs, prod otherwise."""
+        mapping = '{"python": {"flask-poc": ["DEFAULT"]}}'
+        environ = {"BINARIES_ARTIFACTS": binaries_artifacts} if binaries_artifacts else {}
+        assert _main(tmp_path, "--library-weblog-scenarios", mapping, environ=environ) == 0
+
+        variables = _chunk(tmp_path)["system_tests_run_python_DEFAULT_flask-poc"]["variables"]
+        assert variables["SYSTEM_TESTS_REPORT_ENVIRONMENT"] == ci_environment
 
     def test_no_dev_binaries_job_without_other_jobs(self, tmp_path: Path) -> None:
         _write_params(tmp_path, ["python"], _params({}, parametric=False))

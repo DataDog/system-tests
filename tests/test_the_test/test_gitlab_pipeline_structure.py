@@ -14,7 +14,7 @@ MINIMAL_PARAMS = {
         "parallel_weblogs": [{"name": "flask"}],
         "parallel_jobs": [{"weblog": "flask", "scenarios": ["DEFAULT"], "weblog_build_required": True}],
     },
-    "miscs": {"binaries_artifact": "flask-binaries"},
+    "miscs": {"binaries_artifact": "flask-binaries", "ci_environment": "custom"},
     "parametric": {"enable": False, "parallel_jobs": []},
 }
 
@@ -42,7 +42,7 @@ def test_parametric_jobs_limit_xdist_workers_and_preserve_throughput(tmp_path: P
 
     params = {
         "endtoend_defs": {"parallel_weblogs": [], "parallel_jobs": []},
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {
             "enable": True,
             "job_count": job_count,
@@ -82,6 +82,9 @@ def test_generated_chunk_jobs_have_required_keys(tmp_path: Path):
 
 
 GOLDEN_DIR = Path("tests/test_the_test/gitlab_pipeline_golden")
+# params folder of the cases not using the prod params of GOLDEN_DIR: with binaries_artifacts,
+# compute-workflow-parameters.py writes the custom CI environment in the params
+GOLDEN_PARAMS_DIRS = {"upstream_grouped_split": GOLDEN_DIR / "custom"}
 # component inputs (arguments) and pipeline variables of each golden case, with the fixed params of GOLDEN_DIR
 GOLDEN_CASES: dict[str, tuple[list[str], dict[str, str]]] = {
     "default": (
@@ -123,12 +126,13 @@ def test_generated_chunks_match_golden_files(tmp_path: Path, case: str, dev_mode
     The golden files of the cases without dev leg were generated before the dev mode was added, then only gained the
     SYSTEM_TESTS_REPORT_ENVIRONMENT of the jobs running tests (their CI environment, for Test Optimization). When the generated pipeline is meant to change,
     regenerate them: run main() with the arguments of GOLDEN_CASES, --stage e2e --ci-image img --ref abc
-    --params-dir tests/test_the_test/gitlab_pipeline_golden, and CI_PIPELINE_ID=42 in the environment.
+    --params-dir <the params folder of the case, see GOLDEN_PARAMS_DIRS>, and CI_PIPELINE_ID=42 in the environment.
     """
     args, environ = GOLDEN_CASES[case]
     out = tmp_path / case
+    params_dir = GOLDEN_PARAMS_DIRS.get(case, GOLDEN_DIR)
     argv = ["--stage", "e2e", "--ci-image", "img", "--ref", "abc", "--output-dir", str(out), "--params-dir"]
-    assert main([*argv, str(GOLDEN_DIR), *args], environ={"CI_PIPELINE_ID": "42", **environ, **dev_mode}) == 0
+    assert main([*argv, str(params_dir), *args], environ={"CI_PIPELINE_ID": "42", **environ, **dev_mode}) == 0
 
     golden = sorted(path.name for path in (GOLDEN_DIR / case).iterdir())
     assert sorted(path.name for path in out.glob("*.yml")) == golden
