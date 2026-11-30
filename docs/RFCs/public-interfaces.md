@@ -87,7 +87,7 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 | mocked backend | mocked responses, including remote config served to the agent | captured backend payloads | none |
 | proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the weblog's and the agent's records | none |
 | parametric app (target) | tracer API calls | none | library name and version |
-| test agent | queries and waits (`wait_for_num_traces`...), remote config, `host` | none | none |
+| test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent, collected in `post_setup` (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
 | postgresql | SQL statements | none | credentials, database name |
 
 A mock belongs to the component that performs it, a capture to the component whose output it is. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
@@ -96,11 +96,11 @@ The API is organised by component, then phase, because authors know which compon
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
-- remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live`, `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `weblog.record.remote_config`;
+- remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live` (and its client's `remote_config` group), `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `weblog.record.remote_config`;
 - process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in `weblog.record.profiling` and `mocked_backend.record`;
-- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `weblog.record.traces`, `agent.record.traces` and `test_agent.live`.
+- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `weblog.record.traces`, `agent.record.traces` and `test_agent.live` (and its client's `traces` group).
 
-Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives in `utils.components.test_agent.live` only. Today's helpers stay public under their names; only their import path changes.
+Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives only with the test agent client (`test_agent.traces.find_trace`). Today's helpers stay public under their names; only their import path changes.
 
 End-to-end tests run in two phases: `setup_*` methods run while the scenario is up, then `post_setup` stops every container, then `test_*` methods run. `--replay` skips the setup and loads the same data from the log folder. So:
 
@@ -124,6 +124,47 @@ What a setup method keeps for its test (`self.r = ...`) is handed from `setup_x`
 **Replay.** What the checker can't see (`getattr`, handles passed as values) fails in replay mode, where tests only have the record. Running some scenarios in replay mode in CI replaces a runtime guard (`utils/scripts/replay_scenarios.sh` exists, CI doesn't run it).
 
 The appendix shows the API in use on today's tests, including cases it fits less well.
+
+#### Test agent client
+
+Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; whether end-to-end should move to explicit handles is an open question.
+
+`TestAgent` stays the public type of the fixture. Its ~45 flat methods become product groups, each holding that product's reads, actions and waits side by side, plus the shared helpers on that data (the same objects as above). Group names drop the product prefix (`wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`), so completion on `test_agent.remote_config.` shows the wait next to the reads it replaces.
+
+| Group | Content |
+|-------|---------|
+| top level | the agent itself: `clear`, `info`, `vcr_context`, `requests` (raw requests of every product); the instance facts tests pass to the library (`host`, ports, `container_name`, `network`), live since they belong to a running instance |
+| `traces` | `get`, `wait_for_num`, `wait_for_num_spans`, `set_delay`, `uses_v1_payloads`, `find_trace`, `find_span`... |
+| `remote_config` | `set`, `add`, `requests`, `wait_for_apply_state`, `wait_for_capabilities`, `assert_capabilities`, `to_sdk_config_payload`... |
+| `telemetry` | events, configurations by origin, metrics, runtime id, and their waits |
+| `stats` | v0.6 stats requests and their wait |
+| `otlp` | OTLP requests and metrics (today's `metrics()`, which reads the OTLP port) |
+| `llmobs`, `logs`, `flares` | requests, evaluations and their waits |
+
+```python
+# today
+traces = test_agent.wait_for_num_traces(num=1, clear=True)
+test_agent.set_remote_config(path=path, payload=rc_config)
+test_agent.wait_for_rc_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=config_id)
+
+# proposed
+traces = test_agent.traces.wait_for_num(num=1, clear=True)
+test_agent.remote_config.set(path=path, payload=rc_config)
+test_agent.remote_config.wait_for_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=config_id)
+```
+
+- `clear=True`, on any group, drops what the agent recorded for every product, not only that group's. The remote config it serves stays.
+- `traces()`, `telemetry()` and `logs()` are methods today (21 calls to `test_agent.traces(...)`). The groups taking these names stay callable as deprecated aliases during the migration, then the call form is removed under a ratchet.
+- `TestAgent` is today's `TestAgentAPI` under its public name, so the ~75 helper functions taking one keep working.
+
+Only what tests use is public. The rest becomes internal:
+
+- `TestAgentFactory`, `get_test_agent_api` and the pool: fixtures build the client, tests only receive it;
+- `rebind_request`, `reset_remote_config`: the pool calls them when it reuses an agent for the next test;
+- `snapshot_context`: the fixture applies it from the `snapshot` marker, no test calls it;
+- `log_path`, `_write_log`: the per-test log, which only the parametric conftest reads, through the component definition;
+- `_session`, `_url`, `_otlp_url`, `get_remote_config`, `_build_config_path_response`, `_decode_llmobs_body`, `_get_telemetry_event`: HTTP and payload plumbing behind the public methods;
+- `count_telemetry_events`: no caller.
 
 #### `context`
 
@@ -180,9 +221,10 @@ Every step ships on its own and leaves CI green.
    - runtime info: split `context` into the read-only view and the internal setter, and move per-component facts to `info`, keeping aliases;
    - side effects: make singletons lazy and move resource allocation to scenario setup;
    - build API: create `utils.build_api` and move `build.sh`, `utils/scripts` and `utils/ci` onto it.
-3. **Converge components** on the component API (lifecycle for a scenario or a single test, test handle with live, record and info parts), one at a time: proxy, mocked backend, agent, test agent, weblog, parametric app, side containers. Move their image builds to the build API.
-4. **Drop the root re-exports of handles** once their ratchet is empty.
-5. **Document** each interface for its audience (`docs/edit/`, `docs/internals/`) and point the AI rules (`docs/ai/`) at them.
+3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area. The flat methods stay as aliases, with a ratchet.
+4. **Converge components** on the component API (lifecycle for a scenario or a single test, test handle with live, record and info parts), one at a time: proxy, mocked backend, agent, test agent, weblog, parametric app, side containers. Move their image builds to the build API.
+5. **Drop the root re-exports of handles** once their ratchet is empty.
+6. **Document** each interface for its audience (`docs/edit/`, `docs/internals/`) and point the AI rules (`docs/ai/`) at them.
 
 ## Open questions
 
@@ -193,6 +235,10 @@ Every step ships on its own and leaves CI green.
 - Should the parametric clients (`TestAgentAPI`, `ParametricTestClientApi`) be public types, or only reachable through fixtures?
 - In parametric tests, what the library sent is read from the test agent. Should the parametric app's live part expose it instead (backed by the test agent), mirroring `weblog.live`?
 - Should `tests/test_the_test/` keep unrestricted access to internals?
+- Should end-to-end tests receive their handles explicitly, like parametric ones? Today the handles are module-level objects (`weblog = _Weblog()` in `utils/_weblog.py`, `interfaces.*`), configured once per run by the scenario. `test_*` methods are pytest tests and could take fixtures; `setup_*` methods are called by the plugin without arguments (`conftest.py`), so it would inject handles by parameter name.
+  - Gain: the phase rule holds by construction, since setup receives live and record and the test receives the record only, as different types (`WeblogHandle`, `WeblogRecord`). That could replace the static check and replay in CI as enforcement, and makes end-to-end and parametric tests alike.
+  - Cost: about 1,100 setup and 1,450 test signatures, plus the helper modules under `tests/`; our own injection for setups; the same parameter name with a type that depends on the phase.
+  - `context` and decorators stay global either way, since they are evaluated at import.
 
 ## Appendix: examples
 
@@ -259,7 +305,7 @@ from utils.components import postgresql
         postgresql.live.execute("SELECT 1;")
 ```
 
-**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the body doesn't change. Only the imports do: today they reach into `utils.docker_fixtures`, `utils.dd_constants` and the parametric `conftest`:
+**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the flow doesn't change. The imports stop reaching into `utils.docker_fixtures`, `utils.dd_constants` and the parametric `conftest`, and the test agent calls take the grouped form:
 
 ```python
 # today
@@ -283,11 +329,19 @@ from .conftest import APMLibrary
         ...
         assert_sampling_rate(trace, RC_SAMPLING_RULE_RATE)
 
-# proposed: same body
+# proposed
 from utils.components.parametric_app.live import ParametricApp
-from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent, find_trace
+from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
 
     def test_rc_overrides_env(self, test_agent: TestAgent, test_library: ParametricApp) -> None:
+        with test_library.dd_start_span(name="env_name") as span:
+            pass
+        test_library.dd_flush()
+        trace = test_agent.traces.find_trace(test_agent.traces.wait_for_num(num=1, clear=True), span.trace_id)
+        assert_sampling_rate(trace, ENV_SAMPLING_RULE_RATE)
+
+        test_agent.remote_config.set(path=f"datadog/2/APM_TRACING/{config_id}/config", payload=rc_config)
+        test_agent.remote_config.wait_for_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED)
         ...
 ```
 
