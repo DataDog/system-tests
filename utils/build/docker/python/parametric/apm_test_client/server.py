@@ -10,6 +10,7 @@ import logging
 import os
 import enum
 import threading
+import subprocess
 
 # Starlette's synchronous endpoints access this public submodule through anyio.
 # Recent AnyIO releases no longer populate it on importing the parent package.
@@ -70,6 +71,7 @@ except ImportError:
 from opentelemetry._logs import get_logger_provider
 
 from .llmobs import router as llmobs_router
+from .ffe_core_provider import invoke as invoke_ffe_core_provider
 
 log = logging.getLogger(__name__)
 
@@ -1488,6 +1490,15 @@ def _global_sampling_rate():
 
 
 # OpenFeature endpoints
+@app.post("/ffe/core-provider", response_class=JSONResponse)
+def ffe_core_provider(options: Dict[str, Any]) -> JSONResponse:
+    try:
+        return JSONResponse(invoke_ffe_core_provider(options))
+    except (subprocess.SubprocessError, OSError, ValueError):
+        log.exception("Standalone FFE provider failed")
+        return JSONResponse({"error": "Standalone FFE provider failed"}, status_code=500)
+
+
 @app.post("/ffe", response_class=JSONResponse)
 async def ffe(request: Request) -> JSONResponse:
     """OpenFeature evaluation endpoint."""

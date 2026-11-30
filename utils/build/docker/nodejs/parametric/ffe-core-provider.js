@@ -5,7 +5,16 @@ const { writeFileSync } = require('node:fs')
 const { createRequire } = require('node:module')
 
 async function main () {
-  const { operation, wire, replacementWire, contexts, fetchOptions, format, clientFingerprint, invalidWires } = JSON.parse(process.argv[2])
+  const { operation: requestedOperation, wire, replacementWire, contexts, fetchOptions, format, clientFingerprint, invalidWires } = JSON.parse(process.argv[2])
+  const baseline = requestedOperation.startsWith('baseline-')
+  const operation = baseline ? requestedOperation.slice('baseline-'.length) : requestedOperation
+  let networkAttempts = 0
+  if (baseline) {
+    require('node:net').Socket.prototype.connect = function () {
+      networkAttempts++
+      throw new Error('Offline provider attempted a network connection')
+    }
+  }
   let httpRequests = 0
   let exposureEvents = 0
   let outcome
@@ -173,6 +182,17 @@ async function main () {
         afterReplacement: await evaluate(contexts[0]),
         notifications: await Promise.all(notifications.map(async event => ({ ...event, result: await event.result })))
       }
+    } else if (operation === 'isolation') {
+      const second = new DatadogCoreProvider(configurationFromString(replacementWire))
+      OpenFeature.setProvider('other-provider', second)
+      const other = OpenFeature.getClient('other-provider')
+      const both = () => Promise.all([client, other].map(target =>
+        Promise.all(contexts.map(context => target.getBooleanDetails('test-flag', false, context)))))
+      const before = await both()
+      provider.setConfiguration(configurationFromString(replacementWire))
+      const afterFirst = await both()
+      second.setConfiguration(configurationFromString(wire))
+      outcome = { startup, before, afterFirst, afterSecond: await both() }
     } else if (operation === 'tracking') {
       await evaluate(contexts[0])
       const beforeHook = exposures.length
@@ -216,7 +236,7 @@ async function main () {
     tracking?.clear()
     // Observe deferred activity until exit; a leaked worker hits the endpoint's process deadline.
     process.once('exit', () => {
-      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, httpRequests, exposureEvents }))
+      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, httpRequests, exposureEvents, networkAttempts }))
       sink.unsubscribe(captureExposure)
       for (const [name, listener] of subscriptions) channel(name).unsubscribe(listener)
     })

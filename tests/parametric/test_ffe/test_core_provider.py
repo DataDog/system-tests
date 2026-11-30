@@ -24,6 +24,7 @@ ENCODING_FINGERPRINT = json.dumps(
         "capabilities": ["assignment-encoding-flag-key-256-v1"],
     }
 )
+BASELINE_WIRES = json.loads((Path(__file__).parent / "core-provider-baseline-wires.json").read_text())
 
 
 @pytest.fixture
@@ -284,3 +285,117 @@ class Test_FFE_Core_Provider:
             for flag in ("test-flag", "prerequisite")
         }
         assert "private-token" not in json.dumps(result)
+
+
+@scenarios.parametric
+@features.feature_flags_portable_configuration
+@slow
+class Test_FFE_Core_Provider_Rules_Baseline:
+    """Portable rules behavior without precomputation or dependent-flag support."""
+
+    def test_local_rules_bootstrap(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+        with test_library:
+            result = test_library.ffe_core_provider(
+                {
+                    "operation": "baseline-bootstrap",
+                    "wire": json.dumps(BASELINE_WIRES["initial"]),
+                    "contexts": CONTEXTS * 4,
+                }
+            )
+        self._assert_offline(result, mocked_backend)
+        assert len(result["results"]) == 8
+        for index, details in enumerate(result["results"]):
+            self._assert_result(details, us=index % 2 == 0)
+        assert "private-token" not in json.dumps(result)
+
+    def test_rules_wire_roundtrip(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+        with test_library:
+            result = test_library.ffe_core_provider(
+                {
+                    "operation": "baseline-roundtrip",
+                    "wire": json.dumps(BASELINE_WIRES["initial"]),
+                    "contexts": CONTEXTS,
+                    "format": "rules",
+                }
+            )
+        self._assert_offline(result, mocked_backend)
+        for field in ("serialized", "restored"):
+            wire = json.loads(result[field])
+            assert set(wire) == {"version", "rules"}
+            assert wire["version"] == 1
+            assert wire["rules"]["etag"] == "baseline-initial"
+            assert wire["rules"]["fetchedAt"] == 1793318400000
+            assert isinstance(wire["rules"]["response"], str)
+            assert wire["rules"]["response"]
+        assert len(result["results"]) == 2
+        for index, details in enumerate(result["results"]):
+            self._assert_result(details, us=index == 0)
+
+    def test_rejected_rules_replacement(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+        invalid = [
+            "private-invalid-json",
+            json.dumps({"version": 999}),
+            json.dumps({"version": 1}),
+            json.dumps({"version": 1, "rules": {"response": "!private-invalid-protobuf!"}}),
+            json.dumps({"version": 1, "rules": {"response": "Cg=="}}),
+        ]
+        with test_library:
+            result = test_library.ffe_core_provider(
+                {
+                    "operation": "baseline-invalid-codec",
+                    "wire": json.dumps(BASELINE_WIRES["initial"]),
+                    "contexts": CONTEXTS,
+                    "invalidWires": invalid,
+                }
+            )
+        self._assert_offline(result, mocked_backend)
+        assert len(result["rejected"]) == len(invalid)
+        for rejected in result["rejected"]:
+            assert isinstance(rejected["errorName"], str)
+            assert rejected["errorName"]
+            self._assert_result(rejected["result"], us=True)
+        assert "private-invalid" not in json.dumps(result)
+
+    def test_provider_instance_isolation(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+        with test_library:
+            result = test_library.ffe_core_provider(
+                {
+                    "operation": "baseline-isolation",
+                    "wire": json.dumps(BASELINE_WIRES["initial"]),
+                    "replacementWire": json.dumps(BASELINE_WIRES["replacement"]),
+                    "contexts": CONTEXTS,
+                }
+            )
+        self._assert_offline(result, mocked_backend)
+        for phase, values in (
+            ("before", [[True, False], [False, True]]),
+            ("afterFirst", [[False, True], [False, True]]),
+            ("afterSecond", [[False, True], [True, False]]),
+        ):
+            assert len(result[phase]) == 2
+            for provider, expected in zip(result[phase], values, strict=True):
+                assert len(provider) == 2
+                for index, (details, value) in enumerate(zip(provider, expected, strict=True)):
+                    assert_evaluation(
+                        details,
+                        value=value,
+                        variant="on" if value else "off",
+                        reason="TARGETING_MATCH" if index == 0 else "SPLIT",
+                    )
+
+    @staticmethod
+    def _assert_offline(result: dict[str, Any], mocked_backend: MockedBackendServer) -> None:
+        assert result["startup"]["status"] == "READY", result
+        assert result["startup"]["hooks"] == 0, result
+        assert result["status"] == "READY", result
+        assert result["httpRequests"] == 0, result
+        assert result["networkAttempts"] == 0, result
+        assert mocked_backend.ffe_get_requests() == []
+
+    @staticmethod
+    def _assert_result(result: dict[str, Any], *, us: bool) -> None:
+        assert_evaluation(result, value=us, variant="on" if us else "off", reason="TARGETING_MATCH" if us else "SPLIT")
+        metadata = result["flagMetadata"]
+        assert metadata["__dd_allocation_key"] == ("allocation" if us else "fallback")
+        assert metadata["__dd_split_serial_id"] == 7
+        assert metadata["__dd_do_log"] is True
