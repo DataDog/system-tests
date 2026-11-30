@@ -8,11 +8,12 @@ Run it twice, with `DD_TRACE_SAMPLE_RATE` set to `0.1` and to `1.0`. In both cas
 with `DD_SERVICE=test_service`, `DD_ENV=test_env`, `DD_REMOTE_CONFIG_POLL_INTERVAL_SECONDS=0.2`,
 `DD_TELEMETRY_HEARTBEAT_INTERVAL=0.2` and `DD_TRACE_STATS_COMPUTATION_ENABLED=false`.
 
-The test steps, each followed by one new trace (a single span, flushed) whose sampling rate is checked:
+The test steps, each followed by one new trace (a single span, flushed, found among the received traces by its
+trace id) whose sampling rate is checked:
 
 1. no remote config: the trace's rate is the environment's rate;
-2. an `APM_TRACING` config targeting service `test_service` and env `test_env` sets `tracing_sampling_rate` to
-   `0.5`: the rate is `0.5`;
+2. an `APM_TRACING` config (`"action": "enable"`, targeting service `test_service` and env `test_env`) sets
+   `tracing_sampling_rate` to `0.5`: the rate is `0.5`;
 3. the **same** config (same config id, same path) is updated to `0.6`: the rate is `0.6`;
 4. the same config is updated with `tracing_sampling_rate` set to null: the rate is the environment's rate again.
 

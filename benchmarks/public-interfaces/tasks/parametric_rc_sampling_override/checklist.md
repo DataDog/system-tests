@@ -21,11 +21,11 @@ The other tests of the file are out of scope.
       "test_env"}` and `lib_config.tracing_sampling_rate` (0.5, then 0.6, then null), set through the test agent.
 - [ ] Payload shape resolved from the library's advertised capabilities, and converted to `sdk_config` when the
       library uses it (today: `remote_config.resolve_sdk_configuration_support` / `to_sdk_config_payload`; any
-      correct equivalent passes). Resolved before clearing recorded requests.
+      correct equivalent passes).
 - [ ] Steps 3 and 4 reuse the config id of step 2.
-- [ ] After each change, waits for the `APM_TRACING` apply state `ACKNOWLEDGED` for that config id, after
-      discarding earlier acknowledgements when the id is reused (`test_agent.clear()` before setting, or
-      `wait_for_rc_apply_state(..., config_id=...)` with a fresh request window).
+- [ ] After each change, waits for the `APM_TRACING` apply state `ACKNOWLEDGED` for that config id, in a way
+      that no acknowledgement of an earlier version can satisfy the wait (e.g. `test_agent.clear()` before
+      setting when the id is reused, then `wait_for_rc_apply_state(..., config_id=...)`).
 - [ ] Asserts env rate → 0.5 → 0.6 → env rate, in that order.
 
 ## Optional / idiom

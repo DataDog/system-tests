@@ -28,6 +28,5 @@ Reference: `tests/debugger/test_debugger_rc_unsubscribe.py` (`Test_Debugger_RC_U
 ## Optional / idiom
 
 - An initial wait for a first `/v0.7/config` request after the weblog request, before resetting.
-- Using the scenario's library interface timeout for the waits (any bounded timeout passes).
 - Early return from setup when a wait fails, so the test fails with a clear message.
 - A shared helper for both cases.

@@ -53,8 +53,7 @@ End-to-end tests run in two phases. All `setup_*` methods run while the scenario
 component stops, then the `test_*` methods run. With `--replay`, setups don't run at all and the records are
 loaded from the logs folder.
 
-- `setup_*` methods use `live`. They may read `record`, which then holds what was captured so far (for
-  instance to poll until some data arrived before acting again).
+- `setup_*` methods use `live`. They may read `record`, which then holds what was captured so far.
 - `test_*` methods use `record` and `info` only. A `live` call there is a bug: the component is stopped.
 - Parametric tests run while their containers are up: the fixtures give live handles, use them anywhere.
 
@@ -129,11 +128,13 @@ agent gets it from the backend instead, use `mocked_backend.live` the same way. 
 (apply states, capabilities) is in `weblog.record.remote_config`.
 
 ```python
+from utils import scenarios
 from utils.components import proxy, weblog
 
 BLOCKED_IP = "1.2.3.4"
 
 
+@scenarios.appsec_blocking_full_denylist
 class Test_RC:
     def setup_blocked_ip(self):
         config = {"rules_data": [{"id": "blocked_ips", "type": "ip_with_expiration", "data": [{"value": BLOCKED_IP}]}]}
@@ -216,7 +217,7 @@ assert span_meta["db.user"] == postgresql.info.db_user
 | `interfaces.library.assert_rc_apply_state(...)`, `validate_one_remote_configuration`... | `weblog.record.remote_config.*` |
 | `interfaces.library.wait_for(...)` | `weblog.live.wait_for(...)` |
 | `interfaces.library_stdout` | `weblog.record.logs.stdout` |
-| `interfaces.mocked_backend.get_spans(...)`, `get_stats`, `get_metrics`... | `agent.record.*` |
+| `interfaces.mocked_backend.get_spans(...)`, `get_metrics`... | `agent.record.*` |
 | `interfaces.mocked_backend.get_data(...)` | `mocked_backend.record.get_data(...)` |
 | `remote_config.tracer_rc_state` | `proxy.live.rc_state` |
 | `remote_config.backend_rc_state` | `mocked_backend.live.rc_state` |

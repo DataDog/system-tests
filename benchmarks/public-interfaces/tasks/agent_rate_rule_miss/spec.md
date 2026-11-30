@@ -15,8 +15,8 @@ Test that the fallback sampler keeps receiving the agent's rates, instead of sta
   (`/v0.4/traces`, `/v0.5/traces`, `/v1.0/traces`);
 - generate traffic on the weblog with `GET /sample_rate_route/<n>`, a different `<n>` for each request;
 - the rate reaches the library only in the response to a trace flush, so spans created before that response
-  still carry the old rate. Keep generating traffic in bursts, with pauses, until a root span sent by the library
-  carries the published rate, within a bounded time;
+  still carry the old rate. Generate enough traffic for a root span sent by the library to carry the published
+  rate, within a bounded time;
 - then check that at least one root span sent by the library has the metric `_dd.agent_psr` equal to `0.3`
   (within 0.01).
 

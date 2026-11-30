@@ -13,9 +13,9 @@ Reference: `tests/test_sampling_rules_agent_rate.py` (`Test_SamplingRulesAgentRa
 - [ ] One mock per trace path: `/v0.4/traces`, `/v0.5/traces`, `/v1.0/traces`, each answering
       `{"rate_by_service": {"service:,env:": 0.3}}` (a one-element sequential mock or a static JSON mock).
 - [ ] Traffic sent in setup only: `GET /sample_rate_route/<n>` with a different `n` per request.
-- [ ] Bounded loop in setup: sends a burst, pauses, and checks the spans captured so far for a root span with
-      `_dd.agent_psr` ≈ 0.3 (reading the record during setup, or `wait_for` on what the library sent); stops as
-      soon as it is seen; a bounded number of iterations or a timeout.
+- [ ] Setup doesn't rely on a fixed amount of traffic alone: while generating traffic, it checks what the library
+      sent so far (reading the record during setup, or `wait_for` on what the library sent) for a root span with
+      `_dd.agent_psr` ≈ 0.3, stops once it is seen, and is bounded (iterations or timeout).
 - [ ] No live action (request, mock, `wait_for`) in the test method.
 - [ ] Test method reads the **root spans the library sent** (not the spans the agent forwarded to the backend)
       and asserts that at least one has `metrics["_dd.agent_psr"]` within 0.01 of 0.3.

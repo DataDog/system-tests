@@ -1,5 +1,7 @@
 # Results: first pass (1 run per task per arm)
 
+Bench files: harness at `0a9edaabf` (first pair at `d944ddc04` with the same harness fixes, uncommitted then), overlay as of `dd20ce341`. Arm B's reviewer lacked the overlaid `utils/__init__.py` (fixed in `f0fbb2ec3`).
+
 Pass `pass1`: 6 tasks × 2 arms × 1 agent run, each scored by one reviewer run. Model `claude-opus-5-5`, Claude
 Code CLI 2.1.303, in Docker (fresh arm copy, clean HOME, WebFetch and WebSearch disabled). Agent prompt: the
 task spec, plus "make sure `lint-imports` and full-tree `mypy` pass". Raw data (transcripts, agent output,

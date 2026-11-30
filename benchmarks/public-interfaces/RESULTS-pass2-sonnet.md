@@ -1,5 +1,7 @@
 # Results: pass2-sonnet (harder task, Sonnet agent)
 
+Bench files: harness and tasks as of `766f3df93`, overlay as of `dd20ce341`. The task's spec was reworded later (outcome rather than loop); this pass used the earlier text.
+
 One harder task, `agent_rate_rule_miss` (`tests/test_sampling_rules_agent_rate.py`): mocked agent responses
 through the proxy, weblog traffic, and polling the library's record during setup until the mocked rate shows up.
 1 run per arm. **Agent model `claude-sonnet-5-5`**, reviewer model `claude-opus-5-5` (same judge as pass 1). Same

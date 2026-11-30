@@ -22,7 +22,13 @@ The default set (`tasks` in [`tasks/tasks.json`](tasks/tasks.json)): `profiling_
 `info_service_source`, `agent_rate_rule_miss`, `parametric_rc_sampling_override`, `agent_client_stats`,
 `rc_debugger_unsubscribe`. Retired after pass 1 as too easy: `parametric_manual_keep`, `e2e_identify`,
 `agent_single_span`, in [`tasks/retired/`](tasks/retired/) (`retired_tasks` in tasks.json), still runnable by
-explicit id to reproduce pass 1.
+explicit id.
+
+An exact replay of an earlier pass needs the bench files of that pass, not only its task ids: the overlay, the
+harness and some task texts changed since. Each run records them (`provenance` in `metrics.json`: bench commit,
+uncommitted changes, overlay, harness and task hashes), and each pass's `provenance.json` and RESULTS file give
+the commits. Passes 1 and 2 used the overlay of `dd20ce341`; replay them from a worktree at `f0fbb2ec3` (pass 1)
+or `766f3df93` (pass 2).
 
 Both arms remove **every** `tests/**/test_*.py`, not only the references of the current tasks, so retiring a task
 doesn't change the arms: its reference stays removed like every other test. Restoring only the retired references

@@ -267,6 +267,34 @@ def parse_transcript(stdout: str) -> dict[str, Any]:
 # --- steps ----------------------------------------------------------------------------------------------------
 
 
+def tree_hash(root: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(str(path.relative_to(root)).encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def provenance(task: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What a run used: bench commit (and whether benchmarks/ had uncommitted changes), overlay and task hashes."""
+    git = ["git", "-C", str(BENCH)]
+    result: dict[str, Any] = {
+        "bench_commit": subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip(),
+        "bench_dirty": bool(subprocess.check_output([*git, "status", "--porcelain", "--", "."], text=True).strip()),
+        "overlay_hash": tree_hash(BENCH / "overlay"),
+        "harness_hash": tree_hash(BENCH / "harness"),
+    }
+    if task is not None:
+        result["task_hash"] = tree_hash(task_dir(task))
+    return result
+
+
+def run_dir_of(pass_dir: Path, task_id: str, arm: str, run: int | None) -> Path:
+    """`<task>/<arm>/r<n>`; passes 1 and 2 (one run, before --runs) used `<task>/<arm>`."""
+    base = pass_dir / task_id / arm
+    return base if run is None else base / f"r{run}"
+
+
 def task_dir(task: dict[str, Any]) -> Path:
     return BENCH / "tasks" / task.get("dir", task["id"])
 
@@ -278,8 +306,8 @@ def pristine_arm(pass_dir: Path, arm: str) -> Path:
     return dest
 
 
-def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> None:
-    run_dir = pass_dir / task["id"] / arm
+def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, run: int, model: str) -> None:
+    run_dir = run_dir_of(pass_dir, task["id"], arm, run)
     if (run_dir / "metrics.json").exists():
         return
     shutil.rmtree(run_dir, ignore_errors=True)
@@ -299,7 +327,13 @@ def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> Non
     (run_dir / "stderr.txt").write_text(stderr)
 
     metrics = parse_transcript(stdout)
-    metrics.update(exit_code=code, wall_s=round(time.time() - start), files=changed_files(pristine, work))
+    metrics.update(
+        exit_code=code,
+        wall_s=round(time.time() - start),
+        files=changed_files(pristine, work),
+        agent_model_requested=model,
+        provenance=provenance(task),
+    )
     out = run_dir / "agent_output"
     for rel in metrics["files"]["added"] + metrics["files"]["modified"]:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -309,8 +343,8 @@ def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> Non
     shutil.rmtree(work)  # the agent's files are in agent_output/
 
 
-def run_review(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> None:
-    run_dir = pass_dir / task["id"] / arm
+def run_review(pass_dir: Path, task: dict[str, Any], arm: str, run: int, model: str) -> None:
+    run_dir = run_dir_of(pass_dir, task["id"], arm, run)
     if (run_dir / "review.json").exists() or not (run_dir / "metrics.json").exists():
         return
     work = run_dir / "review_work"
@@ -351,44 +385,67 @@ def run_review(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> No
     verdict["review_cost_usd"] = envelope.get("total_cost_usd")
     verdict["review_exit_code"] = code
     verdict["review_model"] = model
+    verdict["provenance"] = provenance(task)
     (run_dir / "review.json").write_text(json.dumps(verdict, indent=2))
     shutil.rmtree(work)
 
 
-def summarize(pass_dir: Path, tasks: list[dict[str, Any]], arms: list[str], models: dict[str, str]) -> None:
+def collect_runs(pass_dir: Path) -> list[tuple[str, str, int | None, Path]]:
+    """Every run on disk in a pass, whatever task set the current invocation targets."""
+    runs = []
+    for metrics in sorted(pass_dir.glob("*/*/metrics.json")) + sorted(pass_dir.glob("*/*/r*/metrics.json")):
+        run_dir = metrics.parent
+        if run_dir.name.startswith("r") and run_dir.name[1:].isdigit():
+            runs.append((run_dir.parent.parent.name, run_dir.parent.name, int(run_dir.name[1:]), run_dir))
+        else:
+            runs.append((run_dir.parent.name, run_dir.name, None, run_dir))
+    return runs
+
+
+def summarize(pass_dir: Path, models: dict[str, str]) -> None:
     rows = []
-    for task in tasks:
-        for arm in arms:
-            run_dir = pass_dir / task["id"] / arm
-            metrics = json.loads((run_dir / "metrics.json").read_text()) if (run_dir / "metrics.json").exists() else {}
-            review = json.loads((run_dir / "review.json").read_text()) if (run_dir / "review.json").exists() else {}
-            required = [i for i in review.get("items", []) if i.get("section") == "required"]
-            rows.append(
-                {
-                    "task": task["id"],
-                    "arm": arm,
-                    "cost_usd": metrics.get("cost_usd"),
-                    "review_cost_usd": review.get("review_cost_usd"),
-                    "input_tokens": metrics.get("input_tokens"),
-                    "cache_read_input_tokens": metrics.get("cache_read_input_tokens"),
-                    "cache_creation_input_tokens": metrics.get("cache_creation_input_tokens"),
-                    "output_tokens": metrics.get("output_tokens"),
-                    "num_turns": metrics.get("num_turns"),
-                    "duration_ms": metrics.get("duration_ms"),
-                    "required_passed": sum(1 for i in required if i.get("pass")),
-                    "required_total": len(required),
-                    "idiom_score": review.get("idiom_score"),
-                    "lint_imports": metrics.get("checks", {}).get("lint_imports", {}).get("pass"),
-                    "mypy": metrics.get("checks", {}).get("mypy", {}).get("pass"),
-                    "old_api_writes": metrics.get("old_api_writes"),
-                    "failed_check_runs": metrics.get("failed_check_runs"),
-                    "model": metrics.get("model"),
-                    "review_model": review.get("review_model"),
-                    "claude_code_version": metrics.get("claude_code_version"),
-                    "notes": review.get("notes"),
-                }
-            )
-    (pass_dir / "summary.json").write_text(json.dumps({"sha": SHA, **models, "rows": rows}, indent=2))
+    for task_id, arm, run, run_dir in collect_runs(pass_dir):
+        metrics = json.loads((run_dir / "metrics.json").read_text())
+        review = json.loads((run_dir / "review.json").read_text()) if (run_dir / "review.json").exists() else {}
+        required = [i for i in review.get("items", []) if i.get("section") == "required"]
+        rows.append(
+            {
+                "task": task_id,
+                "arm": arm,
+                "run": run,
+                "cost_usd": metrics.get("cost_usd"),
+                "review_cost_usd": review.get("review_cost_usd"),
+                "input_tokens": metrics.get("input_tokens"),
+                "cache_read_input_tokens": metrics.get("cache_read_input_tokens"),
+                "cache_creation_input_tokens": metrics.get("cache_creation_input_tokens"),
+                "output_tokens": metrics.get("output_tokens"),
+                "num_turns": metrics.get("num_turns"),
+                "duration_ms": metrics.get("duration_ms"),
+                "required_passed": sum(1 for i in required if i.get("pass")),
+                "required_total": len(required),
+                "idiom_score": review.get("idiom_score"),
+                "lint_imports": metrics.get("checks", {}).get("lint_imports", {}).get("pass"),
+                "mypy": metrics.get("checks", {}).get("mypy", {}).get("pass"),
+                "old_api_writes": metrics.get("old_api_writes"),
+                "failed_check_runs": metrics.get("failed_check_runs"),
+                "model": metrics.get("model"),
+                "review_model": review.get("review_model"),
+                "claude_code_version": metrics.get("claude_code_version"),
+                "provenance": metrics.get("provenance"),
+                "notes": review.get("notes"),
+            }
+        )
+    summary_path = pass_dir / "summary.json"
+    previous = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    provenance_path = pass_dir / "provenance.json"
+    pass_provenance = (
+        json.loads(provenance_path.read_text()) if provenance_path.exists() else previous.get("provenance")
+    )
+    summary: dict[str, Any] = {"sha": SHA}
+    for key in ("agent_model", "review_model"):
+        summary[key] = models.get(key) or (pass_provenance or {}).get(key) or previous.get(key, previous.get("model"))
+    summary.update(provenance=pass_provenance, rows=rows)
+    summary_path.write_text(json.dumps(summary, indent=2))
 
 
 def dry_run(pass_dir: Path, arms: list[str]) -> None:
@@ -411,6 +468,8 @@ def main() -> None:
     parser.add_argument("--review-only", action="store_true")
     parser.add_argument("--model", default=AGENT_MODEL, help="agent model")
     parser.add_argument("--review-model", default=REVIEW_MODEL)
+    parser.add_argument("--runs", type=int, default=1, help="runs per task and arm (directories r1..rN)")
+    parser.add_argument("--summarize-only", action="store_true", help="rebuild summary.json from the runs on disk")
     args = parser.parse_args()
 
     pass_dir = RESULTS / args.pass_id
@@ -426,16 +485,22 @@ def main() -> None:
     if args.dry_run:
         dry_run(pass_dir, args.arms)
         return
+    models = {"agent_model": args.model, "review_model": args.review_model}
+    if args.summarize_only:
+        summarize(pass_dir, {})
+        return
+    if not (pass_dir / "provenance.json").exists():
+        (pass_dir / "provenance.json").write_text(json.dumps({**provenance(), **models}, indent=2))
 
     build_image()
     for arm in args.arms:
         pristine_arm(pass_dir, arm)
-    jobs = [(t, arm) for t in tasks for arm in args.arms]
+    jobs = [(t, arm, run) for run in range(1, args.runs + 1) for t in tasks for arm in args.arms]
     with ThreadPoolExecutor(args.jobs) as pool:
         if not args.review_only:
             list(pool.map(lambda job: run_agent(pass_dir, *job, args.model), jobs))
         list(pool.map(lambda job: run_review(pass_dir, *job, args.review_model), jobs))
-    summarize(pass_dir, tasks, args.arms, {"agent_model": args.model, "review_model": args.review_model})
+    summarize(pass_dir, models)
 
 
 if __name__ == "__main__":
