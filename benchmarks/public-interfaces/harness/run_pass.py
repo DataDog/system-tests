@@ -116,7 +116,8 @@ def fresh_home(root: Path) -> Path:
 
 def run_claude(work: Path, prompt: str, extra_args: list[str], timeout: int) -> tuple[int, str, str]:
     """One headless Claude Code session in a container. Returns (exit code, scrubbed stdout, scrubbed stderr)."""
-    with tempfile.TemporaryDirectory(prefix="bench-home-") as tmp:
+    # not in the system temp dir: Docker Desktop doesn't share it with containers
+    with tempfile.TemporaryDirectory(prefix="home-", dir=RESULTS) as tmp:
         home = fresh_home(Path(tmp))
         with TOKEN_LOCK:
             secrets_.refresh_token()
@@ -233,7 +234,10 @@ def parse_transcript(stdout: str) -> dict[str, Any]:
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in pending:
                 text = json.dumps(block.get("content"))
                 name = pending.pop(block["tool_use_id"])
-                failed = ("BROKEN" in text or "broken" in text) if name == "lint_imports" else "error:" in text
+                if name == "lint_imports":
+                    failed = re.search(r"\b[1-9]\d* broken|BROKEN", text) is not None
+                else:
+                    failed = re.search(r"Found [1-9]\d* errors?|: error:", text) is not None
                 if failed or block.get("is_error"):
                     check_failures[name] += 1
 
@@ -381,7 +385,7 @@ def dry_run(pass_dir: Path, arms: list[str]) -> None:
     build_image()
     for arm in arms:
         pristine = pristine_arm(pass_dir, arm)
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=pass_dir) as tmp:
             work = Path(tmp) / "work"
             shutil.copytree(pristine, work, symlinks=True)
             print(arm, json.dumps(run_checks(work), indent=2))

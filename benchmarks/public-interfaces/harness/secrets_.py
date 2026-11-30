@@ -13,7 +13,7 @@ import subprocess
 SECRETS_DIR = Path.home() / ".cache" / "interface-bench-secrets"  # outside the repository, 0700
 TOKEN_FILE = SECRETS_DIR / "token"
 GATEWAY = "https://ai-gateway.us1.ddbuild.io"
-MIN_SECRET_LENGTH = 8  # shorter values would scrub common words
+MIN_SECRET_LENGTH = 20  # shorter header values are plain words (e.g. a provider name), not secrets
 
 
 def refresh_token() -> None:
