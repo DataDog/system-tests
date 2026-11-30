@@ -28,7 +28,9 @@ def old_api(row: dict) -> str:
 def main(pass_id: str) -> None:
     summary = json.loads((RESULTS / pass_id / "summary.json").read_text())
     rows = summary["rows"]
-    print(f"Source SHA `{summary['sha']}`, model `{summary['model']}`.\n")
+    agent_model = summary.get("agent_model", summary.get("model"))
+    review_model = summary.get("review_model", summary.get("model"))
+    print(f"Source SHA `{summary['sha']}`, agent model `{agent_model}`, reviewer model `{review_model}`.\n")
     print(
         "| Task | Arm | Agent cost ($) | Input / cache read / cache write / output tokens | Turns | Duration (min) "
         "| Checklist (required) | Idiom | lint-imports | mypy | Old-API writes | Failed check runs (lint, mypy) "

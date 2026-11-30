@@ -29,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from arms import BENCH, SHA, TASKS, build_arm, export_sha
 import secrets_
 
-MODEL = "claude-opus-5-5"
+AGENT_MODEL = "claude-opus-5-5"  # default; --model overrides it
+REVIEW_MODEL = "claude-opus-5-5"  # default; --review-model overrides it
 CLAUDE_CODE_VERSION = "2.1.303"
 IMAGE = f"interface-bench:{SHA[:12]}-{CLAUDE_CODE_VERSION}"
 RESULTS = BENCH / "results"
@@ -115,7 +116,7 @@ def fresh_home(root: Path) -> Path:
     return home
 
 
-def run_claude(work: Path, prompt: str, extra_args: list[str], timeout: int) -> tuple[int, str, str]:
+def run_claude(work: Path, prompt: str, extra_args: list[str], timeout: int, model: str) -> tuple[int, str, str]:
     """One headless Claude Code session in a container. Returns (exit code, scrubbed stdout, scrubbed stderr)."""
     # not in the system temp dir: Docker Desktop doesn't share it with containers
     with tempfile.TemporaryDirectory(prefix="home-", dir=RESULTS) as tmp:
@@ -135,7 +136,7 @@ def run_claude(work: Path, prompt: str, extra_args: list[str], timeout: int) -> 
             "-w", "/work/repo" if (work / "repo").is_dir() else "/work",
             IMAGE,
             "claude", "-p", prompt,
-            "--model", MODEL,
+            "--model", model,
             "--dangerously-skip-permissions",
             "--disallowedTools", "WebFetch", "WebSearch",
             *extra_args,
@@ -273,7 +274,7 @@ def pristine_arm(pass_dir: Path, arm: str) -> Path:
     return dest
 
 
-def run_agent(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
+def run_agent(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> None:
     run_dir = pass_dir / task["id"] / arm
     if (run_dir / "metrics.json").exists():
         return
@@ -288,7 +289,7 @@ def run_agent(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
     (run_dir / "prompt.md").write_text(prompt)
     start = time.time()
     code, stdout, stderr = run_claude(
-        work, prompt, ["--output-format", "stream-json", "--verbose", "--max-turns", "150"], AGENT_TIMEOUT
+        work, prompt, ["--output-format", "stream-json", "--verbose", "--max-turns", "150"], AGENT_TIMEOUT, model
     )
     (run_dir / "transcript.jsonl").write_text(stdout)
     (run_dir / "stderr.txt").write_text(stderr)
@@ -304,7 +305,7 @@ def run_agent(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
     shutil.rmtree(work)  # the agent's files are in agent_output/
 
 
-def run_review(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
+def run_review(pass_dir: Path, task: dict[str, Any], arm: str, model: str) -> None:
     run_dir = pass_dir / task["id"] / arm
     if (run_dir / "review.json").exists() or not (run_dir / "metrics.json").exists():
         return
@@ -332,6 +333,7 @@ def run_review(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
         prompt,
         ["--output-format", "json", "--max-turns", "60", "--disallowedTools", "Write", "Edit", "NotebookEdit"],
         REVIEW_TIMEOUT,
+        model,
     )
     (run_dir / "review_raw.json").write_text(stdout)
     (run_dir / "review_stderr.txt").write_text(stderr)
@@ -344,11 +346,12 @@ def run_review(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
         return
     verdict["review_cost_usd"] = envelope.get("total_cost_usd")
     verdict["review_exit_code"] = code
+    verdict["review_model"] = model
     (run_dir / "review.json").write_text(json.dumps(verdict, indent=2))
     shutil.rmtree(work)
 
 
-def summarize(pass_dir: Path, tasks: list[dict[str, Any]], arms: list[str]) -> None:
+def summarize(pass_dir: Path, tasks: list[dict[str, Any]], arms: list[str], models: dict[str, str]) -> None:
     rows = []
     for task in tasks:
         for arm in arms:
@@ -376,11 +379,12 @@ def summarize(pass_dir: Path, tasks: list[dict[str, Any]], arms: list[str]) -> N
                     "old_api_writes": metrics.get("old_api_writes"),
                     "failed_check_runs": metrics.get("failed_check_runs"),
                     "model": metrics.get("model"),
+                    "review_model": review.get("review_model"),
                     "claude_code_version": metrics.get("claude_code_version"),
                     "notes": review.get("notes"),
                 }
             )
-    (pass_dir / "summary.json").write_text(json.dumps({"sha": SHA, "model": MODEL, "rows": rows}, indent=2))
+    (pass_dir / "summary.json").write_text(json.dumps({"sha": SHA, **models, "rows": rows}, indent=2))
 
 
 def dry_run(pass_dir: Path, arms: list[str]) -> None:
@@ -401,6 +405,8 @@ def main() -> None:
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--review-only", action="store_true")
+    parser.add_argument("--model", default=AGENT_MODEL, help="agent model")
+    parser.add_argument("--review-model", default=REVIEW_MODEL)
     args = parser.parse_args()
 
     pass_dir = RESULTS / args.pass_id
@@ -416,9 +422,9 @@ def main() -> None:
     jobs = [(t, arm) for t in tasks for arm in args.arms]
     with ThreadPoolExecutor(args.jobs) as pool:
         if not args.review_only:
-            list(pool.map(lambda job: run_agent(pass_dir, *job), jobs))
-        list(pool.map(lambda job: run_review(pass_dir, *job), jobs))
-    summarize(pass_dir, tasks, args.arms)
+            list(pool.map(lambda job: run_agent(pass_dir, *job, args.model), jobs))
+        list(pool.map(lambda job: run_review(pass_dir, *job, args.review_model), jobs))
+    summarize(pass_dir, tasks, args.arms, {"agent_model": args.model, "review_model": args.review_model})
 
 
 if __name__ == "__main__":

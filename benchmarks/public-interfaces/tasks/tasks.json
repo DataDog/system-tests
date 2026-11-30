@@ -63,6 +63,19 @@
         "Test_SqlServiceNameSource"
       ],
       "output_path": "tests/integrations/test_service_overrides.py"
+    },
+    {
+      "id": "agent_rate_rule_miss",
+      "kind": "end-to-end, harder: proxy mocked responses + weblog traffic + polling the library's record in setup",
+      "scenario": "SAMPLING_RULES_AGENT_RATE",
+      "reference": "tests/test_sampling_rules_agent_rate.py",
+      "reference_scope": [
+        "Test_SamplingRulesAgentRate"
+      ],
+      "output_path": "tests/test_sampling_rules_agent_rate.py",
+      "passes": [
+        "pass2-sonnet"
+      ]
     }
   ]
 }
