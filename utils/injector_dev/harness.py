@@ -2,13 +2,17 @@
 # filepath: /Users/roberto.montero/Documents/development/system-tests/utils/injector_dev/harness.py
 # Package harness provides testing utilities for injector-dev test assertions.
 
+from __future__ import annotations
+
 import logging
 import yaml
-import kubernetes as k8s
-from kubernetes.stream import stream
-from typing import Optional, Any
+from utils.k8s import _kubernetes as k8s
+from utils.k8s._kubernetes import stream
+from typing import TYPE_CHECKING, Any
 from dataclasses import dataclass
-from pathlib import Path
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass
@@ -22,7 +26,7 @@ class Result:
 class Deployment:
     """Deployment represents a Kubernetes deployment in the test harness."""
 
-    def __init__(self, name: str, namespace: str, harness: "Harness"):
+    def __init__(self, name: str, namespace: str, harness: Harness):
         self.name = name
         self.namespace = namespace
         self.harness = harness
@@ -72,7 +76,7 @@ class Harness:
         self.scenario = scenario
 
     @staticmethod
-    def new(scenario_provision: str | Path) -> tuple["Harness", Exception | None]:
+    def new(scenario_provision: str | Path) -> tuple[Harness, Exception | None]:
         """Create a new testing harness.
 
         Args:
@@ -112,7 +116,7 @@ class Harness:
             return Harness(scenario_provision_str, k8s_client, {}), e
 
     @staticmethod
-    def must(harness_tuple: tuple[Optional["Harness"], Exception | None]) -> "Harness":
+    def must(harness_tuple: tuple[Harness | None, Exception | None]) -> Harness:
         """Panic if there's an error, otherwise return the harness."""
         harness, err = harness_tuple
         if err:

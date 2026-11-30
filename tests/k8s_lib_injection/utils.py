@@ -1,10 +1,16 @@
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING
 
 import requests
 
 from utils import logger, context
-from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
+from utils.k8s._kubernetes import client
 from utils._context._scenarios.k8s_lib_injection import K8sScenario, K8sScenarioWithClusterProvider
+
+if TYPE_CHECKING:
+    from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
 
 
 def get_dev_agent_traces(k8s_cluster_info: K8sClusterInfo, retry: int = 10) -> list:
@@ -44,8 +50,6 @@ def run_https_probe_pod(
     image completed a verified HTTPS request. The probe pod is always cleaned up.
     """
     api = k8s_cluster_info.core_v1_api()
-    from kubernetes import client  # noqa: PLC0415
-
     name = "init-https-probe"
     pod = client.V1Pod(
         metadata=client.V1ObjectMeta(name=name),

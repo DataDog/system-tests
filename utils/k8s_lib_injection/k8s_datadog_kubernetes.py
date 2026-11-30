@@ -1,10 +1,11 @@
+from __future__ import annotations
+
 import os
 import time
 import yaml
 from http import HTTPStatus
 from pathlib import Path
-from kubernetes import client, watch
-from kubernetes.client.rest import ApiException
+from utils.k8s._kubernetes import client, watch
 from utils._logger import logger
 from utils.k8s_lib_injection.k8s_command_utils import (
     K8sLibInjectionError,
@@ -56,7 +57,7 @@ class K8sDatadog:
         try:
             self.k8s_cluster_info.core_v1_api().read_namespace(name=namespace)
             logger.info(f"Namespace '{namespace}' already exists")
-        except ApiException as e:
+        except client.rest.ApiException as e:
             if e.status == HTTPStatus.NOT_FOUND:
                 logger.info(f"Creating namespace '{namespace}'")
                 ns = client.V1Namespace(metadata=client.V1ObjectMeta(name=namespace))
@@ -77,7 +78,7 @@ class K8sDatadog:
             # Check if secret already exists in target namespace
             self.k8s_cluster_info.core_v1_api().read_namespaced_secret(name=secret_name, namespace=namespace)
             logger.info(f"Secret '{secret_name}' already exists in namespace '{namespace}'")
-        except ApiException as e:
+        except client.rest.ApiException as e:
             if e.status == HTTPStatus.NOT_FOUND:
                 # Secret doesn't exist in target namespace, copy it from default
                 logger.info(f"Copying secret '{secret_name}' from 'default' to '{namespace}' namespace")
@@ -93,7 +94,7 @@ class K8sDatadog:
                     )
                     self.k8s_cluster_info.core_v1_api().create_namespaced_secret(namespace=namespace, body=new_secret)
                     logger.info(f"Successfully copied secret '{secret_name}' to namespace '{namespace}'")
-                except ApiException as copy_error:
+                except client.rest.ApiException as copy_error:
                     logger.error(f"Failed to copy secret: {copy_error}")
                     raise
             else:
