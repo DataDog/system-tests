@@ -126,7 +126,7 @@ def library_env(request: pytest.FixtureRequest, mocked_backend: MockedBackendSer
             )
         env |= agentless_env
         env["DD_ENV"] = EXPECTED_DD_ENV
-        env[AGENTLESS_BASE_URL] = mocked_backend.ffe_library_config_endpoint
+        env[AGENTLESS_BASE_URL] = f"{mocked_backend.ffe_library_base_url}{CONFIG_PATH}"
 
     return env
 

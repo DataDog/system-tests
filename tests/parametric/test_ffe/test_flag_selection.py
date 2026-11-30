@@ -23,6 +23,7 @@ from tests.parametric.conftest import APMLibrary
 from utils import context, features, scenarios
 from utils.mocked_backend import MockedBackendServer
 from utils.mocked_backend.ffe import (
+    CONFIG_PATH,
     EXPECTED_DD_ENV,
     SELECTED_FLAG_KEY_PATTERNS,
     SELECTED_FLAG_TAGS,
@@ -86,7 +87,7 @@ def _agentless_env(mocked_backend: MockedBackendServer, flag_selection: object) 
         "DD_ENV": EXPECTED_DD_ENV,
         "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
         "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE": "agentless",
-        "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": mocked_backend.ffe_library_config_endpoint,
+        "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL": f"{mocked_backend.ffe_library_base_url}{CONFIG_PATH}",
         "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_POLL_INTERVAL_SECONDS": "1",
     }
     if flag_selection is not None:

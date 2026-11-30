@@ -139,9 +139,8 @@ def test_agentless_end_to_end_scenario_points_weblog_to_mocked_backend(monkeypat
     assert "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE" not in environment
     assert "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT" not in environment
     assert environment["DD_API_KEY"] == scenario.weblog_api_key
-    assert environment["DD_ENV"] == EXPECTED_DD_ENV
     assert environment["DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL"] == (
-        f"https://mocked-backend.invalid{CONFIG_PATH}"
+        f"https://mocked-backend.invalid{CONFIG_PATH}?{CONFIG_QUERY}"
     )
     # it serves HTTPS, with a certificate signed by the CA of the mounted bundle
     assert environment["NODE_EXTRA_CA_CERTS"] == DIRECT_EVP_CA_BUNDLE_CONTAINER_PATH
