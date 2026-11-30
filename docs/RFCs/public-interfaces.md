@@ -27,7 +27,7 @@ Six public interfaces, each with an audience and an explicit `__all__`. Everythi
 
 | Interface | Audience | Content |
 |-----------|----------|---------|
-| **Test API** | test authors | `utils.components.<component>.live`, `.record` and `.info` (see below). At the `utils` root, kept minimal: re-exports of the metadata API and runtime info, `ValidationError`, `utils.pytest` |
+| **Test API** | test authors | `utils.components.<component>.live`, `.record` and `.info` (see below). At the `utils` root, kept minimal: re-exports of the metadata API and runtime info, `ValidationError`, `utils.pytest`, `logger` |
 | **Metadata API** | test authors, tooling | decorators (`bug`, `missing_feature`...), `features`, read-only scenario registry |
 | **Runtime info** | test and metadata APIs | read-only facts fixed for the run: scenario-level ones in `context` (scenario, weblog variant), per-component ones in each component's `info` (versions, library name, credentials) |
 | **Scenario API** | scenario authors | scenario base classes, component definitions, constants, ports |
@@ -50,7 +50,7 @@ build.sh, CI, tools ──▶ Build API ── builds images of
 ```
 
 - The metadata API depends only on runtime info (`context` and the components' `info` parts), so decorators evaluate conditions (`@bug(context.library < "java@1.2")`) without the test API. `info` imports neither `live` nor `record`.
-- The `utils` root re-exports the metadata API and runtime info: `from utils import features, scenarios, context, bug` stays valid. Besides them it holds only `ValidationError` and `utils.pytest`; anything else there needs a case-by-case reason.
+- The `utils` root re-exports the metadata API and runtime info: `from utils import features, scenarios, context, bug` stays valid. Besides them it holds only `ValidationError`, `utils.pytest` and `logger` (used by tests and their helpers); anything else there needs a case-by-case reason.
 - Scenario definitions import only the scenario API, never the test API.
 - Only the scenario core writes runtime info, through an internal module.
 
@@ -83,12 +83,12 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 | Component | Live | Record | Info |
 |-----------|------|--------|------|
 | weblog (target) | HTTP and gRPC requests, waits on what its library sends (`wait_for`) | the responses seen by the test runner; what its library sent, captured by the proxy (`interfaces.library` today); its stdout | library name and version, weblog variant |
-| agent | waits on what it sends | what it sent, captured by the proxy (`interfaces.agent` today) | version |
+| agent | waits on what it sends | what it forwarded to the backend, captured by the mocked backend (`interfaces.mocked_backend` today); its stdout (`interfaces.agent_stdout`) | version |
 | mocked backend | mocked responses, including remote config served to the agent | captured backend payloads | none |
-| proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the weblog's and the agent's records | none |
+| proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the weblog's record | none |
 | parametric app (target) | tracer API calls | none | library name and version |
 | test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent, collected in `post_setup` (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
-| postgresql | SQL statements | none | credentials, database name |
+| postgresql | SQL statements | its stdout (`interfaces.postgres` today) | credentials, database name |
 
 A mock belongs to the component that performs it, a capture to the component whose output it is. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
 
@@ -97,7 +97,7 @@ The API is organised by component, then phase, because authors know which compon
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
 - remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live` (and its client's `remote_config` group), `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `weblog.record.remote_config`;
-- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in `weblog.record.profiling` and `mocked_backend.record`;
+- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in every record part that holds process tags: `weblog.record.remote_config`, `.telemetry`, `.profiling` and `.debugger`, `agent.record.traces`, and `mocked_backend.record`;
 - span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `weblog.record.traces`, `agent.record.traces` and `test_agent.live` (and its client's `traces` group).
 
 Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives only with the test agent client (`test_agent.traces.find_trace`). Today's helpers stay public under their names; only their import path changes.
@@ -233,7 +233,7 @@ Every step ships on its own and leaves CI green.
 - Should the weblog's record hold the requests and responses seen by the test runner, so that live actions return only a reference and tests read everything from the record (`weblog.record.response(self.r).status_code`)? Only a key would cross the boundary, at the cost of more verbose reads. Tests that only use results as selectors wouldn't change.
 - Module names and layout: modules under `utils/`, or root packages (`scenarios/`, `components/`) next to `tests/`?
 - Should the metadata API also accept declarative conditions (`@bug(library="java@<1.2")`), so that decorators and manifests share one format?
-- Should the parametric clients (`TestAgentAPI`, `ParametricTestClientApi`) be public types, or only reachable through fixtures?
+- Should the parametric app client (`ParametricTestClientApi`) be a public type, as `TestAgent` is, or only reachable through fixtures?
 - In parametric tests, what the library sent is read from the test agent. Should the parametric app's live part expose it instead (backed by the test agent), mirroring `weblog.live`?
 - Should `tests/test_the_test/` keep unrestricted access to internals?
 - Should end-to-end tests receive their handles explicitly, like parametric ones? Today the handles are module-level objects (`weblog = _Weblog()` in `utils/_weblog.py`, `interfaces.*`), configured once per run by the scenario. `test_*` methods are pytest tests and could take fixtures; `setup_*` methods are called by the plugin without arguments (`conftest.py`), so it would inject handles by parameter name.
