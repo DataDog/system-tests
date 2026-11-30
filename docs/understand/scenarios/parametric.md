@@ -273,6 +273,7 @@ The http server implementations for each tracer can be found at the following lo
 *Note:* For some languages there is both an Otel and a Datadog server. This is simply to separate the available Otel endpoints from the available Datadog endpoints that can be hit by the client. If a language only has a single server, then both endpoints for Otel and Datadog exist there.
 
 * [Python](/utils/build/docker/python/parametric/apm_test_client/server.py)
+* [Python OpenTelemetry SDK](/utils/build/docker/python_otel/parametric/apm_test_client/server.py) (`python_otel`: upstream OpenTelemetry SDK only, set up by `opentelemetry-instrument`, no Datadog library, no endpoint yet)
 * [Ruby](/utils/build/docker/ruby/parametric/server.rb)
 * [Php](/utils/build/docker/php/parametric/server.php)
 * [Node.js](/utils/build/docker/nodejs/parametric/server.js)
