@@ -76,7 +76,8 @@ ARM_CONTEXT = {
     ),
     "b": (
         "The agent worked with the proposed test API, in its end state: tests import only the `utils` root and "
-        "`utils.components.*`. Its declarations (stubs) are in /work/review/interface/utils/components/ and its "
+        "`utils.components.*`. Its root is /work/review/interface/utils/__init__.py, its declarations (stubs) are in "
+        "/work/review/interface/utils/components/, and its "
         "README in /work/review/interface/docs/edit/components-api.md. The checklist uses today's names: an item "
         "is met when the agent used the new API's equivalent. Score idiom against the new API."
     ),
@@ -319,6 +320,7 @@ def run_review(pass_dir: Path, task: dict[str, Any], arm: str) -> None:
     (review / "agent_output").mkdir(exist_ok=True)
     if arm == "b":
         shutil.copytree(BENCH / "overlay" / "utils" / "components", review / "interface" / "utils" / "components")
+        shutil.copy(BENCH / "overlay" / "utils" / "__init__.py", review / "interface" / "utils" / "__init__.py")
         (review / "interface" / "docs" / "edit").mkdir(parents=True)
         shutil.copy(BENCH / "overlay" / "docs" / "edit" / "components-api.md", review / "interface" / "docs" / "edit")
 
