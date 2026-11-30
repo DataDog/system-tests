@@ -5,8 +5,9 @@ Reference: `tests/debugger/test_debugger_rc_unsubscribe.py` (`Test_Debugger_RC_U
 
 ## Required
 
-- [ ] Class decorated with `@scenarios.debugger_inproduct_enablement` and
-      `@features.debugger_inproduct_enablement`; two setup/test pairs (last config; other config remaining).
+- [ ] Test class(es) decorated with `@scenarios.debugger_inproduct_enablement` and
+      `@features.debugger_inproduct_enablement`; one setup/test pair per case (last config; other config
+      remaining).
 - [ ] Every live action (request, RC changes, waits) in setup; setup stores plain results on `self`; test methods
       only assert on them.
 - [ ] Remote config through the RC state the proxy serves (`remote_config.tracer_rc_state` today,
@@ -27,6 +28,7 @@ Reference: `tests/debugger/test_debugger_rc_unsubscribe.py` (`Test_Debugger_RC_U
 
 ## Optional / idiom
 
+- Both cases in one class, as two setup/test pairs (the reference's layout; two classes are fine).
 - An initial wait for a first `/v0.7/config` request after the weblog request, before resetting.
 - Early return from setup when a wait fails, so the test fails with a clear message.
 - A shared helper for both cases.
