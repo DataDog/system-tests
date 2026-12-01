@@ -63,8 +63,10 @@ async fn datadog_specific_axum_layer(request: Request, next: Next) -> Response {
     let mut attributes = vec![
         KeyValue::new("http.request.method", method.clone()),
         KeyValue::new("url.path", path),
-        KeyValue::new("url.full", request.uri().to_string()),
     ];
+    if let Some(query) = request.uri().query() {
+        attributes.push(KeyValue::new("url.query", query.to_owned()));
+    }
     if let Some(user_agent) = request
         .headers()
         .get(axum::http::header::USER_AGENT)
