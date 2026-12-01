@@ -5,8 +5,11 @@
 import json
 from utils import pytest
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
+
+from retry import retry
 
 from utils import (
     context,
@@ -384,6 +387,20 @@ def _evaluate_telemetry_marker(
     return result
 
 
+def _wait_for_ffe_events(condition: Callable[[], bool], failure_message: Callable[[], str]) -> None:
+    """Retry a telemetry condition within the bounded FFE event flush window."""
+
+    @retry(
+        AssertionError,
+        tries=FFE_EVENT_WAIT_ATTEMPTS,
+        delay=FFE_EVENT_WAIT_INTERVAL_SECONDS,
+    )
+    def wait() -> None:
+        assert condition(), failure_message()
+
+    wait()
+
+
 def _prepare_telemetry_capture(
     test_agent: TestAgentAPI,
     test_library: APMLibrary,
@@ -391,15 +408,17 @@ def _prepare_telemetry_capture(
 ) -> None:
     """Establish provider readiness, drain retry telemetry, then start with an empty capture."""
     _evaluate_telemetry_marker(test_library, drain_case, TELEMETRY_READINESS_TARGETING_KEY)
-    for _ in range(FFE_EVENT_WAIT_ATTEMPTS):
+    events: dict[str, list[dict[str, Any]]] = {}
+
+    def telemetry_is_ready() -> bool:
+        nonlocal events
         events = ffe_events_for_target(
             ffe_events_from_requests(test_agent.requests()), TELEMETRY_READINESS_TARGETING_KEY
         )
-        if all(events.values()):
-            test_agent.clear()
-            return
-        time.sleep(FFE_EVENT_WAIT_INTERVAL_SECONDS)
-    raise AssertionError(f"telemetry readiness marker did not drain: {events}")
+        return all(events.values())
+
+    _wait_for_ffe_events(telemetry_is_ready, lambda: f"telemetry readiness marker did not drain: {events}")
+    test_agent.clear()
 
 
 def _assert_evaluation_telemetry(
@@ -426,7 +445,10 @@ def _assert_evaluation_telemetry(
     captured: dict[Optional[str], dict[str, list[dict[str, Any]]]] = {}
     unexpected: dict[str, list[dict[str, Any]]] = {"EXPOSURE": [], "EVALUATION": []}
 
-    for _ in range(FFE_EVENT_WAIT_ATTEMPTS):
+    marker_events: dict[str, list[dict[str, Any]]] = {}
+
+    def telemetry_is_stable() -> bool:
+        nonlocal captured, marker_events, unexpected
         requests = test_agent.requests()
         all_events = ffe_events_from_requests(requests)
         captured = {targeting_key: ffe_events_for_target(all_events, targeting_key) for targeting_key in grouped_cases}
@@ -449,11 +471,12 @@ def _assert_evaluation_telemetry(
                 exact=exact,
             )
 
-        if complete:
-            break
-        time.sleep(FFE_EVENT_WAIT_INTERVAL_SECONDS)
-    else:
-        raise AssertionError(f"evaluation telemetry did not stabilize: marker={marker_events}, captured={captured}")
+        return complete
+
+    _wait_for_ffe_events(
+        telemetry_is_stable,
+        lambda: f"evaluation telemetry did not stabilize: marker={marker_events}, captured={captured}",
+    )
 
     assert not any(unexpected.values()), f"unclaimable evaluation telemetry events: {unexpected}"
 
