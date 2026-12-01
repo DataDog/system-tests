@@ -213,6 +213,7 @@ class EndToEndScenario(DockerScenario):
         weblog_env: dict[str, str | None] | None = None,
         weblog_volumes: dict | None = None,
         agent_env: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
         enable_ipv6: bool = False,
         tracer_sampling_rate: float | None = None,
         appsec_enabled: bool = True,
@@ -277,6 +278,7 @@ class EndToEndScenario(DockerScenario):
             rc_backend_enabled=True,
             mocked_backend=True,
             environment=agent_env,
+            agent_image_variant=agent_image_variant,
         )
         if include_agent:
             self._containers.append(self.agent_container)
@@ -341,9 +343,14 @@ class EndToEndScenario(DockerScenario):
         self._set_containers_dependancies()
 
         super().configure(config)
+        if self.include_agent:
+            # known before the agent starts, from its image
+            self.components["agent"] = self.agent_version
+
         interfaces.library.configure(self.host_log_folder, replay=self.replay)
         interfaces.mocked_backend.configure(self.host_log_folder, replay=self.replay)
         interfaces.library_dotnet_managed.configure(self.host_log_folder, replay=self.replay)
+        interfaces.library_java_tracer.configure(self.host_log_folder, replay=self.replay)
         interfaces.library_stdout.configure(self.host_log_folder, replay=self.replay)
         if self.include_agent:
             interfaces.agent_stdout.configure(self.host_log_folder, replay=self.replay)
@@ -423,8 +430,6 @@ class EndToEndScenario(DockerScenario):
             self.weblog_container.set_weblog_domain_for_ipv6(self._network)
 
     def _set_components(self):
-        if self.include_agent:
-            self.components["agent"] = self.agent_version
         self.components["library"] = self.library.version
         self.components[self.library.name] = self.library.version
 
@@ -459,6 +464,7 @@ class EndToEndScenario(DockerScenario):
             self.close_targets()
 
         interfaces.library_dotnet_managed.load_data()
+        interfaces.library_java_tracer.load_data()
 
     def _wait_and_stop_containers(self, *, is_empty_test_run: bool):
         if self.replay:
@@ -582,6 +588,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
         *,
         additional_trace_header_tags: tuple[str, ...] = (),
         agent_env: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
         agent_interface_timeout: int = 5,
         appsec_enabled: bool = True,
         client_drop_p0s: bool | None = None,
@@ -607,6 +614,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
             name,
             additional_trace_header_tags=additional_trace_header_tags,
             agent_env=agent_env,
+            agent_image_variant=agent_image_variant,
             agent_interface_timeout=agent_interface_timeout,
             appsec_enabled=appsec_enabled,
             client_drop_p0s=client_drop_p0s,

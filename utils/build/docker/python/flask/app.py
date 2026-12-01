@@ -30,6 +30,7 @@ from moto import mock_aws
 import mock
 import urllib3
 import xmltodict
+import yaml
 import graphene
 
 
@@ -119,15 +120,9 @@ openfeature_client = api.get_client()
 
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
 
 # Patch kombu and urllib3 since they are not patched automatically
 ddtrace.patch_all(kombu=True, urllib3=True)
@@ -1512,6 +1507,19 @@ def view_iast_code_injection_secure():
     return resp
 
 
+@app.route("/iast/untrusted_deserialization/test_insecure", methods=["GET"])
+def view_iast_untrusted_deserialization_insecure():
+    name = flask_request.args.get("name")
+    _ = yaml.unsafe_load(name)
+    return Response("OK")
+
+
+@app.route("/iast/untrusted_deserialization/test_secure", methods=["GET"])
+def view_iast_untrusted_deserialization_secure():
+    _ = yaml.unsafe_load("name: example")
+    return Response("OK")
+
+
 @app.route("/iast/xss/test_insecure", methods=["POST"])
 def view_iast_xss_insecure():
     param = flask_request.form["param"]
@@ -1843,7 +1851,7 @@ def db():
 def create_extra_service():
     new_service_name = request.args.get("serviceName", default="", type=str)
     if new_service_name:
-        Pin.override(Flask, service=new_service_name)
+        tracer.trace("extra.service", service=new_service_name).finish()
     return Response("OK")
 
 

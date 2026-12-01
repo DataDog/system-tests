@@ -51,6 +51,8 @@ fastify:
     - APPSEC_STANDALONE_RASP
     - IAST_DEDUPLICATION
     - IAST_STANDALONE
+    - SECURITY_SMOKE
+    - SECURITY_SMOKE_OTLP
     - THREAD_CONTEXT_SHARING
 nextjs:
   build_mode: local
@@ -79,6 +81,8 @@ nextjs:
     - APPSEC_STANDALONE_RASP
     - IAST_DEDUPLICATION
     - IAST_STANDALONE
+    - SECURITY_SMOKE
+    - SECURITY_SMOKE_OTLP
 uds-express4:
   build_mode: local
   supported_scenarios:
