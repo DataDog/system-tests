@@ -226,9 +226,6 @@ ignore = [
     "INP001",   # implicit-namespace-package: these scripts must stay importable before the runner virtualenv exists
 ]
 "utils/build/*"  = ["ALL"]  # mostly python weblog code. it may be a good idea to enable rules here
-"utils/k8s/_kubernetes.py" = [
-    "TID251",  # banned-api: this module is the lazy wrapper around the kubernetes SDK
-]
 
 "utils/onboarding/weblog_interface.py" = [
     "E501",    # line-too-long: the curl command is embedded in an inline bash script and cannot be safely wrapped
@@ -249,4 +246,4 @@ ignore = [
 "utils/waf_rules.py" = ["N801"]  # generated file
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"kubernetes".msg = "Import from utils.k8s._kubernetes instead to avoid importing the kubernetes SDK on non-K8s runs."
+"kubernetes".msg = "Import from utils.kubernetes instead to avoid importing the kubernetes SDK on non-K8s runs."

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from utils.k8s._kubernetes import client, watch
+from utils.kubernetes import client, watch
 from utils._logger import logger
 from utils.k8s_lib_injection.k8s_command_utils import K8sLibInjectionError
 from utils.k8s_lib_injection.k8s_logger import k8s_logger

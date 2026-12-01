@@ -5,7 +5,7 @@ import time
 import yaml
 from http import HTTPStatus
 from pathlib import Path
-from utils.k8s._kubernetes import client, watch
+from utils.kubernetes import client, watch
 from utils._logger import logger
 from utils.k8s_lib_injection.k8s_command_utils import (
     K8sLibInjectionError,

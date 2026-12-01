@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import logging
 import yaml
-from utils.k8s import _kubernetes as k8s
-from utils.k8s._kubernetes import stream
+from utils import kubernetes as k8s
 from typing import TYPE_CHECKING, Any
 from dataclasses import dataclass
 
@@ -285,7 +284,7 @@ class Harness:
 
         try:
             exec_command = ["sh", "-c", f"echo ${env_name}"]
-            result = stream(
+            result = k8s.stream.stream(
                 self.k8s["core"].connect_get_namespaced_pod_exec,
                 pod.metadata.name,
                 namespace,
