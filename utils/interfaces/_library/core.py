@@ -12,7 +12,7 @@ from utils.tools import get_rid_from_user_agent
 from utils._logger import logger
 from utils.dd_constants import RemoteConfigApplyState, Capabilities
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace
-from utils.interfaces._core import ProxyBasedInterfaceValidator
+from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._library.appsec import _WafAttack, _ReportedHeader
 from utils.interfaces._library.miscs import _SpanTagValidator
 from utils.interfaces._library.telemetry import (
@@ -40,62 +40,15 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
     def __init__(self, name: str):
         super().__init__(name)
         self.ready = threading.Event()
-        self._traces_by_rid: dict[str, list[tuple[dict, DataDogLibraryTrace]]] | None = None
-        self._spans_by_rid: dict[str, list[tuple[dict, DataDogLibraryTrace, DataDogLibrarySpan]]] | None = None
-
-    def configure(self, host_log_folder: str, *, replay: bool):
-        super().configure(host_log_folder, replay=replay)
-        with self._lock:
-            self._traces_by_rid = None
-            self._spans_by_rid = None
+        self._rid_store: _RidStore[DataDogLibraryTrace, DataDogLibrarySpan] = _RidStore(self._lock, self.get_traces)
 
     def _append_data(self, data: dict):
         super()._append_data(data)
-        self._traces_by_rid = None
-        self._spans_by_rid = None
+        self._rid_store.reset()
 
     def ingest_file(self, src_path: str):
         self.ready.set()
         return super().ingest_file(src_path)
-
-    def _ensure_rid_index(
-        self,
-    ) -> tuple[
-        dict[str, list[tuple[dict, DataDogLibraryTrace]]],
-        dict[str, list[tuple[dict, DataDogLibraryTrace, DataDogLibrarySpan]]],
-    ]:
-        with self._lock:
-            if self._traces_by_rid is not None and self._spans_by_rid is not None:
-                return self._traces_by_rid, self._spans_by_rid
-
-            traces_by_rid: dict[str, list[tuple[dict, DataDogLibraryTrace]]] = {}
-            spans_by_rid: dict[str, list[tuple[dict, DataDogLibraryTrace, DataDogLibrarySpan]]] = {}
-
-            for data, trace in self.get_traces():
-                seen_rids: set[str] = set()
-                for span in trace.spans:
-                    try:
-                        span_rid = span.get_rid()
-                    except (AssertionError, KeyError, TypeError):
-                        continue
-                    if span_rid is None:
-                        continue
-                    spans_bucket = spans_by_rid.get(span_rid)
-                    if spans_bucket is None:
-                        spans_by_rid[span_rid] = [(data, trace, span)]
-                    else:
-                        spans_bucket.append((data, trace, span))
-                    if span_rid not in seen_rids:
-                        seen_rids.add(span_rid)
-                        traces_bucket = traces_by_rid.get(span_rid)
-                        if traces_bucket is None:
-                            traces_by_rid[span_rid] = [(data, trace)]
-                        else:
-                            traces_bucket.append((data, trace))
-
-            self._traces_by_rid = traces_by_rid
-            self._spans_by_rid = spans_by_rid
-            return traces_by_rid, spans_by_rid
 
     ################################################################
     def wait_for_remote_config_request(self, timeout: int = 30):
@@ -133,14 +86,12 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
                 logger.warning("HTTP app failed to respond, it will very probably fail")
 
         if rid is not None:
-            traces_by_rid, _ = self._ensure_rid_index()
-            matches = traces_by_rid.get(rid)
-            if not matches:
+            traces = self._rid_store.get_traces(rid)
+            if not traces:
                 logger.warning("No trace found")
-                return
-            for data, result in matches:
-                logger.debug(f"Found a trace in {result.log_filename}")
-                yield data, result
+            for data, trace in traces:
+                logger.debug(f"Found a trace in {trace.log_filename}")
+                yield data, trace
             return
 
         trace_found = False
@@ -185,12 +136,10 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             logger.debug(f"Try to find traces related to request {rid}")
             if isinstance(request, HttpResponse) and request.status_code is None:
                 logger.warning("HTTP app failed to respond, it will very probably fail")
-            _, spans_by_rid = self._ensure_rid_index()
-            matches = spans_by_rid.get(rid)
-            if not matches:
+            spans = self._rid_store.get_spans(rid)
+            if not spans:
                 logger.warning("No trace found")
-                return
-            for data, trace, span in matches:
+            for data, trace, span in spans:
                 logger.debug(f"Found a span in {trace.log_filename}")
                 yield data, trace, span
             return
