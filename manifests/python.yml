@@ -2090,12 +2090,9 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         *flask : v2.11.0
-  tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL::test_invalid_condition_dsl_probe_rejected:  # TODO: a lower version might be supported
+  tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL::test_invalid_condition_dsl_probe_rejected:
     - declaration: bug (DEBUG-5709)
-      component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
-    - declaration: bug (DEBUG-5709)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      component_version: '<4.17.0-rc1'
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error:
     - weblog_declaration:
         "*": missing_feature
@@ -2163,7 +2160,7 @@ manifest:
   : - declaration: bug (DEBUG-5579)
       component_version: <4.9.0
   ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay::test_inproduct_enablement_exception_replay_apm_multiconfig
-  : missing_feature
+  : v3.15.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Multiconfig_Partial_Update:
     - weblog_declaration:
         "*": missing_feature
@@ -2193,7 +2190,8 @@ manifest:
       component_version: <4.3.1
       weblog: [uds-flask, uwsgi-poc, flask-poc]
   ? tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_sensitive_type
-  : bug (DEBUG-5959)
+  : - declaration: bug (DEBUG-5959)
+      component_version: '<4.14.0-rc1'
   tests/debugger/test_debugger_probe_budgets.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
