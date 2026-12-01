@@ -1140,7 +1140,7 @@ manifest:
         fastify: *ref_5_66_0
         nextjs: *ref_6_26_0
     - declaration: bug (APPSEC-72098)
-      component_version: '7.0.0-pre'
+      component_version: *ref_6_28_0
       weblog: [express5, fastify]
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_Waf_Version: *ref_5_25_0
   tests/appsec/smoke_tests/test_apm_standalone.py: v5.92.0
