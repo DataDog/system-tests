@@ -2,16 +2,12 @@
 # filepath: /Users/roberto.montero/Documents/development/system-tests/utils/injector_dev/harness.py
 # Package harness provides testing utilities for injector-dev test assertions.
 
-from __future__ import annotations
-
 import logging
 import yaml
 from utils import kubernetes as k8s
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Any
 from dataclasses import dataclass
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path
 
 
 @dataclass
@@ -25,7 +21,7 @@ class Result:
 class Deployment:
     """Deployment represents a Kubernetes deployment in the test harness."""
 
-    def __init__(self, name: str, namespace: str, harness: Harness):
+    def __init__(self, name: str, namespace: str, harness: "Harness"):
         self.name = name
         self.namespace = namespace
         self.harness = harness
@@ -59,7 +55,7 @@ class Harness:
     """Harness is a testing harness for injector-dev tests."""
 
     def __init__(
-        self, scenario_provision: str | Path, k8s_client: dict[str, k8s.client.ApiClient], scenario: dict[str, Any]
+        self, scenario_provision: str | Path, k8s_client: dict[str, "k8s.client.ApiClient"], scenario: dict[str, Any]
     ):
         """Initialize a new Harness instance.
 
@@ -75,7 +71,7 @@ class Harness:
         self.scenario = scenario
 
     @staticmethod
-    def new(scenario_provision: str | Path) -> tuple[Harness, Exception | None]:
+    def new(scenario_provision: str | Path) -> tuple["Harness", Exception | None]:
         """Create a new testing harness.
 
         Args:
@@ -115,7 +111,7 @@ class Harness:
             return Harness(scenario_provision_str, k8s_client, {}), e
 
     @staticmethod
-    def must(harness_tuple: tuple[Harness | None, Exception | None]) -> Harness:
+    def must(harness_tuple: tuple[Optional["Harness"], Exception | None]) -> "Harness":
         """Panic if there's an error, otherwise return the harness."""
         harness, err = harness_tuple
         if err:
@@ -212,7 +208,7 @@ class Harness:
         return Result(passed=True, reason="Deployment has no injection"), None
 
     def container_has_no_injection(
-        self, container: k8s.client.models.v1_container.V1Container
+        self, container: "k8s.client.models.v1_container.V1Container"
     ) -> tuple[Result, Exception | None]:
         """Check if a container has not been injected."""
         for env in container.env or []:
@@ -237,7 +233,7 @@ class Harness:
         return Result(passed=True, reason="Deployment has injection"), None
 
     def container_has_injection(
-        self, container: k8s.client.models.v1_container.V1Container
+        self, container: "k8s.client.models.v1_container.V1Container"
     ) -> tuple[Result, Exception | None]:
         """Check if a container has been injected."""
         envs = self.env_map(container.env or [])

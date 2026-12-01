@@ -8,19 +8,15 @@ Module-level names stay lazy (``from utils.kubernetes import client``). Importin
 (``from utils.kubernetes.client import V1Pod``) needs the real object, so it imports the real package.
 """
 
-from __future__ import annotations
-
 import functools
 import importlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
 import sys
+from collections.abc import Sequence
 from types import ModuleType
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
+from typing import Any
 
 
 @functools.cache

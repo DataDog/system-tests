@@ -1,15 +1,9 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from utils.kubernetes import client, watch
 from utils._logger import logger
 from utils.k8s_lib_injection.k8s_command_utils import K8sLibInjectionError
 from utils.k8s_lib_injection.k8s_logger import k8s_logger
+from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
 from retry import retry
-
-if TYPE_CHECKING:
-    from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
 
 
 class K8sWeblog:
@@ -240,7 +234,7 @@ class K8sWeblog:
             raise K8sLibInjectionError("[Deploy weblog] Weblog not created")
 
     @retry(delay=1, tries=5)
-    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> client.V1PodList:
+    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> "client.V1PodList":
         """Necessary to retry the list_namespaced_pod call in case of error (used by watch stream)"""
         return self.k8s_cluster_info.core_v1_api().list_namespaced_pod(namespace, **kwargs)
 

@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import os
 import time
 import yaml
@@ -299,7 +297,7 @@ class K8sDatadog:
                 break
 
     @retry(delay=1, tries=5)
-    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> client.V1PodList:
+    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> "client.V1PodList":
         """Necessary to retry the list_namespaced_pod call in case of error (used by watch stream)"""
         return self.k8s_cluster_info.core_v1_api().list_namespaced_pod(namespace, **kwargs)
 
