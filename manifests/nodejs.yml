@@ -1185,7 +1185,7 @@ manifest:
         nextjs: v6.19.0
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig::test_rasp_blocking_smoke:
     - weblog_declaration:
-        nextjs: missing_feature
+        nextjs: v6.27.0  # TODO: a lower version might be supported
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
