@@ -1,4 +1,5 @@
 from threading import RLock
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from utils import pytest
@@ -7,9 +8,112 @@ from utils import interfaces, scenarios
 from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario
 from utils._context._scenarios.aws_lambda import _LambdaScenario
 from utils._context._scenarios.open_telemetry import _OpenTelemetryScenario
-from utils._context.containers import MsSqlServerContainer, TestedContainer as _TestedContainer
+from utils._context.component_version import ComponentVersion, Version
+from utils._context.containers import GoProcessorContainer, MsSqlServerContainer, TestedContainer as _TestedContainer
 
 from .utils import extra_hosts_at_start
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("library", ["nodejs", "python"])
+@pytest.mark.parametrize("local_source", [False, True])
+@pytest.mark.parametrize("replay", [False, True])
+@pytest.mark.parametrize("include_agent", [False, True])
+def test_end_to_end_versions_are_available_before_startup(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    library: str,
+    *,
+    local_source: bool,
+    replay: bool,
+    include_agent: bool,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    scenario = DdTraceEndToEndScenario("FAKE_EARLY_VERSIONS", include_agent=include_agent, use_proxy_for_weblog=False)
+    scenario.replay = replay
+    scenario.weblog_container.image.labels = {
+        "system-tests-library": library,
+        "system-tests-library-version": "1.2.3",
+        "system-tests-weblog-variant": "fake-weblog",
+    }
+    scenario.agent_container.image.labels = {"org.opencontainers.image.version": "7.87.0-devel+git.123"}
+
+    if local_source:
+        binaries = tmp_path / "binaries"
+        binaries.mkdir()
+        source = tmp_path / "tracer"
+        source.mkdir()
+        (binaries / f"{library}-load-from-local").write_text(str(source), encoding="utf-8")
+        if library == "nodejs":
+            (source / "package.json").write_text('{"version": "2.0.0"}', encoding="utf-8")
+        else:
+            (source / "ddtrace.egg-info").mkdir()
+            (source / "ddtrace.egg-info" / "PKG-INFO").write_text("Version: 2.0.0\n", encoding="utf-8")
+
+    def configure_container(self: _TestedContainer, *, host_log_folder: str, replay: bool) -> None:  # noqa: ARG001
+        self.host_log_folder = host_log_folder
+
+    monkeypatch.setattr(_TestedContainer, "configure", configure_container)
+    start = MagicMock(side_effect=AssertionError("Configuration must not start containers"))
+    monkeypatch.setattr(_TestedContainer, "start", start)
+    docker_client = MagicMock()
+    monkeypatch.setattr("utils._context._scenarios._core.endtoend.get_docker_client", lambda: docker_client)
+    for interface in (
+        interfaces.library,
+        interfaces.mocked_backend,
+        interfaces.library_dotnet_managed,
+        interfaces.library_java_tracer,
+        interfaces.library_stdout,
+        interfaces.agent_stdout,
+    ):
+        monkeypatch.setattr(interface, "configure", MagicMock())
+
+    config = MagicMock()
+    config.option.weblog = "fake-weblog"
+    config.option.force_dd_trace_debug = False
+    config.option.force_dd_iast_debug = False
+    scenario.configure(config)
+
+    expected_version = Version("2.0.0" if local_source else "1.2.3")
+    assert scenario.library.version == expected_version
+    assert scenario.components["library"] == expected_version
+    assert scenario.components[library] == expected_version
+    if include_agent:
+        assert scenario.components["agent"] == Version("7.87.0-devel+git.123")
+    else:
+        assert "agent" not in scenario.components
+    start.assert_not_called()
+    docker_client.containers.run.assert_not_called()
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("weblog", ["envoy", "haproxy", "apim"])
+def test_go_proxy_versions_remain_deferred_until_startup(monkeypatch: pytest.MonkeyPatch, weblog: str) -> None:
+    scenario = DdTraceEndToEndScenario("FAKE_PROXY_VERSIONS", include_agent=False, use_proxy_for_weblog=False)
+    monkeypatch.setattr(DockerScenario, "configure", MagicMock())
+    for interface in (
+        interfaces.library,
+        interfaces.mocked_backend,
+        interfaces.library_dotnet_managed,
+        interfaces.library_java_tracer,
+        interfaces.library_stdout,
+    ):
+        monkeypatch.setattr(interface, "configure", MagicMock())
+
+    config = MagicMock()
+    config.option.weblog = weblog
+    scenario.configure(config)
+
+    assert "library" not in scenario.components
+    assert "golang" not in scenario.components
+    # Simulate the processor's healthcheck discovering the version at startup.
+    processor = scenario.weblog_infra.library_container
+    assert isinstance(processor, GoProcessorContainer)
+    processor.library = ComponentVersion("golang", "2.0.0")
+    warmup = next(warmup for warmup in scenario.warmups if warmup == scenario._set_components)  # noqa: SLF001
+    warmup()
+    assert scenario.components["library"] == Version("2.0.0")
+    assert scenario.components["golang"] == Version("2.0.0")
 
 
 class FakeContainer(_TestedContainer):
