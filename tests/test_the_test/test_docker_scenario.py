@@ -76,6 +76,7 @@ def test_end_to_end_versions_are_available_before_startup(
 
     expected_version = Version("2.0.0" if local_source else "1.2.3")
     assert scenario.library.version == expected_version
+    assert scenario.weblog_container.components == {"library": expected_version, library: expected_version}
     assert scenario.components["library"] == expected_version
     assert scenario.components[library] == expected_version
     if include_agent:
