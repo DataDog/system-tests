@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 from multiprocessing import context
 from typing import Dict
@@ -1549,6 +1550,21 @@ async def ffe_start(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
+@contextlib.contextmanager
+def _active_span(span: Optional[Span]):
+    """Make span the active span while the block runs. Do nothing if span is None."""
+    if span is None:
+        yield
+        return
+    provider = ddtrace.tracer.context_provider
+    previous = provider.active()
+    provider.activate(span)
+    try:
+        yield
+    finally:
+        provider.activate(previous)
+
+
 @app.post("/ffe/evaluate", response_class=JSONResponse)
 async def ffe_evaluate(request: Request) -> JSONResponse:
     """Evaluate feature flag."""
@@ -1573,27 +1589,31 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
         reason = "DEFAULT"
         error_code = None
 
-        try:
-            if variation_type == "BOOLEAN":
-                details = openfeature_client.get_boolean_details(flag, default_value, context)
-            elif variation_type == "STRING":
-                details = openfeature_client.get_string_details(flag, default_value, context)
-            elif variation_type == "INTEGER":
-                details = openfeature_client.get_integer_details(flag, default_value, context)
-            elif variation_type == "NUMERIC":
-                details = openfeature_client.get_float_details(flag, default_value, context)
-            elif variation_type == "JSON":
-                details = openfeature_client.get_object_details(flag, default_value, context)
-            else:
-                details = None
+        # The test passes the span it created, as a string. Activate it during the
+        # evaluation, so the span enrichment hook finds its root span (as the Node.js app does).
+        span_id = body.get("span_id")
+        with _active_span(spans.get(int(span_id)) if span_id is not None else None):
+            try:
+                if variation_type == "BOOLEAN":
+                    details = openfeature_client.get_boolean_details(flag, default_value, context)
+                elif variation_type == "STRING":
+                    details = openfeature_client.get_string_details(flag, default_value, context)
+                elif variation_type == "INTEGER":
+                    details = openfeature_client.get_integer_details(flag, default_value, context)
+                elif variation_type == "NUMERIC":
+                    details = openfeature_client.get_float_details(flag, default_value, context)
+                elif variation_type == "JSON":
+                    details = openfeature_client.get_object_details(flag, default_value, context)
+                else:
+                    details = None
 
-            if details is not None:
-                value = details.value
-                reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
-                error_code = getattr(details.error_code, "value", details.error_code)
-        except Exception:
-            value = default_value
-            reason = "ERROR"
+                if details is not None:
+                    value = details.value
+                    reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
+                    error_code = getattr(details.error_code, "value", details.error_code)
+            except Exception:
+                value = default_value
+                reason = "ERROR"
 
         return JSONResponse(
             {
