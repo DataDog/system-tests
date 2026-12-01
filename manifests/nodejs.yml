@@ -1139,6 +1139,9 @@ manifest:
         express5: *ref_5_29_0
         fastify: *ref_5_66_0
         nextjs: *ref_6_26_0
+    - declaration: bug (APPSEC-72098)
+      component_version: *ref_6_28_0
+      weblog: [express5, fastify]
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_Waf_Version: *ref_5_25_0
   tests/appsec/smoke_tests/test_apm_standalone.py: v5.92.0
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecAPMStandalone_Rasp:
@@ -1178,6 +1181,17 @@ manifest:
     - weblog_declaration:
         fastify: missing_feature
         nextjs: missing_feature
+  tests/appsec/smoke_tests/test_security_otlp.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
+    - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+    - weblog_declaration:
+        nextjs: v6.19.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig::test_rasp_blocking_smoke:
+    - weblog_declaration:
+        nextjs: v6.27.0  # TODO: a lower version might be supported
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
+    - weblog_declaration:
+        fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
@@ -1578,6 +1592,8 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection:
     - declaration: bug (APPSEC-57432)
       component_version: <5.57.0
+    - weblog_declaration:
+        nextjs: irrelevant (Next.js >=16.4.5 strips content-length from route handler responses)
   tests/appsec/test_traces.py::Test_AppSecObfuscator:
     - weblog_declaration:
         "*": v2.6.0
@@ -1602,6 +1618,7 @@ manifest:
     - weblog_declaration:
         "*": v2.0.0
         fastify: *ref_5_57_0
+        nextjs: irrelevant (Next.js >=16.4.5 strips content-length from route handler responses)
   tests/appsec/test_traces.py::Test_ExternalWafRequestsIdentification: *ref_5_7_0
   tests/appsec/test_traces.py::Test_RetainTraces: v2.0.0
   tests/appsec/test_user_blocking_full_denylist.py::Test_UserBlocking_FullDenylist:
