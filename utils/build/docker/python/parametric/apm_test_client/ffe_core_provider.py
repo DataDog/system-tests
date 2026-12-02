@@ -66,6 +66,7 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
         raise ValueError("Unsupported standalone Python provider operation")
     from openfeature import api
     from openfeature.evaluation_context import EvaluationContext
+    from openfeature.event import EventDetails, ProviderEvent
 
     # Missing public APIs must fail; do not substitute internal providers.
     from ddtrace.openfeature import DatadogCoreProvider, configuration_from_string, configuration_to_string
@@ -79,6 +80,16 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
     register = getattr(api, "set_provider_and_wait", api.set_provider)
     register(provider, domain="offline-provider")
     client = api.get_client("offline-provider")
+    events = {"errorEvents": 0, "configurationChangedEvents": 0}
+
+    def record_error(_: EventDetails) -> None:
+        events["errorEvents"] += 1
+
+    def record_change(_: EventDetails) -> None:
+        events["configurationChangedEvents"] += 1
+
+    client.add_handler(ProviderEvent.PROVIDER_ERROR, record_error)
+    client.add_handler(ProviderEvent.PROVIDER_CONFIGURATION_CHANGED, record_change)
 
     def status() -> str:
         return client.get_provider_status().value
@@ -114,6 +125,7 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
 
     startup = {"status": status(), "hooks": len(provider.get_provider_hooks()), "httpRequests": observer.http_requests}
     contexts = options["contexts"]
+    outcome: dict[str, Any]
     try:
         if operation in ("baseline-bootstrap", "baseline-roundtrip"):
             with ThreadPoolExecutor(max_workers=4) as executor:
@@ -133,6 +145,8 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
                 rejected.append(
                     {
                         "errorName": error_name,
+                        "status": status(),
+                        **events,
                         "unchanged": configuration_to_string(provider.get_configuration()) == before,
                         "result": evaluate(client, contexts[0]),
                     }
@@ -145,29 +159,33 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
                 "results": [evaluate(client, query["context"], query) for query in queries],
             }
         elif operation == "baseline-update":
-            notifications = []
-            provider.attach(
-                lambda *_: notifications.append({"status": status(), "result": evaluate(client, contexts[0])})
-            )
+            notifications: list[dict[str, Any]] = []
+
+            def capture_change(_: EventDetails) -> None:
+                notifications.append({"status": status(), "result": evaluate(client, contexts[0])})
+
+            client.add_handler(ProviderEvent.PROVIDER_CONFIGURATION_CHANGED, capture_change)
             before = evaluate(client, contexts[0])
             provider.set_configuration(configuration_from_string(options["replacementWire"]))
             after = evaluate(client, contexts[0])
             snapshot = configuration_to_string(provider.get_configuration())
-            rejected = False
+            invalid_rejected = False
             try:
                 provider.set_configuration(configuration_from_string("private-invalid-wire"))
             except ValueError:
-                rejected = True
+                invalid_rejected = True
             unchanged = configuration_to_string(provider.get_configuration()) == snapshot
             after_invalid = evaluate(client, contexts[0])
+            after_invalid_status = status()
             provider.set_configuration(configuration_from_string(options["wire"]))
             outcome = {
                 "startup": startup,
                 "before": before,
                 "after": after,
-                "invalidRejected": rejected,
+                "invalidRejected": invalid_rejected,
                 "unchanged": unchanged,
                 "afterInvalid": after_invalid,
+                "afterInvalidStatus": after_invalid_status,
                 "rollback": evaluate(client, contexts[0]),
                 "notifications": notifications,
             }
@@ -185,6 +203,7 @@ def run_probe(options: dict[str, Any], observer: NetworkObserver) -> dict[str, A
             second.set_configuration(configuration_from_string(options["wire"]))
             outcome = {"startup": startup, "before": before, "afterFirst": after_first, "afterSecond": both()}
         outcome["status"] = status()
+        outcome.update(events)
         outcome["versions"] = {"python": platform.python_version(), "tracer": version("ddtrace")}
         return outcome
     finally:

@@ -1035,8 +1035,12 @@ providers with opposite results, and replaces their configurations separately.
 The adapters select the public typed getter and return the actual details.
 Node uses its numeric getter for integer and number reads; Python uses its
 integer and float getters. `baseline-update` returns `before`, `after`,
-`afterInvalid`, `rollback`, `invalidRejected`, `unchanged`, and configuration-change
+`afterInvalid`, `afterInvalidStatus`, `rollback`, `invalidRejected`, `unchanged`, and configuration-change
 `notifications`, each with observed status and evaluation. Rejected baseline
+updates leave the intermediate status `READY` and emit no error or change event;
+the two valid updates produce exactly two `configurationChangedEvents` and zero
+`errorEvents`, observed through the OpenFeature client's public event handlers.
+Rejected baseline
 replacements also report `unchanged` by serializing the active configuration
 before and after the attempt.
 Both adapters reject and count network connection attempts before SDK imports;

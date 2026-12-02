@@ -357,6 +357,9 @@ class Test_FFE_Core_Provider_Rules_Baseline:
         for rejected in result["rejected"]:
             assert isinstance(rejected["errorName"], str)
             assert rejected["errorName"]
+            assert rejected["status"] == "READY"
+            assert rejected["errorEvents"] == 0
+            assert rejected["configurationChangedEvents"] == 0
             assert rejected["unchanged"] is True
             self._assert_result(rejected["result"], us=True)
         assert "private-invalid" not in json.dumps(result)
@@ -467,6 +470,9 @@ class Test_FFE_Core_Provider_Rules_Baseline:
                 result[phase], value=expected, variant="on" if expected else "off", reason="TARGETING_MATCH"
             )
         assert result["invalidRejected"] is True
+        assert result["afterInvalidStatus"] == "READY"
+        assert result["errorEvents"] == 0
+        assert result["configurationChangedEvents"] == 2
         assert result["unchanged"] is True
         assert len(result["notifications"]) == 2
         for notification, expected in zip(result["notifications"], (False, True), strict=True):
@@ -522,6 +528,7 @@ class Test_FFE_Core_Provider_Rules_Baseline:
         assert result["startup"]["status"] == "READY", result
         assert result["startup"]["hooks"] == 0, result
         assert result["status"] == "READY", result
+        assert result["errorEvents"] == 0, result
         assert result["httpRequests"] == 0, result
         assert result["networkAttempts"] == 0, result
         assert mocked_backend.ffe_get_requests() == []

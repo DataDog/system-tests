@@ -125,9 +125,10 @@ async function main () {
       }
       const unchanged = configurationToString(provider.getConfiguration()) === snapshot
       const afterInvalid = await evaluate(contexts[0])
+      const afterInvalidStatus = client.providerStatus
       provider.setConfiguration(configurationFromString(wire))
       outcome = {
-        startup, before, after, invalidRejected, unchanged, afterInvalid,
+        startup, before, after, invalidRejected, unchanged, afterInvalid, afterInvalidStatus,
         rollback: await evaluate(contexts[0]),
         notifications: await Promise.all(notifications.map(async event => ({ ...event, result: await event.result })))
       }
@@ -213,7 +214,7 @@ async function main () {
         notifications: await Promise.all(notifications.map(async event => ({ ...event, result: await event.result })))
       }
     } else if (operation === 'isolation') {
-      const second = new DatadogCoreProvider(configurationFromString(replacementWire))
+      const second = new DatadogCoreProvider({ configuration: configurationFromString(replacementWire) })
       OpenFeature.setProvider('other-provider', second)
       const other = OpenFeature.getClient('other-provider')
       const both = () => Promise.all([client, other].map(target =>
