@@ -2,14 +2,86 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
 
-"""Shared decoding for trace payload bytes (v0 msgpack meta_struct vs ASCII, v1 bytes_value attributes)."""
+"""Shared decoding for trace payload bytes (v0 msgpack meta_struct vs ASCII, v1 bytes_value attributes).
+
+Also tracks invalid UTF-8: strings sent by a tracer must be valid UTF-8. Decoding never fails
+because of an invalid string (it is replaced by U+FFFD, like the agent does), but every invalid
+string seen inside a ``collect_invalid_utf8()`` block is recorded, so that tests can assert on it.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any
 
 import msgpack
+
+_CONTEXT_SIZE = 32
+
+_invalid_utf8: ContextVar[list[str] | None] = ContextVar("_invalid_utf8", default=None)
+
+
+@contextmanager
+def collect_invalid_utf8() -> Iterator[list[str]]:
+    """Collect a description of every invalid UTF-8 string decoded inside the block"""
+    errors: list[str] = []
+    token = _invalid_utf8.set(errors)
+    try:
+        yield errors
+    finally:
+        _invalid_utf8.reset(token)
+
+
+def _record_invalid_utf8(description: str) -> None:
+    errors = _invalid_utf8.get()
+    if errors is not None:
+        errors.append(description)
+
+
+def _describe_decode_error(source: str, error: UnicodeDecodeError) -> str:
+    raw = error.object[max(0, error.start - _CONTEXT_SIZE) : error.end + _CONTEXT_SIZE]
+    return f"{source}: {error.reason} at byte {error.start}, around {bytes(raw)!r}"
+
+
+def unpackb(payload: bytes) -> Any:  # noqa: ANN401
+    """Unpack MessagePack, recording str values that are not valid UTF-8 and replacing them"""
+    try:
+        return msgpack.unpackb(payload, unicode_errors="strict", strict_map_key=False)
+    except UnicodeDecodeError as e:
+        # decode first: if the payload is not msgpack at all, nothing is recorded
+        result = msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
+        _record_invalid_utf8(_describe_decode_error("msgpack str", e))
+        return result
+
+
+def decode_utf8(payload: bytes, source: str) -> str:
+    """Decode UTF-8 text, recording and replacing invalid sequences"""
+    try:
+        return payload.decode("utf-8")
+    except UnicodeDecodeError as e:
+        _record_invalid_utf8(_describe_decode_error(source, e))
+        return payload.decode("utf-8", errors="replace")
+
+
+def check_lone_surrogates(item: Any, source: str, path: str = "") -> None:  # noqa: ANN401
+    r"""Record strings holding lone surrogates (e.g. a JSON "\ud800" escape): they can't be encoded as UTF-8"""
+    if isinstance(item, str):
+        try:
+            item.encode("utf-8")
+        except UnicodeEncodeError:
+            _record_invalid_utf8(f"{source} at {path or '<root>'}: lone surrogate in {item[: _CONTEXT_SIZE * 2]!r}")
+    elif isinstance(item, dict):
+        for key, value in item.items():
+            check_lone_surrogates(key, source, path)
+            check_lone_surrogates(value, source, f"{path}.{key}")
+    elif isinstance(item, (list, tuple)):
+        for i, value in enumerate(item):
+            check_lone_surrogates(value, source, f"{path}[{i}]")
 
 
 def unpack_trace_bytes_msgpack(payload: bytes) -> object:
     """Unpack bytes as MessagePack (same options as trace deserialization elsewhere)."""
-    return msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
+    return unpackb(payload)
 
 
 def decode_trace_bytes_ascii(payload: bytes) -> str:
@@ -20,7 +92,7 @@ def decode_trace_bytes_ascii(payload: bytes) -> str:
 def decode_v1_bytes_value_attribute(payload: bytes) -> object:
     """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else ASCII like other v0 bytes."""
     try:
-        return unpack_trace_bytes_msgpack(payload)
+        return unpackb(payload)
     except BaseException:
         try:
             return decode_trace_bytes_ascii(payload)

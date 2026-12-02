@@ -7,7 +7,15 @@ from utils.proxy.traces.trace_v1 import (
     _uncompress_agent_v1_trace,
 )
 import base64
+import json
 import msgpack
+from utils.proxy._deserializer import deserialize
+from utils.proxy.trace_bytes_decoding import (
+    check_lone_surrogates,
+    collect_invalid_utf8,
+    decode_v1_bytes_value_attribute,
+    unpackb,
+)
 from utils import pytest
 
 
@@ -471,3 +479,63 @@ def test_uncompress_agent_v1_trace_int_and_key_value_list_attributes():
     assert attrs["_dd.stack"] == {
         "exploit": [{"language": "php", "id": "stack-id", "frames": [{"line": 21}]}],
     }
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_is_recorded_and_replaced():
+    content = b"\x92\xa5hello\xa3a\xffb"  # ["hello", "a\xffb"] where "a\xffb" is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        result = unpackb(content)
+
+    assert result == ["hello", "a�b"]
+    assert len(errors) == 1
+    assert "invalid start byte" in errors[0]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_v1_string_table_is_recorded():
+    content = b"\x81\x02\xa5a\xc3(bc"  # {2: "a\xc3(bc"}, container_id is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        deserialize_v1_trace(content=content)
+
+    assert len(errors) == 1
+
+
+@scenarios.test_the_test
+def test_valid_utf8_records_nothing():
+    with collect_invalid_utf8() as errors:
+        assert unpackb(msgpack.packb(["café", "\U0001f600"])) == ["café", "\U0001f600"]
+        check_lone_surrogates({"k": ["ok"]}, "JSON")
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_lone_surrogate_in_json_is_recorded():
+    with collect_invalid_utf8() as errors:
+        check_lone_surrogates(json.loads('{"a": ["ok", "\\ud800"]}'), "JSON")
+
+    assert errors == ["JSON at .a[1]: lone surrogate in '\\ud800'"]
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8():
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\x91\x81\xa4name\xa2\xc3(", "library", None)
+
+    assert len(data["request"]["invalid_utf8"]) == 1
+    assert "traceback" not in data["request"]
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_not_msgpack_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        assert decode_v1_bytes_value_attribute(b"plain") == "plain"
+
+    assert errors == []

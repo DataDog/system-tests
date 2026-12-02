@@ -11,7 +11,6 @@ from http import HTTPStatus
 import traceback
 from typing import Any, Literal
 
-import msgpack
 from requests_toolbelt.multipart.decoder import MultipartDecoder
 from google.protobuf.json_format import MessageToDict
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
@@ -28,7 +27,14 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
 )
 from ._decoders.protobuf_schemas import MetricPayload, TracePayload, SketchPayload, BackendResponsePayload
 from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
-from .trace_bytes_decoding import decode_trace_bytes_ascii, unpack_trace_bytes_msgpack
+from .trace_bytes_decoding import (
+    check_lone_surrogates,
+    collect_invalid_utf8,
+    decode_trace_bytes_ascii,
+    decode_utf8,
+    unpack_trace_bytes_msgpack,
+    unpackb,
+)
 from .traces.trace_v1 import deserialize_v1_trace, _uncompress_agent_v1_trace, decode_appsec_s_value
 from .traces.otlp_v1 import deserialize_otlp_v1_trace
 from .utils import logger
@@ -124,7 +130,9 @@ def deserialize_http_message(
         if not content:
             return None
 
-        return json.loads(content)
+        result = json.loads(decode_utf8(content, "JSON"))
+        check_lone_surrogates(result, "JSON")
+        return result
 
     raw_content_type = get_header_value("content-type", message["headers"])
     content_type = None if raw_content_type is None else raw_content_type.lower()
@@ -172,7 +180,7 @@ def deserialize_http_message(
         return deserialize_v1_trace(content)
 
     if content_type in ("application/msgpack", "application/msgpack, application/msgpack") or (path == "/v0.6/stats"):
-        result = msgpack.unpackb(content, unicode_errors="replace", strict_map_key=False)
+        result = unpackb(content)
 
         if source_is_datadog_tracer:
             if path == "/v0.4/traces":
@@ -420,9 +428,12 @@ def deserialize(
     export_content_files_to: str | None,
 ):
     try:
-        data[key]["content"] = deserialize_http_message(
-            data["path"], data[key], content, interface, key, export_content_files_to
-        )
+        with collect_invalid_utf8() as invalid_utf8:
+            data[key]["content"] = deserialize_http_message(
+                data["path"], data[key], content, interface, key, export_content_files_to
+            )
+        if invalid_utf8:
+            data[key]["invalid_utf8"] = invalid_utf8
     except Exception:  # Many possible errors, catching all
         status_code: int | None = data[key].get("status_code")
         if key == "response" and status_code in (
