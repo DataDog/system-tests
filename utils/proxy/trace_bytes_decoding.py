@@ -7,7 +7,8 @@
 Also tracks invalid UTF-8: strings sent by a tracer must be valid UTF-8. Decoding never fails
 because of an invalid string (it is replaced by U+FFFD, like the agent does), but invalid strings
 seen inside a ``collect_invalid_utf8()`` block are recorded, so that tests can assert on them
-(for a msgpack payload, only the first invalid string is described).
+(for a msgpack payload, only the first invalid string is described). Opaque binary content
+(``meta_struct``, v1 bytes attributes) is not checked.
 """
 
 from collections.abc import Iterator
@@ -81,24 +82,26 @@ def check_lone_surrogates(item: Any, source: str, path: str = "") -> None:  # no
 
 
 def unpack_trace_bytes_msgpack(payload: bytes) -> object:
-    """Unpack bytes as MessagePack (same options as trace deserialization elsewhere)."""
-    return unpackb(payload)
+    """Unpack opaque bytes holding MessagePack (``meta_struct``, v1 bytes attributes).
+
+    Their content is opaque to the tracer transport, so invalid UTF-8 inside is not recorded.
+    """
+    return msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
 
 
 def decode_trace_bytes_ascii(payload: bytes) -> str:
-    """Decode bytes as ASCII (non-meta_struct branch of v0 trace byte handling)."""
+    """Decode bytes as ASCII (fallback for v1 bytes attributes that are not MessagePack)."""
     return payload.decode("ascii")
 
 
 def decode_v1_bytes_value_attribute(payload: bytes) -> object:
     """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else ASCII like other v0 bytes.
 
-    The value is binary, so it can parse as msgpack holding invalid UTF-8 by chance (e.g. the two bytes
-    0xA1 0xFF): invalid UTF-8 is not recorded here, to avoid false positives. Known limitation: strings inside
-    msgpack carried this way (v1 ``appsec`` or ``_dd.stack``) are not checked.
+    Binary content is opaque, so invalid UTF-8 is not recorded here (it could also parse as msgpack holding
+    invalid UTF-8 by chance, e.g. the two bytes 0xA1 0xFF).
     """
     try:
-        return msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
+        return unpack_trace_bytes_msgpack(payload)
     except BaseException:
         try:
             return decode_trace_bytes_ascii(payload)

@@ -30,7 +30,6 @@ from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
 from .trace_bytes_decoding import (
     check_lone_surrogates,
     collect_invalid_utf8,
-    decode_trace_bytes_ascii,
     decode_utf8,
     unpack_trace_bytes_msgpack,
     unpackb,
@@ -408,11 +407,8 @@ def _convert_bytes_values(item: Any, path: str = ""):  # noqa: ANN401
                     except BaseException as e:
                         raise ValueError(f"Error decoding {path}") from e
                 else:
-                    # otherwise, best guess is simple string
-                    try:
-                        item[key] = decode_trace_bytes_ascii(item[key])
-                    except UnicodeDecodeError as e:
-                        raise ValueError(f"Error decoding {path}") from e
+                    # otherwise, it's a string sent as msgpack bin (the agent accepts it): it must be UTF-8
+                    item[key] = decode_utf8(item[key], f"msgpack bin at {path}.{key}")
             elif isinstance(item[key], dict):
                 _convert_bytes_values(item[key], f"{path}.{key}")
     elif isinstance(item, (list, tuple)):

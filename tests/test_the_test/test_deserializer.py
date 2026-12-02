@@ -560,3 +560,30 @@ def test_deserialize_stores_invalid_utf8_even_if_deserialization_fails():
 
     assert "traceback" in data["request"]
     assert len(data["request"]["invalid_utf8"]) == 1
+
+
+def _deserialize_v04_span(span: dict) -> dict:
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", msgpack.packb([[span]]), "library", None)
+    return data["request"]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_struct_is_not_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta_struct": {"appsec": b"\x91\xa2\xc3("}})
+
+    assert "invalid_utf8" not in request
+    assert "traceback" not in request
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_sent_as_bin_is_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta": {"good": "café".encode(), "bad": b"a\xc3(b"}})
+
+    assert request["content"][0][0]["meta"]["good"] == "café"
+    assert len(request["invalid_utf8"]) == 1
+    assert "[][].meta.bad" in request["invalid_utf8"][0]
