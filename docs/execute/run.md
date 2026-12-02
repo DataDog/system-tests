@@ -63,6 +63,30 @@ The `--skip-empty-scenario` option will deselect all tests if the current scenar
 
 This option can also be activated with the environment variable `SYSTEM_TESTS_SKIP_EMPTY_SCENARIO=True`
 
+## Collect tests and generate reports
+
+With the Python 3.12 runner installed, use `--collect-only` to select tests without configuring
+or starting scenario infrastructure. Collection uses the same scenario filtering and manifest
+processing as a test run. Reports contain only the selected items, including disabled tests
+unless `--skip-empty-scenario` removes the scenario.
+
+```bash
+./run.sh DEFAULT --collect-only --scenario-report
+./run.sh DEFAULT --collect-only --declaration-report
+```
+
+The reports are written to the scenario's log folder as `scenarios.json` and `declarations.json`.
+Scenario reports map nodeids to the current scenario. To build a complete map, collect every
+registered scenario and merge their reports:
+
+```bash
+source venv/bin/activate
+python -m utils.scenario_reports
+```
+
+This writes `logs_collection/scenarios.json` and fails if any scenario cannot be collected.
+Declaration reports remain separate for each scenario because their context can differ.
+
 ## Spawn components, but do nothing
 
 ```bash

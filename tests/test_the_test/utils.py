@@ -1,5 +1,4 @@
 import ast
-import json
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -7,12 +6,6 @@ from unittest.mock import MagicMock
 
 from utils import logger, pytest
 from utils._context.containers import TestedContainer as _TestedContainer
-
-
-def get_scenario_map() -> dict[str, list[str]]:
-    _execute_system_tests(scenario_map=True, print_stdout=False)
-    with Path("logs_mock_the_test/scenarios.json").open(encoding="utf-8") as f:
-        return json.load(f)
 
 
 def run_system_tests(
@@ -94,7 +87,6 @@ def _execute_system_tests(
     forced_test: str | None = None,
     use_xdist: bool = False,
     xfail_strict: bool = False,
-    scenario_map: bool = False,
     env: dict[str, str] | None = None,
     print_stdout: bool = False,
     expected_return_code: int = 0,
@@ -113,9 +105,6 @@ def _execute_system_tests(
         cmd_parts.extend(["-o", "xfail_strict=True"])
     if use_xdist:
         cmd_parts.extend(["-n=4"])
-    if scenario_map:
-        cmd_parts.extend(["--collect-only", "--scenario-report"])
-
     logger.info(" ".join(cmd_parts))
     result = subprocess.run(cmd_parts, capture_output=True, text=True, check=False, env=env)
 

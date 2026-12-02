@@ -380,7 +380,7 @@ class Inputs:
         self,
         output: str | None = None,
         mapping_file: str = "utils/scripts/libraries_and_scenarios_rules.yml",
-        scenario_map_file: str = "logs_mock_the_test/scenarios.json",
+        scenario_map_file: str = "logs_collection/scenarios.json",
         new_manifests: Path = Path("manifests/"),
         old_manifests: Path = Path("original/manifests/"),
         *,
@@ -456,7 +456,7 @@ class Inputs:
             # Get the mappings used to compute impacted scenarios by file, especially
             # test files
             # This file is generated with
-            # ./run.sh MOCK_THE_TEST --collect-only --scenario-report
+            # python -m utils.scenario_reports
             with open(self.scenario_map_file, encoding="utf-8") as f:
                 self.scenario_map = json.load(f)
 

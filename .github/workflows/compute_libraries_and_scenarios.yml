@@ -60,7 +60,7 @@ jobs:
       - name: Install runner
         uses: ./.github/actions/install_runner
       - name: Get scenario map
-        run: ./run.sh MOCK_THE_TEST --collect-only --scenario-report
+        run: venv/bin/python -m utils.scenario_reports
       - name: Files changed in PR
         if: github.event_name == 'pull_request'
         env:

@@ -193,7 +193,10 @@ class Scenario:
 
         logger.addHandler(handler)
 
-        self.configure(config)
+        # Collection needs scenario membership, not Docker, Kubernetes or VM setup.
+        # Apply this to every collect-only invocation, including report generation.
+        if not self.collect_only:
+            self.configure(config)
 
     def configure(self, config: pytest.Config): ...
 
