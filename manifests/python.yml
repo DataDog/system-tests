@@ -72,6 +72,10 @@ manifest:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         "flask-poc": v4.1.0
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls:
+    - weblog_declaration:
+        "*": irrelevant (just one weblog is enough to test the SDK)
+        "flask-poc": v4.18.0-rc1
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -1183,11 +1187,19 @@ manifest:
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_Threats:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.13.0-dev
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
     - weblog_declaration:
         aiohttp: v4.18.0-rc1
         tornado: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security.py: v4.6.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.9.0
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_ApiSecurity:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
@@ -1205,6 +1217,23 @@ manifest:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Threats:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp.py: v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_ApiSecurity:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v4.13.0rc1
@@ -1706,26 +1735,27 @@ manifest:
   tests/appsec/test_sca_reachability.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
+  # These tests require the SCA catalog override added in dd-trace-py #21534.
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_After_Vulnerable_Call:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in flask weblog)
-        *flask : v4.8.0.dev
+        *flask : v4.18.0-rc1
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_Registered_At_Load_Time:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in flask weblog)
-        *flask : v4.8.0.dev
+        *flask : v4.18.0-rc1
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Deduplication:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in flask weblog)
-        *flask : v4.8.0.dev
+        *flask : v4.18.0-rc1
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Dependencies_Have_Metadata:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in flask weblog)
-        *flask : v4.8.0.dev
+        *flask : v4.18.0-rc1
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_First_Hit_Wins:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in flask weblog)
-        *flask : v4.8.0.dev
+        *flask : v4.18.0-rc1
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarConfigurationMetric: v3.12.0.dev
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarMetric:
     - declaration: irrelevant (drop support in v3.12.0.dev)
@@ -2077,12 +2107,9 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         *flask : v2.11.0
-  tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL::test_invalid_condition_dsl_probe_rejected:  # TODO: a lower version might be supported
+  tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL::test_invalid_condition_dsl_probe_rejected:
     - declaration: bug (DEBUG-5709)
-      component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
-    - declaration: bug (DEBUG-5709)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      component_version: '<4.17.0-rc1'
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error:
     - weblog_declaration:
         "*": missing_feature
@@ -2150,7 +2177,7 @@ manifest:
   : - declaration: bug (DEBUG-5579)
       component_version: <4.9.0
   ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay::test_inproduct_enablement_exception_replay_apm_multiconfig
-  : missing_feature
+  : v3.15.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Multiconfig_Partial_Update:
     - weblog_declaration:
         "*": missing_feature
@@ -2180,7 +2207,8 @@ manifest:
       component_version: <4.3.1
       weblog: [uds-flask, uwsgi-poc, flask-poc]
   ? tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_sensitive_type
-  : bug (DEBUG-5959)
+  : - declaration: bug (DEBUG-5959)
+      component_version: '<4.14.0-rc1'
   tests/debugger/test_debugger_probe_budgets.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -2447,6 +2475,7 @@ manifest:
     - weblog_declaration:
         "*": v4.18.0-rc1
         anthropic-py@0.75.0: "irrelevant (anthropic<0.84.0 has no MCP tool helpers)"
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp: "missing_feature (requires a release containing dd-trace-py#22123)"
   tests/integration_frameworks/llm/anthropic/test_anthropic_apm.py::TestAnthropicApmMessages: v3.16.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages: v3.16.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error:  # TODO: a lower version might be supported
@@ -2472,6 +2501,7 @@ manifest:
       excluded_weblog: [litellm-py@1.78.5]
   tests/integration_frameworks/llm/openai/test_openai_ai_guard.py::TestOpenAiAiGuard: v4.10.0
   tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for openai-py@2.0.0 and version 4.17.0
+  tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py::Test_OpenAiAiGuardMcp: "missing_feature (requires a release containing dd-trace-py#22123)"
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmChatCompletions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmCompletions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmEmbeddings: v3.13.0
@@ -2954,6 +2984,7 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY::test_zero_value: missing_feature
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: v4.11.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_empty: bug (APMAPI-2476)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip: missing_feature (OTLP HTTP JSON exporter is not implemented)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_invalid: bug (APMAPI-2481)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v4.11.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT::test_empty_endpoint_falls_back_to_default
@@ -2973,6 +3004,8 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_empty: bug (APMAPI-2476)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_empty_inherits_general
   : bug (APMAPI-2476)
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : missing_feature (OTLP HTTP JSON exporter is not implemented)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_invalid
   : bug (APMAPI-2481)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: v4.11.0
@@ -3018,6 +3051,8 @@ manifest:
   : bug (APMAPI-2476)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_empty_inherits_general
   : bug (APMAPI-2476)
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : missing_feature (OTLP HTTP JSON exporter is not implemented)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_invalid
   : bug (APMAPI-2481)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: v4.11.0
