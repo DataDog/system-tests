@@ -1997,6 +1997,8 @@ class GoProcessorContainer(TestedContainer, ABC):
                 "so its library version can't be known before it starts. Add this label to the image.",
                 1,
             )
+        # Released processors use Go module tags, e.g. contrib-azure-apim-callout-v2.12.0.
+        version = re.sub(r"^contrib-.+?-(?=v\d+\.\d+\.\d+)", "", version)
         self.library = ComponentVersion("golang", version)
 
     def post_start(self):

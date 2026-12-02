@@ -23,11 +23,17 @@ def test_library_version_is_exposed_before_container_startup(
     monkeypatch.chdir(tmp_path)
     scenario = DdTraceEndToEndScenario("FAKE_EARLY_GO_VERSION", include_agent=False, use_proxy_for_weblog=False)
     scenario.replay = replay
+    release_prefix = {
+        "envoy": "contrib-envoyproxy-go-control-plane-",
+        "haproxy": "contrib-haproxy-stream-processing-offload-",
+        "apim": "contrib-azure-apim-callout-",
+        "net-http": "",
+    }[weblog]
 
     def configure_container(self: _TestedContainer, *, host_log_folder: str, replay: bool) -> None:  # noqa: ARG001
         self.host_log_folder = host_log_folder
         self.image.labels = {
-            "org.opencontainers.image.version": "v2.4.0-dev+abcdef",
+            "org.opencontainers.image.version": f"{release_prefix}v2.4.0-dev+abcdef",
             "system-tests-library": "golang",
             "system-tests-library-version": "2.4.0-dev+abcdef",
             "system-tests-weblog-variant": "net-http",
@@ -78,29 +84,42 @@ def test_go_processor_requires_image_version_label(
 
 
 @scenarios.test_the_test
-@pytest.mark.parametrize("reported_version", ["2.4.0", "2.3.0"])
+@pytest.mark.parametrize(
+    ("container_type", "image_version"),
+    [
+        (ExternalProcessingContainer, "v2.12.0"),
+        (ExternalProcessingContainer, "contrib-envoyproxy-go-control-plane-v2.12.0"),
+        (StreamProcessingOffloadContainer, "contrib-haproxy-stream-processing-offload-v2.12.0"),
+        (ApimCalloutContainer, "contrib-azure-apim-callout-v2.12.0"),
+    ],
+)
+@pytest.mark.parametrize("reported_version", ["2.12.0", "2.11.0"])
 def test_go_processor_checks_runtime_version_without_replacing_image_version(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, reported_version: str
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    container_type: type[GoProcessorContainer],
+    image_version: str,
+    reported_version: str,
 ) -> None:
-    processor = ExternalProcessingContainer()
+    processor = container_type()
     processor.host_project_dir = str(tmp_path)
     log_folder = tmp_path / "logs" / "docker" / processor.name
     log_folder.mkdir(parents=True)
     (log_folder / "image.json").write_text(
-        json.dumps({"Config": {"Labels": {"org.opencontainers.image.version": "v2.4.0"}}}), encoding="utf-8"
+        json.dumps({"Config": {"Labels": {"org.opencontainers.image.version": image_version}}}), encoding="utf-8"
     )
     # Replay reads the real saved-image metadata, without Docker or a running processor.
     processor.configure(host_log_folder="logs", replay=True)
     library = processor.library
-    assert library.version == Version("2.4.0")
+    assert library.version == Version("2.12.0")
     Path(processor.healthcheck_log_file).write_text(
         json.dumps({"library": {"language": "golang", "version": reported_version}}), encoding="utf-8"
     )
     monkeypatch.setattr("utils._context.containers.logger.stdout", MagicMock())
 
-    if reported_version == "2.4.0":
+    if reported_version == "2.12.0":
         processor.post_start()
     else:
-        with pytest.raises(pytest.exit.Exception, match="processor runs golang@2.3.0.*labeled golang@2.4.0"):
+        with pytest.raises(pytest.exit.Exception, match="processor runs golang@2.11.0.*labeled golang@2.12.0"):
             processor.post_start()
     assert processor.library is library
