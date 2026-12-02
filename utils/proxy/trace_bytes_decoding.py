@@ -5,8 +5,9 @@
 """Shared decoding for trace payload bytes (v0 msgpack meta_struct vs ASCII, v1 bytes_value attributes).
 
 Also tracks invalid UTF-8: strings sent by a tracer must be valid UTF-8. Decoding never fails
-because of an invalid string (it is replaced by U+FFFD, like the agent does), but every invalid
-string seen inside a ``collect_invalid_utf8()`` block is recorded, so that tests can assert on it.
+because of an invalid string (it is replaced by U+FFFD, like the agent does), but invalid strings
+seen inside a ``collect_invalid_utf8()`` block are recorded, so that tests can assert on them
+(for a msgpack payload, only the first invalid string is described).
 """
 
 from collections.abc import Iterator
@@ -23,7 +24,7 @@ _invalid_utf8: ContextVar[list[str] | None] = ContextVar("_invalid_utf8", defaul
 
 @contextmanager
 def collect_invalid_utf8() -> Iterator[list[str]]:
-    """Collect a description of every invalid UTF-8 string decoded inside the block"""
+    """Collect descriptions of the invalid UTF-8 decoded inside the block"""
     errors: list[str] = []
     token = _invalid_utf8.set(errors)
     try:

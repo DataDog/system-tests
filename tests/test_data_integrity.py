@@ -215,7 +215,7 @@ class Test_ValidUTF8:
     """All strings sent by the library are valid UTF-8
 
     The agent repairs invalid UTF-8 (replacing it by U+FFFD) only defensively: a tracer must never send it.
-    The proxy records every invalid string it decodes (msgpack str, JSON text or lone surrogates)
+    The proxy records invalid UTF-8 it decodes (msgpack str, JSON text or lone surrogates)
     in the ``invalid_utf8`` field of the message.
     """
 
