@@ -136,6 +136,22 @@ The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `ope
 ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION --library <language>
 ```
 
+## Optional core-provider tracking
+
+`Test_FFE_Core_Provider_Tracking` specifies one intake contract for explicitly
+registered hooks: independent exposure/evaluation switches, deduplicated
+exposures, evaluation aggregation, doLog=false, serial ID zero, errors, privacy,
+configuration replacement/rollback, and caller-owned shutdown. It reuses the
+portable rules fixtures and the existing Agent EVP request capture; assertions
+do not vary by SDK. Completed child-process shutdown provides the observation
+boundary, without sleeping for periodic flush intervals.
+
+Python uses the public tracking group from FFL-3848 and remains gated pending a
+containing release and runtime verification. Node currently has core exposure
+decision/sink tests, not a public standalone delivery-hook integration; its
+new intake tests are separately `incomplete_test_app`. No test-only Node writer
+is substituted for that missing integration.
+
 ## SDK identity through the Agent
 
 `Test_FFE_EVP_Flagevaluation_SDK_Identity` checks SDK origin and version headers on

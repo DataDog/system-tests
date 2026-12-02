@@ -3204,6 +3204,7 @@ manifest:
   tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline::test_hashed_membership_rules: missing_feature (FFL-3848 - shared protobuf decoder does not support hashed comparisons)
   tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline::test_nested_attribute_rules: missing_feature (FFL-3848 - shared protobuf decoder does not support nested attribute paths)
   tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline::test_prefix_rules: missing_feature (FFL-3848 - shared protobuf decoder does not support prefix comparisons)
+  tests/parametric/test_ffe/test_core_provider_tracking.py: missing_feature (FFL-3848 - requires a release containing optional standalone tracking hooks)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release; dd-trace-py PR 21346)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC:
     - declaration: irrelevant (Legacy coverage is pinned to Python 4.16.0)
