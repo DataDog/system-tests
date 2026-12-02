@@ -2,7 +2,7 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
 
-"""Shared decoding for trace payload bytes (v0 msgpack meta_struct vs ASCII, v1 bytes_value attributes).
+"""Shared decoding for trace payload bytes (v0 msgpack meta_struct, v1 bytes_value attributes).
 
 Also tracks invalid UTF-8: strings sent by a tracer must be valid UTF-8. Decoding never fails
 because of an invalid string (it is replaced by U+FFFD, like the agent does), but invalid strings
@@ -95,7 +95,7 @@ def decode_trace_bytes_ascii(payload: bytes) -> str:
 
 
 def decode_v1_bytes_value_attribute(payload: bytes) -> object:
-    """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else ASCII like other v0 bytes.
+    """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else decode it as ASCII.
 
     Binary content is opaque, so invalid UTF-8 is not recorded here (it could also parse as msgpack holding
     invalid UTF-8 by chance, e.g. the two bytes 0xA1 0xFF).

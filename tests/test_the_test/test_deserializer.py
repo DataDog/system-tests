@@ -259,9 +259,9 @@ def test_deserialize_v1_trace_bytes_attributes_match_convert_bytes_values():
 
     Non-v1 msgpack traces run ``_convert_bytes_values`` after unpack (see
     ``utils/proxy/_deserializer.py``): bytes under path ``[][].meta_struct`` are
-    decoded with ``msgpack.unpackb``; all other bytes are ASCII-decoded to str.
+    decoded with ``msgpack.unpackb``; all other bytes are UTF-8-decoded to str.
 
-    v1 has no ``meta_struct``; the same two behaviors should apply to span (and
+    v1 has no ``meta_struct``; similar behaviors apply to span (and
     chunk / link / event) attributes whose wire type is **bytes_value**:
     msgpack payloads become structured Python values; plain ASCII payloads
     become str. Implemented in ``utils/proxy/trace_bytes_decoding.py`` and
@@ -587,3 +587,16 @@ def test_invalid_utf8_in_meta_sent_as_bin_is_recorded():
     assert request["content"][0][0]["meta"]["good"] == "café"
     assert len(request["invalid_utf8"]) == 1
     assert "[][].meta.bad" in request["invalid_utf8"][0]
+
+
+@scenarios.test_the_test
+def test_json_with_utf8_bom_is_accepted():
+    data: dict = {
+        "path": "/telemetry/proxy/api/v2/apmtelemetry",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/json")]},
+    }
+    deserialize(data, "request", b'\xef\xbb\xbf{"a": "caf\xc3\xa9"}', "library", None)
+
+    assert data["request"]["content"] == {"a": "café"}
+    assert "invalid_utf8" not in data["request"]

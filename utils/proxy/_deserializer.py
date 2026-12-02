@@ -3,6 +3,7 @@
 # Copyright 2021 Datadog, Inc.
 
 import base64
+import codecs
 import gzip
 import io
 import json
@@ -129,7 +130,8 @@ def deserialize_http_message(
         if not content:
             return None
 
-        result = json.loads(decode_utf8(content, "JSON"))
+        # like json.loads(bytes), accept a leading UTF-8 BOM
+        result = json.loads(decode_utf8(content.removeprefix(codecs.BOM_UTF8), "JSON"))
         check_lone_surrogates(result, "JSON")
         return result
 
