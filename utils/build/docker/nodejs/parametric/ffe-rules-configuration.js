@@ -7,7 +7,7 @@ const {
 } = require('dd-trace/openfeature/rules-based')
 
 async function main () {
-  const { abort = false, abortAfterMs, ...options } = JSON.parse(process.argv[2])
+  const { abort = false, abortAfterMs, site = process.env.SYSTEM_TESTS_FFE_RULES_SITE, ...options } = JSON.parse(process.argv[2])
   const controller = new AbortController()
   const diagnostics = []
   if (abort) controller.abort()
@@ -18,13 +18,18 @@ async function main () {
   try {
     const configuration = await fetchRulesConfiguration({
       ...options,
+      ...(site === undefined ? {} : { site }),
       logger: { error: message => diagnostics.push(message) },
       signal: controller.signal,
       // Exercise real HTTP while keeping generated paths, headers, and fetch options intact.
-      fetch: (url, init) => {
-        const { pathname, search } = new URL(url)
-        return fetch(`${process.env.SYSTEM_TESTS_FFE_RULES_BASE_URL}${pathname}${search}`, init)
-      }
+      ...(process.env.SYSTEM_TESTS_FFE_RULES_BASE_URL
+        ? {
+            fetch: (url, init) => {
+              const { pathname, search } = new URL(url)
+              return fetch(`${process.env.SYSTEM_TESTS_FFE_RULES_BASE_URL}${pathname}${search}`, init)
+            }
+          }
+        : {})
     })
     process.stdout.write(JSON.stringify({ wire: configurationToString(configuration), diagnostics }))
   } catch (error) {

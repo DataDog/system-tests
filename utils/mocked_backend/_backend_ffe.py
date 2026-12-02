@@ -440,6 +440,7 @@ class MockedBackendServerFfeMixin(_Base):
             self.add_handler("POST", path, self._ffe_handle_evp_intake)
 
         self.add_handler("GET", f"{self._ffe_control_path}/status", self._ffe_handle_status)
+        self.add_handler("GET", f"{self._ffe_control_path}/requests", self._ffe_handle_requests)
         self.add_handler("POST", f"{self._ffe_control_path}/responses", self._ffe_handle_control_responses)
         self.add_handler("POST", f"{self._ffe_control_path}/reset", self._ffe_handle_control_reset)
         self.add_handler("POST", f"{self._ffe_control_path}/flag-selection", self._ffe_handle_control_flag_selection)
@@ -468,6 +469,11 @@ class MockedBackendServerFfeMixin(_Base):
 
     def _ffe_handle_status(self, request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:
         return request.write_json(HTTPStatus.OK, self._ffe_state.status())
+
+    def _ffe_handle_requests(
+        self, request: MockedBackendRequestHandler, _: bytes | dict | None
+    ) -> tuple[Mapping, bytes]:
+        return request.write_json(HTTPStatus.OK, {"requests": self._ffe_state.get_requests()})
 
     @staticmethod
     def _ffe_handle_evp_intake(request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:

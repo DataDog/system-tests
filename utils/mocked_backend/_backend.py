@@ -44,6 +44,8 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
     thread_name = "mock-backend-v2"
 
     tls_hostnames: tuple[str, ...] = (
+        "ufc-client.ff-cdn.datad0g.com",
+        "ufc-server.ff-cdn.datad0g.com",
         MOCKED_BACKEND_DOMAIN,
         f"agent-http-intake.logs.{MOCKED_BACKEND_DOMAIN}",
         f"api.{MOCKED_BACKEND_DOMAIN}",

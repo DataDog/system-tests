@@ -72,6 +72,7 @@ from opentelemetry._logs import get_logger_provider
 
 from .llmobs import router as llmobs_router
 from .ffe_core_provider import invoke as invoke_ffe_core_provider
+from .ffe_rules_configuration import invoke as invoke_ffe_rules_configuration
 
 log = logging.getLogger(__name__)
 
@@ -1490,6 +1491,15 @@ def _global_sampling_rate():
 
 
 # OpenFeature endpoints
+@app.post("/ffe/fetch-rules-configuration", response_class=JSONResponse)
+def ffe_fetch_rules_configuration(options: Dict[str, Any]) -> JSONResponse:
+    try:
+        return JSONResponse(invoke_ffe_rules_configuration(options))
+    except (subprocess.SubprocessError, OSError, ValueError):
+        log.exception("Standalone FFE rules fetch failed")
+        return JSONResponse({"error": "Standalone FFE rules fetch failed"}, status_code=500)
+
+
 @app.post("/ffe/core-provider", response_class=JSONResponse)
 def ffe_core_provider(options: Dict[str, Any]) -> JSONResponse:
     try:

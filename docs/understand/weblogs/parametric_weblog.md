@@ -1069,7 +1069,17 @@ Python activation remains `missing_feature` until a containing SDK is verified.
 
 Called by `ParametricTestClientApi.ffe_fetch_rules_configuration()`. Fetch and serialize portable rules in a process without tracer/provider initialization.
 
-**Not implemented by the Python reference server**. The request body is the `options` object of the test: see
+The Python reference server runs an isolated, bounded child process and calls the public
+`ddtrace.openfeature.fetch_rules_configuration()` and `configuration_to_string()` APIs.
+The adapter translates camel-case request fields to Python's snake-case names; it does
+not replace the SDK's native HTTP client. Python cancellation probes remain explicitly gated.
+Success returns `{ "wire": "...", "diagnostics": [] }`; fetch failures return
+`{ "error": { "name": "ConfigurationFetchError", "code": "http", "message": "...", "status": 403 }, "diagnostics": [] }`.
+Unexpected exceptions fail the endpoint rather than being translated to an SDK error.
+
+Rules-fetch tests use staging CDN hostnames, a trusted test CA, and per-library DNS
+routing to an isolated HTTPS mock backend. Neither SDK bypasses certificate validation.
+The request body is the `options` object of the test: see
 [Standalone Rules Configuration](../scenarios/parametric.md#standalone-rules-configuration).
 
 #### `POST /ffe/start`

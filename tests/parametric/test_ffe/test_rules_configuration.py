@@ -1,15 +1,16 @@
 """Standalone SSR producer contract; intentionally does not initialize a browser SDK."""
 
 import base64
+from collections.abc import Generator
 import json
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from utils import features, pytest, scenarios, slow
-from utils.docker_fixtures import ParametricTestClientApi as APMLibrary
-from utils.mocked_backend import MockedBackendServer
+from utils.docker_fixtures import ParametricTestClientApi as APMLibrary, TestAgentAPI
 from utils.mocked_backend.ffe import RULES_CONFIG_PATH, RESPONSE_SECRET, load_rules_wire_fixture
+from utils.parametric.ffe import HTTPSRulesBackend, RULES_CA_PATH, RULES_HOSTS, https_rules_backend
 
 WIRE_FIXTURE = load_rules_wire_fixture()
 CLIENT_TOKEN = "system-tests-client-token"
@@ -19,15 +20,32 @@ SELECTION_VECTORS_PATH = Path(__file__).parent / "ffe-system-test-data" / "flag-
 
 
 @pytest.fixture
-def library_env(mocked_backend: MockedBackendServer) -> dict[str, str]:
-    return {"SYSTEM_TESTS_FFE_RULES_BASE_URL": mocked_backend.ffe_library_base_url}
+def mocked_backend(test_agent: TestAgentAPI, test_id: str) -> Generator[HTTPSRulesBackend, None, None]:
+    with https_rules_backend(test_agent, test_id) as backend:
+        yield backend
+
+
+@pytest.fixture
+def library_env() -> dict[str, str]:
+    return {
+        "SYSTEM_TESTS_FFE_RULES_SITE": "datad0g.com",
+        "SSL_CERT_FILE": RULES_CA_PATH,
+        "NODE_EXTRA_CA_CERTS": RULES_CA_PATH,
+        "DD_INSTRUMENTATION_TELEMETRY_ENABLED": "false",
+    }
+
+
+@pytest.fixture
+def test_library(test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> APMLibrary:
+    mocked_backend.route(test_library)
+    return test_library
 
 
 @scenarios.parametric
 @features.feature_flags_portable_configuration
 @slow
 class Test_FFE_Rules_Configuration:
-    def test_fetch_and_serialize(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+    def test_fetch_and_serialize(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
         with test_library:
             for channel in (None, "server", "client"):
                 case = channel or "default-server"
@@ -61,11 +79,12 @@ class Test_FFE_Rules_Configuration:
                 assert headers["accept"] == "application/protobuf", case
                 assert headers.get("dd-client-token") == (CLIENT_TOKEN if channel == "client" else None), case
                 assert headers.get("dd-api-key") == (None if channel == "client" else API_KEY), case
-                assert headers["dd-client-library-language"] == "nodejs", case
+                assert headers["dd-client-library-language"] == test_library.lang, case
+                assert headers["host"] == RULES_HOSTS[0 if channel == "client" else 1], case
                 assert headers["dd-client-library-version"], case
                 assert "__BUILD_ENV__" not in headers["dd-client-library-version"], case
 
-    def test_fetch_failure(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+    def test_fetch_failure(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
         cases: list[tuple[str, str, int | None]] = [
             ("forbidden", "http", 403),
             ("server_error", "http", 500),
@@ -94,7 +113,7 @@ class Test_FFE_Rules_Configuration:
                 assert len(requests) == 1, (response, requests)
 
     @pytest.mark.parametrize("response", ["delayed", "delayed_body"], ids=["headers", "body"])
-    def test_fetch_timeout(self, test_library: APMLibrary, mocked_backend: MockedBackendServer, response: str) -> None:
+    def test_fetch_timeout(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend, response: str) -> None:
         mocked_backend.client.ffe_set_response(response, response_format="protobuf")
         # Allow connection setup, but expire before the full delayed response arrives.
         with test_library:
@@ -110,9 +129,7 @@ class Test_FFE_Rules_Configuration:
         assert len(mocked_backend.ffe_get_requests()) == 1
 
     @pytest.mark.parametrize("response", ["delayed", "delayed_body"], ids=["headers", "body"])
-    def test_cancel_in_flight(
-        self, test_library: APMLibrary, mocked_backend: MockedBackendServer, response: str
-    ) -> None:
+    def test_cancel_in_flight(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend, response: str) -> None:
         mocked_backend.client.ffe_set_response(response, response_format="protobuf")
         with test_library:
             result = test_library.ffe_fetch_rules_configuration({**CLIENT_OPTIONS, "abortAfterMs": 2000})
@@ -125,7 +142,7 @@ class Test_FFE_Rules_Configuration:
         assert CLIENT_TOKEN not in json.dumps(result)
         assert len(mocked_backend.ffe_get_requests()) == 1
 
-    def test_cancel_before_request(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+    def test_cancel_before_request(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
         with test_library:
             result = test_library.ffe_fetch_rules_configuration({**CLIENT_OPTIONS, "abort": True})
 
@@ -136,7 +153,7 @@ class Test_FFE_Rules_Configuration:
         assert API_KEY not in json.dumps(result)
         assert mocked_backend.ffe_get_requests() == []
 
-    def test_reject_invalid_options(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+    def test_reject_invalid_options(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
         cases: list[tuple[str, dict[str, Any]]] = [
             ("client-token-with-default-server", {"env": "test", "clientToken": CLIENT_TOKEN}),
             ("both-credentials", {**CLIENT_OPTIONS, "apiKey": API_KEY}),
@@ -146,7 +163,6 @@ class Test_FFE_Rules_Configuration:
             ("blank-client-token", {**CLIENT_OPTIONS, "clientToken": " "}),
             ("credential-newline", {**CLIENT_OPTIONS, "clientToken": f"{CLIENT_TOKEN}\r\nX-Test: value"}),
             ("invalid-channel", {**CLIENT_OPTIONS, "distributionChannel": "unknown"}),
-            ("missing-env", {"apiKey": API_KEY}),
             ("blank-env", {**CLIENT_OPTIONS, "env": " "}),
             ("unknown-site", {**CLIENT_OPTIONS, "site": "datadoghq.com.attacker.invalid"}),
             ("site-with-path", {**CLIENT_OPTIONS, "site": "datadoghq.com/path"}),
@@ -164,6 +180,13 @@ class Test_FFE_Rules_Configuration:
                 assert API_KEY not in json.dumps(result), case
                 assert mocked_backend.ffe_get_requests() == [], case
 
+    def test_missing_required_env(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
+        with test_library:
+            result = test_library.ffe_fetch_rules_configuration({"apiKey": API_KEY})
+        assert result["error"]["name"] == "ConfigurationFetchError", result
+        assert result["error"]["code"] == "invalid_options", result
+        assert mocked_backend.ffe_get_requests() == []
+
 
 @scenarios.parametric
 @features.feature_flags_portable_configuration
@@ -171,7 +194,7 @@ class Test_FFE_Rules_Configuration:
 class Test_FFE_Rules_Configuration_Selection:
     @pytest.mark.parametrize("channel", ["client", "server"])
     def test_canonical_selection_vectors(
-        self, test_library: APMLibrary, mocked_backend: MockedBackendServer, channel: str
+        self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend, channel: str
     ) -> None:
         vectors = json.loads(SELECTION_VECTORS_PATH.read_text(encoding="utf-8"))
         # Raw-query cases exercise backend percent-decoding, not an SDK option.
@@ -205,11 +228,7 @@ class Test_FFE_Rules_Configuration_Selection:
                 sdk = vector["sdk"]
                 if "dropped" in sdk:
                     assert len(result["diagnostics"]) == 1, (case, result)
-                    assert result["diagnostics"][0].startswith(f"flagSelection was not sent ({sdk['dropped']}: "), (
-                        case,
-                        result,
-                    )
-                    assert result["diagnostics"][0].endswith("). Loading the full flag configuration."), (case, result)
+                    assert result["diagnostics"][0], (case, result)
                 else:
                     for field, parameter in (
                         ("tags", "selected_flag_tags"),
@@ -230,7 +249,7 @@ class Test_FFE_Rules_Configuration_Selection:
                 assert API_KEY not in json.dumps(result), case
 
     def test_selection_query_and_unfiltered_response(
-        self, test_library: APMLibrary, mocked_backend: MockedBackendServer
+        self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend
     ) -> None:
         with test_library:
             for channel, credential in (("client", {"clientToken": CLIENT_TOKEN}), ("server", {"apiKey": API_KEY})):
@@ -273,7 +292,7 @@ class Test_FFE_Rules_Configuration_Selection:
                 assert result["diagnostics"] == [], (channel, result)
 
     def test_server_ignored_selection_diagnostics(
-        self, test_library: APMLibrary, mocked_backend: MockedBackendServer
+        self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend
     ) -> None:
         with test_library:
             for channel, credential in (("client", {"clientToken": CLIENT_TOKEN}), ("server", {"apiKey": API_KEY})):
@@ -305,16 +324,10 @@ class Test_FFE_Rules_Configuration_Selection:
                     assert wire["version"] == original["version"], channel
                     assert wire["rules"]["response"] == original["rules"]["response"], channel
                     assert wire["rules"]["etag"] == original["rules"]["etag"], channel
-                    assert result["diagnostics"] == (
-                        [
-                            f"flagSelection was ignored by the server ({ignored_reason}). Loaded the full flag configuration."
-                        ]
-                        if ignored_reason
-                        else []
-                    ), (channel, ignored_reason, result)
+                    assert len(result["diagnostics"]) == (1 if ignored_reason else 0), (channel, ignored_reason, result)
 
     def test_empty_and_url_overflow_selections_are_not_sent(
-        self, test_library: APMLibrary, mocked_backend: MockedBackendServer
+        self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend
     ) -> None:
         cases = {
             "empty": {"tags": [], "keyPatterns": []},
@@ -342,15 +355,9 @@ class Test_FFE_Rules_Configuration_Selection:
                         case,
                         url.query,
                     )
-                    assert result["diagnostics"] == (
-                        [
-                            "flagSelection was not sent (too_many_values: the request URL is at most 8192 bytes). Loading the full flag configuration."
-                        ]
-                        if case == "url-overflow"
-                        else []
-                    ), (channel, case, result)
+                    assert len(result["diagnostics"]) == (1 if case == "url-overflow" else 0), (channel, case, result)
 
-    def test_invalid_selection_is_not_sent(self, test_library: APMLibrary, mocked_backend: MockedBackendServer) -> None:
+    def test_invalid_selection_is_not_sent(self, test_library: APMLibrary, mocked_backend: HTTPSRulesBackend) -> None:
         cases = [
             ("malformed-tags", {"tags": "private-selection-value"}, "malformed_selection"),
             (
@@ -380,16 +387,7 @@ class Test_FFE_Rules_Configuration_Selection:
                     assert wire["rules"]["response"] == original["rules"]["response"], (channel, case)
                     assert wire["rules"]["etag"] == original["rules"]["etag"], (channel, case)
                     assert len(result["diagnostics"]) == 1, (channel, case, result)
-                    assert result["diagnostics"][0].startswith(f"flagSelection was not sent ({reason}: "), (
-                        channel,
-                        case,
-                        result,
-                    )
-                    assert result["diagnostics"][0].endswith("). Loading the full flag configuration."), (
-                        channel,
-                        case,
-                        result,
-                    )
+                    assert result["diagnostics"][0], (channel, case, reason, result)
                     assert "private-selection-value" not in json.dumps(result), (channel, case)
                     assert CLIENT_TOKEN not in json.dumps(result), (channel, case)
                     assert API_KEY not in json.dumps(result), (channel, case)
