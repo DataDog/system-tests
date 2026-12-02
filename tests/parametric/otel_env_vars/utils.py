@@ -152,6 +152,57 @@ def expected_protocol(
     return default_protocol(signal)
 
 
+# OTEP 235 consistent probability sampling: the `ot` member of the W3C tracestate records the rejection threshold
+# (`th`) of a probability sampling decision and, optionally, its randomness (`rv`), both on 56 bits.
+OTEP_235_THRESHOLD_RANGE: Final = 1 << 56
+
+
+def otel_tracestate_fields(trace_state: str) -> dict[str, str]:
+    """The fields of the `ot` member of a tracestate header value: "ot=rv:...;th:c,dd=..." gives {"rv": ..., "th": "c"}"""
+    for member in trace_state.split(","):
+        key, _, value = member.strip().partition("=")
+        if key == "ot":
+            return {name: field for name, _, field in (item.partition(":") for item in value.split(";") if item)}
+    return {}
+
+
+def assert_probability_recorded(
+    library: APMLibrary, span_name: str, expected_ratio: float, max_spans: int = 100
+) -> None:
+    """Check the `ot.th` recorded on a root span created with the OpenTelemetry API.
+
+    `th` must encode (1 - ratio) * 2**56, to the precision it is written with (up to 14 hex digits, trailing zeros
+    removed), and the decision must match it: sampled when the randomness (`rv`, or the lower 56 bits of the trace id)
+    is at least `th`. The specification only requires `th` on sampled spans, so root spans are created until one has
+    `th` or is sampled, up to max_spans of them. Datadog libraries record `th` on every probabilistic decision, sampled
+    or not, so their first span is enough.
+    """
+    for _ in range(max_spans):
+        with library.otel_start_span(span_name) as span:
+            pass
+        context = span.span_context()
+        fields = otel_tracestate_fields(context["trace_state"])
+        sampled = bool(int(context["trace_flags"], 16) & 0x01)
+        if "th" in fields or sampled:
+            break
+    assert "th" in fields or sampled, f"None of {max_spans} root spans was sampled or had ot.th"
+    assert "th" in fields, f"No ot.th on the sampled span, tracestate: {context['trace_state']!r}"
+
+    threshold = int(fields["th"].ljust(14, "0"), 16)
+    probability = 1 - threshold / OTEP_235_THRESHOLD_RANGE
+    # Half a unit of the last written hex digit, plus a margin for the float arithmetic
+    tolerance = 16 ** -len(fields["th"]) / 2 + 1e-12
+    assert abs(probability - expected_ratio) <= tolerance, (
+        f"th:{fields['th']} encodes a probability of {probability}, expected {expected_ratio}"
+    )
+
+    if "rv" in fields:
+        randomness = int(fields["rv"], 16)
+    else:
+        randomness = int(context["trace_id"], 16) & (OTEP_235_THRESHOLD_RANGE - 1)
+    assert sampled == (randomness >= threshold), f"sampled={sampled} does not match ot fields {fields}"
+
+
 # Shared OTLP metric payload assertions and instrument defaults.
 EXPECTED_TAGS = [("foo", "bar1"), ("baz", "qux1")]
 
