@@ -1,7 +1,7 @@
 {
   "version": 1,
   "images": {
-    "system_tests_base_cpp_cpp_parametric": "datadog/system-tests:cpp-parametric.base-7da050dd1bcd",
+    "system_tests_base_cpp_cpp_parametric": "datadog/system-tests:cpp-parametric.base-bee62f856c7c",
     "system_tests_base_cpp_kong_kong_build": "datadog/system-tests:kong-build.base-698006651256",
     "system_tests_base_cpp_kong_kong_runtime": "datadog/system-tests:kong-runtime.base-09b8b7120e77",
     "system_tests_base_java_akka_http": "datadog/system-tests:akka-http.base-7a2a9f8fd189",
