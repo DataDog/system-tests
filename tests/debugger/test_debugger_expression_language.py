@@ -80,6 +80,7 @@ class _BaseDebuggerExpressionLanguageTest(debugger.BaseDebuggerTest):
                 method_name = "expression_exception"
             else:
                 prob_types.append("line")
+        # Node.js lacks method probes; Go method probes at EXIT cannot resolve locals like inputValue.
         elif self.get_tracer()["language"] not in ("nodejs", "golang"):
             prob_types.append("method")
         if len(lines) > 0 and "line" not in prob_types:
@@ -87,13 +88,14 @@ class _BaseDebuggerExpressionLanguageTest(debugger.BaseDebuggerTest):
 
         for probe_type in prob_types:
             for expression in expressions:
-                expression_to_test, expected_result, dsl, *rest = expression
-                dsl_str = rest[0] if rest else ""
+                expression_to_test, expected_result, dsl = expression[:3]
+                # Go's rcjson.SegmentList rejects empty dsl strings.
+                dsl_str = expression[3] if len(expression) > 3 else ""
                 message = f"Expression to test: '{expression_to_test}'. Result is: "
 
                 if isinstance(expected_result, bool):
                     expected_result = "[Tt]rue" if expected_result else "[Ff]alse"
-                elif isinstance(expected_result, str) and expected_result and expected_result != "":
+                elif isinstance(expected_result, str) and expected_result:
                     expected_result = f"[']?{expected_result}[']?"
                 else:
                     expected_result = str(expected_result)
@@ -103,10 +105,7 @@ class _BaseDebuggerExpressionLanguageTest(debugger.BaseDebuggerTest):
                 if probe_type == "method":
                     probe["where"]["methodName"] = method_name
                 if probe_type == "line":
-                    del probe["where"]["methodName"]
-                    probe["where"]["lines"] = [str(line) for line in lines]
-                    probe["where"]["sourceFile"] = "ACTUAL_SOURCE_FILE"
-                    probe["where"]["typeName"] = None
+                    self._rewrite_where_for_lines([probe], list(lines))
 
                 probe["segments"] = Segment().add_str(message).add_dsl(dsl, dsl_str).to_dict()
                 probes.append(probe)
