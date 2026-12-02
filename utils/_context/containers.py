@@ -1985,6 +1985,8 @@ class EnvoyContainer(TestedContainer):
 
 
 class GoProcessorContainer(TestedContainer, ABC):
+    """Use the processor's advertised version: DD_VERSION, or its compiled tracer version."""
+
     library: ComponentVersion
 
     def configure(self, *, host_log_folder: str, replay: bool) -> None:
@@ -1997,9 +1999,15 @@ class GoProcessorContainer(TestedContainer, ABC):
                 "so its library version can't be known before it starts. Add this label to the image.",
                 1,
             )
-        # Released processors use Go module tags, e.g. contrib-azure-apim-callout-v2.12.0.
-        version = re.sub(r"^contrib-.+?-(?=v\d+\.\d+\.\d+)", "", version)
-        self.library = ComponentVersion("golang", version)
+        try:
+            self.library = ComponentVersion("golang", version)
+        except ValueError:
+            pytest.exit(
+                f"The processor image {self.image.name} has an invalid org.opencontainers.image.version label: "
+                f"{version!r}. Rebuild the image with this label set to its healthcheck version "
+                "(DD_VERSION, or the compiled tracer version).",
+                1,
+            )
 
     def post_start(self):
         with open(self.healthcheck_log_file, encoding="utf-8") as f:
