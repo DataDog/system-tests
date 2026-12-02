@@ -355,8 +355,11 @@ manifest:
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery: v2.51.0
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_Waf_Version: v3.4.1
   tests/appsec/smoke_tests/test_apm_standalone.py: v3.41.0
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security.py: v3.41.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security_otlp.py: v3.41.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"

@@ -1168,10 +1168,18 @@ manifest:
     - weblog_declaration:
         fastify: missing_feature
         nextjs: missing_feature
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": *ref_5_110_0
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
     - weblog_declaration:
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security.py: v5.92.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": *ref_5_98_0
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast:
     - weblog_declaration:
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
@@ -1186,6 +1194,10 @@ manifest:
         fastify: missing_feature
         nextjs: missing_feature
   tests/appsec/smoke_tests/test_security_otlp.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - weblog_declaration:
+        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
     - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
     - weblog_declaration:
