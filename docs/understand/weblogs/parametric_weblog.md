@@ -997,8 +997,8 @@ and `exposureHooks` when requested.
 
 #### `POST /ffe/core-provider`
 
-Called by `ParametricTestClientApi.ffe_core_provider()`. Node.js-only fresh-process
-portable-provider probe; it loads the `@datadog/openfeature-node-server/rules-based`
+Called by `ParametricTestClientApi.ffe_core_provider()`. Fresh-process portable-provider
+probe. Node.js loads the `@datadog/openfeature-node-server/rules-based`
 bundle that `dd-trace` ships under `vendor/dist`, without importing or initializing
 the tracer. It does not require a separately installed Node provider package or
 public tracer wrapper exports.
@@ -1024,6 +1024,46 @@ versions, and HTTP/exposure-channel counts observed until child-process exit.
 An unexpected failure, process timeout, or invalid child output returns HTTP 500.
 The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
 This does not test tracer hook attachment or delivery to an intake.
+
+The shared rules baseline uses `baseline-bootstrap`, `baseline-roundtrip`,
+`baseline-invalid-codec`, `baseline-isolation`, `baseline-evaluate`, and
+`baseline-update`, with no dependent flags or
+precomputation. `baseline-isolation` takes `replacementWire`, registers two
+providers with opposite results, and replaces their configurations separately.
+`baseline-evaluate` accepts `queries`: each has `flagKey`, `type` (`boolean`,
+`string`, `integer`, `number`, or `object`), `defaultValue`, and `context`.
+The adapters select the public typed getter and return the actual details.
+Node uses its numeric getter for integer and number reads; Python uses its
+integer and float getters. `baseline-update` returns `before`, `after`,
+`afterInvalid`, `afterInvalidStatus`, `rollback`, `invalidRejected`, `unchanged`, and configuration-change
+`notifications`, each with observed status and evaluation. Rejected baseline
+updates leave the intermediate status `READY` and emit no error or change event;
+the two valid updates produce exactly two `configurationChangedEvents` and zero
+`errorEvents`, observed through the OpenFeature client's public event handlers.
+Rejected baseline
+replacements also report `unchanged` by serializing the active configuration
+before and after the attempt.
+Both adapters reject and count network connection attempts before SDK imports;
+baseline responses include `networkAttempts` as well as HTTP request counts.
+These guards observe Node's `net.Socket.connect` and Python's HTTP/socket APIs;
+they do not intercept arbitrary native-code network system calls.
+The tests disable unrelated instrumentation telemetry through `library_env`,
+so the Python package's ordinary telemetry startup is not attributed to this provider.
+
+Python implements only these baseline operations. Its parent runs the child
+with `python -I`, removes bootstrap/interactive Python environment variables,
+and applies the same 10-second deadline. It calls the public
+`ddtrace.openfeature` exports `DatadogCoreProvider`, `configuration_from_string`,
+and `configuration_to_string`, plus `get_configuration()` / `set_configuration()`.
+Missing APIs must fail, not fall
+back to internal configuration or a fake provider. OpenFeature is pinned to 0.8.3
+by the Python parametric app, where `api.set_provider()` blocks for initialization.
+Where available, registration uses `api.set_provider_and_wait()`. Python evaluates
+supplied contexts through a thread pool and maps its existing
+`allocation_key` metadata name to the probe's `__dd_allocation_key` alias.
+It reports actual status and default provider-hook count, without requiring
+Node-specific event counters, dependency sidecars or exception class names.
+Python activation remains `missing_feature` until a containing SDK is verified.
 
 #### `POST /ffe/fetch-rules-configuration`
 

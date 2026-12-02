@@ -91,6 +91,29 @@ Fixture provenance and deterministic expected behavior are documented in
 [`core-provider-rules-wire.md`](../parametric/test_ffe/core-provider-rules-wire.md).
 Standalone precomputation helper coverage is a separate change in [#8267](https://github.com/DataDog/system-tests/pull/8267).
 
+`Test_FFE_Core_Provider_Rules_Baseline` in the same file adds Node/Python contract
+coverage with [independent protobuf rules](../parametric/test_ffe/core-provider-baseline-wires.md):
+local readiness, per-call contexts, codec metadata, rejected replacement retention,
+and isolation between two provider instances. It also checks typed reads and
+errors, doLog=false, serial ID zero, post-publication update notifications, and
+rollback using the same assertions for both SDKs. The
+[parity fixtures](../parametric/test_ffe/core-provider-parity-wires.md) expose
+nested-attribute, prefix, and hashed-membership decoder gaps through separate
+Python method gates, not weaker expected results. Both fresh-process adapters
+reject unexpected network connections. Python uses public APIs for FFL-3848;
+its class remains `missing_feature` with no assumed release. A separate Python
+class gate excludes the advanced Node probes. No precomputed format, tracking
+factory, dependent-flag evaluator, raw UFC JSON startup mode, or Python fetch helper
+is implemented by this adapter. Python pre-fork and writer lifecycle tests belong
+in the SDK repository. Use Python 3.12 for the system-tests runner and a containing
+custom SDK build before forcing this class:
+
+```sh
+PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=python ./run.sh PARAMETRIC \
+  tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline \
+  -F tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline
+```
+
 `Test_FFE_Rules_Configuration_Selection` covers tag/key-pattern query parameters on both distribution channels, invalid/URL-overflow selections dropped with diagnostics, quiet empty-selection omission, and retention of the full response when the backend ignores selection. It also checks diagnostics for nonempty `DD-Flag-Selection-Ignored` response headers, including unknown reasons. The mock does not implement backend filtering. These cases require [openfeature-js-client #445](https://github.com/DataDog/openfeature-js-client/pull/445) in the `dd-trace` dependency and remain gated in the Node manifest until a containing build is available. Other SDKs retain the existing file-level gate.
 
 The class also runs the canonical selection vectors' `sdk` expectations through real HTTP requests, grouped by distribution channel to share container startup. These cover Unicode `White_Space` trimming, UTF-8 byte ordering and length, the 31/32-value and 200/201-byte boundaries, and drop-reason precedence. Raw-query percent-decoding and server-side `selectedKeys` expectations are intentionally excluded. The fixture updater validates the SDK vector shape before replacing the snapshot, and the existing update workflow tracks changes to both evaluator and selection fixtures.
