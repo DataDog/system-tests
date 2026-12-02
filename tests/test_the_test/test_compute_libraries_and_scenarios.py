@@ -382,6 +382,20 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    def test_cpp_parametric_fetchcontent_deps(self) -> None:
+        """dd-trace-cpp's dependencies, downloaded in the parametric base image, only select cpp parametric"""
+        inputs = build_inputs(["utils/build/docker/cpp/parametric.fetchcontent-deps.txt"])
+
+        assert_github_processor(
+            inputs,
+            ["cpp"],
+            ["cpp"],
+            600,
+            "false",
+            "DEFAULT,PARAMETRIC",
+            "",
+        )
+
     def test_nodejs_docker_file(self):
         inputs = build_inputs(["utils/build/docker/nodejs/express5.Dockerfile"])
 
