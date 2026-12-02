@@ -38,6 +38,23 @@ TEST_LOGGER_NAME: Final = "blrp_configuration"
 TEST_LOG_MESSAGE: Final = "blrp_configuration"
 
 
+# Trace export tests create their span with one of these, set as the `emit_span` of the test class: the Datadog API,
+# or the OpenTelemetry API in their `_Otel_API` subclass. Both return whether the flush succeeded.
+SpanEmitter = Callable[[APMLibrary, str], bool]
+
+
+def emit_datadog_span(library: APMLibrary, name: str) -> bool:
+    with library.dd_start_span(name=name):
+        pass
+    return library.dd_flush()
+
+
+def emit_otel_span(library: APMLibrary, name: str) -> bool:
+    with library.otel_start_span(name):
+        pass
+    return library.otel_flush(1)
+
+
 def has_warning_for_value(language: str, logs: str, value: str) -> bool:
     for raw_line in logs.splitlines():
         line = re.sub(r"\x1b\[[0-9;]*m", "", raw_line).strip()

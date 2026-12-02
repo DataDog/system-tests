@@ -1,6 +1,7 @@
 from tests.parametric.conftest import APMLibrary
 from tests.parametric.otel_env_vars import utils as otel_env_var_utils
 from tests.parametric.otel_env_vars.conftest import DefaultProtocol
+from tests.parametric.otel_env_vars.utils import SpanEmitter, emit_datadog_span, emit_otel_span
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 from utils.docker_fixtures._test_agent import AgentRequest
@@ -63,11 +64,9 @@ def _trace_export_endpoint(
     )
 
 
-def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary) -> AgentRequest:
+def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary, emit_span: SpanEmitter) -> AgentRequest:
     with test_library as library:
-        with library.dd_start_span(name="otel-otlp-traces-protocol"):
-            pass
-        library.dd_flush()
+        emit_span(library, "otel-otlp-traces-protocol")
 
     requests = otel_env_var_utils.wait_for_otlp_export_requests(test_agent, "traces")
     assert requests, f"Expected OTLP trace request, got {test_agent.requests()}"
@@ -78,8 +77,9 @@ def _assert_protocol(
     test_agent: TestAgentAPI,
     test_library: APMLibrary,
     expected_protocol: str,
+    emit_span: SpanEmitter,
 ) -> None:
-    request = _trace_request(test_agent, test_library)
+    request = _trace_request(test_agent, test_library, emit_span)
 
     # The gRPC listener forwards decoded payloads internally over HTTP. A
     # successful export to its dedicated port proves gRPC; forwarded headers do
@@ -94,6 +94,8 @@ def _assert_protocol(
 @scenarios.parametric
 @features.otel_exporter_otlp_traces_protocol
 class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:
+    emit_span = staticmethod(emit_datadog_span)
+
     @pytest.mark.parametrize("library_env", GRPC_PROTOCOL_VALUE)
     def test_grpc_protocol_is_used_for_trace_export(
         self,
@@ -102,7 +104,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:
         *,
         expected_protocol: str,
     ) -> None:
-        _assert_protocol(test_agent, test_library, expected_protocol)
+        _assert_protocol(test_agent, test_library, expected_protocol, self.emit_span)
 
     @pytest.mark.parametrize("library_env", HTTP_PROTOCOL_VALUES)
     def test_http_protocol_is_used_for_trace_export(
@@ -112,7 +114,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:
         *,
         expected_protocol: str,
     ) -> None:
-        _assert_protocol(test_agent, test_library, expected_protocol)
+        _assert_protocol(test_agent, test_library, expected_protocol, self.emit_span)
 
     @pytest.mark.parametrize("library_env", UNSET_VALUE)
     def test_unset_uses_specification_default(
@@ -123,7 +125,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:
         expected_protocol: str,
     ) -> None:
         assert expected_protocol == SPECIFICATION_DEFAULT
-        _assert_protocol(test_agent, test_library, expected_protocol)
+        _assert_protocol(test_agent, test_library, expected_protocol, self.emit_span)
 
     @pytest.mark.parametrize("library_env", EMPTY_VALUE)
     def test_empty_is_treated_as_unset(
@@ -133,4 +135,12 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:
         *,
         expected_protocol: str,
     ) -> None:
-        _assert_protocol(test_agent, test_library, expected_protocol)
+        _assert_protocol(test_agent, test_library, expected_protocol, self.emit_span)
+
+
+@scenarios.parametric
+@features.otel_exporter_otlp_traces_protocol
+class Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL_Otel_API(Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL):
+    """The same checks, on a span created with the OpenTelemetry API."""
+
+    emit_span = staticmethod(emit_otel_span)

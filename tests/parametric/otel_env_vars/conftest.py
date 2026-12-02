@@ -2,7 +2,7 @@ from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 
 from tests.parametric.conftest import APMLibrary
-from tests.parametric.otel_env_vars.utils import wait_for_otlp_export_requests
+from tests.parametric.otel_env_vars.utils import SpanEmitter, emit_datadog_span, wait_for_otlp_export_requests
 from tests.parametric.utils import generate_default_counter_data_point
 from utils import pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI, new_test_id
@@ -15,8 +15,9 @@ DefaultProtocol = Callable[[str], str]
 CONTENT_TYPE_PROTOCOLS = {"application/x-protobuf": "http/protobuf", "application/json": "http/json"}
 
 # SDK defaults cannot change during a session, so each signal is observed once
-# per worker. None records that the SDK exported nothing with the protocol unset.
-_default_protocols: dict[str, str | None] = {}
+# per worker, and per span API for traces. None records that the SDK exported
+# nothing with the protocol unset.
+_default_protocols: dict[tuple[str, str], str | None] = {}
 
 
 # This fixture serves three small use cases: the SDK-default comparison in
@@ -66,20 +67,19 @@ def _signal_env(signal: str) -> dict[str, str | None]:
     return {f"DD_{signal.upper()}_OTEL_ENABLED": "true"}
 
 
-def _export(library: APMLibrary, signal: str) -> None:
+def _export(library: APMLibrary, signal: str, emit_span: SpanEmitter) -> None:
     if signal == "logs":
         library.create_logger("default-protocol", LogLevel.INFO)
         library.write_log("default-protocol", LogLevel.INFO, "default-protocol")
     elif signal == "traces":
-        with library.dd_start_span("default-protocol"):
-            pass
-        library.dd_flush()
+        emit_span(library, "default-protocol")
     else:
         generate_default_counter_data_point(library, "default_protocol_counter")
 
 
 @pytest.fixture
 def default_protocol(
+    request: pytest.FixtureRequest,
     test_agent: TestAgentAPI,
     test_agent_otlp_http_port: int,
     test_agent_otlp_grpc_port: int,
@@ -91,7 +91,11 @@ def default_protocol(
     defaults, so the default is observed from an unset control run instead of
     being hardcoded. The returned callable observes lazily, so tests that never
     need the default do not depend on it.
+
+    Traces are created like the test class creates them (its `emit_span`, the
+    Datadog API by default).
     """
+    emit_span: SpanEmitter = getattr(request.cls, "emit_span", emit_datadog_span)
 
     def observe(signal: str) -> str | None:
         env: dict[str, str | None] = {
@@ -103,7 +107,7 @@ def default_protocol(
         # proves an HTTP transport and its content type identifies the encoding.
         endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_http_port}"
         with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
-            _export(library, signal)
+            _export(library, signal, emit_span)
         if requests := wait_for_otlp_export_requests(test_agent, signal):
             headers = {name.lower(): value for name, value in requests[0]["headers"].items()}
             content_type = headers.get("content-type", "").split(";")[0]
@@ -114,15 +118,16 @@ def default_protocol(
         # request recorded after this run proves delivery over gRPC.
         endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_grpc_port}"
         with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
-            _export(library, signal)
+            _export(library, signal, emit_span)
         return "grpc" if wait_for_otlp_export_requests(test_agent, signal) else None
 
     def get(signal: str) -> str:
-        if signal not in _default_protocols:
-            _default_protocols[signal] = observe(signal)
+        key = (signal, emit_span.__name__)
+        if key not in _default_protocols:
+            _default_protocols[key] = observe(signal)
             # The control runs must not leak payloads into the tested process.
             test_agent.clear()
-        protocol = _default_protocols[signal]
+        protocol = _default_protocols[key]
         assert protocol is not None, f"No OTLP {signal} export over HTTP or gRPC with the protocol unset"
         return protocol
 
