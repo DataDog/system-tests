@@ -1848,6 +1848,9 @@ manifest:
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_recursion_inlined: irrelevant (Test for specific bug in dotnet)
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_stackoverflow: missing_feature (Implemented only for dotnet)
   tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language: missing_feature (feature not implemented)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len: v2.2.3
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_unicode_codepoints: irrelevant (Go evaluates len() in UTF-8 bytes, covered by test_len_utf8_bytes)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf16_units: irrelevant (Go evaluates len() in UTF-8 bytes, covered by test_len_utf8_bytes)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail: incomplete_test_app (No /debugger/snapshot/capture-timeout endpoint)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe: irrelevant (Line-probe variant is only used by Node.js and Ruby)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe: missing_feature (Debugger evaluation timeout guardrail not implemented yet)

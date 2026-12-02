@@ -41,6 +41,10 @@ manifest:
         net-http: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         net-http-orchestrion: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         uds-echo: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf8_bytes:
+    - component_version: "<7.79.0"
+      declaration: missing_feature (Go DI requires datadog-agent >= 7.79.0 for len() expression support)
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, net-http-span-pool, uds-echo]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_log_line_snapshot:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
