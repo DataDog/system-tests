@@ -1742,6 +1742,11 @@ manifest:
       component_version: '<1.70.0-SNAPSHOT'
     - weblog_declaration:
         akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
     - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
       component_version: '<1.70.0-SNAPSHOT'
