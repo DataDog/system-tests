@@ -175,6 +175,10 @@ manifest:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         express5: *ref_5_81_0
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls:
+    - weblog_declaration:
+        "*": irrelevant (just one weblog is enough to test the SDK)
+        express5: *ref_6_27_0
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -289,7 +293,7 @@ manifest:
     - weblog_declaration:
         "*": *ref_5_74_0
         fastify: *ref_5_64_0
-        nextjs: missing_feature
+        nextjs: *ref_6_28_0
     - component_version: "5.82.0"
       declaration: flaky (APPSEC-60648)
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_authentication: irrelevant (Not supported)
@@ -1164,10 +1168,18 @@ manifest:
     - weblog_declaration:
         fastify: missing_feature
         nextjs: missing_feature
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": *ref_5_110_0
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
     - weblog_declaration:
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security.py: v5.92.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": *ref_5_98_0
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast:
     - weblog_declaration:
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
@@ -1182,6 +1194,10 @@ manifest:
         fastify: missing_feature
         nextjs: missing_feature
   tests/appsec/smoke_tests/test_security_otlp.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - weblog_declaration:
+        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
     - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
     - weblog_declaration:
@@ -2530,6 +2546,7 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_max_queue_size.py::Test_OTEL_BLRP_MAX_QUEUE_SIZE: missing_feature
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY: missing_feature
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: '>=6.20.0'  # TODO: a lower version might be supported
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip: missing_feature (OTLP HTTP JSON exporter is not implemented)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_stable_values: missing_feature
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v5.83.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT::test_otlp_custom_endpoint_grpc
@@ -2548,6 +2565,8 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION: '>=6.20.0'  # TODO: a lower version might be supported
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_empty_inherits_general
   : missing_feature
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : missing_feature (OTLP HTTP JSON exporter is not implemented)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_signal_precedence
   : missing_feature
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_stable_values
@@ -2585,6 +2604,8 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION: '>=6.20.0'  # TODO: a lower version might be supported
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_empty_inherits_general
   : missing_feature
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : missing_feature (OTLP HTTP JSON exporter is not implemented)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_signal_precedence
   : missing_feature
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_stable_values
