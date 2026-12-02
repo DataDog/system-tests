@@ -91,6 +91,9 @@ patterns:
         scenario_groups: null
     .promptfoo/*:
         scenario_groups: null
+    benchmarks/*:
+        scenario_groups: null
+        libraries: null
     binaries/*:
         scenario_groups: null
     docs/*:

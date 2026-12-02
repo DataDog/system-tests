@@ -1,0 +1,16 @@
+# mypy: disable-error-code="empty-body"
+from collections.abc import Callable, Iterator
+
+
+class LogsRecord:
+    """Log lines of a component, read from its log file once it stopped."""
+
+    def get_data(self) -> Iterator[dict]: ...
+
+    def validate_one(self, validator: Callable[[dict], bool]) -> None: ...
+
+    def validate_all(self, validator: Callable[[dict], None]) -> None: ...
+
+    def assert_presence(self, pattern: str, **extra_conditions: str) -> None: ...
+
+    def assert_absence(self, pattern: str, allowed_patterns: list[str] | tuple[str, ...] = ()) -> None: ...
