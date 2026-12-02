@@ -28,13 +28,8 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
 )
 from ._decoders.protobuf_schemas import MetricPayload, TracePayload, SketchPayload, BackendResponsePayload
 from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
-from .trace_bytes_decoding import (
-    check_lone_surrogates,
-    collect_invalid_utf8,
-    decode_utf8,
-    unpack_trace_bytes_msgpack,
-    unpackb,
-)
+from .trace_bytes_decoding import unpack_trace_bytes_msgpack
+from ._utf8_validation import check_lone_surrogates, collect_invalid_utf8, decode_utf8, unpackb
 from .traces.trace_v1 import deserialize_v1_trace, _uncompress_agent_v1_trace, decode_appsec_s_value
 from .traces.otlp_v1 import deserialize_otlp_v1_trace
 from .utils import logger

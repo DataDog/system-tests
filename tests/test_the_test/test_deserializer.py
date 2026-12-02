@@ -10,12 +10,8 @@ import base64
 import json
 import msgpack
 from utils.proxy._deserializer import deserialize
-from utils.proxy.trace_bytes_decoding import (
-    check_lone_surrogates,
-    collect_invalid_utf8,
-    decode_v1_bytes_value_attribute,
-    unpackb,
-)
+from utils.proxy._utf8_validation import check_lone_surrogates, collect_invalid_utf8, unpackb
+from utils.proxy.trace_bytes_decoding import decode_v1_bytes_value_attribute
 from utils import pytest
 
 

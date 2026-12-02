@@ -8,7 +8,8 @@ import warnings
 
 
 # Relative import: mitmproxy Docker image uses /app/proxy without a top-level ``utils`` package.
-from ..trace_bytes_decoding import decode_v1_bytes_value_attribute, unpack_trace_bytes_msgpack, unpackb  # noqa: TID252
+from ..trace_bytes_decoding import decode_v1_bytes_value_attribute, unpack_trace_bytes_msgpack  # noqa: TID252
+from .._utf8_validation import unpackb  # noqa: TID252
 
 
 class V1TracePayloadKeys(IntEnum):
