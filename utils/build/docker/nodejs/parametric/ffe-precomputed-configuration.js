@@ -48,7 +48,8 @@ async function main () {
       const restored = sdk.configurationFromString(wire)
       outcome = { wire, restored: sdk.configurationToString(restored), diagnostics, exposuresBeforeTracking: exposureEvents }
       if (evaluate) {
-        const provider = new rules.DatadogCoreProvider(restored, {
+        const provider = new rules.DatadogCoreProvider({
+          configuration: restored,
           experimentationOptOutMode: options.experimentationOptOutMode,
           ...(trackExposures && { exposureChannel: channel('ffe:exposure:submit') })
         })
