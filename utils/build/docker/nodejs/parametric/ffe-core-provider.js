@@ -45,12 +45,16 @@ async function main () {
     serialized = configurationToString(configuration)
     configuration = configurationFromString(serialized)
   }
-  const provider = new DatadogCoreProvider(configuration, { ...tracking?.providerOptions })
+  const provider = new DatadogCoreProvider({ configuration, ...tracking?.providerOptions })
   if (operation === 'overlap') provider.hooks.push(tracking.createHook(sink))
   let readyEvents = 0
   OpenFeature.addHandler(ProviderEvents.Ready, () => { readyEvents++ })
   OpenFeature.setProvider('offline-provider', provider)
   let client = OpenFeature.getClient('offline-provider')
+  let errorEvents = 0
+  let configurationChangedEvents = 0
+  client.addHandler(ProviderEvents.Error, () => { errorEvents++ })
+  client.addHandler(ProviderEvents.ConfigurationChanged, () => { configurationChangedEvents++ })
   const startup = { status: client.providerStatus, readyEvents, hooks: provider.hooks.length, httpRequests }
   const evaluate = (context, options) => client.getBooleanDetails('test-flag', false, context, options)
 
@@ -76,6 +80,9 @@ async function main () {
         }
         rejected.push({
           errorName,
+          status: client.providerStatus,
+          errorEvents,
+          configurationChangedEvents,
           diagnostics: Object.fromEntries(['configurationError', 'rulesError', 'precomputedError']
             .map(key => [key, typeof invalid[key] === 'string'])),
           unchanged: configurationToString(provider.getConfiguration()) === snapshot,
@@ -139,6 +146,7 @@ async function main () {
         fetchError = { name: error.name, code: error.code, status: error.status }
       }
       const afterFetch = await evaluate(contexts[0])
+      const afterFetchStatus = client.providerStatus
       const snapshot = configurationToString(provider.getConfiguration())
       let invalidUpdateError
       try {
@@ -149,6 +157,7 @@ async function main () {
       }
       const unchanged = configurationToString(provider.getConfiguration()) === snapshot
       const afterInvalid = await evaluate(contexts[0])
+      const afterInvalidStatus = client.providerStatus
       provider.setConfiguration(configurationFromString(replacementWire))
       outcome = {
         startup,
@@ -156,9 +165,11 @@ async function main () {
         duringRefresh,
         fetchError,
         afterFetch,
+        afterFetchStatus,
         invalidUpdateError,
         unchanged,
         afterInvalid,
+        afterInvalidStatus,
         afterReplacement: await evaluate(contexts[0]),
         notifications: await Promise.all(notifications.map(async event => ({ ...event, result: await event.result })))
       }
@@ -173,7 +184,7 @@ async function main () {
       await evaluate(contexts[1])
       const afterRetry = exposures.length
       await OpenFeature.clearProviders()
-      const restarted = new DatadogCoreProvider(configurationFromString(wire), { ...tracking.providerOptions })
+      const restarted = new DatadogCoreProvider({ configuration: configurationFromString(wire), ...tracking.providerOptions })
       restarted.hooks.push(tracking.createHook(sink))
       OpenFeature.setProvider('offline-provider', restarted)
       client = OpenFeature.getClient('offline-provider')
@@ -194,6 +205,8 @@ async function main () {
       throw new Error(`Unknown provider operation: ${operation}`)
     }
     outcome.status = client.providerStatus
+    outcome.errorEvents = errorEvents
+    outcome.configurationChangedEvents = configurationChangedEvents
     outcome.versions = {
       node: process.version,
       tracer: requireLibrary('./package.json').version

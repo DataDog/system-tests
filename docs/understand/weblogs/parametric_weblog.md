@@ -1013,9 +1013,13 @@ advertising `assignment-encoding-flag-key-256-v1`; `format: "encoded"` alone doe
 not select key encoding. The response includes serialized/restored snapshots and evaluations.
 `invalid-codec` accepts `invalidWires` and returns codec diagnostic categories,
 replacement errors, and evaluations from the retained configuration.
+Each rejected input also reports the observed provider `status`, `errorEvents`,
+and `configurationChangedEvents`. Rejection must leave the provider ready without
+emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidStatus`
+before the final valid replacement, so later recovery cannot hide an error state.
 
 The response reports actual OpenFeature startup/final status, operation results,
-configuration-change notifications or explicit sink records, tracer/runtime
+error/configuration-change event counts, configuration-change notifications or explicit sink records, tracer/runtime
 versions, and HTTP/exposure-channel counts observed until child-process exit.
 An unexpected failure, process timeout, or invalid child output returns HTTP 500.
 The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.

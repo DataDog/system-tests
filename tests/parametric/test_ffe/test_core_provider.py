@@ -43,6 +43,7 @@ def assert_offline(result: dict[str, Any], mocked_backend: MockedBackendServer, 
     assert result["startup"]["readyEvents"] == 1, result
     assert result["startup"]["httpRequests"] == 0, result
     assert result["status"] == "READY", result
+    assert result["errorEvents"] == 0, result
     assert result["httpRequests"] == 0, result
     assert result["exposureEvents"] == exposure_events, result
     assert mocked_backend.ffe_get_requests() == []
@@ -154,6 +155,9 @@ class Test_FFE_Core_Provider:
         assert len(result["rejected"]) == len(cases)
         for rejected, (_, diagnostic) in zip(result["rejected"], cases, strict=True):
             assert rejected["errorName"] == "TypeError"
+            assert rejected["status"] == "READY"
+            assert rejected["errorEvents"] == 0
+            assert rejected["configurationChangedEvents"] == 0
             assert rejected["unchanged"] is True
             assert rejected["diagnostics"] == {
                 key: key == diagnostic for key in ("configurationError", "rulesError", "precomputedError")
@@ -225,6 +229,9 @@ class Test_FFE_Core_Provider:
                     )
                 assert result["invalidUpdateError"] == "TypeError"
                 assert result["unchanged"] is True
+                assert result["afterFetchStatus"] == "READY"
+                assert result["afterInvalidStatus"] == "READY"
+                assert result["errorEvents"] == 0
                 if response == "forbidden":
                     assert result["fetchError"] == {"name": "ConfigurationFetchError", "code": "http", "status": 403}
                 else:
@@ -238,6 +245,7 @@ class Test_FFE_Core_Provider:
                 notifications = result["notifications"]
                 expected_values = [True, False] if response == "valid" else [True]
                 assert len(notifications) == len(expected_values)
+                assert result["configurationChangedEvents"] == len(expected_values)
                 for notification, value in zip(notifications, expected_values, strict=True):
                     assert notification["status"] == "READY"
                     assert_evaluation(
