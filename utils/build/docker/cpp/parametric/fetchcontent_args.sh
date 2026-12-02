@@ -7,6 +7,11 @@ set -eu
 
 deps_dir=/fetchcontent-deps
 
+if [ ! -f "$deps_dir/deps.txt" ]; then
+    echo "WARNING: $deps_dir/deps.txt is missing in the base image, CMake will download all dependencies" >&2
+    exit 0
+fi
+
 grep -v '^#' "$deps_dir/deps.txt" | while read -r name url _sha256; do
     if grep -rqF "$url" /binaries/dd-trace-cpp/cmake; then
         echo "-DFETCHCONTENT_SOURCE_DIR_${name^^}=$deps_dir/$name"

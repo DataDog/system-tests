@@ -68,6 +68,10 @@ patterns:
     utils/build/docker/python_lambda/*/requirements*.txt:
         libraries: python_lambda
 
+    utils/build/docker/cpp/parametric.fetchcontent-deps.txt:  # downloaded by the parametric base image
+        libraries: cpp
+        scenarios: PARAMETRIC
+
     "*.txt":
         scenario_groups: null
         libraries: null
