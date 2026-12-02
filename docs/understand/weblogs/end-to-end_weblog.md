@@ -1310,9 +1310,12 @@ responses should also include `errorCode` and `errorMessage`.
 This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
 `evaluationTelemetryEnabled` and `exposuresEnabled` (absent means `true`), and
 returns the same response. It evaluates through the client of an OpenFeature
-domain whose Datadog provider is built with those options in code. Create one
-provider per combination of options, on its first request, and keep the default
-`/ffe` client unchanged. If the SDK has no such options, respond with status 501.
+domain whose Datadog provider is built with those options in code. On the first
+request for a combination of options, create its provider and reuse it for later
+requests with the same combination. When test setup applies a Remote Config
+fixture, ensure that the configured provider can evaluate against that fixture
+before its first evaluation. Keep the default `/ffe` client
+unchanged. If the SDK lacks either option, respond with status 501.
 
 ### GET /healthcheck
 

@@ -205,17 +205,18 @@ off, exposures off, and both off.
 | Exposures off | No exposures; EVP evaluations and metric | Exactly one exposure, same variant; EVP evaluations from both |
 | Both off | Nothing | Exactly one exposure, same variant; one EVP evaluation |
 
-A subject evaluated first through a provider with exposures off must still get the exposure from the
-default client, so the first provider recorded nothing in the shared deduplication cache. When the first
+A subject evaluated first through a provider with exposures off, then through the default client,
+must get exactly one exposure; a subject evaluated only through that provider must get none. When the first
 provider sends an exposure, whether the default client sends another depends on whether providers share
 their cache, so that case is not checked. Metrics carry no subject, so suppression is checked only on
 flags evaluated through the configured provider alone. Span enrichment is not covered: the scenario
 does not enable it.
 
 Only the Java `spring-boot` weblog implements `POST /ffe/provider-options`. It sets the options by
-reflection and answers 501 on SDK versions without them. Java runs the tests on `spring-boot` from
-the first development version that contains the options. Other libraries are marked `missing_feature`
-or `irrelevant`; Go and Ruby also mark these classes `incomplete_test_app` until their weblogs implement
+reflection and answers 501 on SDK versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
+`1.70.0-SNAPSHOT+4e30ec57b3` (the parent of the dd-trace-java#12387 merge), passes this version gate
+but lacks the option methods, so the weblog answers 501 and the tests fail.
+C and PHP are marked `incomplete_test_app`, and the other libraries `missing_feature` or `irrelevant`; Go and Ruby also mark these classes `incomplete_test_app` until their weblogs implement
 the endpoint, and any other library must do the same when it enables the tests. To validate a local
 build, put its artifacts in `binaries/` (see [binaries](../../docs/execute/binaries.md#java-library)).
 A local Java build at or above the manifest version runs the tests directly; otherwise, force them:

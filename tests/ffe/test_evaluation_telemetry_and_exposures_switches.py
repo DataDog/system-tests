@@ -9,8 +9,7 @@ For each combination with a switch off, one subject is evaluated only through th
 only the switched-off signal may be missing. With exposures off, a second subject is evaluated through
 the configured provider, then the default one, and must get exactly one exposure with the same variant.
 EVP and metric classes also evaluate a telemetry-off subject through both.
-The configured provider therefore neither sends an exposure nor records the subject in the shared
-exposure deduplication cache. Every signal has its own class so manifests can describe SDK support.
+Every signal has its own class so manifests can describe SDK support.
 """
 
 from typing import TypedDict
@@ -63,8 +62,20 @@ def _evaluate(path: str, case: SwitchCase) -> HttpResponse:
 
 
 def _exposures(case: SwitchCase) -> list[dict]:
+    # Each case has its own flag, so match any subject: an exposure sent without the subject still counts.
     captures = interfaces.mocked_backend.get_data(path_filters="/api/v2/exposures")
-    return [event for data in captures for event in exposure_events_from_data(data, {case["flag"]}, case["subject"])]
+    return [event for data in captures for event in exposure_events_from_data(data, {case["flag"]})]
+
+
+def _flag_evaluation_count(captures: list[dict], flag: str) -> int:
+    # Counts evaluations of the flag whatever their targeting key, including events sent without one.
+    return sum(
+        event["evaluation_count"]
+        for data in captures
+        if isinstance(content := data.get("request", {}).get("content"), dict)
+        for event in content.get("flagEvaluations", [])
+        if event.get("flag", {}).get("key") == flag
+    )
 
 
 class _ProviderOptionsContract:
@@ -137,6 +148,9 @@ class Test_FFE_Provider_Options_Exposures(_ProviderOptionsContract):
             else:
                 assert events == [], f"{case['flag']}: exposures are off but {len(events)} were sent: {events}"
                 continue
+            subject = events[0].get("subject")
+            assert isinstance(subject, dict), events[0]
+            assert subject.get("id") == case["subject"], events[0]
             assert events[0]["variant"]["key"] == "variant-a"
             assert events[0]["allocation"]["key"] == "default-allocation"
 
@@ -158,6 +172,7 @@ class Test_FFE_Provider_Options_EVP(_ProviderOptionsContract):
                 expected,
                 f"{case['flag']} ({case['subject']})",
             )
+            assert_count(_flag_evaluation_count(captures, case["flag"]), expected, f"{case['flag']} (any subject)")
 
 
 @scenarios.feature_flagging_and_experimentation
