@@ -539,3 +539,24 @@ def test_v1_bytes_value_attribute_not_msgpack_is_not_recorded():
         assert decode_v1_bytes_value_attribute(b"plain") == "plain"
 
     assert errors == []
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_parsing_as_msgpack_by_chance_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        decode_v1_bytes_value_attribute(b"\xa1\xff")  # binary value, also a msgpack str holding invalid UTF-8
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8_even_if_deserialization_fails():
+    data: dict = {
+        "path": "/v0.5/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\xa2\xc3(", "library", None)  # not a v0.5 payload, holding invalid UTF-8
+
+    assert "traceback" in data["request"]
+    assert len(data["request"]["invalid_utf8"]) == 1

@@ -427,13 +427,12 @@ def deserialize(
     interface: Interface,
     export_content_files_to: str | None,
 ):
+    invalid_utf8: list[str] = []
     try:
         with collect_invalid_utf8() as invalid_utf8:
             data[key]["content"] = deserialize_http_message(
                 data["path"], data[key], content, interface, key, export_content_files_to
             )
-        if invalid_utf8:
-            data[key]["invalid_utf8"] = invalid_utf8
     except Exception:  # Many possible errors, catching all
         status_code: int | None = data[key].get("status_code")
         if key == "response" and status_code in (
@@ -450,6 +449,10 @@ def deserialize(
             logger.exception(f"Error while deserializing {key} in {data['log_filename']}")
             data[key]["raw_content"] = str(content)
             data[key]["traceback"] = str(traceback.format_exc())
+
+    # stored even if deserialization failed afterward, so that the invalid UTF-8 is not hidden by the failure
+    if invalid_utf8:
+        data[key]["invalid_utf8"] = invalid_utf8
 
 
 # if __name__ == "__main__":

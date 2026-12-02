@@ -90,9 +90,14 @@ def decode_trace_bytes_ascii(payload: bytes) -> str:
 
 
 def decode_v1_bytes_value_attribute(payload: bytes) -> object:
-    """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else ASCII like other v0 bytes."""
+    """v1 attribute ``bytes_value``: try MessagePack like ``meta_struct``; else ASCII like other v0 bytes.
+
+    The value is binary, so it can parse as msgpack holding invalid UTF-8 by chance (e.g. the two bytes
+    0xA1 0xFF): invalid UTF-8 is not recorded here, to avoid false positives. Known limitation: strings inside
+    msgpack carried this way (v1 ``appsec`` or ``_dd.stack``) are not checked.
+    """
     try:
-        return unpackb(payload)
+        return msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
     except BaseException:
         try:
             return decode_trace_bytes_ascii(payload)
