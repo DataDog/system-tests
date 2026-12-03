@@ -58,6 +58,18 @@ def test_writes_one_file_per_request(server: MockedBackendServer, tmp_path: Path
 
 
 @scenarios.test_the_test
+def test_api_key_validation_is_valid(server: MockedBackendServer, tmp_path: Path):
+    # the OTel collector's Datadog exporter, with fail_on_invalid_key, stops unless valid is true
+    response = requests.get(f"{server.base_url}/api/v1/validate", timeout=5)
+    assert response.status_code == 200
+    assert response.json() == {"valid": True}
+
+    written = list(tmp_path.glob("*.json"))
+    assert len(written) == 1
+    assert json.loads(written[0].read_text())["path"] == "/api/v1/validate"
+
+
+@scenarios.test_the_test
 def test_query_string_is_stripped_from_the_log_filename(server: MockedBackendServer, tmp_path: Path):
     response = requests.get(f"{server.base_url}/info?trace_count=42", timeout=5)
     assert response.status_code == 200
