@@ -56,6 +56,7 @@ ignore_imports =
     # public submodules
     tests.** -> utils.pytest
     tests.** -> utils.interfaces
+    tests.** -> utils.kubernetes
     tests.** -> utils.waf_rules
     # tests of the framework itself test its internals
     tests.test_the_test.** -> utils.**
@@ -410,6 +411,15 @@ ignore_imports =
 # from the user-facing interface (scenarios, weblogs, tests).
 # `TODO` ignores are a ratchet: remove them as the code is routed through the runtime layer,
 # never add new ones.
+
+[importlinter:contract:kubernetes-sdk-lazy-alias]
+name = Only utils.kubernetes imports the kubernetes SDK
+type = protected
+protected_modules =
+    kubernetes
+allowed_importers =
+    # lazy alias: importing the SDK costs ~200-600 ms, it must not happen on non-K8s runs
+    utils.kubernetes
 
 [importlinter:contract:docker-sdk-runtime-layer]
 name = Only the runtime layer imports the docker SDK
