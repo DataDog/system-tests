@@ -29,7 +29,6 @@ class OtlpRuntimeMetrics(DdTraceEndToEndScenario):
                 "DD_DOGSTATSD_START_DELAY": "0",
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/metrics",
-                "OTEL_EXPORTER_OTLP_METRICS_HEADERS": "dd-protocol=otlp",
                 "GOMEMLIMIT": "500MiB",
             },
             runtime_metrics_enabled=True,

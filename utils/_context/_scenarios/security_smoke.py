@@ -53,7 +53,6 @@ class SecuritySmokeOtlp(DdTraceEndToEndScenario):
                 "DD_TRACE_OTEL_SEMANTICS_ENABLED": "false",
                 "OTEL_TRACES_EXPORTER": "otlp",
                 "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp",
             },
             scenario_groups=[scenario_groups.appsec, scenario_groups.open_telemetry],
         )
