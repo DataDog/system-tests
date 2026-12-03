@@ -43,10 +43,6 @@ def _emit_otel_span(library: APMLibrary) -> None:
     library.otel_flush(1)
 
 
-def _otlp_trace_urls(test_agent: TestAgentAPI) -> list[str]:
-    return [request["url"] for request in test_agent.otlp_requests() if request["url"].endswith("/v1/traces")]
-
-
 def _assert_tracing_kept(
     test_agent: TestAgentAPI, test_library_factory: APMLibraryFactory, library_env: dict[str, str | None]
 ) -> None:
@@ -211,8 +207,8 @@ class Test_OTEL_SDK_DISABLED:
     ) -> None:
         with test_library_factory({**library_env, "OTEL_SDK_DISABLED": None}) as library:
             _emit_span(library)
-        assert _otlp_trace_urls(test_agent), "The control run did not export OTLP traces"
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "The control run did not export OTLP traces"
 
         with test_library_factory(library_env) as library:
             _emit_span(library)
-        assert not _otlp_trace_urls(test_agent)
+        assert not test_agent.wait_for_otlp_requests("/v1/traces")

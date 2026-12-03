@@ -2,7 +2,9 @@
 
 from utils import features, pytest, scenarios
 from tests.appsec.smoke_tests.utils import (
+    BaseAiGuardSmokeTests,
     BaseApiSecuritySmokeTests,
+    BaseIastSmokeTests,
     BaseRaspSmokeTests,
     BaseRemoteConfigSmokeTests,
     BaseTelemetrySmokeTests,
@@ -57,4 +59,17 @@ class Test_SecuritySmokeOtlp_ApiSecurity(BaseApiSecuritySmokeTests):
 @features.user_monitoring
 @scenarios.security_smoke_otlp
 class Test_SecuritySmokeOtlp_UserEvents(BaseUserEventsSmokeTests):
+    pass
+
+
+@features.iast_sink_path_traversal
+@features.iast_stack_trace
+@scenarios.security_smoke_otlp
+class Test_SecuritySmokeOtlp_Iast(BaseIastSmokeTests):
+    pass
+
+
+@features.ai_guard
+@scenarios.security_smoke_otlp
+class Test_SecuritySmokeOtlp_AiGuard(BaseAiGuardSmokeTests):
     pass

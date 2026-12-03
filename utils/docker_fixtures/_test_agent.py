@@ -301,8 +301,8 @@ class TestAgentAPI:
         self._write_log("traces", resp_json)
         return resp_json
 
-    def otlp_requests(self) -> list[dict]:
-        """Raw requests intercepted by the OTLP HTTP port (e.g. /v1/traces, /v1/metrics)."""
+    def otlp_requests(self) -> list[AgentRequest]:
+        """Read the shared request history through the agent's OTLP HTTP port."""
         resp = self._session.get(self._otlp_url("/test/session/requests"))
         resp.raise_for_status()
         return resp.json()
@@ -732,19 +732,16 @@ class TestAgentAPI:
             time.sleep(0.1)
         raise ValueError(f"Number ({num}) of metrics not available from test agent, got {len(metrics)}")
 
-    def wait_for_num_otlp_requests(self, num: int, *, wait_loops: int = 30) -> list[dict]:
-        """Wait for `num` OTLP requests to be received from the test agent."""
-        otlp_requests = []
-        for _ in range(wait_loops):
-            try:
-                otlp_requests = self.otlp_requests()
-            except requests.exceptions.RequestException:
-                pass
-            else:
-                if len(otlp_requests) >= num:
-                    return otlp_requests
+    def wait_for_otlp_requests(self, path: str, *, timeout: float = 5) -> list[AgentRequest]:
+        """Return requests to `path`, or an empty list when the polling window expires."""
+        deadline = time.monotonic() + timeout
+        while True:
+            matching = [
+                request for request in self.otlp_requests() if urllib.parse.urlsplit(request["url"]).path == path
+            ]
+            if matching or time.monotonic() >= deadline:
+                return matching
             time.sleep(0.1)
-        raise ValueError(f"Number ({num}) of OTLP requests not available from test agent, got {len(otlp_requests)}")
 
     def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 200):
         """Wait for and return the given telemetry event from the test agent."""
