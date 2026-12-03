@@ -203,9 +203,6 @@ def test_entry_point_runs_the_finalizer():
         ["bash", "utils/scripts/gitlab_finalize_job.sh", "--help"], check=True, capture_output=True, text=True
     )
     assert "--profile {aws,docker,k8s}" in result.stdout
-    # The whole after_script output is wrapped in one collapsed GitLab section.
-    assert result.stdout.index("section_start") < result.stdout.index("--profile") < result.stdout.index("section_end")
-    assert "[collapsed=true]" in result.stdout
 
 
 @scenarios.test_the_test

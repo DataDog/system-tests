@@ -17,9 +17,4 @@ if [[ ! -x "${PYTHON}" ]]; then
   PYTHON="python3"
 fi
 
-# Wrap all the output in a collapsed GitLab section, so the after_script is folded by default.
-printf '\033[0Ksection_start:%d:after_script_finalize[collapsed=true]\r\033[0Kafter_script: finalize job\n' "$(date +%s)"
-status=0
-"${PYTHON}" -u "${SCRIPT_DIR}/gitlab_finalize_job.py" "$@" || status=$?
-printf '\033[0Ksection_end:%d:after_script_finalize\r\033[0K\n' "$(date +%s)"
-exit "${status}"
+exec "${PYTHON}" -u "${SCRIPT_DIR}/gitlab_finalize_job.py" "$@"
