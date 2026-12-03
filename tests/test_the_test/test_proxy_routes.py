@@ -46,11 +46,6 @@ def test_each_otlp_destination_has_its_own_port() -> None:
 
 
 @scenarios.test_the_test
-def test_otel_collector_output_is_answered_by_the_proxy() -> None:
-    assert build_routes({})[ProxyPorts.otel_collector] == ProxyRoute("otel_collector", None)
-
-
-@scenarios.test_the_test
 def test_otlp_intake_is_the_mocked_backend() -> None:
     proxy = ProxyContainer(rc_api_enabled=False, meta_structs_disabled=False, span_events=True, enable_ipv6=False)
 

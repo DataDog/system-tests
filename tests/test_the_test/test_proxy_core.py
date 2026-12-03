@@ -114,18 +114,6 @@ def test_otlp_protobuf_is_decoded_because_of_the_route(addon: core._RequestLogge
 
 
 @scenarios.test_the_test
-def test_otel_collector_output_is_answered_by_the_proxy(addon: core._RequestLogger):
-    flow = _flow(ProxyPorts.otel_collector, "/api/v0.2/traces")
-
-    addon.request(flow)
-
-    assert flow.response is not None
-    assert flow.response.status_code == 200
-    assert flow.request.host == "proxy", "not forwarded"
-    assert _record(addon, flow)["interface"] == "otel_collector"
-
-
-@scenarios.test_the_test
 def test_routing_headers_are_ignored(addon: core._RequestLogger):
     # the destination is told by the port only: a leftover dd-otlp-path header changes nothing
     flow = _flow(ProxyPorts.otlp_agent, "/v1/traces")

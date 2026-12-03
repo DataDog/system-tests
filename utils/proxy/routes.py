@@ -20,8 +20,8 @@ class ProxyRoute:
     interface: "Interface"
     """Name of the interface that stores what this port receives"""
 
-    upstream: Upstream | None
-    """Where requests are forwarded. None: the proxy answers them itself"""
+    upstream: Upstream
+    """Where requests are forwarded"""
 
 
 AGENT_OTLP_HTTP_PORT = 4318
@@ -58,6 +58,4 @@ def build_routes(environ: Mapping[str, str]) -> dict[int, ProxyRoute]:
         ),
         # Datadog's agentless OTLP intake: one host for every signal, on the standard OTLP paths (/v1/traces...)
         ProxyPorts.otlp_intake: ProxyRoute("open_telemetry", Upstream(f"otlp.{dd_site}", 443, "https")),
-        # from the OTel collector to the backend
-        ProxyPorts.otel_collector: ProxyRoute("otel_collector", None),
     }

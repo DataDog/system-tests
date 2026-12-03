@@ -11,7 +11,6 @@ class ProxyPorts(IntEnum):
     """ Used to change proxy state (mostly what controls mocked responses)"""
 
     weblog = 8126
-    otel_collector = 8128
     dogstatsd_weblog = 8125
 
     # OTLP exporters: one port per destination, as each exporter is configured with its own endpoint in production

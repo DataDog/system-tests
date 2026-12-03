@@ -117,6 +117,7 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
         self.add_handler("PUT", f"{CONTROL_URL_PREFIX}/mocked-responses", self._handle_mocked_responses)
         for otlp_path in OTLP_INTAKE_PATHS:
             self.add_handler("POST", otlp_path, self._handle_otlp_export)
+        self.add_handler("GET", "/api/v1/validate", self._handle_validate)
         self._ffe_configure()
         self._rc_configure()
 
@@ -224,6 +225,11 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
             request.send_header("Content-Type", content_type)
 
         return {}, b"{}" if "json" in content_type.lower() else b""
+
+    @staticmethod
+    def _handle_validate(request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:
+        # like the real API: the OTel collector's Datadog exporter, with fail_on_invalid_key, stops if valid is not true
+        return request.write_json(HTTPStatus.OK, {"valid": True})
 
     def _default_handler(self, request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:
         return request.write_json(HTTPStatus.OK, {})

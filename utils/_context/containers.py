@@ -1767,12 +1767,13 @@ class OpenTelemetryCollectorContainer(TestedContainer):
     ) -> None:
         self.config_file = config_file
 
+        # a remote docker host publishes the ports on its own address. Otherwise (no DOCKER_HOST, or a local unix
+        # socket, e.g. colima), they are on localhost
+        self._otel_host = "localhost"
         if "DOCKER_HOST" in os.environ:
             m = re.match(r"(?:ssh:|tcp:|fd:|)//(?:[^@]+@|)([^:]+)", os.environ["DOCKER_HOST"])
             if m is not None:
                 self._otel_host = m.group(1)
-        else:
-            self._otel_host = "localhost"
 
         self._otel_port = 13133
 

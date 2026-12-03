@@ -161,10 +161,6 @@ class _RequestLogger:
         if route is None:
             raise ValueError(f"Unknown port provenance for {flow.request}: {proxy_port}")
 
-        if route.upstream is None:
-            flow.response = http.Response.make(200, b"Ok")  # TODO : response accepted by collector
-            return
-
         flow.request.host = route.upstream.host
         flow.request.port = route.upstream.port
         flow.request.scheme = route.upstream.scheme
