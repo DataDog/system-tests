@@ -306,6 +306,9 @@ patterns:
     utils/scripts/slack/send_changelog.sh:
         scenario_groups: null
         libraries: null
+    utils/scripts/ssi_watch/*:
+        scenario_groups: null
+        libraries: null
     utils/scripts/ssi_wizards/*:
         scenario_groups: null
     utils/scripts/update_agent_version.py:

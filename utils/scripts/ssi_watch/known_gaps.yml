@@ -1,0 +1,6 @@
+# Runtime gaps that were reviewed and accepted. The detector ignores them.
+# Add the gap id, as printed in the report, with the reason and the ticket in a comment:
+#
+#   known_gaps:
+#     - runtime-coverage/java/8 # Java 8 is tested in AWS SSI, see APMSP-XXXX
+known_gaps: []

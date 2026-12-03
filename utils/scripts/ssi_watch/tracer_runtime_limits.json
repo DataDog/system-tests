@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "checked_at": "2026-12-03",
+  "languages": {
+    "dotnet": {
+      "max_supported": "11",
+      "latest_release": "11.0.0",
+      "latest_preview": null,
+      "above_max": "abort"
+    },
+    "java": {
+      "max_supported": null,
+      "latest_release": "27",
+      "latest_preview": "28-ea",
+      "above_max": "undecided"
+    },
+    "nodejs": {
+      "max_supported": "26",
+      "latest_release": "26.14.0",
+      "latest_preview": "27.0.0-alpha.0.2.0",
+      "above_max": "abort"
+    },
+    "php": {
+      "max_supported": "8.6",
+      "latest_release": "8.6.0",
+      "latest_preview": null,
+      "above_max": "abort"
+    },
+    "python": {
+      "max_supported": "3.15",
+      "latest_release": "3.15.2",
+      "latest_preview": "3.16.0a2",
+      "above_max": "abort"
+    },
+    "ruby": {
+      "max_supported": null,
+      "latest_release": "4.0.10",
+      "latest_preview": null,
+      "above_max": "undecided"
+    }
+  }
+}
