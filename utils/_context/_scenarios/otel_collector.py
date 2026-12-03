@@ -19,6 +19,9 @@ class OtelCollectorScenario(DockerScenario):
     collector_hostname = "system-tests-collector"
     """Fixed hostname of the Datadog exporter: it doesn't detect the one of the machine running the tests"""
 
+    _nothing_listens = "127.0.0.1:9"
+    """In the collector container: a connection there fails at once"""
+
     def __init__(self) -> None:
         super().__init__(
             "OTEL_COLLECTOR",
@@ -43,6 +46,13 @@ class OtelCollectorScenario(DockerScenario):
                 # aliases of the mocked backend container
                 "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "COLLECTOR_HOSTNAME": self.collector_hostname,
+                # Even with a fixed hostname, the exporter asks every cloud metadata service for one, in parallel, and
+                # keeps the fixed one. These requests must not leave the container: on a GitHub runner, Azure's would
+                # be answered. They are plain HTTP, unlike the ones to the mocked backend: a proxy where nothing
+                # listens fails them. Except GCP's, that ignores proxies: it goes to its metadata host instead
+                "HTTP_PROXY": f"http://{self._nothing_listens}",
+                "GCE_METADATA_HOST": self._nothing_listens,
+                "AWS_EC2_METADATA_DISABLED": "true",
             },
             volumes={
                 # it trusts the certificate of the mocked backend: it comes from utils/proxy/.mitmproxy/
