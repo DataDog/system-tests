@@ -1,5 +1,6 @@
 from tests.parametric.conftest import APMLibrary
 from tests.parametric.otel_env_vars import utils as otel_env_var_utils
+from tests.parametric.otel_env_vars.utils import SpanEmitter, emit_datadog_span, emit_otel_span
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 from utils.docker_fixtures._test_agent import AgentRequest
@@ -28,11 +29,9 @@ def _trace_export_endpoint(
     )
 
 
-def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary) -> AgentRequest:
+def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary, emit_span: SpanEmitter) -> AgentRequest:
     with test_library as library:
-        with library.dd_start_span(name="otel-otlp-traces-headers"):
-            pass
-        library.dd_flush()
+        emit_span(library, "otel-otlp-traces-headers")
 
     requests = otel_env_var_utils.wait_for_otlp_export_requests(test_agent, "traces")
     assert requests, f"Expected OTLP trace request, got {test_agent.requests()}"
@@ -51,6 +50,8 @@ def _assert_routing_headers(headers: dict[str, str]) -> None:
 @scenarios.parametric
 @features.otel_exporter_otlp_traces_headers
 class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
+    emit_span = staticmethod(emit_datadog_span)
+
     @pytest.mark.parametrize(
         ("library_env", "expected_headers"),
         [
@@ -71,7 +72,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         *,
         expected_headers: dict[str, str],
     ) -> None:
-        headers = _request_headers(_trace_request(test_agent, test_library))
+        headers = _request_headers(_trace_request(test_agent, test_library, self.emit_span))
         _assert_routing_headers(headers)
         for name, value in expected_headers.items():
             assert headers.get(name) == value, f"Expected {name}={value}, got {headers}"
@@ -82,7 +83,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         test_agent: TestAgentAPI,
         test_library: APMLibrary,
     ) -> None:
-        headers = _request_headers(_trace_request(test_agent, test_library))
+        headers = _request_headers(_trace_request(test_agent, test_library, self.emit_span))
         _assert_routing_headers(headers)
         assert all(name not in headers for name in ("header-one", "header-two"))
 
@@ -92,6 +93,14 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         test_agent: TestAgentAPI,
         test_library: APMLibrary,
     ) -> None:
-        headers = _request_headers(_trace_request(test_agent, test_library))
+        headers = _request_headers(_trace_request(test_agent, test_library, self.emit_span))
         _assert_routing_headers(headers)
         assert all(name not in headers for name in ("header-one", "header-two"))
+
+
+@scenarios.parametric
+@features.otel_exporter_otlp_traces_headers
+class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS_Otel_API(Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS):
+    """The same checks, on a span created with the OpenTelemetry API."""
+
+    emit_span = staticmethod(emit_otel_span)

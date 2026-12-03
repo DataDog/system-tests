@@ -1,6 +1,7 @@
 import time
 
 from tests.parametric.conftest import APMLibrary
+from tests.parametric.otel_env_vars.utils import emit_datadog_span, emit_otel_span
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 
@@ -43,6 +44,8 @@ def _configure_endpoint(
 @scenarios.parametric
 @features.otel_exporter_otlp_traces_endpoint
 class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
+    emit_span = staticmethod(emit_datadog_span)
+
     @pytest.mark.parametrize(
         ("endpoint_value", "expected_path"), [pytest.param("routed", DEFAULT_PATH, id="routed-signal-url")]
     )
@@ -56,9 +59,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
         test_library: APMLibrary,
     ) -> None:
         with test_library as library:
-            with library.dd_start_span(name=SPAN_NAME):
-                pass
-            library.dd_flush()
+            self.emit_span(library, SPAN_NAME)
 
         requests = test_agent.otlp_requests()
         assert any(request["url"].endswith(expected_path) for request in requests), requests
@@ -72,9 +73,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
         test_library: APMLibrary,
     ) -> None:
         with test_library as library:
-            with library.dd_start_span(name=SPAN_NAME):
-                pass
-            library.dd_flush()
+            self.emit_span(library, SPAN_NAME)
 
         requests = test_agent.otlp_requests()
         assert any(request["url"].endswith(expected_path) for request in requests), requests
@@ -88,9 +87,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
         test_library: APMLibrary,
     ) -> None:
         with test_library as library:
-            with library.dd_start_span(name=SPAN_NAME):
-                pass
-            library.dd_flush()
+            self.emit_span(library, SPAN_NAME)
 
         requests = test_agent.otlp_requests()
         assert any(request["url"].endswith(expected_path) for request in requests), requests
@@ -110,9 +107,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
     ) -> None:
         """The base path of OTEL_EXPORTER_OTLP_ENDPOINT is kept: traces go to <base path>/v1/traces."""
         with test_library as library:
-            with library.dd_start_span(name=SPAN_NAME):
-                pass
-            library.dd_flush()
+            self.emit_span(library, SPAN_NAME)
 
         # The proxy only forwards requests received on <base path>/v1/traces, so any trace request here proves it.
         # The test agent also lists other requests (e.g. telemetry), so wait for a trace request specifically.
@@ -123,3 +118,11 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
                 break
             time.sleep(0.1)
         assert any(request["url"].endswith(DEFAULT_PATH) for request in requests), requests
+
+
+@scenarios.parametric
+@features.otel_exporter_otlp_traces_endpoint
+class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT_Otel_API(Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT):
+    """The same checks, on a span created with the OpenTelemetry API."""
+
+    emit_span = staticmethod(emit_otel_span)
