@@ -20,7 +20,7 @@ class BaseDebuggerProbeStatusTest(debugger.BaseDebuggerTest):
         path_prefix: str = "",
         uppercase_source_files: bool = False,
         use_backslashes: bool = False,
-    ):
+    ) -> None:
         self.initialize_weblog_remote_config()
 
         ### prepare probes
@@ -49,7 +49,12 @@ class BaseDebuggerProbeStatusTest(debugger.BaseDebuggerTest):
         self.expected_diagnostics = {}
         for probe in self.probe_definitions:
             if probe["id"].endswith("installed"):
-                self.expected_diagnostics[probe["id"]] = "INSTALLED"
+                # Go resolves line probes against the recorded source file. Casing changes
+                # and unknown prefixes do not match; normalized Windows separators still do.
+                if context.library == "golang" and (path_prefix or uppercase_source_files):
+                    self.expected_diagnostics[probe["id"]] = "ERROR"
+                else:
+                    self.expected_diagnostics[probe["id"]] = "INSTALLED"
             elif self.expect_error_on_missing_symbol:
                 self.expected_diagnostics[probe["id"]] = "ERROR"
             else:
