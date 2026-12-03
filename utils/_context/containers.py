@@ -1698,6 +1698,17 @@ class LocalstackContainer(TestedContainer):
         )
 
 
+class LocalstackKinesisContainer(LocalstackContainer):
+    def __init__(self) -> None:
+        super().__init__()
+        # The first Kinesis call installs and starts the mock backend. Wait for it before test traffic.
+        self.healthcheck = {
+            "test": "timeout 3s env AWS_MAX_ATTEMPTS=1 awslocal kinesis list-streams --region us-east-1 --no-paginate",
+            "retries": 30,
+            "interval": 5_000_000_000,
+        }
+
+
 class MySqlContainer(SqlDbTestedContainer):
     def __init__(self) -> None:
         super().__init__(
