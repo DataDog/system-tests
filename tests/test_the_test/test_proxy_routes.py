@@ -1,4 +1,6 @@
 from utils import scenarios
+from utils._context.containers import ProxyContainer
+from utils.mocked_backend import MOCKED_BACKEND_DOMAIN
 from utils.proxy.ports import ProxyPorts
 from utils.proxy.routes import ProxyRoute, Upstream, build_routes
 
@@ -32,7 +34,7 @@ def test_tracing_agent_target_can_be_overridden() -> None:
 
 @scenarios.test_the_test
 def test_each_otlp_destination_has_its_own_port() -> None:
-    routes = build_routes({"DD_SITE": "mocked-backend.invalid"})
+    routes = build_routes({})
 
     expected = {
         ProxyPorts.otlp_agent: Upstream("agent", 4318),
@@ -48,3 +50,14 @@ def test_each_otlp_destination_has_its_own_port() -> None:
 @scenarios.test_the_test
 def test_otel_collector_output_is_answered_by_the_proxy() -> None:
     assert build_routes({})[ProxyPorts.otel_collector] == ProxyRoute("otel_collector", None)
+
+
+@scenarios.test_the_test
+def test_otlp_intake_is_the_mocked_backend() -> None:
+    proxy = ProxyContainer(rc_api_enabled=False, meta_structs_disabled=False, span_events=True, enable_ipv6=False)
+
+    for site in (proxy.environment["DD_SITE"], None):  # the default can't reach a real intake either
+        routes = build_routes({} if site is None else {"DD_SITE": site})
+        assert routes[ProxyPorts.otlp_intake_traces].upstream == Upstream(
+            f"trace.agent.{MOCKED_BACKEND_DOMAIN}", 443, "https"
+        )

@@ -39,7 +39,10 @@ def build_routes(environ: Mapping[str, str]) -> dict[int, ProxyRoute]:
         environ.get("PROXY_TRACING_AGENT_TARGET_HOST", "agent"),
         int(environ.get("PROXY_TRACING_AGENT_TARGET_PORT", "8127")),
     )
-    dd_site = environ.get("DD_SITE", "datad0g.com")
+    # the OTLP intake ports forward to the mocked backend, on the intake hostnames derived from its domain. This
+    # package can't import utils.mocked_backend: ProxyContainer sets DD_SITE to MOCKED_BACKEND_DOMAIN, the default is
+    # the same domain, so that a request never reaches a real intake
+    dd_site = environ.get("DD_SITE", "mocked-backend.invalid")
 
     return {
         ProxyPorts.weblog: ProxyRoute("library", tracing_agent),
