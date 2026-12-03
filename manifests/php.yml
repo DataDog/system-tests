@@ -1378,6 +1378,10 @@ manifest:
         "*": v1.27.0
         laravel11x: incomplete_test_app
         symfony7x: incomplete_test_app
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_unknown_path_prefix
   : irrelevant (PHP matches sourceFile as a path suffix of the runtime path, so an unknown leading directory never matches)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses:
