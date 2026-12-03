@@ -127,7 +127,7 @@ class Test_Smoke:
             "postgresql.table.count",
         }
 
-        for data in interfaces.otel_collector.get_data("/api/v2/series"):
+        for data in interfaces.mocked_backend.get_data("/api/v2/series"):
             logger.info(f"In request {data['log_filename']}")
             payload = data["request"]["content"]
             for serie in payload["series"]:
