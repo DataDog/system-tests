@@ -268,8 +268,6 @@ ignore_imports =
     tests.parametric.otel_env_vars.test_otel_traces_exporter -> utils.docker_fixtures
     tests.parametric.otel_env_vars.test_otel_traces_sampler -> utils.docker_fixtures
     tests.parametric.otel_env_vars.test_otel_traces_sampler_arg -> utils.docker_fixtures
-    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures
-    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures._test_agent
     tests.parametric.otel_env_vars.utils -> utils.docker_fixtures.parametric
     tests.parametric.test_128_bit_traceids -> utils.docker_fixtures
     tests.parametric.test_128_bit_traceids -> utils.docker_fixtures.spec.trace
