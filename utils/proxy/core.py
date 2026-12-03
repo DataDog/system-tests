@@ -14,7 +14,6 @@ from datetime import datetime, UTC
 import zstandard
 
 from mitmproxy import master, options, http
-from mitmproxy.addons import errorcheck, default_addons
 from mitmproxy.flow import Error as FlowError
 from mitmproxy.http import HTTPFlow, Request
 
@@ -254,6 +253,10 @@ class _RequestLogger:
 
 
 def start_proxy() -> None:
+    # imported here: mitmproxy.addons needs passlib, which fails with the bcrypt of the test runner, which imports this
+    # module in tests/test_the_test
+    from mitmproxy.addons import errorcheck, default_addons  # noqa: PLC0415
+
     # the port is used to make the distinction between provenance
     modes = [
         f"regular@{ProxyPorts.proxy_commands}",  # RC payload API
