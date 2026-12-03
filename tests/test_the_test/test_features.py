@@ -84,9 +84,7 @@ def test_feature_are_correctly_declared():
 
 
 @scenarios.test_the_test
-def test_all_test_the_test_items_declare_test_the_test_scenario(
-    session: pytest.Session, deselected_items: list[pytest.Item]
-) -> None:
+def test_all_have_test_the_test_scenario(session: pytest.Session, deselected_items: list[pytest.Item]) -> None:
     """Guard for pytest_ignore_collect: every test under tests/test_the_test/ must declare a _TestTheTestScenario."""
     allowed = {
         getattr(scenarios, attr).name
