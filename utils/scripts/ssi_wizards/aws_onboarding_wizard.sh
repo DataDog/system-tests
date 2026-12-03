@@ -433,13 +433,19 @@ for vm in json.load(open('utils/virtual_machine/virtual_machines.json'))['virtua
     fi
 
     key_path="${ONBOARDING_AWS_INFRA_KEY_PATH:-}"
-    echo "🔌 To debug the VM (the IP is private: you need network access to the VPC, e.g. through the VPN):"
+    echo ""
+    echo -e "🔌 ${YELLOW}To debug the VM, copy and run this command${NC} (the IP is private: you need network access to the VPC, e.g. through the VPN):"
+    echo ""
     if [[ -n "$key_path" ]]; then
-        echo "   ssh -i \"$key_path\" $vm_user@$vm_ip"
+        # IdentitiesOnly: do not offer the keys of the ssh-agent first, or the server rejects the login with "Too many authentication failures"
+        echo -e "   ${GREEN}ssh -o IdentitiesOnly=yes -i \"$key_path\" $vm_user@$vm_ip${NC}"
+        echo ""
     else
-        echo "   ssh $vm_user@$vm_ip"
-        echo "   ⚠️  No key pair is configured (ONBOARDING_AWS_INFRA_KEY_PATH): the key of this run is temporary,"
-        echo "      so you can not log in. Use your own or a generated key pair in the next run to debug the VM."
+        echo -e "   ${GREEN}ssh $vm_user@$vm_ip${NC}"
+        echo ""
+        echo -e "   ⚠️  ${YELLOW}No key pair is configured (ONBOARDING_AWS_INFRA_KEY_PATH): the key of this run is temporary,${NC}"
+        echo -e "      ${YELLOW}so you can not log in. Use your own or a generated key pair in the next run to debug the VM.${NC}"
+        echo ""
     fi
 }
 
