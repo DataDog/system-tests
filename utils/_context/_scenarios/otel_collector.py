@@ -13,6 +13,9 @@ class OtelCollectorScenario(DockerScenario):
     otel_collector_version: Version
     postgres_container: PostgresContainer
 
+    collector_api_key = FakeDatadogKey.OTEL_COLLECTOR
+    """API key of the collector: it tells, in the mocked backend, what the collector sent"""
+
     def __init__(self) -> None:
         super().__init__(
             "OTEL_COLLECTOR",
@@ -32,7 +35,7 @@ class OtelCollectorScenario(DockerScenario):
         self.collector_container = OpenTelemetryCollectorContainer(
             config_file="./utils/build/docker/e2eotel/otelcol-config.yml",
             environment={
-                "DD_API_KEY": FakeDatadogKey.OTEL_COLLECTOR,
+                "DD_API_KEY": self.collector_api_key,
                 # like a customer setup: the Datadog exporter derives every intake hostname from it, and they are all
                 # aliases of the mocked backend container
                 "DD_SITE": MOCKED_BACKEND_DOMAIN,

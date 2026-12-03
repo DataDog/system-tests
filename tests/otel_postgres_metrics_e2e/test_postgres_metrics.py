@@ -127,7 +127,8 @@ class Test_Smoke:
             "postgresql.table.count",
         }
 
-        for data in interfaces.mocked_backend.get_data("/api/v2/series"):
+        scenario: OtelCollectorScenario = context.scenario  # type: ignore[assignment]
+        for data in interfaces.mocked_backend.get_data("/api/v2/series", with_api_key=scenario.collector_api_key):
             logger.info(f"In request {data['log_filename']}")
             payload = data["request"]["content"]
             for serie in payload["series"]:
