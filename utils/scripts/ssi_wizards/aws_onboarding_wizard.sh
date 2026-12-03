@@ -414,6 +414,35 @@ ask_for_optional_versions() {
 # Call the function to ask for optional versions
 ask_for_optional_versions
 
+# Print the ssh command to debug the VM that stays alive (ONBOARDING_KEEP_VMS)
+# The IP is the last one logged for the VM in vms_desc.log, the user comes from virtual_machines.json
+print_vm_ssh_command() {
+    local logs_folder vm_ip vm_user key_path
+    logs_folder="logs_$(echo "$SCENARIO" | tr '[:upper:]' '[:lower:]')"
+    vm_ip=$(awk -F: -v vm="$VIRTUAL_MACHINE" '$3 == vm {ip = $2} END {print ip}' "$logs_folder/vms_desc.log" 2>/dev/null)
+    vm_user=$(python -c "
+import json, sys
+for vm in json.load(open('utils/virtual_machine/virtual_machines.json'))['virtual_machines']:
+    if vm['name'] == sys.argv[1] and vm.get('aws_config'):
+        print(vm['aws_config']['user'])
+" "$VIRTUAL_MACHINE" 2>/dev/null)
+
+    if [[ -z "$vm_ip" || -z "$vm_user" ]]; then
+        echo "ℹ️  Could not find the IP of the VM. Look for it in $logs_folder/vms_desc.log"
+        return
+    fi
+
+    key_path="${ONBOARDING_AWS_INFRA_KEY_PATH:-}"
+    echo "🔌 To debug the VM (the IP is private: you need network access to the VPC, e.g. through the VPN):"
+    if [[ -n "$key_path" ]]; then
+        echo "   ssh -i \"$key_path\" $vm_user@$vm_ip"
+    else
+        echo "   ssh $vm_user@$vm_ip"
+        echo "   ⚠️  No key pair is configured (ONBOARDING_AWS_INFRA_KEY_PATH): the key of this run is temporary,"
+        echo "      so you can not log in. Use your own or a generated key pair in the next run to debug the VM."
+    fi
+}
+
 # Step 17: Run the final test command
 run_test_command() {
     wizard_usage_step confirm
@@ -498,8 +527,7 @@ run_test_command() {
             echo "   🛑 utils/scripts/ssi_wizards/destroy_aws_stack.sh"
             echo ""
             echo "📝 **Why?** Since ONBOARDING_KEEP_VMS is set, your virtual machine will stay running."
-            echo "ℹ️  A plain 'pulumi destroy' does not work from this repository: the stack belongs to the Pulumi project"
-            echo "   'system-tests-vms', not to the project of the Pulumi.yaml file of the repository."
+            print_vm_ssh_command
             echo "💡 **To avoid extra AWS costs, remember to manually destroy the stack when finished.**"
             echo "🚀 Have a great debugging session! 🖥️"
             echo ""
