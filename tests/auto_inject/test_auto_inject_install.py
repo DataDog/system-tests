@@ -249,6 +249,7 @@ class TestSimpleInstallerAutoInjectManual(base.AutoInjectBaseTest):
         reason="APMSP-3489",
     )
     def test_install(self):
+        assert False, "TEMP: forced failure to preview the after_script failure output"
         virtual_machine = context.virtual_machine
         logger.info(
             f"Launching test_install for : [{virtual_machine.name}] [{virtual_machine.get_deployed_weblog().runtime_version}]..."

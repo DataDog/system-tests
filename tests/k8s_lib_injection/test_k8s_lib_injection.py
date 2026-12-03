@@ -19,6 +19,7 @@ class TestK8sLibInjection:
     """Test K8s lib injection"""
 
     def test_k8s_lib_injection(self):
+        assert False, "TEMP: forced failure to preview the after_script failure output"
         traces_json = get_dev_agent_traces(get_cluster_info())
         assert len(traces_json) > 0, "No traces found"
 
