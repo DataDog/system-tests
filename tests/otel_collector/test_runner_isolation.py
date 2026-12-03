@@ -16,8 +16,11 @@ class Test_RunnerIsolation:
         hosts: set[str] = set()
         for data in interfaces.mocked_backend.get_data("/api/v2/series", with_api_key=api_key):
             for serie in data["request"]["content"]["series"]:
+                # a host resource without name tells no host (e.g. the exporter's own heartbeat, on some versions)
                 hosts.update(
-                    resource["name"] for resource in serie.get("resources") or [] if resource["type"] == "host"
+                    resource["name"]
+                    for resource in serie.get("resources") or []
+                    if resource["type"] == "host" and resource.get("name")
                 )
 
         assert hosts == {expected_hostname}
