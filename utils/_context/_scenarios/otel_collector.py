@@ -16,6 +16,9 @@ class OtelCollectorScenario(DockerScenario):
     collector_api_key = FakeDatadogKey.OTEL_COLLECTOR
     """API key of the collector: it tells, in the mocked backend, what the collector sent"""
 
+    collector_hostname = "system-tests-collector"
+    """Fixed hostname of the Datadog exporter: it doesn't detect the one of the machine running the tests"""
+
     def __init__(self) -> None:
         super().__init__(
             "OTEL_COLLECTOR",
@@ -39,6 +42,7 @@ class OtelCollectorScenario(DockerScenario):
                 # like a customer setup: the Datadog exporter derives every intake hostname from it, and they are all
                 # aliases of the mocked backend container
                 "DD_SITE": MOCKED_BACKEND_DOMAIN,
+                "COLLECTOR_HOSTNAME": self.collector_hostname,
             },
             volumes={
                 # it trusts the certificate of the mocked backend: it comes from utils/proxy/.mitmproxy/

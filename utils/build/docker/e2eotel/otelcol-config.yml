@@ -10,7 +10,7 @@ exporters:
     # Nothing from the machine running the tests may reach the output: with a fixed hostname, the exporter doesn't
     # detect it (from the cloud metadata services, among others), and the host metadata, describing that machine,
     # is not sent
-    hostname: system-tests-collector
+    hostname: ${COLLECTOR_HOSTNAME}
     host_metadata:
       enabled: false
     api:
