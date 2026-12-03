@@ -1,7 +1,10 @@
+import uuid
+
 from utils import pytest
 
 from tests.parametric.conftest import APMLibrary
 from tests.parametric.otel_env_vars.conftest import APMLibraryFactory
+from tests.parametric.otel_env_vars.utils import otlp_traces_environment, wait_for_otlp_span
 from tests.parametric.otel_env_vars.utils import generate_default_counter_data_point
 from utils import features, scenarios
 from utils.docker_fixtures import TestAgentAPI
@@ -24,6 +27,15 @@ def otlp_endpoints(
         library_env[f"OTEL_EXPORTER_OTLP_{signal.upper()}_ENDPOINT"] = f"{collector}/v1/{signal}"
 
 
+@pytest.fixture
+def otlp_traces_library_env(
+    library_env: dict[str, str | None], test_agent: TestAgentAPI, test_agent_otlp_http_port: int
+) -> dict[str, str | None]:
+    """library_env, exporting the spans created with the OpenTelemetry API over OTLP to the test agent"""
+    # A copy: the parametrized values are shared with Test_OTEL_SDK_DISABLED.
+    return {**otlp_traces_environment(test_agent, test_agent_otlp_http_port), **library_env}
+
+
 def _emit_log(library: APMLibrary) -> None:
     assert library.create_logger(LOGGER, LogLevel.INFO)
     assert library.write_log(LOGGER, LogLevel.INFO, LOG_MESSAGE)
@@ -37,8 +49,8 @@ def _emit_span(library: APMLibrary) -> None:
     library.dd_flush()
 
 
-def _emit_otel_span(library: APMLibrary) -> None:
-    with library.otel_start_span(SPAN_NAME):
+def _emit_otel_span(library: APMLibrary, name: str = SPAN_NAME) -> None:
+    with library.otel_start_span(name):
         pass
     library.otel_flush(1)
 
@@ -60,6 +72,28 @@ def _assert_tracing_kept(
     with test_library_factory(library_env) as library:
         _emit_span(library)
     assert test_agent.wait_for_num_traces(num=1)
+
+
+def _exports_otel_span(
+    test_agent: TestAgentAPI, test_library_factory: APMLibraryFactory, library_env: dict[str, str | None]
+) -> bool:
+    # The test agent clears its OTLP requests on a best-effort basis: a unique name skips the spans of earlier runs.
+    name = f"{SPAN_NAME}.{uuid.uuid4().hex}"
+    with test_library_factory(library_env) as library:
+        _emit_otel_span(library, name)
+    return wait_for_otlp_span(test_agent, name) is not None
+
+
+def _assert_otel_traces_kept(
+    test_agent: TestAgentAPI, test_library_factory: APMLibraryFactory, library_env: dict[str, str | None]
+) -> None:
+    # Control: OTEL_SDK_DISABLED=true stops the export, so the export below is kept by the tested
+    # value rather than by a library that ignores the variable.
+    control_env = {**library_env, "OTEL_SDK_DISABLED": "true"}
+    assert not _exports_otel_span(test_agent, test_library_factory, control_env), (
+        "The control run with OTEL_SDK_DISABLED=true exported the span"
+    )
+    assert _exports_otel_span(test_agent, test_library_factory, library_env)
 
 
 UNSET_AND_EMPTY_VALUES = [
@@ -216,3 +250,47 @@ class Test_OTEL_SDK_DISABLED:
         with test_library_factory(library_env) as library:
             _emit_span(library)
         assert not _otlp_trace_urls(test_agent)
+
+
+@scenarios.parametric
+@features.otel_sdk_disabled
+class Test_OTEL_SDK_DISABLED_Otel_API:
+    """OTEL_SDK_DISABLED applied to the spans created with the OpenTelemetry API, read from the OTLP export.
+
+    Test_OTEL_SDK_DISABLED covers the same values through the Datadog API and Datadog-format traces.
+    """
+
+    # The environment selects the OTLP exporter (OTEL_TRACES_EXPORTER=otlp) and, for Datadog libraries,
+    # the OpenTelemetry API (DD_TRACE_OTEL_ENABLED=true), so OTEL_SDK_DISABLED=true must also win over both.
+    @pytest.mark.parametrize("library_env", [{"OTEL_SDK_DISABLED": "true"}])
+    def test_true_disables_otel_traces(
+        self,
+        test_agent: TestAgentAPI,
+        test_library_factory: APMLibraryFactory,
+        otlp_traces_library_env: dict[str, str | None],
+    ) -> None:
+        # Control: without OTEL_SDK_DISABLED, the span is exported.
+        control_env = {**otlp_traces_library_env, "OTEL_SDK_DISABLED": None}
+        assert _exports_otel_span(test_agent, test_library_factory, control_env), (
+            "The control run without OTEL_SDK_DISABLED did not export the span"
+        )
+
+        assert not _exports_otel_span(test_agent, test_library_factory, otlp_traces_library_env)
+
+    @pytest.mark.parametrize("library_env", [{"OTEL_SDK_DISABLED": "false"}])
+    def test_stable_false(
+        self,
+        test_agent: TestAgentAPI,
+        test_library_factory: APMLibraryFactory,
+        otlp_traces_library_env: dict[str, str | None],
+    ) -> None:
+        _assert_otel_traces_kept(test_agent, test_library_factory, otlp_traces_library_env)
+
+    @pytest.mark.parametrize("library_env", UNSET_AND_EMPTY_VALUES)
+    def test_default_matches_specification(
+        self,
+        test_agent: TestAgentAPI,
+        test_library_factory: APMLibraryFactory,
+        otlp_traces_library_env: dict[str, str | None],
+    ) -> None:
+        _assert_otel_traces_kept(test_agent, test_library_factory, otlp_traces_library_env)
