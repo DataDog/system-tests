@@ -186,9 +186,6 @@ class _RequestLogger:
 
             logger.info(f"Flow {flow.id}: reverse proxy to {flow.request.pretty_url}")
 
-        elif proxy_port == ProxyPorts.otel_collector:
-            flow.response = http.Response.make(200, b"Ok")  # TODO : response accepted by collector
-
         elif proxy_port in (
             ProxyPorts.python_buddy,
             ProxyPorts.nodejs_buddy,
@@ -221,9 +218,7 @@ class _RequestLogger:
 
         # get the interface name
         interface: Interface
-        if proxy_port == ProxyPorts.otel_collector:
-            interface = "otel_collector"
-        elif proxy_port == ProxyPorts.open_telemetry_weblog:
+        if proxy_port == ProxyPorts.open_telemetry_weblog:
             interface = "open_telemetry"
         elif proxy_port == ProxyPorts.weblog:
             interface = "library"
@@ -313,7 +308,6 @@ def start_proxy() -> None:
         f"regular@{ProxyPorts.ruby_buddy}",  # ruby_buddy
         f"regular@{ProxyPorts.golang_buddy}",  # golang_buddy
         f"regular@{ProxyPorts.open_telemetry_weblog}",  # Open telemetry weblog
-        f"regular@{ProxyPorts.otel_collector}",  # from otel collector to backend
     ]
 
     loop = asyncio.new_event_loop()
