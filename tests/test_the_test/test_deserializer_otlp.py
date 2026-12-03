@@ -1,7 +1,12 @@
 from typing import TYPE_CHECKING, Literal
 
-from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest, ExportLogsServiceResponse
+from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
+    ExportLogsPartialSuccess,
+    ExportLogsServiceRequest,
+    ExportLogsServiceResponse,
+)
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
+    ExportMetricsPartialSuccess,
     ExportMetricsServiceRequest,
     ExportMetricsServiceResponse,
 )
@@ -68,8 +73,14 @@ def test_otlp_responses_are_deserialized_as_responses():
     result = _deserialize("/v1/traces", partial.SerializeToString(), "open_telemetry", key="response")
     assert result == {"partialSuccess": {"rejectedSpans": "2"}}
 
-    for path, response_type in (("/v1/metrics", ExportMetricsServiceResponse), ("/v1/logs", ExportLogsServiceResponse)):
-        assert _deserialize(path, response_type().SerializeToString(), "open_telemetry", key="response") is None
+    # a non-empty body: an empty message serializes to no content, which is never deserialized
+    metrics = ExportMetricsServiceResponse(partial_success=ExportMetricsPartialSuccess(rejected_data_points=3))
+    result = _deserialize("/v1/metrics", metrics.SerializeToString(), "open_telemetry", key="response")
+    assert result == {"partialSuccess": {"rejectedDataPoints": "3"}}
+
+    logs = ExportLogsServiceResponse(partial_success=ExportLogsPartialSuccess(rejected_log_records=4))
+    result = _deserialize("/v1/logs", logs.SerializeToString(), "open_telemetry", key="response")
+    assert result == {"partialSuccess": {"rejectedLogRecords": "4"}}
 
 
 @scenarios.test_the_test

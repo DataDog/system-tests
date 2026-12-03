@@ -6,7 +6,14 @@ from collections.abc import Iterator
 import json
 from pathlib import Path
 
+from mitmproxy import http
 from mitmproxy.http import HTTPFlow
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
+    ExportMetricsPartialSuccess,
+    ExportMetricsServiceRequest,
+    ExportMetricsServiceResponse,
+)
+from opentelemetry.proto.metrics.v1.metrics_pb2 import Metric, ResourceMetrics, ScopeMetrics
 from mitmproxy.test import tflow, tutils
 
 from utils import pytest, scenarios
@@ -44,8 +51,8 @@ def _flow(port: int, path: str) -> HTTPFlow:
     return flow
 
 
-def _record(addon: core._RequestLogger, flow: HTTPFlow) -> dict:
-    flow.response = tutils.tresp(content=b"{}", headers=((b"Content-Type", b"application/json"),))
+def _record(addon: core._RequestLogger, flow: HTTPFlow, response: http.Response | None = None) -> dict:
+    flow.response = response or tutils.tresp(content=b"{}", headers=((b"Content-Type", b"application/json"),))
     addon.response(flow)
     addon.done()  # flushes the writer
     (log_file,) = Path(addon.log_folder).glob(f"interfaces/*/*{flow.request.path.replace('/', '_')}.json")
@@ -83,6 +90,27 @@ def test_each_port_forwards_to_its_destination(
     assert data["interface"] == interface
     assert data["host"] == flow.request.host
     assert data["path"] == path
+
+
+@scenarios.test_the_test
+def test_otlp_protobuf_is_decoded_because_of_the_route(addon: core._RequestLogger):
+    # as in production, the exporter sends no header telling it's OTLP: the otlp_agent route records it into
+    # open_telemetry, which decodes OTLP
+    metrics = ExportMetricsServiceRequest(
+        resource_metrics=[ResourceMetrics(scope_metrics=[ScopeMetrics(metrics=[Metric(name="requests")])])]
+    )
+    protobuf = ((b"Content-Type", b"application/x-protobuf"),)
+    flow = _flow(ProxyPorts.otlp_agent, "/v1/metrics")
+    flow.request.headers["Content-Type"] = "application/x-protobuf"
+    flow.request.content = metrics.SerializeToString()
+    addon.request(flow)
+
+    partial = ExportMetricsServiceResponse(partial_success=ExportMetricsPartialSuccess(rejected_data_points=1))
+    data = _record(addon, flow, tutils.tresp(content=partial.SerializeToString(), headers=protobuf))
+
+    assert data["interface"] == "open_telemetry"
+    assert data["request"]["content"] == {"resourceMetrics": [{"scopeMetrics": [{"metrics": [{"name": "requests"}]}]}]}
+    assert data["response"]["content"] == {"partialSuccess": {"rejectedDataPoints": "1"}}
 
 
 @scenarios.test_the_test

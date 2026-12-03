@@ -27,6 +27,7 @@ from utils.mocked_backend import MockedBackendClient, MockedBackendServer
 from utils.mocked_backend._tls import generate_certificate
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
 from utils.proxy.mocked_response import MockedBackendResponse
+from utils.proxy._decoders.protobuf_schemas import TracePayload
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest, ExportLogsServiceResponse
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
     ExportMetricsServiceRequest,
@@ -123,6 +124,23 @@ def test_accepts_otlp_exports_like_the_agentless_intake(
     )
     assert json_response.status_code == 202
     assert json_response.json() == {}
+
+
+@scenarios.test_the_test
+def test_datadog_trace_payloads_are_not_otlp(server: MockedBackendServer, tmp_path: Path):
+    # the mocked backend decodes OTLP on the intake's /v1/* paths only: the agent's protobuf traces stay Datadog ones
+    payload = TracePayload(hostName="agent-host", env="system-tests")
+    response = requests.post(
+        f"{server.base_url}/api/v0.2/traces",
+        data=payload.SerializeToString(),
+        headers={"Content-Type": "application/x-protobuf", "Host": "trace.agent.mocked-backend.invalid"},
+        timeout=5,
+    )
+    assert response.status_code == 200
+
+    (written,) = tmp_path.glob("*.json")
+    content = json.loads(written.read_text())["request"]["content"]
+    assert content == {"hostName": "agent-host", "env": "system-tests"}
 
 
 @scenarios.test_the_test

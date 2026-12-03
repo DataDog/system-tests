@@ -818,8 +818,10 @@ class MockedBackendContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             # a valid hostname: some HTTP clients reject an underscore
             name="mocked-backend",
-            # Docker rejects aliases on the default bridge network, used on GitLab (see _NETWORK_NAME). If a tls
-            # scenario runs there, map these hostnames to this container with extra_hosts on the senders instead
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
             network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
             working_dir="/app",
             volumes={
