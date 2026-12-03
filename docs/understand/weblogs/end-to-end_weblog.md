@@ -1309,6 +1309,18 @@ timing. When the array is absent or empty, evaluate the single `targetingKey`.
 The response must be JSON and include at least `value` and `reason`. Error
 responses should also include `errorCode` and `errorMessage`.
 
+### POST /ffe/provider-options
+
+This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
+`evaluationTelemetryEnabled` and `exposuresEnabled` (absent means `true`), and
+returns the same response. It evaluates through the client of an OpenFeature
+domain whose Datadog provider is built with those options in code. On the first
+request for a combination of options, create its provider and reuse it for later
+requests with the same combination. When test setup applies a Remote Config
+fixture, ensure that the configured provider can evaluate against that fixture
+before its first evaluation. Keep the default `/ffe` client
+unchanged. If the SDK lacks either option, respond with status 501.
+
 ### GET /healthcheck
 
 Returns a JSON dict, with those values :
