@@ -34,7 +34,7 @@ manifest:
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integrations/crossed_integrations/: incomplete_test_app (crossed integration endpoints are not implemented)
   tests/integrations/crossed_integrations/test_sqs.py::Test_SQS_PROPAGATION_VIA_AWS_XRAY_HEADERS: irrelevant (Localstack SQS does not support AWS Xray Header parsing)
-  tests/integrations/test_base_service.py::Test_BaseService_SqlSpan: missing_feature (database integration spans are not implemented)
+  tests/integrations/test_base_service.py::Test_BaseService_SqlSpan: '>0.5.2'
   tests/integrations/test_cassandra.py::Test_Cassandra: missing_feature (Endpoint is not implemented on weblog)
   tests/integrations/test_db_integrations_sql.py: missing_feature (database integrations are not implemented)
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_jdbc_drive_classname: missing_feature (Apply only java)
@@ -286,15 +286,15 @@ manifest:
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_rate: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_with_tags: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_capability_tracing_enabled: '>=0.6.1-dev+c374e58'  # Created by easy win activation script
-  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_default_capability_completeness: missing_feature  # Created by easy win activation script
-  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way: missing_feature  # Created by easy win activation script
+  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_default_capability_completeness: '>=0.4.1-dev+926c77a'
+  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way: missing_feature (remote config is not polled when DD_TRACE_ENABLED=false)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_enabled: '>=0.6.1-dev+c374e58'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1::test_apply_state: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1::test_log_injection_enabled: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1::test_trace_sampling_rate_override_default: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1::test_trace_sampling_rate_override_env: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1::test_trace_sampling_rate_with_sampling_rules: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
-  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1_ServiceTargets::test_not_match_service_target: missing_feature  # Created by easy win activation script
+  tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV1_ServiceTargets::test_not_match_service_target: irrelevant (APMAPI-1003)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV2: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV2::test_capability_tracing_custom_tags: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigV2::test_capability_tracing_http_header_tags: missing_feature
@@ -428,7 +428,7 @@ manifest:
   ? tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_distributed_headers_are_propagated_datadog
   : missing_feature  # Created by easy win activation script
   tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_otel_start_after_datadog_span: missing_feature  # Created by easy win activation script
-  tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_set_attribute_from_datadog: missing_feature  # Created by easy win activation script
+  tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_set_attribute_from_datadog: missing_feature (nested arrays can't be OTel attribute values)
   tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_set_attribute_from_otel: missing_feature  # Created by easy win activation script
   tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_set_update_remove_meta: missing_feature  # Created by easy win activation script
   tests/parametric/test_otel_api_interoperability.py::Test_Otel_API_Interoperability::test_set_update_remove_metric: missing_feature  # Created by easy win activation script
@@ -549,13 +549,13 @@ manifest:
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=0.4.0'
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags: missing_feature  # Created by easy win activation script
   tests/parametric/test_span_events.py: '>0.5.2'  # TODO: a lower version might be supported
-  tests/parametric/test_span_events.py::Test_Span_Events::test_span_with_event_v05: missing_feature (dd-trace-rs always sends native span events; no meta 'events' fallback for v0.5)
+  tests/parametric/test_span_events.py::Test_Span_Events::test_span_with_event_v05: missing_feature (DD_TRACE_API_VERSION=v0.5 is not supported)
   tests/parametric/test_span_links.py::Test_Span_Links: '>=0.5.3-dev+2349288'  # TODO: a lower version might be supported
-  tests/parametric/test_span_links.py::Test_Span_Links::test_span_link_propagated_sampling_decisions: missing_feature
-  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v04: missing_feature
-  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v05: missing_feature
-  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v05_span_id_padding: missing_feature
-  tests/parametric/test_span_links.py::Test_Span_Links::test_span_with_attached_links: missing_feature
+  tests/parametric/test_span_links.py::Test_Span_Links::test_span_link_propagated_sampling_decisions: missing_feature (a span does not inherit the sampling decision of the context it links to)
+  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v04: missing_feature (_dd.p.tid is not set on root spans)
+  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v05: missing_feature (DD_TRACE_API_VERSION=v0.5 is not supported; _dd.p.tid is not set on root spans)
+  tests/parametric/test_span_links.py::Test_Span_Links::test_span_started_with_link_v05_span_id_padding: missing_feature (DD_TRACE_API_VERSION=v0.5 is not supported)
+  tests/parametric/test_span_links.py::Test_Span_Links::test_span_with_attached_links: missing_feature (_dd.p.tid is not set on root spans)
   tests/parametric/test_span_sampling.py: '>=0.2.1'  # Modified by easy win activation script
   ? tests/parametric/test_span_sampling.py::Test_Span_Sampling::test_child_span_selected_and_root_dropped_by_sss_when_dropping_policy_is_active017
   : missing_feature  # Created by easy win activation script
@@ -574,9 +574,9 @@ manifest:
   tests/parametric/test_span_sampling.py::Test_Span_Sampling::test_single_rule_with_head_and_rule_trace_sampling_drop_020: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_span_sampling.py::Test_Span_Sampling::test_single_rule_with_head_and_rule_trace_sampling_keep_019: missing_feature  # Created by easy win activation script
   tests/parametric/test_span_sampling.py::Test_Span_Sampling::test_special_glob_characters_span_sampling_sss002: missing_feature  # Created by easy win activation script
-  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_default: missing_feature (Startup logs not implemented)
-  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_diagnostic_agent_unreachable: missing_feature (Diagnostic messages not implemented)
-  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_enabled: missing_feature (Startup logs not implemented)
+  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_default: '>0.6.0'
+  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_diagnostic_agent_unreachable: missing_feature (no agent connection diagnostic; only the startup banner's agent URL matches)
+  tests/parametric/test_startup_logs.py::Test_Startup_Logs::test_startup_logs_enabled: '>0.6.0'
   tests/parametric/test_telemetry.py::Test_Consistent_Configs: missing_feature
   tests/parametric/test_telemetry.py::Test_Defaults: missing_feature
   tests/parametric/test_telemetry.py::Test_Environment: missing_feature
@@ -833,10 +833,10 @@ manifest:
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_chunks_enqueued_for_serialization:
     - weblog_declaration:
         axum: missing_feature (telemetry metric generation is not implemented)
-  tests/test_telemetry.py::Test_ProductsDisabled: missing_feature (product state is not reported in app-started telemetry)
+  tests/test_telemetry.py::Test_ProductsDisabled: irrelevant (no AppSec, profiler or dynamic instrumentation in dd-trace-rs)
   tests/test_telemetry.py::Test_Telemetry::test_api_still_v1: irrelevant
   tests/test_telemetry.py::Test_Telemetry::test_app_dependencies_loaded: '>0.6.0'
-  tests/test_telemetry.py::Test_Telemetry::test_app_product_change: missing_feature (dd-trace-rs has no appsec or profiler product to enable)
+  tests/test_telemetry.py::Test_Telemetry::test_app_product_change: irrelevant (no AppSec, profiler or dynamic instrumentation in dd-trace-rs)
   tests/test_telemetry.py::Test_Telemetry::test_session_id_headers_across_forks: missing_feature (fork is not safe under tokio; /spawn_child only supports fork=false)
   tests/test_telemetry.py::Test_Telemetry::test_session_id_headers_across_spawned: '>0.5.2'  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Telemetry::test_telemetry_message_has_datadog_container_id: "irrelevant (cgroup in weblog is 0::/, so this test can't work)"
@@ -847,7 +847,7 @@ manifest:
       weblog: [axum]
     - declaration: missing_feature (DD_APPSEC_SCA_ENABLED telemetry reporting is not implemented)
       excluded_weblog: [axum]
-  tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info: missing_feature (Product information missing in app-started telemetry payload)
+  tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info: irrelevant (no AppSec, profiler or dynamic instrumentation in dd-trace-rs)
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
