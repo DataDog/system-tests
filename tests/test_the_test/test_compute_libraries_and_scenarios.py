@@ -474,8 +474,8 @@ class Test_ComputeLibrariesAndScenarios:
         selected |= param.scenarios
         all_group = all_scenario_groups.all.scenarios
 
-        assert selected >= {scenario.name for scenario in all_group if scenario.github_workflow not in ssi_workflows}
-        assert not selected & {scenario.name for scenario in all_group if scenario.github_workflow in ssi_workflows}
+        assert selected >= {scenario.name for scenario in all_group if scenario.ci_workflow not in ssi_workflows}
+        assert not selected & {scenario.name for scenario in all_group if scenario.ci_workflow in ssi_workflows}
         # the exotics job of .github/workflows/ci.yml runs on the exotics or all group only
         assert "exotics" in param.scenario_groups
 
