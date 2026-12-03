@@ -46,7 +46,6 @@ Interface = Literal[
     "java_buddy",
     "ruby_buddy",
     "golang_buddy",
-    "otel_collector",
     "open_telemetry",
 ]
 
