@@ -1,8 +1,10 @@
 """AAP smoke coverage with native trace export and OTLP through bundled DDOT."""
 
+from utils._context.constants import ContainerPorts
+from utils._context.containers import VCRCassettesContainer
 from utils.proxy.ports import ProxyPorts
 
-from ._core import DdTraceEndToEndScenario, scenario_groups
+from ._core import DdTraceEndToEndScenario, FakeDatadogKey, scenario_groups
 
 
 class SecuritySmoke(DdTraceEndToEndScenario):
@@ -12,7 +14,12 @@ class SecuritySmoke(DdTraceEndToEndScenario):
         super().__init__(
             "SECURITY_SMOKE",
             rc_api_enabled=True,
+            other_weblog_containers=(VCRCassettesContainer,),
             weblog_env={
+                "DD_AI_GUARD_ENABLED": "true",
+                "DD_AI_GUARD_ENDPOINT": f"http://vcr_cassettes:{ContainerPorts.vcr_cassettes}/vcr/aiguard",
+                "DD_API_KEY": FakeDatadogKey.AI_GUARD_API,
+                "DD_APP_KEY": FakeDatadogKey.AI_GUARD_APP,
                 "DD_TELEMETRY_METRICS_ENABLED": "true",
                 "DD_TELEMETRY_METRICS_INTERVAL_SECONDS": "2.0",
                 "DD_API_SECURITY_REQUEST_SAMPLE_RATE": "1.0",
@@ -32,7 +39,12 @@ class SecuritySmokeOtlp(DdTraceEndToEndScenario):
             agent_image_variant="full",
             include_opentelemetry=True,
             open_telemetry_interface_timeout=5,
+            other_weblog_containers=(VCRCassettesContainer,),
             weblog_env={
+                "DD_AI_GUARD_ENABLED": "true",
+                "DD_AI_GUARD_ENDPOINT": f"http://vcr_cassettes:{ContainerPorts.vcr_cassettes}/vcr/aiguard",
+                "DD_API_KEY": FakeDatadogKey.AI_GUARD_API,
+                "DD_APP_KEY": FakeDatadogKey.AI_GUARD_APP,
                 "DD_TELEMETRY_METRICS_ENABLED": "true",
                 "DD_TELEMETRY_METRICS_INTERVAL_SECONDS": "2.0",
                 "DD_API_SECURITY_REQUEST_SAMPLE_RATE": "1.0",
