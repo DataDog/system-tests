@@ -1,6 +1,11 @@
+import base64
 from collections.abc import Callable
+import json
 import re
 from typing import Any, Final
+
+from google.protobuf.json_format import MessageToDict
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
 from utils import pytest
 
@@ -322,3 +327,72 @@ def get_expected_bucket_counts(entries: list[int], bucket_boundaries: list[float
         else:
             bucket_counts[-1] += 1
     return bucket_counts
+
+
+# Spans exported over OTLP to the test agent, for the tests that create them with the OpenTelemetry API. They read the
+# exported OTLP spans, not Datadog-format traces, so that they also run against libraries that only export OTLP.
+
+OTLP_TRACES_ENVIRONMENT: Final = {
+    # Datadog libraries export OpenTelemetry API spans over OTLP only with these. The upstream SDK ignores them.
+    "DD_TRACE_OTEL_ENABLED": "true",
+    "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
+    "OTEL_TRACES_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": "http/protobuf",
+}
+
+
+def otlp_traces_environment(test_agent: TestAgentAPI, otlp_http_port: int) -> dict[str, str]:
+    """The environment exporting spans over OTLP to the test agent (otlp_http_port: test_agent_otlp_http_port)"""
+    endpoint = f"http://{test_agent.container_name}:{otlp_http_port}/v1/traces"
+    return {**OTLP_TRACES_ENVIRONMENT, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": endpoint}
+
+
+def otlp_trace_payloads(test_agent: TestAgentAPI) -> list[dict[str, Any]]:
+    """Decoded bodies of the OTLP trace requests (/v1/traces) received by the test agent.
+
+    http/json and http/protobuf bodies are decoded to the same camelCase shape (resourceSpans, scopeSpans...).
+    """
+    payloads: list[dict[str, Any]] = []
+    for request in test_agent.otlp_requests():
+        if not request["url"].endswith("/v1/traces"):
+            continue
+        body = base64.b64decode(request["body"])
+        headers = {name.lower(): value for name, value in request["headers"].items()}
+        if "json" in headers.get("content-type", ""):
+            payloads.append(json.loads(body))
+        else:
+            payloads.append(MessageToDict(ExportTraceServiceRequest.FromString(body)))
+    return payloads
+
+
+def otlp_attributes(attributes: list[dict[str, Any]]) -> dict[str, Any]:
+    """OTLP key/value attributes as a dict of their values ({"stringValue": "x"} becomes "x")"""
+    return {attribute["key"]: next(iter(attribute.get("value", {}).values()), None) for attribute in attributes}
+
+
+def otlp_exported_spans(test_agent: TestAgentAPI) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Every exported span, with the attributes of its resource: [(resource attributes, span), ...]"""
+    spans: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for payload in otlp_trace_payloads(test_agent):
+        for resource_spans in payload.get("resourceSpans", []):
+            resource = otlp_attributes(resource_spans.get("resource", {}).get("attributes", []))
+            for scope_spans in resource_spans.get("scopeSpans", []):
+                spans.extend((resource, span) for span in scope_spans.get("spans", []))
+    return spans
+
+
+def wait_for_otlp_span(
+    test_agent: TestAgentAPI, name: str, timeout: float = 5
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The first exported span with this name, with its resource attributes, waiting up to timeout seconds.
+
+    None means that no such span was exported within the timeout.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        for resource, span in otlp_exported_spans(test_agent):
+            if span.get("name") == name:
+                return resource, span
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.1)
