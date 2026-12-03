@@ -190,7 +190,7 @@ class SimpleAutoInjectionProfiling(_InstallerAutoInjectionScenario):
                 "DD_INTERNAL_PROFILING_LONG_LIVED_THRESHOLD": "1500",
             },
             scenario_groups=[scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 ```
 
