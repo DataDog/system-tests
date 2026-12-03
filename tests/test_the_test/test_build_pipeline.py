@@ -18,7 +18,7 @@ MINIMAL_PARAMS = {
         "parallel_weblogs": [{"name": "flask"}],
         "parallel_jobs": [{"weblog": "flask", "scenarios": ["DEFAULT"], "weblog_build_required": True}],
     },
-    "miscs": {"binaries_artifact": "flask-binaries"},
+    "miscs": {"binaries_artifact": "flask-binaries", "ci_environment": "custom"},
     "parametric": {"enable": False, "parallel_jobs": []},
 }
 
@@ -39,7 +39,7 @@ def _timed_params(weblog: str, times: dict[str, int]) -> dict:
                 }
             ],
         },
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {"enable": False, "parallel_jobs": []},
     }
 
@@ -126,7 +126,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_c.json").write_text(json.dumps(params))
@@ -180,7 +180,7 @@ class Test_BuildPipeline:
                     {"weblog": "envoy", "scenarios": ["GO_PROXIES_DEFAULT"], "weblog_build_required": False}
                 ],
             },
-            "miscs": {"binaries_artifact": "envoy-binaries"},
+            "miscs": {"binaries_artifact": "envoy-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_golang.json").write_text(json.dumps(params))
@@ -206,6 +206,8 @@ class Test_BuildPipeline:
                 "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": "false",
                 "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": "bin",
                 "SYSTEM_TESTS_SCENARIOS": "GO_PROXIES_DEFAULT",
+                # binaries of upstream jobs: the custom CI environment, for Test Optimization
+                "SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom",
             },
             "needs": [{"job": "envoy-binaries", "artifacts": True, "pipeline": "$UPSTREAM_PIPELINE_ID"}],
         }
@@ -251,7 +253,11 @@ class Test_BuildPipeline:
             extends = job["extends"] if isinstance(job["extends"], list) else [job["extends"]]
             for parent in extends:
                 assert parent in child, f"{name} extends unknown job {parent}"
-                assert child[parent].get("extends", ".system_tests_base") in child.keys() | templates.keys()
+                grandparents = child[parent].get("extends", ".system_tests_base")
+                if not isinstance(grandparents, list):
+                    grandparents = [grandparents]
+                for grandparent in grandparents:
+                    assert grandparent in child.keys() | templates.keys(), f"{parent} extends unknown job {grandparent}"
 
     def test_thread_context_sharing_runs_on_cws_runner(self, tmp_path: Path) -> None:
         params = {
@@ -265,7 +271,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -289,7 +295,7 @@ class Test_BuildPipeline:
                     {"weblog": "flask", "scenarios": ["DEFAULT", "SAMPLING"], "weblog_build_required": True}
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -330,9 +336,17 @@ class Test_BuildPipeline:
         # the CWS runners can run the other scenarios too
         assert pipeline["system_tests_run_python_flask_2"]["tags"] == ["docker-in-docker:amd64-cws"]
         assert "tags" not in pipeline["system_tests_run_python_flask_3"]
-        # twice the expected time, plus 5 minutes
-        assert pipeline["system_tests_run_python_flask_2"]["timeout"] == "17 minutes"
+        # twice the expected time plus 5 minutes (17), but not less than the timeout of .system_tests_run
+        assert pipeline["system_tests_run_python_flask_2"]["timeout"] == "20 minutes"
         assert "timeout" not in pipeline["system_tests_run_java_DEFAULT_spring-boot"]
+
+    def test_run_job_timeout_is_read_from_child_pipeline(self) -> None:
+        assert build_pipeline._run_job_timeout_minutes() == 20  # noqa: SLF001
+
+    def test_grouped_run_job_timeout_is_twice_the_expected_time_plus_5_minutes(self) -> None:
+        assert build_pipeline._grouped_run_job_timeout({"expected_job_time": 900}) == "35 minutes"  # noqa: SLF001
+        # never less than the timeout of .system_tests_run
+        assert build_pipeline._grouped_run_job_timeout({"expected_job_time": 300}) == "20 minutes"  # noqa: SLF001
 
     def test_scheduler_is_deterministic(self) -> None:
         """Ties are broken by the order of the params, then by scenario names."""
@@ -629,7 +643,7 @@ class Test_BuildPipeline:
                     {"weblog": "express5", "scenarios": ["DEFAULT"], "weblog_build_required": True},
                 ],
             },
-            "miscs": {"binaries_artifact": "nodejs-binaries"},
+            "miscs": {"binaries_artifact": "nodejs-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_nodejs.json").write_text(json.dumps(params))

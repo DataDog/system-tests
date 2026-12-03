@@ -183,29 +183,6 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
-    def test_review_learning_files_do_not_select_scenarios(self):
-        inputs = build_inputs(
-            [
-                ".agents/skills/system-tests-review-learn/SKILL.md",
-                ".gitignore",
-                ".claude/skills/system-tests-review-learn/SKILL.md",
-                "docs/ai/review-learning.md",
-                "tests/test_the_test/test_review_learning.py",
-                "utils/scripts/review_learning/collect.py",
-                "utils/scripts/review_learning/filters.yml",
-            ]
-        )
-
-        assert_github_processor(
-            inputs,
-            [],
-            [],
-            3600,
-            "false",
-            "DEFAULT",
-            "",
-        )
-
     def test_multiple_file_changes(self):
         inputs = build_inputs([".github/workflows/run-docker-ssi.yml", "README.md"])
 
@@ -377,6 +354,20 @@ class Test_ComputeLibrariesAndScenarios:
             [library],
             [library],
             300 if library == "nodejs" else 600,
+            "false",
+            "DEFAULT,PARAMETRIC",
+            "",
+        )
+
+    def test_cpp_parametric_fetchcontent_deps(self) -> None:
+        """dd-trace-cpp's dependencies, downloaded in the parametric base image, only select cpp parametric"""
+        inputs = build_inputs(["utils/build/docker/cpp/parametric.fetchcontent-deps.txt"])
+
+        assert_github_processor(
+            inputs,
+            ["cpp"],
+            ["cpp"],
+            600,
             "false",
             "DEFAULT,PARAMETRIC",
             "",
@@ -884,6 +875,36 @@ class Test_ComputeLibrariesAndScenarios:
         inputs = build_inputs(modified_files=["utils/_context/_scenarios/_core/fake_datadog_keys.py"])
         assert_github_processor(inputs, [], [], 3600, "false", "DEFAULT", "")
 
+    def test_ai_guard_allow_cassette_file(self):
+        """The ALLOW cassette is replayed by both AI Guard and the security smoke scenarios"""
+        inputs = build_inputs(
+            modified_files=["utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_8919fde6.json"]
+        )
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "APPSEC_APM_STANDALONE,APPSEC_STANDALONE_APM_STANDALONE,DEFAULT,SECURITY_SMOKE,SECURITY_SMOKE_OTLP",
+            "ai_guard",
+        )
+
+    def test_ai_guard_other_cassette_file(self):
+        """Other AI Guard cassettes only impact the ai_guard scenario group"""
+        inputs = build_inputs(
+            modified_files=["utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_other.json"]
+        )
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "ai_guard",
+        )
+
     @pytest.mark.parametrize(
         "file",
         [
@@ -937,6 +958,7 @@ class Test_ComputeLibrariesAndScenarios:
         ],
     )
     def test_generic_mocked_backend_file(self, file: str):
+        # every end-to-end scenario runs the mocked backend behind the agent: all scenarios run
         inputs = build_inputs(modified_files=[file])
         assert_github_processor(
             inputs,
@@ -944,8 +966,8 @@ class Test_ComputeLibrariesAndScenarios:
             default_libs_with_dev,
             3600,
             "false",
-            "APM_TRACING_E2E_OTEL,APM_TRACING_E2E_SINGLE_SPAN,DEFAULT,PARAMETRIC",
-            "agentless",
+            "DEFAULT",
+            "all",
         )
 
     def test_end_to_end_scenario_framework_file(self):
@@ -1154,3 +1176,30 @@ class Test_GitLabMode:
         assert 'scenarios_groups="all"' in output
         assert not any(line.startswith("ssi_libraries=") for line in output)
         assert not any(line.startswith("libraries=") for line in output)
+
+
+def get_run_nix(inputs: Inputs) -> str:
+    output = dict(line.split("=", 1) for line in process(inputs))
+    return output["run_nix"]
+
+
+@scenarios.test_the_test
+class Test_ComputeRunNix:
+    @pytest.mark.parametrize(
+        "file",
+        # the paths that used to be the paths filter of .github/workflows/nix.yml
+        ["flake.nix", "shell.nix", "flake.lock", ".github/workflows/nix.yml", "tests/test_the_test/test_foo.py"],
+    )
+    def test_nix_files(self, file: str) -> None:
+        assert get_run_nix(build_inputs([file])) == "true"
+
+    @pytest.mark.parametrize("file", ["README.md", "utils/build/docker/python/flask.Dockerfile", "manifests/java.yml"])
+    def test_other_files(self, file: str) -> None:
+        assert get_run_nix(build_inputs([file])) == "false"
+
+    def test_any_nix_file(self) -> None:
+        assert get_run_nix(build_inputs(["README.md", "flake.lock"])) == "true"
+
+    @set_env("GITHUB_REF", "refs/heads/main")
+    def test_ref_main(self) -> None:
+        assert get_run_nix(build_inputs(["README.md"])) == "true"

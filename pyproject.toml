@@ -10,7 +10,7 @@ packages = ["tests", "utils", "manifests"]
 dependencies = {file = ["requirements.txt"]}
 
 [tool.pytest.ini_options]
-addopts = "--json-report --json-report-indent=2 --color=yes --no-header -r Xf"
+addopts = "--color=yes --no-header -r Xf"
 testpaths = [
     "tests",
 ]
@@ -244,3 +244,6 @@ ignore = [
     "PLC0415", # import-outside-top-level: lazy imports avoid circular dependencies between providers
 ]
 "utils/waf_rules.py" = ["N801"]  # generated file
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"kubernetes".msg = "Import from utils.kubernetes instead to avoid importing the kubernetes SDK on non-K8s runs."

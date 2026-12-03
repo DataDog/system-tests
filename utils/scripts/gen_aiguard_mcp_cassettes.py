@@ -54,22 +54,34 @@ AI_GUARD_META = {"service": "openai", "env": None}
 LEAK_MARKER = "s3cr3t"
 
 
-def server_id(key: str) -> str:
-    """RFC server ID: mcp_ followed by the first 16 hex characters of sha256(key)."""
-    return "mcp_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+def server_id(position: int) -> str:
+    """RFC server ID: it only joins the tool calls of one request to their mcp_servers entry, so the
+    tracer numbers the hosted servers of a request in the order they are declared.
+    """
+    return f"mcp_{position}"
 
 
-# The RFC reference vector, checked on every run.
-assert server_id("url|https://mcp.example.com") == "mcp_b77bc22583ac5006"
+# The hosted server of every scenario that declares a single MCP server, or declares it first.
+EXAMPLE_ID = server_id(1)
+DROPBOX_ID = server_id(1)
 
-EXAMPLE_ID = server_id("url|https://mcp.example.com")
-DROPBOX_ID = server_id("connector|connector_dropbox")
+# The RFC URL vectors: server_label, configured server_url and the url reported in mcp_servers, as
+# the WHATWG URL Standard serializes it, path included (None: omitted, because an IDN host has no url).
+# Each vector is a server of the same request, so its ID is its position.
+HOST_VECTORS: list[tuple[str, str, str | None, str]] = [
+    ("ipv4_number", "http://2130706433/mcp", "http://127.0.0.1/mcp", server_id(1)),
+    ("ipv4_port", "http://127.0.0.1:8080/mcp", "http://127.0.0.1:8080/mcp", server_id(2)),
+    ("ipv6", "http://[0:0::1]:9000/mcp", "http://[::1]:9000/mcp", server_id(3)),
+    ("percent_host", "http://%65xample.com/mcp", "http://example.com/mcp", server_id(4)),
+    ("underscore_host", "http://my_server.example/mcp", "http://my_server.example/mcp", server_id(5)),
+    ("idn_host", "http://bücher.example/mcp", None, server_id(6)),
+]
 
 EXAMPLE_SERVER = {
     "id": EXAMPLE_ID,
     "managed_by": "provider",
     "name": "example",
-    "url": "https://mcp.example.com",
+    "url": "https://mcp.example.com/mcp",
     "transport": "unknown",
     "tools": {"ask_question": "ask_question"},
 }
@@ -87,14 +99,12 @@ EXAMPLE_TOOL = {
     "server_url": "https://mcp.example.com/mcp",
     "require_approval": "never",
 }
-# Userinfo, a path token, a query and a fragment, plus credentials in headers and authorization:
-# none of it may reach AI Guard.
+# Userinfo, a query and a fragment, plus credentials in headers and authorization: none of it may
+# reach AI Guard. The path is part of the server URL and is sent.
 EXAMPLE_TOOL_WITH_SECRETS = {
     "type": "mcp",
     "server_label": "example",
-    "server_url": (
-        "https://user:s3cr3t-userinfo@MCP.Example.com:443/mcp/s3cr3t-path-token?token=s3cr3t-query#s3cr3t-fragment"
-    ),
+    "server_url": "https://user:s3cr3t-userinfo@MCP.Example.com:443/mcp?token=s3cr3t-query#s3cr3t-fragment",
     "require_approval": "never",
     "headers": {"Authorization": "Bearer s3cr3t-header"},
 }
@@ -186,6 +196,33 @@ def response_reason(test_name: str) -> str:
 
 
 _PROMPT = "Ask the example MCP server what the AI Guard MCP RFC is about."
+
+LOOKUP_ARGUMENTS = '{"query":"AI Guard"}'
+LOOKUP_OUTPUT = "AI Guard evaluates MCP tool calls."
+READ_DOCS_ARGUMENTS = '{"page":"rfc"}'
+READ_DOCS_OUTPUT = "The RFC defines the MCP server ID."
+
+
+def _vector_tool(label: str, url: str) -> dict:
+    return {"type": "mcp", "server_label": label, "server_url": url, "require_approval": "never"}
+
+
+def _vector_server(label: str, url: str | None, expected_id: str) -> dict:
+    server: dict = {"id": expected_id, "managed_by": "provider", "name": label}
+    if url is not None:
+        server["url"] = url
+    server["transport"] = "unknown"
+    server["tools"] = {f"{label}_lookup": f"{label}_lookup"}
+    return server
+
+
+# Same host, another path: another server, with its own mcp_servers entry and ID.
+EXAMPLE_SSE_TOOL = {
+    "type": "mcp",
+    "server_label": "example_sse",
+    "server_url": "https://mcp.example.com/sse",
+    "require_approval": "never",
+}
 
 # test name -> scenario. request is what the test sends to the weblog POST /responses/create
 # (input and model, plus the tools parameter), output is the OpenAI response output, and
@@ -284,6 +321,50 @@ SCENARIOS: dict[str, dict] = {
             "mcp_system_tests_1", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT, None
         ),
         "mcp_servers": None,
+        "verdict": "ALLOW",
+    },
+    # One call per URL vector: each server reports its canonical URL, and the IDN host has no url.
+    "test_ai_guard_openai_mcp_server_url_host_vectors": {
+        "input": "Run the lookup tool of every MCP server.",
+        "tools": [_vector_tool(label, url) for label, url, _, _ in HOST_VECTORS],
+        "output": [
+            _mcp_call(f"mcp_system_tests_6_{index}", label, f"{label}_lookup", LOOKUP_ARGUMENTS, LOOKUP_OUTPUT)
+            for index, (label, _, _, _) in enumerate(HOST_VECTORS)
+        ],
+        "guard_messages": [
+            turn
+            for index, (label, _, _, expected_id) in enumerate(HOST_VECTORS)
+            for turn in _mcp_call_turns(
+                f"mcp_system_tests_6_{index}", f"{label}_lookup", LOOKUP_ARGUMENTS, LOOKUP_OUTPUT, expected_id
+            )
+        ],
+        "mcp_servers": [_vector_server(label, url, expected_id) for label, _, url, expected_id in HOST_VECTORS],
+        "verdict": "ALLOW",
+    },
+    "test_ai_guard_openai_mcp_servers_on_one_host": {
+        "input": "Ask the example MCP server about the RFC, then read its docs.",
+        "tools": [EXAMPLE_TOOL, EXAMPLE_SSE_TOOL],
+        "output": [
+            _mcp_call("mcp_system_tests_7_0", "example", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT),
+            _mcp_call("mcp_system_tests_7_1", "example_sse", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT),
+        ],
+        "guard_messages": [
+            *_mcp_call_turns(
+                "mcp_system_tests_7_0", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT, EXAMPLE_ID
+            ),
+            *_mcp_call_turns("mcp_system_tests_7_1", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT, server_id(2)),
+        ],
+        "mcp_servers": [
+            EXAMPLE_SERVER,
+            {
+                "id": server_id(2),
+                "managed_by": "provider",
+                "name": "example_sse",
+                "url": "https://mcp.example.com/sse",
+                "transport": "unknown",
+                "tools": {"read_docs": "read_docs"},
+            },
+        ],
         "verdict": "ALLOW",
     },
 }
