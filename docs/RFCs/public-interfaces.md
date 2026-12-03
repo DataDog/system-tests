@@ -73,10 +73,11 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 | parametric app (target) | tracer API calls | none | library name and version |
 | test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent, collected in `post_setup` (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
 | postgresql | SQL statements | its stdout (`interfaces.postgres` today) | credentials, database name |
+| OTel collector | none | what OTel SDKs sent it; its output to the backend is in `mocked_backend.record` | none |
 
 A mock belongs to the component that performs it. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
 
-A network capture belongs to the record of the component that receives it, and a component's own output (stdout, log files) to its own record. The responses seen by the test runner stay with the weblog. The receiving endpoint sets the payload format, so each record has a single data model: agent API payloads in `agent.record`, intake payloads in `mocked_backend.record`, whether the agent or an agentless library sent them. Agentless and agent-based scenarios then read the same record (telemetry, FFE). Parametric tests already work this way, reading the library's output from the test agent: `agent.record.traces` in end-to-end matches the test agent client's `traces` group. So do today's newer interfaces, `interfaces.mocked_backend` (agent and agentless traffic together) and `interfaces.test_agent`. OpenTelemetry follows the rule too: what the library sends over OTLP (`interfaces.open_telemetry` today) goes to the record of the agent, the collector or the backend, whichever the scenario points it to, and what the collector sends (`interfaces.otel_collector`) to the backend's.
+A network capture belongs to the record of the component that receives it, and a component's own output (stdout, log files) to its own record. The responses seen by the test runner stay with the weblog. The receiving endpoint sets the payload format, so each record has a single data model: agent API payloads in `agent.record`, intake payloads in `mocked_backend.record`, whether the agent or an agentless library sent them. Agentless and agent-based scenarios then read the same record (telemetry, FFE). Parametric tests already work this way, reading the library's output from the test agent: `agent.record.traces` in end-to-end matches the test agent client's `traces` group. So do today's newer interfaces, `interfaces.mocked_backend` (agent and agentless traffic together) and `interfaces.test_agent`. OpenTelemetry follows the rule too: as in production, where each exporter is configured with its own endpoint, an OTLP capture (`interfaces.open_telemetry` today) belongs to the receiver its exporter targets: the agent's OTLP intake, the collector or the backend. The collector sends to the mocked backend, so its output (`interfaces.otel_collector` today) is in `mocked_backend.record`.
 
 The cost: `interfaces.library`, the most used interface, becomes `agent.record`, the one big rename. A receiver can have several senders (the weblog and the buddies into the agent, the agent and an agentless library into the backend), so reads without a request selector filter by sender. Tests of what the agent transforms compare `agent.record` with `mocked_backend.record`.
 
@@ -190,6 +191,8 @@ Every step ships on its own and leaves CI green.
 3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area, and turns the 58 `clear=True` calls into the wait followed by `test_agent.clear()`. The flat methods stay as aliases, with a ratchet.
 4. **Drop the root re-exports of handles** once their ratchet is empty.
 5. **Document** the test API for test authors (`docs/edit/`) and point the AI rules (`docs/ai/`) at it.
+
+The collector's captures land in `mocked_backend.record` only once it sends there. Today its outbound traffic goes through `HTTP(S)_PROXY` to proxy port 8128, which answers 200 itself (`utils/proxy/core.py`). It has to move to the mocked backend, as #8350 did for the agent; that move is tracked separately, outside this RFC.
 
 ## Future work
 
