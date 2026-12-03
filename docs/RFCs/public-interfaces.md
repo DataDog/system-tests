@@ -66,23 +66,27 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 
 | Component | Live | Record | Info |
 |-----------|------|--------|------|
-| weblog (target) | HTTP and gRPC requests, waits on what its library sends (`wait_for`) | the responses seen by the test runner; what its library sent, captured by the proxy (`interfaces.library` today); its stdout | library name and version, weblog variant |
-| agent | waits on what it sends | what it forwarded to the backend, captured by the mocked backend (`interfaces.mocked_backend` today); its stdout (`interfaces.agent_stdout`) | version |
-| mocked backend | mocked responses, including remote config served to the agent | captured backend payloads | none |
-| proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the weblog's record | none |
+| weblog (target) | HTTP and gRPC requests | the responses seen by the test runner; its stdout | library name and version, weblog variant |
+| agent | waits on what it receives (`wait_for`) | what the libraries sent it, captured by the proxy (`interfaces.library` and the `*_buddy` interfaces today), grouped by product; its stdout (`interfaces.agent_stdout`) | version |
+| mocked backend | mocked responses, including remote config served to the agent; waits on what it receives | everything the backend received, from the agent or from an agentless library (`interfaces.mocked_backend` today) | none |
+| proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the agent's record | none |
 | parametric app (target) | tracer API calls | none | library name and version |
 | test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent, collected in `post_setup` (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
 | postgresql | SQL statements | its stdout (`interfaces.postgres` today) | credentials, database name |
 
-A mock belongs to the component that performs it, a capture to the component whose output it is. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
+A mock belongs to the component that performs it. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (today's `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the weblog's record carries everything its library sends (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `weblog.record.appsec.assert_waf_attack(...)`, `weblog.record.telemetry...`. Authors know the product they test as well as the components.
+A network capture belongs to the record of the component that receives it, and a component's own output (stdout, log files) to its own record. The responses seen by the test runner stay with the weblog. The receiving endpoint sets the payload format, so each record has a single data model: agent API payloads in `agent.record`, intake payloads in `mocked_backend.record`, whether the agent or an agentless library sent them. Agentless and agent-based scenarios then read the same record (telemetry, FFE). Parametric tests already work this way, reading the library's output from the test agent: `agent.record.traces` in end-to-end matches the test agent client's `traces` group. So do today's newer interfaces, `interfaces.mocked_backend` (agent and agentless traffic together) and `interfaces.test_agent`. OpenTelemetry follows the rule too: what the library sends over OTLP (`interfaces.open_telemetry` today) goes to the record of the agent, the collector or the backend, whichever the scenario points it to, and what the collector sends (`interfaces.otel_collector`) to the backend's.
+
+The cost: `interfaces.library`, the most used interface, becomes `agent.record`, the one big rename. A receiver can have several senders (the weblog and the buddies into the agent, the agent and an agentless library into the backend), so reads without a request selector filter by sender. Tests of what the agent transforms compare `agent.record` with `mocked_backend.record`.
+
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (today's `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
-- remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live` (and its client's `remote_config` group), `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `weblog.record.remote_config`;
-- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in every record part that holds process tags: `weblog.record.remote_config`, `.telemetry`, `.profiling` and `.debugger`, `agent.record.traces`, and `mocked_backend.record`;
-- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `weblog.record.traces`, `agent.record.traces` and `test_agent.live` (and its client's `traces` group).
+- remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live` (and its client's `remote_config` group), `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `agent.record.remote_config`;
+- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in every record part that holds process tags: `agent.record.remote_config`, `.telemetry`, `.profiling` and `.debugger`, and `mocked_backend.record`;
+- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `agent.record.traces`, `mocked_backend.record` and `test_agent.live` (and its client's `traces` group).
 
 Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives only with the test agent client (`test_agent.traces.find_trace`). Today's helpers stay public under their names; only their import path changes.
 
@@ -102,7 +106,7 @@ What a setup method keeps for its test (`self.r = ...`) is handed from `setup_x`
 **Results.** These are the only things shared by the two parts, and the only content of the component root (`utils.components.weblog` for the responses, the component applying remote config for its results):
 
 - frozen data with no behaviour: what the live action observed, plus the key that identifies it in the records (the request id the weblog sends today). Holding one in a test method can't reach a live component;
-- usable as a selector by any component's record (`weblog.record.appsec.assert_waf_attack(self.r)`, `agent.record.traces.get_spans(self.r)`);
+- usable as a selector by any component's record (`agent.record.appsec.assert_waf_attack(self.r)`, `mocked_backend.record.get_spans(self.r)`);
 - serialized through a common protocol (`to_json`, `from_json`, key), so a component adds a result type without changing the whitelist in `_PropertiesEncoder`.
 
 The appendix shows the API in use on today's tests, including cases it fits less well.
@@ -182,7 +186,7 @@ The ratchet is the migration's progress measure: each step below removes `ignore
 Every step ships on its own and leaves CI green.
 
 1. **Boundaries only.** Add the contracts above with today's violations as ratchets. No code moves.
-2. **Component modules.** Create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `weblog.live` and `agent.live`; `interfaces.*` queries to the record parts). Re-export shared helpers, constants and types in each component module that uses them, and move per-component facts to `info`, keeping aliases on `context`. Rewrite test imports with a codemod, area by area, each move removing ratchet lines. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet.
+2. **Component modules.** Create the component modules and split today's handles between them (weblog requests to `weblog.live`; mocked responses to `proxy.live` and `mocked_backend.live`, remote config to whichever of the two serves it (`tracer_rc_state` and `backend_rc_state` today); `wait_for` to `agent.live` and `mocked_backend.live`; `interfaces.*` queries to the record of the receiving component, `interfaces.library` to `agent.record`). Re-export shared helpers, constants and types in each component module that uses them, and move per-component facts to `info`, keeping aliases on `context`. Rewrite test imports with a codemod, area by area, each move removing ratchet lines. `from utils import weblog, interfaces` stays valid for existing tests only, with a ratchet.
 3. **Group the test agent client**: a codemod rewrites the ~720 call sites in `tests/` to the grouped form, area by area, and turns the 58 `clear=True` calls into the wait followed by `test_agent.clear()`. The flat methods stay as aliases, with a ratchet.
 4. **Drop the root re-exports of handles** once their ratchet is empty.
 5. **Document** the test API for test authors (`docs/edit/`) and point the AI rules (`docs/ai/`) at it.
@@ -205,14 +209,13 @@ Out of this RFC's scope, each to be designed on its own:
 - Should the weblog's record hold the requests and responses seen by the test runner, so that live actions return only a reference and tests read everything from the record (`weblog.record.response(self.r).status_code`)? Only a key would cross the boundary, at the cost of more verbose reads. Tests that only use results as selectors wouldn't change.
 - Module names and layout: `utils.components`, or a root package `components/` next to `tests/`?
 - Should the parametric app client (`ParametricTestClientApi`) be a public type, as `TestAgent` is, or only reachable through fixtures?
-- In parametric tests, what the library sent is read from the test agent. Should the parametric app's live part expose it instead (backed by the test agent), mirroring `weblog.live`?
 - Should `tests/test_the_test/` keep unrestricted access to internals?
 
 ## Appendix: examples
 
 The names below are illustrative.
 
-**Everyday case: a request, then an assertion.** Most end-to-end tests look like this, and the change is just the import:
+**Everyday case: a request, then an assertion.** Most end-to-end tests look like this. The request goes through the weblog, and the attack is read from what the agent received:
 
 ```python
 # today
@@ -225,13 +228,13 @@ from utils import weblog, interfaces
         interfaces.library.assert_waf_attack(self.r, rule="ua0-600-12x")
 
 # proposed
-from utils.components import weblog
+from utils.components import agent, weblog
 
     def setup_main(self):
         self.r = weblog.live.get("/waf/", headers={"User-Agent": "Arachni/v1"})
 
     def test_main(self):
-        weblog.record.appsec.assert_waf_attack(self.r, rule="ua0-600-12x")
+        agent.record.appsec.assert_waf_attack(self.r, rule="ua0-600-12x")
 ```
 
 **Mocked agent responses** (`tests/test_sampling_rules_agent_rate.py`). Today the test imports an internal module of the proxy. The code stays the same, only the access path changes: the proxy is the component that answers the library in the agent's place, so the mocks go through its live handle, next to their types:
@@ -335,16 +338,16 @@ from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
 # proposed
     def setup_agent_rate_applies_to_rule_miss(self):
         def has_agent_rate(_data) -> bool:
-            for _, span in weblog.record.traces.get_root_spans():  # captured so far
+            for _, span in agent.record.traces.get_root_spans():  # captured so far
                 ...
 
         for _ in range(5):
-            if weblog.live.wait_for(has_agent_rate, timeout=0):
+            if agent.live.wait_for(has_agent_rate, timeout=0):
                 break
             ...
 
     def test_agent_rate_applies_to_rule_miss(self):
-        agent_psr_values = {... for _, span in weblog.record.traces.get_root_spans() ...}
+        agent_psr_values = {... for _, span in agent.record.traces.get_root_spans() ...}
 ```
 
 `tests/test_config_consistency.py` does the same with runtime metrics.
