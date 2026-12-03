@@ -329,6 +329,31 @@ def find_metric_by_name(scope_metric: dict[str, Any], name: str) -> dict[str, An
     raise ValueError(f"Metric with name {name} not found")
 
 
+# The fields of an OTLP AnyValue, exactly one of which is set
+OTLP_ANY_VALUE_FIELDS: Final = (
+    "string_value",
+    "bool_value",
+    "int_value",
+    "double_value",
+    "array_value",
+    "kvlist_value",
+    "bytes_value",
+)
+
+
+def resource_attributes(resource: dict[str, Any]) -> dict[str, Any]:
+    """Map each attribute key of an OTLP resource to its value, whatever its type.
+
+    Resource attributes are not all strings: a library can add non-string ones,
+    such as the int `datadog.container.cgroup_inode`.
+    """
+    attributes: dict[str, Any] = {}
+    for item in resource["attributes"]:
+        value = item["value"]
+        attributes[item["key"]] = next((value[field] for field in OTLP_ANY_VALUE_FIELDS if field in value), None)
+    return attributes
+
+
 def get_expected_bucket_counts(entries: list[int], bucket_boundaries: list[float]) -> list[int]:
     bucket_counts = [0] * (len(bucket_boundaries) + 1)
     for entry in entries:
