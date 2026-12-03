@@ -267,10 +267,12 @@ def _run_print_logs(tmp_path: Path, **env: str) -> str:
 @pytest.mark.parametrize("status", ["success", "canceled"])
 def test_print_logs_does_not_dump_files_unless_the_job_failed(tmp_path: Path, status: str):
     _write(tmp_path / "reports" / "logs_docker_ssi" / "docker.log", "some content\n")
+    _write(tmp_path / "run_output.log", "run summary\n")
 
-    output = _run_print_logs(tmp_path, CI_JOB_STATUS=status)
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS=status, CI_PROJECT_DIR=str(tmp_path))
 
     assert "some content" not in output
+    assert "run summary" not in output
     assert "section_start" not in output
     assert "skipping log dump" in output
 
@@ -280,13 +282,16 @@ def test_print_logs_dumps_only_the_configured_tail_on_failure(tmp_path: Path):
     _write(tmp_path / "reports" / "logs_docker_ssi" / "long.log", "".join(f"long {i}\n" for i in range(1, 11)))
     _write(tmp_path / "reports" / "logs_docker_ssi" / "short.log", "short 1\nshort 2\n")
 
-    output = _run_print_logs(tmp_path, CI_JOB_STATUS="failed", PRINT_LOGS_TAIL_LINES="3")
+    _write(tmp_path / "run_output.log", "".join(f"run {i}\n" for i in range(1, 11)))
+
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS="failed", PRINT_LOGS_TAIL_LINES="3", CI_PROJECT_DIR=str(tmp_path))
 
     assert "[... showing last 3 of 10 lines" in output
     assert "long 7\n" not in output
     assert all(f"long {i}\n" in output for i in (8, 9, 10))
     assert "short 1\nshort 2\n" in output
     assert output.count("showing last") == 1
+    assert [line for line in output.splitlines() if line.startswith("run ")] == ["run 8", "run 9", "run 10"]
 
 
 @scenarios.test_the_test
@@ -302,3 +307,17 @@ def test_collapsible_logs_never_dump_the_whole_file(tmp_path: Path):
 
     rows = [line for line in result.stdout.splitlines() if line.startswith("row ")]
     assert rows == [f"row {i}" for i in range(301, 501)]
+
+
+@scenarios.test_the_test
+@pytest.mark.usefixtures("commands")
+def test_finalize_collapses_the_housekeeping_steps(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    _write(tmp_path / "system-tests" / "logs_docker_ssi" / "reportJunit.xml", "<testsuites/>")
+    job = _job("docker", tmp_path, SCENARIO="DOCKER_SSI")
+
+    assert finalizer.finalize(job) == 0
+
+    out = capsys.readouterr().out
+    assert out.count("section_start") == 1
+    assert "[collapsed=true]" in out
+    assert out.count("section_end") == 1

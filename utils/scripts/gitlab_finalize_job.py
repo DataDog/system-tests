@@ -281,12 +281,27 @@ PROFILES: dict[str, Profile] = {
 
 def finalize(job: Job) -> int:
     failed_steps: list[str] = []
+    # Housekeeping output (tag, uploads, cleanup) is collapsed. print_logs runs outside it.
+    section_open = False
     for step in job.profile.steps:
+        if step is print_logs:
+            if section_open:
+                print(f"\033[0Ksection_end:{int(time.time())}:after_script_steps\r\033[0K", flush=True)
+                section_open = False
+        elif not section_open:
+            print(
+                f"\033[0Ksection_start:{int(time.time())}:after_script_steps[collapsed=true]\r\033[0K"
+                "after_script: tag, upload and cleanup steps",
+                flush=True,
+            )
+            section_open = True
         try:
             step(job)
         except Exception as error:
             print(f"❌ Step {step.__name__} failed: {error}", flush=True)
             failed_steps.append(step.__name__)
+    if section_open:
+        print(f"\033[0Ksection_end:{int(time.time())}:after_script_steps\r\033[0K", flush=True)
     if failed_steps:
         print(f"❌ Failed steps: {', '.join(failed_steps)}")
         return 1
