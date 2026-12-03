@@ -1,6 +1,6 @@
 from utils import scenarios
 from utils._context.containers import ProxyContainer
-from utils.mocked_backend import MOCKED_BACKEND_DOMAIN
+from utils.mocked_backend import MOCKED_BACKEND_DOMAIN, MockedBackendServer
 from utils.proxy.ports import ProxyPorts
 from utils.proxy.routes import ProxyRoute, Upstream, build_routes
 
@@ -39,9 +39,7 @@ def test_each_otlp_destination_has_its_own_port() -> None:
     expected = {
         ProxyPorts.otlp_agent: Upstream("agent", 4318),
         ProxyPorts.otlp_collector: Upstream("system-tests-collector", 4318),
-        ProxyPorts.otlp_intake_traces: Upstream("trace.agent.mocked-backend.invalid", 443, "https"),
-        ProxyPorts.otlp_intake_metrics: Upstream("api.mocked-backend.invalid", 443, "https"),
-        ProxyPorts.otlp_intake_logs: Upstream("http-intake.logs.mocked-backend.invalid", 443, "https"),
+        ProxyPorts.otlp_intake: Upstream("otlp.mocked-backend.invalid", 443, "https"),
     }
     for port, upstream in expected.items():
         assert routes[port] == ProxyRoute("open_telemetry", upstream), port
@@ -58,6 +56,7 @@ def test_otlp_intake_is_the_mocked_backend() -> None:
 
     for site in (proxy.environment["DD_SITE"], None):  # the default can't reach a real intake either
         routes = build_routes({} if site is None else {"DD_SITE": site})
-        assert routes[ProxyPorts.otlp_intake_traces].upstream == Upstream(
-            f"trace.agent.{MOCKED_BACKEND_DOMAIN}", 443, "https"
-        )
+        intake = routes[ProxyPorts.otlp_intake].upstream
+        assert intake == Upstream(f"otlp.{MOCKED_BACKEND_DOMAIN}", 443, "https")
+        # served, and covered by its certificate, when the mocked backend serves HTTPS
+        assert intake.host in MockedBackendServer.tls_hostnames

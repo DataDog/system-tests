@@ -16,6 +16,7 @@ from utils import pytest
 import requests
 import zstandard
 from cryptography import x509
+from google.protobuf.message import Message
 from cryptography.hazmat.primitives.serialization import pkcs12
 
 from utils import scenarios
@@ -26,6 +27,15 @@ from utils.mocked_backend import MockedBackendClient, MockedBackendServer
 from utils.mocked_backend._tls import generate_certificate
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
 from utils.proxy.mocked_response import MockedBackendResponse
+from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest, ExportLogsServiceResponse
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
+    ExportMetricsServiceRequest,
+    ExportMetricsServiceResponse,
+)
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
+    ExportTraceServiceRequest,
+    ExportTraceServiceResponse,
+)
 
 
 @pytest.fixture
@@ -82,6 +92,37 @@ def test_records_the_host_without_port_like_the_proxy(server: MockedBackendServe
 
     (written,) = tmp_path.glob("*.json")
     assert json.loads(written.read_text())["host"] == "trace.agent.mocked-backend.invalid"
+
+
+_OTLP_SIGNALS: list[tuple[str, type[Message], type[Message]]] = [
+    ("traces", ExportTraceServiceRequest, ExportTraceServiceResponse),
+    ("metrics", ExportMetricsServiceRequest, ExportMetricsServiceResponse),
+    ("logs", ExportLogsServiceRequest, ExportLogsServiceResponse),
+]
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(("signal", "request_type", "response_type"), _OTLP_SIGNALS)
+def test_accepts_otlp_exports_like_the_agentless_intake(
+    server: MockedBackendServer, signal: str, request_type: type[Message], response_type: type[Message]
+):
+    response = requests.post(
+        f"{server.base_url}/v1/{signal}",
+        data=request_type().SerializeToString(),
+        headers={"Content-Type": "application/x-protobuf", "Host": "otlp.mocked-backend.invalid"},
+        timeout=5,
+    )
+
+    # like Datadog's intake: 202, and a body that OTLP exporters can parse as an Export*ServiceResponse
+    assert response.status_code == 202
+    assert response.headers["Content-Type"] == "application/x-protobuf"
+    assert response_type.FromString(response.content) == response_type()
+
+    json_response = requests.post(
+        f"{server.base_url}/v1/{signal}", json={}, headers={"Host": "otlp.mocked-backend.invalid"}, timeout=5
+    )
+    assert json_response.status_code == 202
+    assert json_response.json() == {}
 
 
 @scenarios.test_the_test

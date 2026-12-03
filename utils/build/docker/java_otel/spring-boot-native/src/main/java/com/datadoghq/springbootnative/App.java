@@ -63,10 +63,9 @@ public class App {
         if (isIntakeEnabled()) {
             spanExporters.add(
                 OtlpHttpSpanExporter.builder()
-                    .setEndpoint("http://proxy:8130/api/v0.2/traces")  // ProxyPorts.otlp_intake_traces in utils/proxy/ports.py
+                    .setEndpoint("http://proxy:8130/v1/traces")  // ProxyPorts.otlp_intake in utils/proxy/ports.py
                     .addHeader("dd-protocol", "otlp")
                     .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
-                    .addHeader("dd-otlp-source", "datadog")
                     .build());
         }
         if (isCollectorEnabled()) {
@@ -104,10 +103,9 @@ public class App {
         if (isIntakeEnabled()) {
             metricExporters.add(
                     OtlpHttpMetricExporter.builder()
-                            .setEndpoint("http://proxy:8131/api/intake/otlp/v1/metrics")  // ProxyPorts.otlp_intake_metrics in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8130/v1/metrics")  // ProxyPorts.otlp_intake in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
                             .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
-                            .addHeader("dd-otel-metric-config", "{\"histograms\": {\"send_aggregation_metrics\": true}}")
                             .setAggregationTemporalitySelector(AggregationTemporalitySelector.deltaPreferred())
                             .build());
         }
@@ -140,7 +138,7 @@ public class App {
         if (isIntakeEnabled()) {
             logRecordExporters.add(
                     OtlpHttpLogRecordExporter.builder()
-                            .setEndpoint("http://proxy:8132/api/v2/logs")  // ProxyPorts.otlp_intake_logs in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8130/v1/logs")  // ProxyPorts.otlp_intake in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
                             .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
                             .build());

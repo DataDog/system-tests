@@ -8,6 +8,7 @@ Used directly, its only job is to record every request it receives into the inte
 
 from __future__ import annotations
 
+import contextlib
 from http import HTTPStatus
 import json
 from pathlib import Path
@@ -26,6 +27,10 @@ from utils.proxy.mocked_response import MockedBackendResponse
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+
+
+OTLP_INTAKE_PATHS = ("/v1/traces", "/v1/metrics", "/v1/logs")
+"""Paths of the agentless OTLP intake, on otlp.<site>: the standard OTLP/HTTP ones"""
 
 
 class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixin, MockedBackendServerCore):
@@ -55,6 +60,7 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
         f"instrumentation-telemetry-intake.{MOCKED_BACKEND_DOMAIN}",
         f"intake.profile.{MOCKED_BACKEND_DOMAIN}",
         f"llmobs-intake.{MOCKED_BACKEND_DOMAIN}",
+        f"otlp.{MOCKED_BACKEND_DOMAIN}",
         f"process.{MOCKED_BACKEND_DOMAIN}",
         f"runtime-security-http-intake.logs.{MOCKED_BACKEND_DOMAIN}",
         f"trace.agent.{MOCKED_BACKEND_DOMAIN}",
@@ -109,6 +115,8 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
 
         self.add_handler("GET", f"{CONTROL_URL_PREFIX}/health", self._handle_health)
         self.add_handler("PUT", f"{CONTROL_URL_PREFIX}/mocked-responses", self._handle_mocked_responses)
+        for otlp_path in OTLP_INTAKE_PATHS:
+            self.add_handler("POST", otlp_path, self._handle_otlp_export)
         self._ffe_configure()
         self._rc_configure()
 
@@ -203,6 +211,19 @@ class MockedBackendServer(MockedBackendServerFfeMixin, MockedBackendServerRcMixi
 
     def _handle_health(self, request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:
         return request.write_json(HTTPStatus.OK, {"status": "ok"})
+
+    def _handle_otlp_export(
+        self, request: MockedBackendRequestHandler, _: bytes | dict | None
+    ) -> tuple[Mapping, bytes]:
+        """The agentless OTLP intake (otlp.<site>) accepts an export with 202, like Datadog's. The body is an empty
+        Export*ServiceResponse (no partial success), in the encoding of the request: OTLP exporters may parse it
+        """
+        content_type = request.headers.get("Content-Type", "application/x-protobuf")
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+            request.send_response(HTTPStatus.ACCEPTED)
+            request.send_header("Content-Type", content_type)
+
+        return {}, b"{}" if "json" in content_type.lower() else b""
 
     def _default_handler(self, request: MockedBackendRequestHandler, _: bytes | dict | None) -> tuple[Mapping, bytes]:
         return request.write_json(HTTPStatus.OK, {})

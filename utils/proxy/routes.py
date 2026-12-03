@@ -39,7 +39,7 @@ def build_routes(environ: Mapping[str, str]) -> dict[int, ProxyRoute]:
         environ.get("PROXY_TRACING_AGENT_TARGET_HOST", "agent"),
         int(environ.get("PROXY_TRACING_AGENT_TARGET_PORT", "8127")),
     )
-    # the OTLP intake ports forward to the mocked backend, on the intake hostnames derived from its domain. This
+    # the OTLP intake port forwards to the mocked backend, on the intake hostname derived from its domain. This
     # package can't import utils.mocked_backend: ProxyContainer sets DD_SITE to MOCKED_BACKEND_DOMAIN, the default is
     # the same domain, so that a request never reaches a real intake
     dd_site = environ.get("DD_SITE", "mocked-backend.invalid")
@@ -56,11 +56,8 @@ def build_routes(environ: Mapping[str, str]) -> dict[int, ProxyRoute]:
         ProxyPorts.otlp_collector: ProxyRoute(
             "open_telemetry", Upstream("system-tests-collector", COLLECTOR_OTLP_HTTP_PORT)
         ),
-        ProxyPorts.otlp_intake_traces: ProxyRoute("open_telemetry", Upstream(f"trace.agent.{dd_site}", 443, "https")),
-        ProxyPorts.otlp_intake_metrics: ProxyRoute("open_telemetry", Upstream(f"api.{dd_site}", 443, "https")),
-        ProxyPorts.otlp_intake_logs: ProxyRoute(
-            "open_telemetry", Upstream(f"http-intake.logs.{dd_site}", 443, "https")
-        ),
+        # Datadog's agentless OTLP intake: one host for every signal, on the standard OTLP paths (/v1/traces...)
+        ProxyPorts.otlp_intake: ProxyRoute("open_telemetry", Upstream(f"otlp.{dd_site}", 443, "https")),
         # from the OTel collector to the backend
         ProxyPorts.otel_collector: ProxyRoute("otel_collector", None),
     }

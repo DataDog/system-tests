@@ -19,12 +19,8 @@ class ProxyPorts(IntEnum):
     """The agent's OTLP intake"""
     otlp_collector = 8129
     """The OTel collector"""
-    otlp_intake_traces = 8130
-    """The backend's OTLP trace intake"""
-    otlp_intake_metrics = 8131
-    """The backend's OTLP metric intake"""
-    otlp_intake_logs = 8132
-    """The backend's OTLP log intake"""
+    otlp_intake = 8130
+    """The backend's OTLP intake (otlp.<site>), for agentless exporters"""
 
     python_buddy = 9001
     nodejs_buddy = 9002
