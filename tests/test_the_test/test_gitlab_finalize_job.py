@@ -203,6 +203,9 @@ def test_entry_point_runs_the_finalizer():
         ["bash", "utils/scripts/gitlab_finalize_job.sh", "--help"], check=True, capture_output=True, text=True
     )
     assert "--profile {aws,docker,k8s}" in result.stdout
+    # The whole after_script output is wrapped in one collapsed GitLab section.
+    assert result.stdout.index("section_start") < result.stdout.index("--profile") < result.stdout.index("section_end")
+    assert "[collapsed=true]" in result.stdout
 
 
 @scenarios.test_the_test
@@ -307,17 +310,3 @@ def test_collapsible_logs_never_dump_the_whole_file(tmp_path: Path):
 
     rows = [line for line in result.stdout.splitlines() if line.startswith("row ")]
     assert rows == [f"row {i}" for i in range(301, 501)]
-
-
-@scenarios.test_the_test
-@pytest.mark.usefixtures("commands")
-def test_finalize_collapses_the_housekeeping_steps(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    _write(tmp_path / "system-tests" / "logs_docker_ssi" / "reportJunit.xml", "<testsuites/>")
-    job = _job("docker", tmp_path, SCENARIO="DOCKER_SSI")
-
-    assert finalizer.finalize(job) == 0
-
-    out = capsys.readouterr().out
-    assert out.count("section_start") == 1
-    assert "[collapsed=true]" in out
-    assert out.count("section_end") == 1
