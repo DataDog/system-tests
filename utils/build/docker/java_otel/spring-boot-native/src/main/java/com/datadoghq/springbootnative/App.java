@@ -56,27 +56,24 @@ public class App {
         if (isAgentEnabled()) {
             spanExporters.add(
                 OtlpHttpSpanExporter.builder()
-                    .setEndpoint("http://proxy:8127/v1/traces")  // port is defined in utils/proxy/ports.py
+                    .setEndpoint("http://proxy:8127/v1/traces")  // ProxyPorts.otlp_agent in utils/proxy/ports.py
                     .addHeader("dd-protocol", "otlp")
-                    .addHeader("dd-otlp-path", "agent")
                     .build());
         }
         if (isIntakeEnabled()) {
             spanExporters.add(
                 OtlpHttpSpanExporter.builder()
-                    .setEndpoint("http://proxy:8127/api/v0.2/traces")  // port is defined in utils/proxy/ports.py
+                    .setEndpoint("http://proxy:8130/api/v0.2/traces")  // ProxyPorts.otlp_intake_traces in utils/proxy/ports.py
                     .addHeader("dd-protocol", "otlp")
                     .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
-                    .addHeader("dd-otlp-path", "intake-traces")
                     .addHeader("dd-otlp-source", "datadog")
                     .build());
         }
         if (isCollectorEnabled()) {
             spanExporters.add(
                 OtlpHttpSpanExporter.builder()
-                    .setEndpoint("http://proxy:8127/v1/traces")  // port is defined in utils/proxy/ports.py
+                    .setEndpoint("http://proxy:8129/v1/traces")  // ProxyPorts.otlp_collector in utils/proxy/ports.py
                     .addHeader("dd-protocol", "otlp")
-                    .addHeader("dd-otlp-path", "collector")
                     .build());
         }
 
@@ -99,19 +96,17 @@ public class App {
         if (isAgentEnabled()) {
             metricExporters.add(
                     OtlpHttpMetricExporter.builder()
-                            .setEndpoint("http://proxy:8127/v1/metrics")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8127/v1/metrics")  // ProxyPorts.otlp_agent in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
-                            .addHeader("dd-otlp-path", "agent")
                             .setAggregationTemporalitySelector(AggregationTemporalitySelector.deltaPreferred())
                             .build());
         }
         if (isIntakeEnabled()) {
             metricExporters.add(
                     OtlpHttpMetricExporter.builder()
-                            .setEndpoint("http://proxy:8127/api/intake/otlp/v1/metrics")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8131/api/intake/otlp/v1/metrics")  // ProxyPorts.otlp_intake_metrics in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
                             .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
-                            .addHeader("dd-otlp-path", "intake-metrics")
                             .addHeader("dd-otel-metric-config", "{\"histograms\": {\"send_aggregation_metrics\": true}}")
                             .setAggregationTemporalitySelector(AggregationTemporalitySelector.deltaPreferred())
                             .build());
@@ -119,9 +114,8 @@ public class App {
         if (isCollectorEnabled()) {
             metricExporters.add(
                     OtlpHttpMetricExporter.builder()
-                            .setEndpoint("http://proxy:8127/v1/metrics")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8129/v1/metrics")  // ProxyPorts.otlp_collector in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
-                            .addHeader("dd-otlp-path", "collector")
                             .setAggregationTemporalitySelector(AggregationTemporalitySelector.deltaPreferred())
                             .build());
         }
@@ -139,18 +133,16 @@ public class App {
         if (isAgentEnabled()) {
             logRecordExporters.add(
                     OtlpHttpLogRecordExporter.builder()
-                            .setEndpoint("http://proxy:8127/v1/logs")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8127/v1/logs")  // ProxyPorts.otlp_agent in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
-                            .addHeader("dd-otlp-path", "agent")
                             .build());
         }
         if (isIntakeEnabled()) {
             logRecordExporters.add(
                     OtlpHttpLogRecordExporter.builder()
-                            .setEndpoint("http://proxy:8127/api/v2/logs")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8132/api/v2/logs")  // ProxyPorts.otlp_intake_logs in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
                             .addHeader("dd-api-key", System.getenv("DD_API_KEY"))
-                            .addHeader("dd-otlp-path", "intake-logs")
                             .build());
             logRecordExporters.add(
                     OtlpJsonLoggingLogRecordExporter.create()
@@ -159,9 +151,8 @@ public class App {
         if (isCollectorEnabled()) {
             logRecordExporters.add(
                     OtlpHttpLogRecordExporter.builder()
-                            .setEndpoint("http://proxy:8127/v1/logs")  // port is defined in utils/proxy/ports.py
+                            .setEndpoint("http://proxy:8129/v1/logs")  // ProxyPorts.otlp_collector in utils/proxy/ports.py
                             .addHeader("dd-protocol", "otlp")
-                            .addHeader("dd-otlp-path", "collector")
                             .build());
         }
         LogRecordExporter exporter = LogRecordExporter.composite(logRecordExporters);

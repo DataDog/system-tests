@@ -227,7 +227,7 @@ class OtelIntegrations(_OpenTelemetryScenario):
             weblog_env={
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp",
                 "OTEL_INTEGRATIONS_TEST": True,
             },
             include_intake=False,
