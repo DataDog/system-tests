@@ -13,7 +13,7 @@ from requests.exceptions import RequestException
 
 from utils._logger import logger
 from utils.docker_fixtures._core import extra_hosts_for_environment, get_host_port, docker_run
-from utils.docker_fixtures._test_agent import TestAgentAPI
+from utils.docker_fixtures._test_agent import DEFAULT_OTLP_GRPC_PORT, DEFAULT_OTLP_HTTP_PORT, TestAgentAPI
 from utils.docker_fixtures.parametric import Link, LogLevel
 from utils.docker_fixtures.spec.llm_observability import (
     DatasetCreateRequest,
@@ -24,6 +24,44 @@ from utils.docker_fixtures.spec.llm_observability import (
 from utils.docker_fixtures.spec.otel_trace import OtelSpanContext
 
 from ._core import TestClientApi, TestClientFactory
+
+# The libraries that only ship the upstream OpenTelemetry SDK, with the OTLP protocol their setup defaults to
+UPSTREAM_OTEL_SDK_DEFAULT_OTLP_PROTOCOLS = {"python_otel": "grpc"}
+
+OTLP_ENDPOINT_VARIABLES = (
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+)
+
+
+def upstream_otel_sdk_otlp_endpoints(
+    library: str, env: dict[str, str], library_env: dict[str, str | None], agent_host: str
+) -> dict[str, str]:
+    """The OTLP endpoints of the test agent, for each signal, for a library that only ships the upstream SDK.
+
+    Datadog libraries send OTLP to the agent of DD_AGENT_HOST by default, the upstream SDK to localhost. Like a
+    customer pointing the SDK at their Agent, each signal is sent to the test agent with the port of its protocol,
+    unless the test sets an OTLP endpoint itself (even to None, to observe the SDK default).
+    """
+    default_protocol = UPSTREAM_OTEL_SDK_DEFAULT_OTLP_PROTOCOLS.get(library)
+    if default_protocol is None or any(variable in library_env for variable in OTLP_ENDPOINT_VARIABLES):
+        return {}
+
+    endpoints = {}
+    for signal in ("logs", "metrics", "traces"):
+        protocol = (
+            env.get(f"OTEL_EXPORTER_OTLP_{signal.upper()}_PROTOCOL")
+            or env.get("OTEL_EXPORTER_OTLP_PROTOCOL")
+            or default_protocol
+        )
+        if protocol.strip() == "grpc":
+            endpoint = f"http://{agent_host}:{DEFAULT_OTLP_GRPC_PORT}"
+        else:
+            endpoint = f"http://{agent_host}:{DEFAULT_OTLP_HTTP_PORT}/v1/{signal}"
+        endpoints[f"OTEL_EXPORTER_OTLP_{signal.upper()}_ENDPOINT"] = endpoint
+    return endpoints
 
 
 class ParametricTestClientFactory(TestClientFactory):
@@ -67,6 +105,8 @@ class ParametricTestClientFactory(TestClientFactory):
                 env[k] = v
             elif k in env:
                 del env[k]
+
+        env.update(upstream_otel_sdk_otlp_endpoints(self.library, env, library_env, test_agent.container_name))
 
         command = list(self.command)
 
