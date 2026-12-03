@@ -1,7 +1,12 @@
+import base64
 from collections.abc import Callable
+import json
 import re
 import time
 from typing import Any, Final
+
+from google.protobuf.json_format import MessageToDict
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
 from utils import pytest
 
@@ -128,6 +133,57 @@ def expected_protocol(
     if protocol and protocol != "unsupported":
         return protocol.lower()
     return default_protocol(signal)
+
+
+# OTEP 235 consistent probability sampling: the `ot` member of the W3C tracestate records the rejection threshold
+# (`th`) of a probability sampling decision and, optionally, its randomness (`rv`), both on 56 bits.
+OTEP_235_THRESHOLD_RANGE: Final = 1 << 56
+
+
+def otel_tracestate_fields(trace_state: str) -> dict[str, str]:
+    """The fields of the `ot` member of a tracestate header value: "ot=rv:...;th:c,dd=..." gives {"rv": ..., "th": "c"}"""
+    for member in trace_state.split(","):
+        key, _, value = member.strip().partition("=")
+        if key == "ot":
+            return {name: field for name, _, field in (item.partition(":") for item in value.split(";") if item)}
+    return {}
+
+
+def assert_probability_recorded(
+    library: APMLibrary, span_name: str, expected_ratio: float, max_spans: int = 100
+) -> None:
+    """Check the `ot.th` recorded on a root span created with the OpenTelemetry API.
+
+    `th` must encode (1 - ratio) * 2**56, to the precision it is written with (up to 14 hex digits, trailing zeros
+    removed), and the decision must match it: sampled when the randomness (`rv`, or the lower 56 bits of the trace id)
+    is at least `th`. The specification only requires `th` on sampled spans, so root spans are created until one has
+    `th` or is sampled, up to max_spans of them. Datadog libraries record `th` on every probabilistic decision, sampled
+    or not, so their first span is enough.
+    """
+    for _ in range(max_spans):
+        with library.otel_start_span(span_name) as span:
+            pass
+        context = span.span_context()
+        fields = otel_tracestate_fields(context["trace_state"])
+        sampled = bool(int(context["trace_flags"], 16) & 0x01)
+        if "th" in fields or sampled:
+            break
+    assert "th" in fields or sampled, f"None of {max_spans} root spans was sampled or had ot.th"
+    assert "th" in fields, f"No ot.th on the sampled span, tracestate: {context['trace_state']!r}"
+
+    threshold = int(fields["th"].ljust(14, "0"), 16)
+    probability = 1 - threshold / OTEP_235_THRESHOLD_RANGE
+    # Half a unit of the last written hex digit, plus a margin for the float arithmetic
+    tolerance = 16 ** -len(fields["th"]) / 2 + 1e-12
+    assert abs(probability - expected_ratio) <= tolerance, (
+        f"th:{fields['th']} encodes a probability of {probability}, expected {expected_ratio}"
+    )
+
+    if "rv" in fields:
+        randomness = int(fields["rv"], 16)
+    else:
+        randomness = int(context["trace_id"], 16) & (OTEP_235_THRESHOLD_RANGE - 1)
+    assert sampled == (randomness >= threshold), f"sampled={sampled} does not match ot fields {fields}"
 
 
 # Shared OTLP metric payload assertions and instrument defaults.
@@ -339,3 +395,72 @@ def get_expected_bucket_counts(entries: list[int], bucket_boundaries: list[float
         else:
             bucket_counts[-1] += 1
     return bucket_counts
+
+
+# Spans exported over OTLP to the test agent, for the tests that create them with the OpenTelemetry API. They read the
+# exported OTLP spans, not Datadog-format traces, so that they also run against libraries that only export OTLP.
+
+OTLP_TRACES_ENVIRONMENT: Final = {
+    # Datadog libraries export OpenTelemetry API spans over OTLP only with these. The upstream SDK ignores them.
+    "DD_TRACE_OTEL_ENABLED": "true",
+    "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
+    "OTEL_TRACES_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": "http/protobuf",
+}
+
+
+def otlp_traces_environment(test_agent: TestAgentAPI, otlp_http_port: int) -> dict[str, str]:
+    """The environment exporting spans over OTLP to the test agent (otlp_http_port: test_agent_otlp_http_port)"""
+    endpoint = f"http://{test_agent.container_name}:{otlp_http_port}/v1/traces"
+    return {**OTLP_TRACES_ENVIRONMENT, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": endpoint}
+
+
+def otlp_trace_payloads(test_agent: TestAgentAPI) -> list[dict[str, Any]]:
+    """Decoded bodies of the OTLP trace requests (/v1/traces) received by the test agent.
+
+    http/json and http/protobuf bodies are decoded to the same camelCase shape (resourceSpans, scopeSpans...).
+    """
+    payloads: list[dict[str, Any]] = []
+    for request in test_agent.otlp_requests():
+        if not request["url"].endswith("/v1/traces"):
+            continue
+        body = base64.b64decode(request["body"])
+        headers = {name.lower(): value for name, value in request["headers"].items()}
+        if "json" in headers.get("content-type", ""):
+            payloads.append(json.loads(body))
+        else:
+            payloads.append(MessageToDict(ExportTraceServiceRequest.FromString(body)))
+    return payloads
+
+
+def otlp_attributes(attributes: list[dict[str, Any]]) -> dict[str, Any]:
+    """OTLP key/value attributes as a dict of their values ({"stringValue": "x"} becomes "x")"""
+    return {attribute["key"]: next(iter(attribute.get("value", {}).values()), None) for attribute in attributes}
+
+
+def otlp_exported_spans(test_agent: TestAgentAPI) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Every exported span, with the attributes of its resource: [(resource attributes, span), ...]"""
+    spans: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for payload in otlp_trace_payloads(test_agent):
+        for resource_spans in payload.get("resourceSpans", []):
+            resource = otlp_attributes(resource_spans.get("resource", {}).get("attributes", []))
+            for scope_spans in resource_spans.get("scopeSpans", []):
+                spans.extend((resource, span) for span in scope_spans.get("spans", []))
+    return spans
+
+
+def wait_for_otlp_span(
+    test_agent: TestAgentAPI, name: str, timeout: float = 5
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The first exported span with this name, with its resource attributes, waiting up to timeout seconds.
+
+    None means that no such span was exported within the timeout.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        for resource, span in otlp_exported_spans(test_agent):
+            if span.get("name") == name:
+                return resource, span
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.1)
