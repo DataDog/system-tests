@@ -68,7 +68,7 @@ class _Owner(Enum):
                                 "dd-trace-java":    "@DataDog/asm-java",
                                 "dd-trace-js":      "@DataDog/asm-js",
                                 "dd-trace-php":     "@DataDog/asm-php",
-                                "dd-trace-py":      "@DataDog/asm-python",
+                                "dd-trace-py":      "@DataDog/k9-appsec-python",
                                 "dd-trace-rb":      "@DataDog/asm-ruby",
                                 "httpd-datadog":    "@DataDog/asm-cpp",
                                 "nginx-datadog":    "@DataDog/asm-cpp",
@@ -2759,6 +2759,11 @@ class _Features:
     @staticmethod
     def feature_flags_configuration_filtering(test_object):
         """Feature Flags configuration filtering (flag selection by tags and key patterns)"""
+        return _mark_test_object(test_object, feature_id=NOT_REPORTED_ID, owner=_Owner.ffe)
+
+    @staticmethod
+    def feature_flags_evaluation_telemetry_and_exposures_switches(test_object):
+        """Feature Flags provider options that turn off evaluation telemetry and exposures"""
         return _mark_test_object(test_object, feature_id=NOT_REPORTED_ID, owner=_Owner.ffe)
 
     @staticmethod

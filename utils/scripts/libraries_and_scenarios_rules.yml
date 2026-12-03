@@ -68,6 +68,10 @@ patterns:
     utils/build/docker/python_lambda/*/requirements*.txt:
         libraries: python_lambda
 
+    utils/build/docker/cpp/parametric.fetchcontent-deps.txt:  # downloaded by the parametric base image
+        libraries: cpp
+        scenarios: PARAMETRIC
+
     "*.txt":
         scenario_groups: null
         libraries: null
@@ -299,9 +303,6 @@ patterns:
         scenarios: PARAMETRIC
     utils/scripts/replay_scenarios.sh:
         scenario_groups: null
-    utils/scripts/review_learning/*:
-        scenario_groups: null
-        libraries: null
     utils/scripts/slack/send_changelog.sh:
         scenario_groups: null
         libraries: null
@@ -427,6 +428,10 @@ patterns:
         scenarios: PARAMETRIC
     utils/build/docker/*/parametric/*:  # fallback for a new parametric app
         scenarios: PARAMETRIC
+    # Also replayed by BaseAiGuardSmokeTests in the security smoke scenarios.
+    utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_8919fde6.json:
+      scenario_groups: ai_guard
+      scenarios: [SECURITY_SMOKE, SECURITY_SMOKE_OTLP, APPSEC_APM_STANDALONE, APPSEC_STANDALONE_APM_STANDALONE]
     utils/build/docker/vcr/cassettes/aiguard/*:
       scenario_groups: ai_guard
 
@@ -540,6 +545,10 @@ patterns:
     utils/build/docker/java/parametric.base.Dockerfile:
         libraries: java
         scenarios: PARAMETRIC
+    utils/build/docker/java/sca_advisories.json:  # mounted by the weblog container in the SCA scenarios
+        scenario_groups: null
+        scenarios: [APPSEC_LAMBDA_SCA, RUNTIME_SCA_REACHABILITY]
+        libraries: [java, java_lambda]
     utils/build/docker/java/*:
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
         libraries: java
@@ -590,6 +599,10 @@ patterns:
     utils/build/docker/python/parametric.base.Dockerfile:
         libraries: python
         scenarios: PARAMETRIC
+    utils/build/docker/python/sca_advisories.json:  # mounted by the weblog container in the SCA scenarios
+        scenario_groups: null
+        scenarios: [APPSEC_LAMBDA_SCA, RUNTIME_SCA_REACHABILITY]
+        libraries: [python, python_lambda]
     utils/build/docker/python/*:
         libraries: python
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
