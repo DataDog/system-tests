@@ -906,11 +906,15 @@ export ONBOARDING_LOCAL_TEST="true"
 
 ```
 
-After the test execution, you will need to open the log file "logs_folder/vms_desc.log" to get the remote machine IP, after that, you should be able to access to the machine in a interactive shell:
+After the test execution, open the log file "logs_folder/vms_desc.log" to get the IP of the remote machine. Then connect to the machine with SSH:
 
 ```bash
-ssh -i "/home/my_user/key_pairs/my_key_pair.pem" ec2-user@99.99.99.99
+ssh -o IdentitiesOnly=yes -i "/home/my_user/key_pairs/my_key_pair.pem" ec2-user@99.99.99.99
 ```
+
+`-o IdentitiesOnly=yes` makes SSH use only this key. Without it, SSH can try all the keys of your `ssh-agent` first, and the machine can refuse the connection with `Too many authentication failures`.
+
+If you use the AWS SSI wizard, it prints this command at the end of the run, so you do not need to open the log file.
 
 You can also use SCP to upload and download files to/from the remote machine:
 

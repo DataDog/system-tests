@@ -80,10 +80,14 @@ The wizard then checks Pulumi and AWS access. It also configures the local
 released or development components.
 
 The wizard shuts down the EC2 instance after the run. If you keep the instance
-for debugging, destroy it with
-`utils/scripts/ssi_wizards/destroy_aws_stack.sh`. The wizard prints this command
-at the end of the run. A plain `pulumi destroy` does not work from the
-repository.
+for debugging, the wizard prints two commands at the end of the run:
+
+* the `ssh` command to connect to the instance. To use it, configure your own
+  key pair in the wizard.
+* `utils/scripts/ssi_wizards/destroy_aws_stack.sh`, to destroy the instance
+  when you are done.
+
+A plain `pulumi destroy` does not work from the repository.
 
 See the [AWS SSI reference](../understand/scenarios/onboarding.md) for manual
 execution, logs, and troubleshooting.
