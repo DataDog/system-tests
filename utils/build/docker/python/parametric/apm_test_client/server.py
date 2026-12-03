@@ -1,4 +1,5 @@
 import ctypes
+import itertools
 from multiprocessing import context
 from typing import Dict
 from typing import List
@@ -41,6 +42,21 @@ from opentelemetry.trace import set_span_in_context
 from ddtrace.opentelemetry import TracerProvider
 from opentelemetry.baggage import set_baggage
 from opentelemetry.baggage import get_baggage
+from opentelemetry.baggage import get_all as get_all_otel_baggage
+from opentelemetry.context import Context as OtelContext
+from opentelemetry.propagators.textmap import Getter
+from opentelemetry.propagators.textmap import Setter
+
+# opentelemetry.propagate builds its propagators from OTEL_PROPAGATORS on import, and raises for one it can't load
+# (unknown, or not installed). The app must still start for the tests that don't use it: keep the error, and raise
+# it from the endpoints that need the module.
+try:
+    from opentelemetry import propagate as otel_propagate
+
+    otel_propagate_error: Optional[Exception] = None
+except Exception as error:  # noqa: BLE001
+    otel_propagate = None
+    otel_propagate_error = error
 
 import ddtrace
 from ddtrace import config
@@ -103,6 +119,12 @@ if os.environ.get("DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED") == "true" and not
 spans: Dict[int, Span] = {}
 ddcontexts: Dict[int, Context] = {}
 otel_spans: Dict[int, OtelSpan] = {}
+# contexts extracted by /trace/otel/extract_headers, by the parent_id it returned
+otel_extracted_contexts: Dict[int, OtelContext] = {}
+# the context each OpenTelemetry span was started in, which keeps any extracted baggage
+otel_span_parent_contexts: Dict[int, OtelContext] = {}
+# handles for an extracted context without a span context (baggage only), never valid span ids
+otel_baggage_handles = itertools.count(-1, -1)
 otel_meters: Dict[str, Meter] = {}
 otel_meter_instruments: Dict[str, Instrument] = {}
 logger_dict: Dict[str, Any] = {}
@@ -211,9 +233,7 @@ def trace_config() -> TraceConfigReturn:
             "dd_runtime_metrics_enabled": str(config._runtime_metrics_enabled).lower(),
             "otel_metrics_initialized": str(isinstance(get_meter_provider(), SdkMeterProvider)).lower(),
             "otel_exporter_otlp_traces_timeout_ms": otlp_trace_exporter_timeout(),
-            "otel_exporter_otlp_metrics_timeout_ms": otlp_exporter_timeout(
-                getattr(getattr(get_meter_provider(), "_sdk_config", None), "metric_readers", ())
-            ),
+            "otel_exporter_otlp_metrics_timeout_ms": otlp_exporter_timeout(metric_readers(get_meter_provider())),
             "otel_exporter_otlp_logs_timeout_ms": otlp_exporter_timeout(
                 getattr(
                     getattr(get_logger_provider(), "_multi_log_record_processor", None), "_log_record_processors", ()
@@ -255,6 +275,14 @@ def otlp_trace_exporter_timeout() -> Optional[str]:
     return str(timeout) if isinstance(timeout, (int, float)) else None
 
 
+def metric_readers(meter_provider: Any) -> Any:
+    # Newer SDKs keep the readers on the provider, older ones in its SDK configuration.
+    readers = getattr(meter_provider, "_metric_readers", None)
+    if readers is None:
+        readers = getattr(getattr(meter_provider, "_sdk_config", None), "metric_readers", ())
+    return readers
+
+
 def otlp_exporter_timeout(processors: Any) -> Optional[str]:
     timeouts = []
     for processor in processors:
@@ -267,6 +295,9 @@ def otlp_exporter_timeout(processors: Any) -> Optional[str]:
         ):
             continue
         timeout = getattr(exporter, "_timeout", None)
+        if timeout is None:
+            # Newer SDKs keep it on the HTTP client of the HTTP exporters.
+            timeout = getattr(getattr(exporter, "_client", None), "_timeout", None)
         if isinstance(timeout, (int, float)):
             timeouts.append(str(int(timeout * 1000)))
     return timeouts[0] if len(timeouts) == 1 else None
@@ -751,7 +782,10 @@ class OtelStartSpanReturn(BaseModel):
 def otel_start_span(args: OtelStartSpanArgs):
     otel_tracer = opentelemetry.trace.get_tracer(__name__)
 
-    parent_span = otel_spans.get(args.parent_id)
+    if args.parent_id in otel_extracted_contexts:
+        parent_context = otel_extracted_contexts[args.parent_id]
+    else:
+        parent_context = set_span_in_context(otel_spans.get(args.parent_id))
     links = []
     for link in args.links:
         parent_id = link["parent_id"]
@@ -760,7 +794,7 @@ def otel_start_span(args: OtelStartSpanArgs):
 
     with otel_tracer.start_as_current_span(
         args.name,
-        context=set_span_in_context(parent_span),
+        context=parent_context,
         kind=SpanKind(args.span_kind or 0),
         attributes=args.attributes,
         links=links,
@@ -779,7 +813,73 @@ def otel_start_span(args: OtelStartSpanArgs):
 
     ctx = otel_span.get_span_context()
     otel_spans[ctx.span_id] = otel_span
+    otel_span_parent_contexts[ctx.span_id] = parent_context
     return OtelStartSpanReturn(span_id=ctx.span_id, trace_id=ctx.trace_id)
+
+
+class OtelExtractHeadersArgs(BaseModel):
+    http_headers: List[Tuple[str, str]]
+
+
+class OtelExtractHeadersReturn(BaseModel):
+    span_id: Optional[int]
+
+
+class _HeaderListGetter(Getter):
+    """Reads headers case-insensitively, like HTTP: some propagators look up capitalized names (X-Amzn-Trace-Id)."""
+
+    def get(self, carrier: List[Tuple[str, str]], key: str) -> Optional[List[str]]:
+        return [value for name, value in carrier if name.lower() == key.lower()] or None
+
+    def keys(self, carrier: List[Tuple[str, str]]) -> List[str]:
+        return [name for name, _ in carrier]
+
+
+def _otel_propagate() -> Any:
+    if otel_propagate_error is not None:
+        raise RuntimeError(
+            f"opentelemetry.propagate failed to import: {otel_propagate_error}"
+        ) from otel_propagate_error
+    return otel_propagate
+
+
+@app.post("/trace/otel/extract_headers")
+def otel_extract_headers(args: OtelExtractHeadersArgs) -> OtelExtractHeadersReturn:
+    # Extracted into an empty context: the current one could hold an active span, mistaken for the extracted parent.
+    context = _otel_propagate().extract(args.http_headers, context=OtelContext(), getter=_HeaderListGetter())
+    span_context = opentelemetry.trace.get_current_span(context).get_span_context()
+    if span_context.is_valid:
+        handle = span_context.span_id
+    elif get_all_otel_baggage(context):
+        handle = next(otel_baggage_handles)
+    else:
+        return OtelExtractHeadersReturn(span_id=None)
+
+    otel_extracted_contexts[handle] = context
+    return OtelExtractHeadersReturn(span_id=handle)
+
+
+class OtelInjectHeadersArgs(BaseModel):
+    span_id: int
+
+
+class OtelInjectHeadersReturn(BaseModel):
+    http_headers: List[Tuple[str, str]]
+
+
+class _HeaderListSetter(Setter):
+    """Keeps every header write, so a header written twice is visible."""
+
+    def set(self, carrier: List[Tuple[str, str]], key: str, value: str) -> None:
+        carrier.append((key, value))
+
+
+@app.post("/trace/otel/inject_headers")
+def otel_inject_headers(args: OtelInjectHeadersArgs) -> OtelInjectHeadersReturn:
+    context = set_span_in_context(otel_spans[args.span_id], otel_span_parent_contexts.get(args.span_id))
+    headers: List[Tuple[str, str]] = []
+    _otel_propagate().inject(headers, context=context, setter=_HeaderListSetter())
+    return OtelInjectHeadersReturn(http_headers=headers)
 
 
 class OtelAddEventReturn(BaseModel):
@@ -888,6 +988,8 @@ def otel_flush_spans(args: OtelFlushSpansArgs):
     ddtrace.tracer.flush()
     spans.clear()
     otel_spans.clear()
+    otel_extracted_contexts.clear()
+    otel_span_parent_contexts.clear()
     ddcontexts.clear()
     return OtelFlushSpansReturn(success=True)
 
