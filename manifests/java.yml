@@ -5068,6 +5068,18 @@ manifest:
         spring-boot-3-native: missing_feature (Missing endpoint)
         vertx3: missing_feature (Missing endpoint)
         vertx4: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on spring-boot weblogs)
+        spring-boot: v1.58.2
+        spring-boot-jetty: v1.58.2
+        spring-boot-openliberty: v1.58.2
+        spring-boot-payara: v1.58.2
+        spring-boot-undertow: v1.58.2
+        spring-boot-wildfly: v1.58.2
+        uds-spring-boot: v1.58.2
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_baggage: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": incomplete_test_app (endpoint does not support fetching headers injected to downstream call)

@@ -11,6 +11,6 @@ import (
 	"net/http"
 )
 
-func httpClient() *http.Client {
+func HTTPClient() *http.Client {
 	return http.DefaultClient
 }

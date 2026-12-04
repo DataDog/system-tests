@@ -58,7 +58,7 @@ func ManualKeepDrop(w http.ResponseWriter, r *http.Request) {
 	// client.Do, which injects into a cloned request.
 	tracer.Inject(span.Context(), tracer.HTTPHeadersCarrier(req.Header))
 
-	res, err := httpClient().Do(req)
+	res, err := HTTPClient().Do(req)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte(err.Error()))

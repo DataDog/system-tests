@@ -59,9 +59,11 @@ import io.opentracing.util.GlobalTracer;
 import ognl.Ognl;
 import ognl.OgnlException;
 import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.event.EventListener;
@@ -148,6 +150,9 @@ import static java.util.Collections.emptyMap;
 public class App {
 
     private final CryptoExamples cryptoExamples = new CryptoExamples();
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     CassandraConnector cassandra;
     MongoClient mongoClient;
@@ -1611,6 +1616,25 @@ public class App {
     @GetMapping(value = "/returnheaders", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> returnheaders(@RequestHeader Map<String, String> headers) {
         return ResponseEntity.ok(headers);
+    }
+
+    @GetMapping(value = "/grpc/call", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> grpcCall(
+        @RequestParam(value = "target", required = false) String target,
+        @RequestParam(value = "downstream_url", required = false) String downstreamUrl
+    ) throws IOException {
+        SynchronousWebLogGrpc grpcClient = applicationContext.getBeanProvider(SynchronousWebLogGrpc.class).getIfAvailable();
+        if (grpcClient == null) {
+            return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body("{\"error\":\"gRPC client bean not available\"}");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", "context_propagation");
+        if (downstreamUrl != null && !downstreamUrl.isEmpty()) {
+            payload.put("downstream_url", downstreamUrl);
+        }
+        ObjectMapper mapper = new ObjectMapper();
+        String response = grpcClient.unary(target, mapper.writeValueAsString(payload));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     @GetMapping(value = "/set_cookie")

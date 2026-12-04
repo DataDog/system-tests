@@ -2855,6 +2855,17 @@ manifest:
     - declaration: missing_feature (Implemented in v1.72.0)
       component_version: <1.73.0-dev
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: v1.38.0 (APMRP-360)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (Endpoint not implemented)
+        chi: v2.9.1
+        echo: v2.9.1
+        fiber-v2-orchestrion: v2.10.1
+        gin: v2.9.1
+        net-http: v2.9.1
+        net-http-orchestrion: v2.9.1
+        net-http-span-pool: v2.9.1
+        uds-echo: v2.9.1
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": incomplete_test_app (Endpoint not implemented)

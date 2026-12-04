@@ -467,6 +467,7 @@ manifest:
     - declaration: missing_feature (Trace are not reported)
       component_version: <1.12.0
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http: incomplete_test_app (/make_distant_call endpoint is not implemented)
   tests/test_distributed.py::Test_DistributedHttp: missing_feature
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)

@@ -13,6 +13,6 @@ import (
 	httptrace "github.com/DataDog/dd-trace-go/contrib/net/http/v2"
 )
 
-func httpClient() *http.Client {
+func HTTPClient() *http.Client {
 	return httptrace.WrapClient(http.DefaultClient, httptrace.WithPropagation(true))
 }

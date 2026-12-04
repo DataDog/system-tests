@@ -733,6 +733,7 @@ manifest:
       weblog: [axum]
     - declaration: missing_feature (datadog-meta-lang-interpreter not set)
       excluded_weblog: [axum]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (datadog-opentelemetry does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_Omit_Tracestate_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)

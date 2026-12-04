@@ -3365,6 +3365,7 @@ manifest:
         sinatra41: missing_feature (Missing endpoint)
         uds-rails: v2.30.0  # TODO: a lower version might be supported
         uds-sinatra: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.23.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
