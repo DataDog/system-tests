@@ -12,7 +12,7 @@ from utils.scripts.compute_libraries_and_scenarios import (
     process,
 )
 from utils import scenarios
-from utils._context._scenarios import scenario_groups as all_scenario_groups
+from utils._context._scenarios import get_all_scenarios, scenario_groups as all_scenario_groups
 
 
 default_libs_with_prod = [
@@ -156,6 +156,35 @@ class Test_ComputeLibrariesAndScenarios:
             "DEFAULT",
             "docker_ssi",
         )
+
+    @pytest.mark.parametrize("orchestrator", ["aws_ssi", "docker_ssi", "k8s_injector_dev", "k8s_ssi"])
+    def test_ssi_orchestrator_file_selects_only_its_scenarios(self, orchestrator: str):
+        """Editing the matrix of a family of SSI scenarios selects those scenarios, and not every scenario"""
+        file = f"utils/scripts/ci_orchestrators/{orchestrator}.json"
+        known_scenarios = {scenario.name for scenario in get_all_scenarios()}
+
+        def scenario_names(node: object) -> set[str]:
+            if isinstance(node, dict):
+                names = {name for name in node.get("scenarios", []) if isinstance(name, str)}
+                return names.union(*(scenario_names(value) for value in node.values()))
+            if isinstance(node, list):
+                return set().union(*(scenario_names(item) for item in node))
+            return set()
+
+        listed = scenario_names(json.loads(Path(file).read_text())) & known_scenarios
+        assert listed, f"No scenario found in {file}"
+
+        output = process(build_inputs([file]))
+        selected_names = {name for name in output[4].split("=", 1)[1].strip('"').split(",") if name}
+        selected_groups = {name for name in output[5].split("=", 1)[1].strip('"').split(",") if name}
+
+        assert all_scenario_groups.all.name not in selected_groups
+        selected = selected_names | {
+            scenario.name
+            for scenario in get_all_scenarios()
+            if any(group.name in selected_groups for group in scenario.scenario_groups)
+        }
+        assert listed <= selected, f"Not selected: {sorted(listed - selected)}"
 
     def test_gitlab_ssi_title_resolver_file_does_not_select_scenarios(self):
         inputs = build_inputs(["utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh"])
