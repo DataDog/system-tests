@@ -21,6 +21,8 @@ To generate cassettes for a given framework, run the following command, making s
 
 which will run the tests without caring about the test assertions, and will enforce proper API keys to generate the cassettes one time.
 
+The AI Guard MCP cassettes of OpenAI (`test_ai_guard_openai_mcp_*`) are not recorded: `utils/scripts/gen_aiguard_mcp_cassettes.py` writes them from request bodies taken from the MCP RFC, and `./format.sh` checks them. The exceptions are the tests listed in its `RECORDED_TESTS`: they call a public MCP server and are recorded with the command above. When a recorded test sends another request, delete its cassettes and record it again, as a recording never replaces the previous files.
+
 ## Anthropic weblog: `POST /mcp/create`
 
 Used by the AI Guard MCP tests (`tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py`). The weblog starts a stdio MCP echo server, calls `messages.create` with the request tools plus the tools of that server, then runs each MCP `tool_use` of the response on the server.

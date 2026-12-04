@@ -237,7 +237,7 @@ echo "Checking AI Guard MCP cassettes..."
 if ! gen_mcp_output="$(python utils/scripts/gen_aiguard_mcp_cassettes.py $fixture_generator_args 2>&1)"; then
   echo "$gen_mcp_output"
   echo "AI Guard MCP cassettes are out of date. Regenerate them with"
-  echo "python utils/scripts/gen_aiguard_mcp_cassettes.py 💥 💔 💥"
+  echo "python utils/scripts/gen_aiguard_mcp_cassettes.py, and record again the recorded tests it reports 💥 💔 💥"
   exit 1
 fi
 
