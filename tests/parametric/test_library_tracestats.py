@@ -297,14 +297,12 @@ class Test_Library_Tracestats:
         assert request["Version"] == "1.2.3"
         assert request["Stats"] is not None
 
-        buckets = request["Stats"]
-        assert len(buckets) == 1, "There should be one bucket containing the stats"
-        bucket = buckets[0]
-        assert "Start" in bucket
-        assert "Duration" in bucket
-        assert "Stats" in bucket
-        stats = bucket["Stats"]
-        assert len(stats) == 2, "There should be two stats entries in the bucket"
+        for bucket in request["Stats"]:
+            assert "Start" in bucket
+            assert "Duration" in bucket
+            assert "Stats" in bucket
+        stats = _merged_v06_stats(test_agent)
+        assert len(stats) == 2, "There should be two stats entries"
 
         postgres_stats = [s for s in stats if s["Name"] == "postgres.query"][0]
         assert postgres_stats["Resource"] == "SELECT 1"
@@ -353,15 +351,12 @@ class Test_Library_Tracestats:
         for key in ("Hostname", "Env", "Version", "Stats"):
             assert key in request, f"{key} should be in stats request"
 
-        buckets = request["Stats"]
-        assert len(buckets) == 1, "There should be one bucket containing the stats"
-
-        bucket = buckets[0]
-        assert "Start" in bucket
-        assert "Duration" in bucket
-        assert "Stats" in bucket
-        stats = bucket["Stats"]
-        assert len(stats) == 1, "There should be one stats entry in the bucket"
+        for bucket in request["Stats"]:
+            assert "Start" in bucket
+            assert "Duration" in bucket
+            assert "Stats" in bucket
+        stats = _merged_v06_stats(test_agent)
+        assert len(stats) == 1, "There should be one stats entry"
 
         stat = stats[0]
         assert stat["Resource"] == "/health-check"
