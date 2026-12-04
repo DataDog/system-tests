@@ -356,6 +356,8 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+    utils/format/*:  # format.sh, run by the lint workflow
+        scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
     utils/k8s_lib_injection*:
