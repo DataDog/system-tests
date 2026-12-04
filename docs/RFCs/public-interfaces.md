@@ -42,19 +42,9 @@ tests/ ──┬──▶ utils root ──re-exports──▶ metadata API, run
 
 A component is anything the test driver starts. The **target component** is the app that embeds the library under test: the weblog in end-to-end scenarios, the parametric app in parametric ones, plus the buddies (other-language weblogs used for distributed tracing). The library is not a component of its own, since nothing starts it separately. The others are the agent, the test agent, the proxy, the mocked backend, postgres, kafka... Mocks are components like any other. End-to-end and parametric tests are not two frameworks, but scenarios that start different components.
 
-A component has:
-
-- a **definition** (image, configuration, lifecycle, logs), used by scenarios. It lives for a whole scenario (end-to-end) or a single test (parametric fixtures);
-- an optional **test handle**, that tests reach only through `utils.components.<component>`, never through the implementation.
-
-Components keep their own vocabulary: the weblog drives user-level behaviour over HTTP, the parametric app calls the tracer API. Today the two kinds of tests share almost no helper beyond the metadata API. Handles share a shape instead:
-
-- an action returns a result (`r = weblog.get(...)`), and helpers reading collected data take it as their selector (`get_spans(r)`);
-- helpers that collect and assert in one call (`assert_waf_attack`) are welcome. Pure checks on data stay available for helper authors and one-off checks.
-
 #### Live and record
 
-A test handle has up to three parts, in separate modules:
+Tests reach a component only through `utils.components.<component>`, never through its implementation. Its test handle has up to three parts, in separate modules:
 
 - **live** (`utils.components.<component>.live`) needs the component running: requests, remote config, mocked responses, test agent queries, waiting for data;
 - **record** (`utils.components.<component>.record`) only reads what the component captured or persisted. It's complete once the component stopped, works in replay mode, and during setup holds what was captured so far;
