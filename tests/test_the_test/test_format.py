@@ -498,7 +498,8 @@ class Test_FormatYamlfmt:
         monkeypatch.setattr(format_steps, "_yamlfmt_install", lambda *_: pytest.fail("must not reinstall"))
 
         assert format_steps.yamlfmt(StepContext(fix=False, root=tmp_path))
-        assert binary.with_suffix(".args").read_text().split()[0] == "-lint"
+        # -quiet: only the names of the files to format, not the whole files side by side
+        assert binary.with_suffix(".args").read_text().split() == ["-lint", "-quiet", "manifests/"]
 
     def test_other_version_is_reinstalled(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         binary = tmp_path / "venv/bin/yamlfmt"

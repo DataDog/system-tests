@@ -135,7 +135,8 @@ def yamlfmt(context: StepContext) -> bool:
         if not binary.exists() and not _yamlfmt_install(context, binary):
             return False
 
-    return context.run([str(binary), "manifests/"] if context.fix else [str(binary), "-lint", "manifests/"])
+    # -quiet: on a difference, -lint lists the file names only, rather than whole files side by side
+    return context.run([str(binary), "manifests/"] if context.fix else [str(binary), "-lint", "-quiet", "manifests/"])
 
 
 def _changed_since_main(context: StepContext, paths: Sequence[str]) -> list[str] | None:
@@ -232,7 +233,7 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         ),
         Step("ruff check", writes=[PYTHON, "*.pyi"], check=["ruff", "check"], fix=["ruff", "check", "--fix"]),
         Step("Trailing whitespaces", writes=TRAILING_WHITESPACE_GLOBS, run=trailing_whitespace),
-        Step("yamlfmt", writes=[MANIFESTS, "manifests/*.yaml"], run=yamlfmt),
+        Step("yamlfmt", writes=[MANIFESTS, "manifests/*.yaml"], run=yamlfmt, hint="Run ./format.sh to fix them."),
         Step(
             "yamllint",
             reads=[MANIFESTS, "manifests/*.yaml", "utils/ci/gitlab/*.yml", ".gitlab-ci.yml", ".yamllint"],
