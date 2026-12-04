@@ -741,13 +741,9 @@ manifest:
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_rockpaperscissors:
     - declaration: bug (DEBUG-2799)
       component_version: <3.10.0
-    - declaration: bug (DEBUG-4009)
-      component_version: '<3.61.0'
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_simple:
     - declaration: bug (DEBUG-2799)
       component_version: <3.10.0
-    - declaration: bug (DEBUG-4009)
-      component_version: '<3.61.0'
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_stackoverflow:
     - declaration: bug (DEBUG-3999)
       component_version: '<3.57.0'
