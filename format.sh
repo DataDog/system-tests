@@ -241,6 +241,14 @@ if ! gen_mcp_output="$(python utils/scripts/gen_aiguard_mcp_cassettes.py $fixtur
   exit 1
 fi
 
+echo "Checking AI Guard SDK MCP fixtures..."
+if ! gen_mcp_sdk_output="$(python utils/scripts/gen_aiguard_mcp_sdk_cassettes.py $fixture_generator_args 2>&1)"; then
+  echo "$gen_mcp_sdk_output"
+  echo "AI Guard SDK MCP fixtures are out of date or invalid. Regenerate them with"
+  echo "python utils/scripts/gen_aiguard_mcp_sdk_cassettes.py, and record again the recorded scenarios it reports 💥 💔 💥"
+  exit 1
+fi
+
 echo "Running shellcheck checks..."
 if ! ./utils/scripts/shellcheck.sh; then
   echo "shellcheck checks failed. Please fix the errors above. 💥 💔 💥"
