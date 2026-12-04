@@ -285,8 +285,6 @@ patterns:
     utils/scripts/compute_libraries_and_scenarios.py:
         scenario_groups: null
         libraries: null
-    utils/scripts/format.py:
-        scenario_groups: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
@@ -345,6 +343,8 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+    utils/format/*:  # format.sh, run by the lint workflow
+        scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
     utils/k8s_lib_injection*:

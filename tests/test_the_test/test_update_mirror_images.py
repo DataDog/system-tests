@@ -218,7 +218,7 @@ class Test_UpdateMirrorImages:
 
     def test_collect_images_includes_the_format_sh_lint_image(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         """format.sh pulls its Node.js lint image through the mirror, though no scenario requires it."""
-        format_script = tmp_path / "format.py"
+        format_script = tmp_path / "steps.py"
         format_script.write_text('ROOT = "."\nNODEJS_LINT_IMAGE = "lint:only"\nOTHER = ""\n', encoding="utf-8")
         monkeypatch.setattr(update_mirror_images, "FORMAT_SCRIPT", format_script)
         monkeypatch.setattr(update_mirror_images, "get_all_scenarios", list)

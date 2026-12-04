@@ -4,7 +4,7 @@ import threading
 import time
 
 from utils import pytest, scenarios
-from utils.scripts.format import (
+from utils.format.engine import (
     Lock,
     Step,
     StepContext,
@@ -12,9 +12,9 @@ from utils.scripts.format import (
     dependencies,
     execute_step,
     globs_intersect,
-    make_steps,
     run_steps,
 )
+from utils.format.steps import make_steps
 
 
 def _step(name: str, reads: list[str] | None = None, writes: list[str] | None = None) -> Step:

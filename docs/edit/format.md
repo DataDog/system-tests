@@ -9,13 +9,20 @@ Then, run the linter with:
 
 It fixes everything that can be fixed. `./format.sh --check` only reports the errors, without modifying any file: this is what the CI runs.
 
-It also lints the `express` and `fastify` Node.js weblogs, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. Each of them is skipped when nothing changed in its folder, in `format.sh` or in `utils/scripts/format.py` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run them.
+It also lints the `express` and `fastify` Node.js weblogs, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. Each of them is skipped when nothing changed in its folder, in `format.sh` or in `utils/format/` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run them.
 
 Any library app code (that is, code written in Java, Golang, .NET, etc in weblog or parametric apps) will need to be formatted using that library's formatter.
 
 ## How it works
 
-`./format.sh` runs [utils/scripts/format.py](../../utils/scripts/format.py). It installs the runner virtualenv if needed (except in a nix shell, which provides the tools), then runs all its steps in parallel. Each step output is printed as one block when the step is done. All steps always run: the failed ones are listed at the end.
+`./format.sh` runs the [utils/format](../../utils/format) package:
+
+* [bootstrap.py](../../utils/format/bootstrap.py) installs, or updates, the runner virtualenv (except in a nix shell, which provides the tools), then runs `python -m utils.format` with it
+* [\_\_main\_\_.py](../../utils/format/__main__.py) is the command line interface
+* [engine.py](../../utils/format/engine.py) holds the locks and the scheduler
+* [steps.py](../../utils/format/steps.py) declares the steps
+
+All steps run in parallel. Each step output is printed as one block when the step is done. All steps always run: the failed ones are listed at the end.
 
 Each step declares the files it reads and writes, as locks: a directory and a file name glob, like `manifests/*.yml`, or `*.py` for all python files of the repository. A step waits only for the steps declared before it that use the same files, where at least one of them writes them:
 
@@ -24,7 +31,7 @@ Each step declares the files it reads and writes, as locks: a directory and a fi
 
 ## Add a step
 
-Append a `Step` to the list returned by `make_steps` in [utils/scripts/format.py](../../utils/scripts/format.py). Its position only matters relative to the steps using the same files: they run in declaration order.
+Append a `Step` to the list returned by `make_steps` in [utils/format/steps.py](../../utils/format/steps.py): it's the only file to edit. Its position only matters relative to the steps using the same files: they run in declaration order.
 
 A step uses the same command in both modes:
 

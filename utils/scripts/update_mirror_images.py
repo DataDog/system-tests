@@ -6,7 +6,7 @@ Run from a system-tests checkout, with the runner venv active:
 
 It unions every Docker image required by the CI-run ``DockerScenario`` instances
 (across the full library x weblog matrix) and by the ``format.sh`` Node.js linters,
-(declared in ``utils/scripts/format.py``),
+(declared in ``utils/format/steps.py``),
 records them in ``mirror_images.yaml`` via the dd-repo-tools ``mirror_images.py add``
 command, then resolves digests into ``mirror_images.lock.yaml`` via ``lock``.
 
@@ -53,7 +53,7 @@ DEFAULT_DEST_REGISTRY = "registry.ddbuild.io/system-tests/mirror"
 MIRROR_YAML = REPO_ROOT / "mirror_images.yaml"
 LOCK_YAML = REPO_ROOT / "mirror_images.lock.yaml"
 BUILDKITD_TOML = REPO_ROOT / "utils" / "build" / "docker" / "buildkitd.toml"
-FORMAT_SCRIPT = REPO_ROOT / "utils" / "scripts" / "format.py"
+FORMAT_SCRIPT = REPO_ROOT / "utils" / "format" / "steps.py"
 
 # Canonical header for mirror_images.yaml. The mirror_images.py `add` command
 # rewrites the file through a YAML parser and drops comments, so the script

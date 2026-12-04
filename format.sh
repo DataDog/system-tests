@@ -9,4 +9,4 @@ if ! command -v python3.12 &> /dev/null; then
     echo "Install python 3.12 (see README.md)" >&2
     exit 1
 fi
-exec python3.12 utils/scripts/format.py "$@"
+exec python3.12 utils/format/bootstrap.py "$@"
