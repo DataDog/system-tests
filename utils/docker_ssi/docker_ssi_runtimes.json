@@ -2,6 +2,10 @@
   "docker_ssi_runtimes": {
     "java": [
       {
+        "version_id": "JAVA_28",
+        "version": "28.0.0.0+ea.26-open"
+      },
+      {
         "version_id": "JAVA_27",
         "version": "27.0.1.0+9-zulu"
       },

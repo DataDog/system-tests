@@ -13,6 +13,7 @@ class RuntimeInstallableVersion:
 class JavaRuntimeInstallableVersions:
     """Java runtime versions that can be installed automatically"""
 
+    JAVA_28 = RuntimeInstallableVersion("JAVA_28", "28.0.0.0+ea.26-open")  # Preview
     JAVA_27 = RuntimeInstallableVersion("JAVA_27", "27.0.1.0+9-zulu")
     JAVA_26 = RuntimeInstallableVersion("JAVA_26", "26.0.2.1+1-zulu")
     JAVA_25 = RuntimeInstallableVersion("JAVA_25", "25.0.5.0+8-zulu")
@@ -24,6 +25,7 @@ class JavaRuntimeInstallableVersions:
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
         return [
+            JavaRuntimeInstallableVersions.JAVA_28,
             JavaRuntimeInstallableVersions.JAVA_27,
             JavaRuntimeInstallableVersions.JAVA_26,
             JavaRuntimeInstallableVersions.JAVA_25,
