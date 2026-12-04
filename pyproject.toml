@@ -48,6 +48,7 @@ files = [
 exclude = [
     "utils/build/.*",  # more permissive on weblog codes
     "utils/grpc/weblog_pb2.py",  # auto generated
+    "utils/format/nodejs/node_modules/",  # eslint packages of format.sh, some contain python files
 
     # TODO
     "utils/_context/_scenarios/auto_injection.py",
@@ -227,6 +228,9 @@ ignore = [
 ]
 "utils/build/*"  = ["ALL"]  # mostly python weblog code. it may be a good idea to enable rules here
 
+"utils/format/{__main__,bootstrap}.py" = [
+    "T201",     # print: command line interface of format.sh
+]
 "utils/onboarding/weblog_interface.py" = [
     "E501",    # line-too-long: the curl command is embedded in an inline bash script and cannot be safely wrapped
 ]

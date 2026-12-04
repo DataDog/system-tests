@@ -96,6 +96,10 @@ manifest:
   tests/appsec/waf/test_blocking.py::Test_Blocking::test_html_template_v2: missing_feature
   tests/appsec/waf/test_blocking.py::Test_Blocking_strip_response_headers: v3.30.0
   tests/appsec/waf/test_blocking.py::Test_CustomBlockingResponse: v3.29.0
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_evaluation_telemetry_opt_out.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_flag_eval_evp.py: irrelevant (server-side FFE EVP weblog scenario is not applicable to lambda)
