@@ -71,7 +71,7 @@ A network capture belongs to the record of the component that receives it, and a
 
 The cost: `interfaces.library`, the most used interface, becomes `agent.record`, the one big rename. A receiver can have several senders (the weblog and the buddies into the agent, the agent and an agentless library into the backend), so reads without a request selector filter by sender. Tests of what the agent transforms compare `agent.record` with `mocked_backend.record`.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record.traces import get_traces`, or `agent.record.traces.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
@@ -230,7 +230,7 @@ from utils.components import agent, weblog
         agent.record.appsec.assert_waf_attack(self.r, rule="ua0-600-12x")
 ```
 
-**Mocked agent responses** (`tests/test_sampling_rules_agent_rate.py`). Today the test imports an internal module of the proxy. The code stays the same, only the access path changes: the proxy is the component that answers the library in the agent's place, so the mocks go through its live handle, next to their types:
+**Mocked agent responses** (`tests/test_sampling_rules_agent_rate.py`). Today the test imports an internal module of the proxy. The mocks stay the same, only their access path changes: the proxy is the component that answers the library in the agent's place, so they go through its live handle, next to their types:
 
 ```python
 # today
