@@ -8,7 +8,7 @@
 
 Tests have no boundary with the internals of `utils/`:
 
-- Outside `tests/test_the_test/`, about 400 import lines in 209 test files reach into `utils.<submodule>`, private ones included (`utils._weblog`, `utils._context.containers`...).
+- Tests import `utils.<submodule>` directly, private ones included (`utils._weblog`, `utils._context.containers`...).
 - `context` is both the state scenarios write and the object tests read, internals included (`context._scenarios`, `context.containers`).
 
 Import-linter contracts have started to fence the test side: tests only import `utils` through its root (`utils-public-interface`, #8675, ratchet being reduced in #8676), and `utils` never imports `tests` (`utils-no-tests`, #8678). This RFC describes the test API they converge to.
@@ -61,17 +61,17 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 | mocked backend | mocked responses, including remote config served to the agent; waits on what it receives | everything the backend received, from the agent or from an agentless library (`interfaces.mocked_backend` today) | none |
 | proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the agent's record | none |
 | parametric app (target) | tracer API calls | none | library name and version |
-| test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent, collected in `post_setup` (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
+| test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
 | postgresql | SQL statements | its stdout (`interfaces.postgres` today) | credentials, database name |
 | OTel collector | none | what OTel SDKs sent it; its output to the backend is in `mocked_backend.record` | none |
 
-A mock belongs to the component that performs it. So remote config sits on the proxy or on the mocked backend depending on how the scenario serves it, as authors already choose between `tracer_rc_state` and `backend_rc_state` today.
+A mock belongs to the component that performs it. So remote config sits on the proxy or on the mocked backend, depending on how the scenario serves it.
 
 A network capture belongs to the record of the component that receives it, and a component's own output (stdout, log files) to its own record. Responses to live actions aren't captures: they're returned to the caller (see Results). The receiving endpoint sets the payload format, so each record has a single data model: agent API payloads in `agent.record`, intake payloads in `mocked_backend.record`, whether the agent or an agentless library sent them. Agentless and agent-based scenarios then read the same record (telemetry, FFE). Parametric tests already work this way, reading the library's output from the test agent: `agent.record.traces` in end-to-end matches the test agent client's `traces` group. So do today's newer interfaces, `interfaces.mocked_backend` (agent and agentless traffic together) and `interfaces.test_agent`. OpenTelemetry follows the rule too: as in production, where each exporter is configured with its own endpoint, an OTLP capture (`interfaces.open_telemetry` today) belongs to the receiver its exporter targets: the agent's OTLP intake, the collector or the backend. The collector sends to the mocked backend, so its output (`interfaces.otel_collector` today) is in `mocked_backend.record`.
 
 The cost: `interfaces.library`, the most used interface, becomes `agent.record`, the one big rename. A receiver can have several senders (the weblog and the buddies into the agent, the agent and an agentless library into the backend), so reads without a request selector filter by sender. Tests of what the agent transforms compare `agent.record` with `mocked_backend.record`.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short (today's `utils` root has about 40 entries) and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling: 39 methods on `interfaces.library` today), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record import get_traces`, or `agent.record.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
@@ -81,7 +81,7 @@ The API is organised by component, then phase, because authors know which compon
 
 Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives only with the test agent client (`test_agent.traces.find_trace`). Today's helpers stay public under their names; only their import path changes.
 
-End-to-end tests run in two phases: `setup_*` methods run while the scenario is up, then `post_setup` stops every container, then `test_*` methods run. `--replay` skips the setup and loads the same data from the log folder. So:
+End-to-end tests run every `setup_*` method while the scenario is up, stop the components, then run the `test_*` methods. `--replay` skips the setup and reads the log folder. So:
 
 - `test_*` methods use the **record** only. An action there runs after the components stopped, in a normal run as in replay, so it reaches nothing;
 - `setup_*` methods use **live** and may read the **record**, which then holds what was captured so far. Polling it to decide whether to act again is legitimate (see the appendix).
@@ -92,13 +92,13 @@ Parametric tests run while their containers are up and use live only, so there i
 
 Import-linter works on modules, not methods, so it can't check this rule. Checks that the API is used as intended are future work.
 
-What a setup method keeps for its test (`self.r = ...`) is handed from `setup_x` to `test_x` on the same test instance, not shared with other tests. `SetupProperties` persists it per test item in `setup_properties.json`, and replay restores it. Besides plain JSON values computed in setup, only three types cross today: `HttpResponse`, `GrpcResponse` and `RemoteConfigStateResults`.
+What a setup method keeps for its test (`self.r = ...`) is saved with that test and restored in replay. Besides plain JSON values, only results cross: `HttpResponse`, `GrpcResponse` and `RemoteConfigStateResults` today.
 
 **Results.** These are the only things shared by the two parts, and the only content of the component root (`utils.components.weblog` for the responses, the component applying remote config for its results):
 
-- frozen data with no behaviour: what the live action observed, plus the key that identifies it in the records (the request id the weblog sends today). Holding one in a test method can't reach a live component;
+- frozen data with no behaviour: what the live action observed, plus the key that identifies it in the records (the request id). Holding one in a test method can't reach a live component;
 - usable as a selector by any component's record (`agent.record.appsec.assert_waf_attack(self.r)`, `mocked_backend.record.get_spans(self.r)`);
-- serialized through a common protocol (`to_json`, `from_json`, key), so a component adds a result type without changing the whitelist in `_PropertiesEncoder`.
+- serialized through a common protocol (`to_json`, `from_json`, key), so a component adds a result type without changing a central whitelist.
 
 The appendix shows the API in use on today's tests, including cases it fits less well.
 
@@ -106,7 +106,7 @@ The appendix shows the API in use on today's tests, including cases it fits less
 
 Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; moving end-to-end to explicit handles is future work.
 
-`TestAgent` stays the public type of the fixture. Its ~45 flat methods become product groups, each holding that product's reads, actions and waits side by side, plus the shared helpers on that data (the same objects as above). Group names drop the product prefix (`wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`), so completion on `test_agent.remote_config.` shows the wait next to the reads it replaces.
+`TestAgent` stays the public type of the fixture. Its flat methods become product groups, each holding that product's reads, actions and waits side by side, plus the shared helpers on that data (the same objects as above). Group names drop the product prefix (`wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`), so completion on `test_agent.remote_config.` shows the wait next to the reads it replaces.
 
 | Group | Content |
 |-------|---------|
@@ -115,7 +115,7 @@ Parametric tests keep their model: each test gets its own test agent from the `t
 | `remote_config` | `set`, `add`, `requests`, `wait_for_apply_state`, `wait_for_capabilities`, `assert_capabilities`, `to_sdk_config_payload`... |
 | `telemetry` | events, configurations by origin, metrics, runtime id, and their waits |
 | `stats` | v0.6 stats requests and their wait |
-| `otlp` | OTLP requests and metrics (today's `metrics()`, which reads the OTLP port) |
+| `otlp` | OTLP requests and metrics (today's `metrics()`) |
 | `llmobs`, `logs`, `flares` | requests, evaluations and their waits |
 
 ```python
@@ -131,16 +131,16 @@ test_agent.remote_config.set(path=path, payload=rc_config)
 test_agent.remote_config.wait_for_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=config_id)
 ```
 
-- Group methods take no `clear=` parameter, since the agent has no per-product clear: tests call `test_agent.clear()` after the wait, as today's helpers do right after it returns.
-- `traces()`, `telemetry()` and `logs()` are methods today (21 calls to `test_agent.traces(...)`). The groups taking these names stay callable as deprecated aliases during the migration, then the call form is removed under a ratchet.
-- `TestAgent` is today's `TestAgentAPI` under its public name, so the ~75 helper functions taking one keep working.
+- Group methods take no `clear=` parameter, since the agent has no per-product clear: tests call `test_agent.clear()` after the wait, which behaves the same.
+- `traces()`, `telemetry()` and `logs()` are methods today. The groups taking these names stay callable as deprecated aliases during the migration, then the call form is removed under a ratchet.
+- `TestAgent` is today's `TestAgentAPI` under its public name, so the helper functions taking one keep working.
 
 Only what tests use is public. The rest becomes internal:
 
 - `TestAgentFactory`, `get_test_agent_api` and the pool: fixtures build the client, tests only receive it;
-- `rebind_request`, `reset_remote_config`: the pool calls them when it reuses an agent for the next test;
-- `snapshot_context`: the fixture applies it from the `snapshot` marker, no test calls it;
-- `log_path`, `_write_log`: the per-test log, which only the parametric conftest reads, through the component definition;
+- `rebind_request`, `reset_remote_config`: used by the pool between tests;
+- `snapshot_context`: applied by the fixture from the `snapshot` marker;
+- `log_path`, `_write_log`: the per-test log, used by fixtures only;
 - `_session`, `_url`, `_otlp_url`, `get_remote_config`, `_build_config_path_response`, `_decode_llmobs_body`, `_get_telemetry_event`: HTTP and payload plumbing behind the public methods;
 - `count_telemetry_events`: no caller.
 
@@ -156,7 +156,7 @@ Only what tests use is public. The rest becomes internal:
 
 ### Interface modules
 
-An interface module contains only imports, re-exports and `__all__`. Names used only in annotations are re-exported under `if TYPE_CHECKING:`, as #8676 does in `utils/__init__.py`.
+An interface module contains only imports, re-exports and `__all__`. Names used only in annotations are re-exported under `if TYPE_CHECKING:`, as #8676 does.
 
 Working names (open, see below): `utils` (root re-exports), `utils.components.<component>.live`, `.record` and `.info`.
 
@@ -182,7 +182,7 @@ Every step ships on its own and leaves CI green.
 4. **Drop the root re-exports of handles** once their ratchet is empty.
 5. **Document** the test API for test authors (`docs/edit/`) and point the AI rules (`docs/ai/`) at it.
 
-The collector's captures land in `mocked_backend.record` only once it sends there. Today its outbound traffic goes through `HTTP(S)_PROXY` to proxy port 8128, which answers 200 itself (`utils/proxy/core.py`). It has to move to the mocked backend, as #8350 did for the agent; that move is tracked separately, outside this RFC.
+The collector's captures land in `mocked_backend.record` only once it sends there. Today it sends through the proxy, which answers in the backend's place. It has to move to the mocked backend, as #8350 did for the agent; that move is tracked separately, outside this RFC.
 
 ## Future work
 
@@ -190,12 +190,12 @@ Out of this RFC's scope, each to be designed on its own:
 
 - **Other interfaces.** A scenario API for scenario definitions (base classes, component definitions, constants, ports; its contract is in review in #8681), a component API (lifecycle and test handle; components never import the test or scenario APIs), and a build API (`utils.build_api`, one CLI for `build.sh`, CI and external tools). The Docker SDK is already fenced into a runtime layer (#8679).
 - **Metadata API and runtime info as modules.** The metadata API in its own module, depending only on runtime info, maybe with declarative conditions shared with manifests (`@bug(library="java@<1.2")`). `context` split into a read-only view and an internal setter used only by the scenario core, each with its contract.
-- **Imports without side effects.** Today `import utils` builds the `weblog`, `context` and `scenarios` singletons, and the Docker SSI scenarios bind a socket at import. Lazy singletons (PEP 562), resources built only when a scenario is selected, and a test importing each interface under an audit hook (PEP 578) with an allow-list that only shrinks.
+- **Imports without side effects.** Today `import utils` builds singletons, and some scenarios bind a socket at import. Lazy singletons (PEP 562), resources built only when a scenario is selected, and a test importing each interface under an audit hook (PEP 578) with an allow-list that only shrinks.
 - **Checks that the API is used as intended**, beyond import-linter:
-  - a static phase check: an AST checker in `./format.sh` flags a live name in a `test_*` method (a prototype found 12 hits in 1,446 test methods, all resolved by this layout);
-  - replay mode already runs on every system-tests PR (`utils/scripts/replay_scenarios.sh` after each end-to-end job), for every scenario but PARAMETRIC, OTEL_INTEGRATIONS and INTEGRATION_FRAMEWORKS. It is existing coverage for the record side: a test method that needs setup state that isn't restored, or data missing from the log folder, fails there. It doesn't catch every live call in a test method, which a normal run doesn't either: a weblog request returns a response without status instead of raising, and `wait_for` returns `True` in replay; a remote config call to the proxy does raise. Left open: whether that is enough without a runtime guard, and what covers the scenarios it skips, parametric among them;
+  - a static phase check: an AST checker in `./format.sh` flags a live name in a `test_*` method;
+  - replay mode already runs in system-tests' CI and covers the record side: a test method that needs setup state that isn't restored, or data missing from the log folder, fails there. It doesn't catch every live call in a test method. Left open: whether that is enough without a runtime guard, and what covers the scenarios it doesn't replay, parametric among them;
   - contract tests of the API itself;
-  - explicit handles for end-to-end tests, like parametric ones, so that the rule holds by construction: setup receives live and record, the test receives the record only, as different types. `setup_*` methods are called without arguments (`conftest.py`), so the plugin would inject handles by parameter name. It costs about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and gives one parameter name a type that depends on the phase. `context` and decorators stay global either way.
+  - explicit handles for end-to-end tests, like parametric ones, so that the rule holds by construction: setup receives live and record, the test receives the record only, as different types. The plugin would inject handles into `setup_*` methods by parameter name. It costs about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and gives one parameter name a type that depends on the phase. `context` and decorators stay global either way.
 
 ## Open questions
 
@@ -311,7 +311,7 @@ from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
         ...
 ```
 
-**Polling captured data during setup** (`test_sampling_rules_agent_rate.py`). The same test sends bursts of requests until a span carries the mocked rate, because the rate only reaches the tracer in the response to a flush. Its setup deliberately reads the spans captured so far to decide whether to send more traffic. Setup may read the record, so only the paths change:
+**Polling captured data during setup** (`test_sampling_rules_agent_rate.py`). The same test sends bursts of requests until a span carries the mocked rate. Its setup deliberately reads the spans captured so far to decide whether to send more traffic. Setup may read the record, so only the paths change:
 
 ```python
 # today
@@ -342,8 +342,6 @@ from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
     def test_agent_rate_applies_to_rule_miss(self):
         agent_psr_values = {... for _, span in agent.record.traces.get_root_spans() ...}
 ```
-
-`tests/test_config_consistency.py` does the same with runtime metrics.
 
 **Component configuration** (`tests/integrations/test_db_integrations_sql.py`). The test methods compare span tags to the credentials of the database container. Today they look the container up by name, which gives them the container object, able to act on the running database:
 
