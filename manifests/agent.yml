@@ -58,6 +58,11 @@ manifest:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
       weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+  # Source-file validation for Go line probes was added by datadog-agent#61373 in 7.88 development builds.
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : v7.88.0-devel
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : v7.88.0-devel
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_log_method_status:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"

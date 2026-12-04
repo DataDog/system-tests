@@ -187,7 +187,6 @@ ignore_imports =
     tests.integration_frameworks.llm.google_genai.test_google_genai_apm -> utils.docker_fixtures
     tests.integration_frameworks.llm.google_genai.test_google_genai_llmobs -> utils.docker_fixtures
     tests.integration_frameworks.llm.litellm.test_litellm_llmobs -> utils.docker_fixtures
-    tests.integration_frameworks.llm.litellm.utils -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_ai_guard -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_ai_guard_mcp -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_apm -> utils.docker_fixtures

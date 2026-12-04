@@ -678,6 +678,7 @@ class Test_ComputeLibrariesAndScenarios:
             ".promptfoo/tests_overview.yaml",
             "format.sh",
             "utils/scripts/check_agent_instructions.py",
+            "utils/format/steps.py",
         ):
             inputs = build_inputs([file])
 
