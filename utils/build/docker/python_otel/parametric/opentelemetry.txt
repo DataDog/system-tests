@@ -1,0 +1,21 @@
+# The tested SDK, installed by install_opentelemetry.sh: the latest release, or the sources of a python_otel-load-from-git
+# file in binaries/. With the sources, each package is the directory of the same name in one of the repositories, and
+# every package of the repositories that another one requires must be listed, as the releases can't satisfy its version.
+opentelemetry-api
+opentelemetry-distro
+opentelemetry-exporter-http-transport
+opentelemetry-exporter-otlp
+opentelemetry-exporter-otlp-common
+opentelemetry-exporter-otlp-proto-common
+opentelemetry-exporter-otlp-proto-grpc
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-prometheus
+opentelemetry-instrumentation
+opentelemetry-instrumentation-logging
+opentelemetry-propagator-aws-xray
+opentelemetry-propagator-b3
+opentelemetry-propagator-jaeger
+opentelemetry-propagator-ot-trace
+opentelemetry-proto
+opentelemetry-sdk
+opentelemetry-semantic-conventions

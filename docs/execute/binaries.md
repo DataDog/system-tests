@@ -255,6 +255,17 @@ For fast local development (for `PARAMETRIC`, `INTEGRATION_FRAMEWORKS`, otel and
 - Add a `python-load-from-local` file in `binaries`, with its contents being the relative path to the dd-trace-py repo on your machine
 - Build and run system-tests as normal. The scenarios will add a volume mount for the dd-trace-py repo from the relative path in the `python-load-from-local` file, and also add it to the PYTHONPATH environment variable for the client container.
 
+## Python OpenTelemetry SDK (python_otel)
+
+The `python_otel` parametric app installs the latest release of the upstream OpenTelemetry Python SDK. To test other commits, add a `python_otel-load-from-git` file in `binaries`, with one `<repository> <commit>` line for each repository of the SDK, e.g.:
+
+```
+open-telemetry/opentelemetry-python 0123456789abcdef0123456789abcdef01234567
+open-telemetry/opentelemetry-python-contrib 89abcdef0123456789abcdef0123456789abcdef
+```
+
+`./utils/scripts/load-binary.sh python_otel` writes it with the last commits of their main branches (the `dev` version). The packages listed in `utils/build/docker/python_otel/parametric/opentelemetry.txt` are then installed from the sources of these commits. The end-to-end weblogs of `python_otel` ignore this file.
+
 
 ## Ruby library
 

@@ -21,6 +21,8 @@
 # * Node.js Lambda: Fetch from GitHub Actions artifact
 # * C++:           Direct from github source
 # * Python:        S3 https://dd-trace-py-builds.s3.amazonaws.com/<GIT_REF>/index.html
+# * Python OpenTelemetry SDK (python_otel): last commits of the main branches of open-telemetry/opentelemetry-python
+#                  and open-telemetry/opentelemetry-python-contrib, installed from their sources
 # * Ruby:          Direct from github source
 # * WAF:           Direct from github source, but not working, as this repo is now private
 # * Python Lambda: Fetch from GitHub Actions artifact
@@ -443,6 +445,20 @@ elif [ "$TARGET" = "ruby_lambda" ]; then
     git clone --depth 1 --branch "$LIBRARY_TARGET_BRANCH" \
         https://github.com/DataDog/datadog-lambda-rb.git datadog-lambda-rb
     echo "Using datadog-lambda-rb@$(git -C datadog-lambda-rb rev-parse --short HEAD)"
+
+elif [ "$TARGET" = "python_otel" ]; then
+    assert_version_is_dev
+    assert_target_branch_is_not_set
+
+    # The SDK is made of the packages of two repositories. Their commits are resolved here, so that all the jobs of a
+    # run install the same ones (see utils/build/docker/python_otel/parametric/install_opentelemetry.sh)
+    CORE_SHA=$(resolve_git_branch_sha "https://github.com/open-telemetry/opentelemetry-python" main)
+    CONTRIB_SHA=$(resolve_git_branch_sha "https://github.com/open-telemetry/opentelemetry-python-contrib" main)
+    {
+        echo "open-telemetry/opentelemetry-python $CORE_SHA"
+        echo "open-telemetry/opentelemetry-python-contrib $CONTRIB_SHA"
+    } > python_otel-load-from-git
+    echo "Using $(cat python_otel-load-from-git)"
 
 elif [ "$TARGET" = "otel_collector" ]; then
     assert_version_is_dev

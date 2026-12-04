@@ -235,9 +235,12 @@ DEV_MODE_LIBRARIES: frozenset[str] = frozenset(
 # Why the other libraries can't run in dev mode yet
 DEV_MODE_UNSUPPORTED_LIBRARIES: dict[str, str] = {
     **dict.fromkeys(
-        ("java_otel", "nodejs_otel", "python_otel", "otel_collector"),
+        ("java_otel", "nodejs_otel", "otel_collector"),
         "no dev version (not run in dev mode by the GitHub workflows either)",
     ),
+    # Its end-to-end weblogs would install the release in the dev leg
+    "python_otel": "no dev version of its end-to-end weblogs: only its parametric app has one, run by the GitHub "
+    "nightly",
     **dict.fromkeys(
         ("cpp_httpd", "cpp_nginx", "python_lambda", "nodejs_lambda"),
         "load-binary.sh downloads GitHub Actions artifacts of another repository, which needs a GitHub token "

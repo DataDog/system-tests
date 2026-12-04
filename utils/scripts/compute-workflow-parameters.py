@@ -97,7 +97,8 @@ class CiData:
             "job_matrix": list(range(1, parametric_job_count + 1)),
             "workers": parametric_workers,
             "enable": len(scenario_map.get("parametric", [])) > 0
-            and "otel" not in library
+            # only the OpenTelemetry libraries that have a parametric app
+            and ("otel" not in library or library in COMPONENT_GROUPS.parametric)
             and library
             not in (
                 "c",
