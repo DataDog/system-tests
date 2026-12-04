@@ -1,8 +1,8 @@
 """Lock and scheduler engine of format.sh: run steps in parallel, each one waiting only for conflicting steps.
 
 A step declares the files it reads and writes as locks (a directory and a file glob). A step only waits for
-the steps declared before it that hold a conflicting lock. Each step output is buffered, and printed as one
-block once the step is done.
+the steps declared before it that hold a conflicting lock. Each step output is buffered: only the output of
+failed steps, and of fixes that modified files, is printed, once all steps are done.
 
 Steps are declared in utils/format/steps.py.
 """
@@ -10,12 +10,13 @@ Steps are declared in utils/format/steps.py.
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from fnmatch import fnmatch
 from functools import cache
+import hashlib
 from pathlib import Path
 import posixpath
 import subprocess
-import sys
 import time
 import traceback
 from typing import TYPE_CHECKING
@@ -56,14 +57,19 @@ class Lock:
             and globs_intersect(self.glob, other.glob)
         )
 
+    def matches(self, path: str) -> bool:
+        """The lock covers this repository relative file path."""
+        directory, _, name = path.rpartition("/")
+        return _contains(self.directory, directory or ".") and fnmatch(name, self.glob)
+
+
+def _contains(parent: str, child: str) -> bool:
+    return parent in (".", child) or child.startswith(parent + "/")
+
 
 def _directories_overlap(a: str, b: str) -> bool:
     """One directory contains the other: they share files."""
-
-    def contains(parent: str, child: str) -> bool:
-        return parent in (".", child) or child.startswith(parent + "/")
-
-    return contains(a, b) or contains(b, a)
+    return _contains(a, b) or _contains(b, a)
 
 
 def _glob_tokens(glob: str) -> tuple[str, ...]:
@@ -155,6 +161,12 @@ class StepResult:
     success: bool
     output: str
     duration: float
+    modified: list[str] = field(default_factory=list)  # files the step changed, in fix mode
+
+    @property
+    def shown(self) -> bool:
+        """The output is only shown for failures, and for fixes that changed files."""
+        return not self.success or bool(self.modified)
 
 
 def run_steps(
@@ -195,8 +207,9 @@ def run_steps(
 class StepContext:
     """What a function step gets: the mode, and helpers writing in the step's buffered output."""
 
-    def __init__(self, *, fix: bool) -> None:
+    def __init__(self, *, fix: bool, root: Path = ROOT) -> None:
         self.fix = fix
+        self.root = root
         self.check = not fix
         self._output: list[str] = []
 
@@ -211,7 +224,7 @@ class StepContext:
         """Run a command, and return its success and its output, without logging it."""
         try:
             process = subprocess.run(
-                command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False
+                command, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False
             )
         except OSError as e:
             return False, f"Can't run {command[0]}: {e}\n"
@@ -224,21 +237,63 @@ class StepContext:
         return success
 
 
-def execute_step(step: Step, *, fix: bool) -> StepResult:
-    context = StepContext(fix=fix)
+def _snapshot(locks: Sequence[Lock], root: Path) -> dict[str, str]:
+    """Content hash of the files covered by the locks, among the files git sees (tracked, or untracked and not
+    ignored).
+    """
+    process = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    snapshot = {}
+    for name in sorted(set(process.stdout.split("\0")) - {""}):
+        path = root / name
+        if any(lock.matches(name) for lock in locks) and path.is_file() and not path.is_symlink():
+            snapshot[name] = hashlib.sha1(path.read_bytes(), usedforsecurity=False).hexdigest()
+    return snapshot
+
+
+def execute_step(step: Step, *, fix: bool, root: Path = ROOT) -> StepResult:
+    """Run a step. In fix mode, files covered by its write locks are compared before and after it runs.
+
+    That is correct even if other steps run at the same time: no other step writes those files meanwhile.
+    """
+    context = StepContext(fix=fix, root=root)
     command = step.command(fix=fix)
+    writes = [lock for lock in step.locks(fix=fix) if lock.exclusive]
+    before = _snapshot(writes, root) if writes else {}
     start = time.monotonic()
     try:
         success = command(context) if callable(command) else context.run(command)
     except Exception:  # the failure is reported with all other ones
         context.log(traceback.format_exc())
         success = False
-    return StepResult(step, success=success, output=context.output, duration=time.monotonic() - start)
+    duration = time.monotonic() - start
+    after = _snapshot(writes, root) if writes else {}
+    modified = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    return StepResult(step, success=success, output=context.output, duration=duration, modified=modified)
 
 
-def print_result(result: StepResult) -> None:
+def format_progress(result: StepResult) -> str:
+    """One line, printed as soon as the step is done."""
     status = "✅" if result.success else "❌"
-    output = result.output if not result.output or result.output.endswith("\n") else f"{result.output}\n"
-    hint = f"{result.step.hint} 💥 💔 💥\n" if not result.success and result.step.hint else ""
-    sys.stdout.write(f"━━━ {status} {result.step.name} ({result.duration:.1f}s)\n{output}{hint}")
-    sys.stdout.flush()
+    modified = f", {len(result.modified)} file(s) modified" if result.modified else ""
+    return f"{status} {result.step.name} ({result.duration:.1f}s{modified})\n"
+
+
+def format_report(results: Sequence[StepResult]) -> str:
+    """Output of the shown steps, printed once all steps are done, in declaration order."""
+    blocks = []
+    for result in results:
+        if not result.shown:
+            continue
+        status = "✅" if result.success else "❌"
+        output = result.output if not result.output or result.output.endswith("\n") else f"{result.output}\n"
+        modified = "".join(f"  {name}\n" for name in result.modified)
+        modified = f"Modified files:\n{modified}" if modified else ""
+        hint = f"{result.step.hint} 💥 💔 💥\n" if not result.success and result.step.hint else ""
+        blocks.append(f"━━━ {status} {result.step.name}\n{output}{modified}{hint}")
+    return "".join(f"\n{block}" for block in blocks)

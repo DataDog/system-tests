@@ -8,7 +8,7 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
-from utils.format.engine import ROOT, execute_step, print_result, run_steps
+from utils.format.engine import ROOT, execute_step, format_progress, format_report, run_steps
 from utils.format.steps import make_steps
 
 if TYPE_CHECKING:
@@ -39,7 +39,13 @@ def main(argv: Sequence[str]) -> int:
     steps = make_steps(force_nodejs_lint=args.force_nodejs_lint)
     start = time.monotonic()
     print(f"Running {len(steps)} steps in {'fix' if fix else 'check'} mode...", flush=True)
-    results = run_steps(steps, lambda step: execute_step(step, fix=fix), fix=fix, on_done=print_result)
+    results = run_steps(
+        steps,
+        lambda step: execute_step(step, fix=fix),
+        fix=fix,
+        on_done=lambda result: print(format_progress(result), end="", flush=True),
+    )
+    print(format_report(results), end="")
 
     failures = [result.step.name for result in results if not result.success]
     duration = time.monotonic() - start

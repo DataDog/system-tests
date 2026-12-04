@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import subprocess
 import threading
 import time
+from typing import TYPE_CHECKING
 
 from utils import pytest, scenarios
 from utils.format.engine import (
@@ -11,10 +13,15 @@ from utils.format.engine import (
     StepResult,
     dependencies,
     execute_step,
+    format_progress,
+    format_report,
     globs_intersect,
     run_steps,
 )
 from utils.format.steps import make_steps
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _step(name: str, reads: list[str] | None = None, writes: list[str] | None = None) -> Step:
@@ -71,6 +78,20 @@ class Test_FormatLocks:
         assert Lock.parse(a, exclusive=True).conflicts_with(Lock.parse(b, exclusive=True)) is expected
         assert Lock.parse(a, exclusive=True).conflicts_with(Lock.parse(b, exclusive=False)) is expected
         assert Lock.parse(b, exclusive=False).conflicts_with(Lock.parse(a, exclusive=True)) is expected
+
+    @pytest.mark.parametrize(
+        ("spec", "path", "expected"),
+        [
+            ("*.py", "conftest.py", True),
+            ("*.py", "utils/format/engine.py", True),
+            ("utils/*.py", "conftest.py", False),
+            ("utils/*.py", "utils/format/engine.py", True),
+            ("utils/build/*", "utils/builder/x.py", False),
+            ("manifests/*.yml", "manifests/python.yaml", False),
+        ],
+    )
+    def test_matches(self, spec: str, path: str, *, expected: bool):
+        assert Lock.parse(spec, exclusive=True).matches(path) is expected
 
     def test_shared_locks_do_not_conflict(self):
         assert not Lock.parse("*.py", exclusive=False).conflicts_with(Lock.parse("*.py", exclusive=False))
@@ -198,3 +219,59 @@ class Test_FormatRunSteps:
         for kwargs in ({}, {"check": ["true"]}, {"run": ["true"], "fix": ["true"]}):
             with pytest.raises(ValueError, match="set either run, or both check and fix"):
                 Step("invalid", **kwargs)  # type: ignore[arg-type]
+
+
+def _result(name: str, *, success: bool, output: str = "", modified: list[str] | None = None) -> StepResult:
+    return StepResult(_step(name), success=success, output=output, duration=0.25, modified=modified or [])
+
+
+@scenarios.test_the_test
+class Test_FormatOutput:
+    def test_progress_line(self):
+        assert format_progress(_result("mypy", success=True, output="Success")) == "✅ mypy (0.2s)\n"
+        assert format_progress(_result("ruff", success=False)) == "❌ ruff (0.2s)\n"
+        assert format_progress(_result("fix", success=True, modified=["a", "b"])) == (
+            "✅ fix (0.2s, 2 file(s) modified)\n"
+        )
+
+    def test_report_shows_failures_and_fixes_only(self):
+        """Passing steps print nothing, except fixes that modified files."""
+        results = [
+            _result("passing check", success=True, output="All checks passed!"),
+            _result("failing", success=False, output="error: boom"),
+            _result("passing fix without change", success=True, output="0 files reformatted"),
+            _result("passing fix", success=True, output="1 file reformatted", modified=["a.py"]),
+        ]
+
+        assert format_report(results) == (
+            "\n━━━ ❌ failing\nerror: boom\n\n━━━ ✅ passing fix\n1 file reformatted\nModified files:\n  a.py\n"
+        )
+
+    def test_report_is_empty_when_nothing_to_show(self):
+        assert format_report([_result("a", success=True, output="noise")]) == ""
+
+    def test_report_prints_hints_of_failures(self):
+        step = Step("gen", run=["true"], hint="Regenerate them")
+        result = StepResult(step, success=False, output="drift", duration=0)
+
+        assert format_report([result]) == "\n━━━ ❌ gen\ndrift\nRegenerate them 💥 💔 💥\n"
+
+    def test_execute_step_lists_modified_files(self, tmp_path: Path):
+        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+        (tmp_path / "manifests").mkdir()
+        (tmp_path / "manifests" / "a.yml").write_text("a\n")
+        (tmp_path / "manifests" / "b.yml").write_text("b\n")
+        (tmp_path / "other.yml").write_text("other\n")
+
+        def fixer(_: StepContext) -> bool:
+            (tmp_path / "manifests" / "a.yml").write_text("fixed\n")
+            (tmp_path / "manifests" / "b.yml").write_text("b\n")  # rewritten, but unchanged
+            (tmp_path / "manifests" / "new.yml").write_text("new\n")
+            (tmp_path / "other.yml").write_text("not covered by the lock\n")
+            return True
+
+        step = Step("fixer", writes=["manifests/*.yml"], run=fixer)
+
+        assert execute_step(step, fix=True, root=tmp_path).modified == ["manifests/a.yml", "manifests/new.yml"]
+        # in check mode, the step is not expected to write anything
+        assert execute_step(step, fix=False, root=tmp_path).modified == []

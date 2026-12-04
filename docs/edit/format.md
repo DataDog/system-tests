@@ -22,7 +22,12 @@ Any library app code (that is, code written in Java, Golang, .NET, etc in weblog
 * [engine.py](../../utils/format/engine.py) holds the locks and the scheduler
 * [steps.py](../../utils/format/steps.py) declares the steps
 
-All steps run in parallel. Each step output is printed as one block when the step is done. All steps always run: the failed ones are listed at the end.
+All steps run in parallel, and always all of them. A status line is printed as soon as each step is done. Once all steps are done, it prints, in declaration order:
+
+* the output of the failed steps
+* in fix mode, the output of the steps that modified files, with the list of those files, so you know what was changed
+
+Passing steps print nothing else. The failed steps are listed at the end.
 
 Each step declares the files it reads and writes, as locks: a directory and a file name glob, like `manifests/*.yml`, or `*.py` for all python files of the repository. A step waits only for the steps declared before it that use the same files, where at least one of them writes them:
 
@@ -63,4 +68,4 @@ def my_check(context: StepContext) -> bool:
 Step("my check", writes=["utils/build/*.json"], run=my_check),
 ```
 
-Declare everything the step reads or writes, in both modes: in check mode, `writes` are seen as reads. A step running python must read `*.py`, the files it imports.
+Declare everything the step reads or writes, in both modes: in check mode, `writes` are seen as reads. In fix mode, the files covered by `writes` tell which files the step modified. A step running python must read `*.py`, the files it imports.
