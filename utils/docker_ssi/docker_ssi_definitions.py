@@ -141,6 +141,7 @@ class JSRuntimeInstallableVersions:
     JS2422 = RuntimeInstallableVersion("JS2422", "24.22")
     JS2509 = RuntimeInstallableVersion("JS2509", "25.9")
     JS2613 = RuntimeInstallableVersion("JS2613", "26.13")
+    JS2700 = RuntimeInstallableVersion("JS2700", "27.0")  # Not supported (expected_ssi_result: abort)
 
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
@@ -162,6 +163,7 @@ class JSRuntimeInstallableVersions:
             JSRuntimeInstallableVersions.JS2422,
             JSRuntimeInstallableVersions.JS2509,
             JSRuntimeInstallableVersions.JS2613,
+            JSRuntimeInstallableVersions.JS2700,
         ]
 
     @staticmethod
