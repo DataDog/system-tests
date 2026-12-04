@@ -104,7 +104,7 @@ The appendix shows the API in use on today's tests, including cases it fits less
 
 #### Test agent client
 
-Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; moving end-to-end to explicit handles is future work.
+Parametric tests keep their model: each test gets its own test agent from the `test_agent` fixture (integration_frameworks tests from their own fixture). End-to-end tests use module-level handles configured once per run instead. The two differ in how a test reaches its handle, not in what the handle offers; end-to-end tests could move to explicit handles later (see Future work).
 
 `TestAgent` stays the public type of the fixture. Its flat methods become product groups, each holding that product's reads, actions and waits side by side, plus the shared helpers on that data (the same objects as above). Group names drop the product prefix (`wait_for_rc_apply_state` → `remote_config.wait_for_apply_state`), so completion on `test_agent.remote_config.` shows the wait next to the reads it replaces.
 
@@ -195,7 +195,7 @@ Out of this RFC's scope, each to be designed on its own:
   - a static phase check: an AST checker in `./format.sh` flags a live name in a `test_*` method;
   - replay mode already runs in system-tests' CI and covers the record side: a test method that needs setup state that isn't restored, or data missing from the log folder, fails there. It doesn't catch every live call in a test method. Left open: whether that is enough without a runtime guard, and what covers the scenarios it doesn't replay, parametric among them;
   - contract tests of the API itself;
-  - explicit handles for end-to-end tests, like parametric ones, so that the rule holds by construction: setup receives live and record, the test receives the record only, as different types. The plugin would inject handles into `setup_*` methods by parameter name. It costs about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and gives one parameter name a type that depends on the phase. `context` and decorators stay global either way.
+  - possibly, explicit handles for end-to-end tests, like parametric ones. The rule would then hold by construction: setup would receive live and record, the test the record only, as different types. The plugin would inject handles into `setup_*` methods by parameter name. It would cost about 1,100 setup and 1,450 test signatures plus the helpers under `tests/`, and would give one parameter name a type that depends on the phase. `context` and decorators would stay global either way.
 
 ## Open questions
 
