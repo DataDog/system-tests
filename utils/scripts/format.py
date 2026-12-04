@@ -4,10 +4,9 @@ Every verification/fix is a Step. A step declares the files it reads and writes 
 a file glob), and all steps run in parallel: a step only waits for the steps declared before it that hold a
 conflicting lock. Each step output is buffered, and printed as one block once the step is done.
 
-To add a step, append it to STEPS (see docs/edit/format.md).
+To add a step, append it to make_steps (see docs/edit/format.md).
 
-This script must only use the standard library: it bootstraps the runner virtualenv the tools run from. It
-also keeps a syntax compatible with older python3 versions, which may be the only python3 of a fresh machine.
+This script must only use the standard library: it bootstraps the runner virtualenv the tools run from.
 """
 
 from __future__ import annotations
@@ -36,8 +35,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    Command = Sequence[str] | Callable[["StepContext"], bool]
 
+type Command = Sequence[str] | Callable[[StepContext], bool]
 
 ROOT = Path(__file__).resolve().parents[2]
 VENV = ROOT / "venv"
