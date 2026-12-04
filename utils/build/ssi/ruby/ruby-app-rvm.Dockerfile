@@ -11,10 +11,10 @@ ENV RAILS_ENV=production \
 COPY lib-injection/build/docker/ruby/lib_injection_rails_app/ .
 RUN set -eu; \
     rm -f .ruby-version; \
-    ruby -e 'abort "expected RVM Ruby" unless File.realpath(RbConfig.ruby).start_with?("/usr/local/rvm/rubies/")'; \
+    ruby -e 'abort "expected RVM Ruby" unless File.realpath(RbConfig.ruby).start_with?("/usr/local/rvm/rubies/"); abort "expected RVM gem home" unless Gem.dir.start_with?("/usr/local/rvm/gems/")'; \
     ruby_minor="$(ruby -e 'print RUBY_VERSION.split(".").take(2).join(".")')"; \
     cp "gemfiles/ruby-${ruby_minor}.gemfile.lock" Gemfile.lock; \
     env DD_APM_INSTRUMENTATION_DEBUG=false bundle install
 
 EXPOSE 18080
-CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0", "-p", "18080"]
+CMD ["rails", "server", "-b", "0.0.0.0", "-p", "18080"]
