@@ -26,7 +26,6 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 SCHEMA_VERSION = 1
 DEFAULT_MAX_AGE_DAYS = 14
@@ -38,7 +37,6 @@ CYCLE_SIZE = {"dotnet": 1, "java": 1, "nodejs": 1, "php": 2, "python": 2, "ruby"
 
 _UTILS_FOLDER = Path(__file__).resolve().parents[2]
 DEFAULT_LIMITS = Path(__file__).resolve().parent / "tracer_runtime_limits.json"
-DEFAULT_KNOWN_GAPS = Path(__file__).resolve().parent / "known_gaps.yml"
 DEFAULT_RUNTIMES = _UTILS_FOLDER / "docker_ssi" / "docker_ssi_runtimes.json"
 
 Cycle = tuple[int, ...]
@@ -138,17 +136,11 @@ def load_runtimes(path: Path) -> dict[str, list[dict[str, str]]]:
     return runtimes
 
 
-def load_known_gaps(path: Path) -> frozenset[str]:
-    data = yaml.safe_load(path.read_text()) or {}
-    return frozenset(data.get("known_gaps") or [])
-
-
 def detect(
     limits: dict[str, Any],
     runtimes: dict[str, list[dict[str, str]]],
     today: date,
     max_age_days: int = DEFAULT_MAX_AGE_DAYS,
-    known_gaps: frozenset[str] = frozenset(),
 ) -> Report:
     gaps: list[Gap] = []
     notices: list[str] = []
@@ -166,12 +158,7 @@ def detect(
             warnings.append(f"{language}: it has limits, but no runtimes in docker_ssi_runtimes.json")
             continue
 
-        language_gaps = _detect_language(language, config, entries, notices, warnings)
-        for gap in language_gaps:
-            if gap.id in known_gaps:
-                notices.append(f"{gap.id}: ignored, it is in known_gaps.yml")
-            else:
-                gaps.append(gap)
+        gaps += _detect_language(language, config, entries, notices, warnings)
 
     for language in sorted(set(runtimes) - set(limits["languages"])):
         warnings.append(f"{language}: it has runtimes in docker_ssi_runtimes.json, but no limits")
@@ -312,7 +299,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Detect the Docker SSI runtime gaps")
     parser.add_argument("--limits", type=Path, default=DEFAULT_LIMITS, help="Tracer runtime limits (JSON)")
     parser.add_argument("--runtimes", type=Path, default=DEFAULT_RUNTIMES, help="Runtimes tested by Docker SSI (JSON)")
-    parser.add_argument("--known-gaps", type=Path, default=DEFAULT_KNOWN_GAPS, help="Accepted gaps (YAML)")
     parser.add_argument("--output", type=Path, help="Write the gaps as JSON in this file (default: stdout)")
     parser.add_argument("--report", type=Path, help="Write the report as Markdown in this file")
     parser.add_argument("--today", type=date.fromisoformat, default=None, help="Override today's date, YYYY-MM-DD")
@@ -325,7 +311,6 @@ def main(argv: list[str] | None = None) -> int:
             load_runtimes(args.runtimes),
             args.today or date.today(),  # noqa: DTZ011
             args.max_age_days,
-            load_known_gaps(args.known_gaps),
         )
     except (OSError, ValueError, TypeError, KeyError) as e:
         print(f"Invalid input: {e}", file=sys.stderr)

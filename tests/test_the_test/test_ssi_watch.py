@@ -209,17 +209,6 @@ def test_ssi_watch_warns_about_languages_missing_on_one_side() -> None:
 
 
 @scenarios.test_the_test
-def test_ssi_watch_ignores_the_known_gaps() -> None:
-    limits = _limits(dotnet=_language("11", "11.0.0"))
-    runtimes = {"dotnet": [_runtime("DOTNET10", "10.0.403")]}
-
-    report = detect(limits, runtimes, TODAY, known_gaps=frozenset({"runtime-coverage/dotnet/11"}))
-
-    assert report.gaps == []
-    assert any("ignored, it is in known_gaps.yml" in notice for notice in report.notices)
-
-
-@scenarios.test_the_test
 def test_ssi_watch_flags_old_limits_as_stale() -> None:
     limits = _limits(python=_language("3.15", "3.15.2", None))
     runtimes = {"python": [_runtime("PY315", "3.15.2")]}
@@ -267,18 +256,15 @@ def test_ssi_watch_limits_cover_every_docker_ssi_language() -> None:
 def test_ssi_watch_command_line(tmp_path: Path) -> None:
     limits = tmp_path / "limits.json"
     runtimes = tmp_path / "runtimes.json"
-    known_gaps = tmp_path / "known_gaps.yml"
     output = tmp_path / "gaps.json"
     report_file = tmp_path / "report.md"
 
     limits.write_text(json.dumps(_limits(dotnet=_language("11", "11.0.0"))))
     runtimes.write_text(json.dumps({"docker_ssi_runtimes": {"dotnet": [_runtime("DOTNET10", "10.0.403")]}}))
-    known_gaps.write_text("known_gaps: []\n")
 
     arguments = [
         f"--limits={limits}",
         f"--runtimes={runtimes}",
-        f"--known-gaps={known_gaps}",
         f"--output={output}",
         f"--report={report_file}",
         "--today=2026-12-03",
