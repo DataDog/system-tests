@@ -2,6 +2,10 @@
   "docker_ssi_runtimes": {
     "java": [
       {
+        "version_id": "JAVA_28",
+        "version": "28.0.0.0+ea.26-open"
+      },
+      {
         "version_id": "JAVA_27",
         "version": "27.0.1.0+9-zulu"
       },
@@ -98,6 +102,11 @@
       {
         "version_id": "JS2613",
         "version": "26.13"
+      },
+      {
+        "version_id": "JS2700",
+        "version": "27.0",
+        "expected_ssi_result": "abort"
       }
     ],
     "python": [
@@ -195,6 +204,10 @@
       {
         "version_id": "PHP85",
         "version": "8.5"
+      },
+      {
+        "version_id": "PHP86",
+        "version": "8.6"
       }
     ],
     "ruby": [
@@ -232,6 +245,10 @@
       }
     ],
     "dotnet": [
+      {
+        "version_id": "DOTNET11",
+        "version": "11.0.100"
+      },
       {
         "version_id": "DOTNET10",
         "version": "10.0.403"

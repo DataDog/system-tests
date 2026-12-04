@@ -13,6 +13,7 @@ class RuntimeInstallableVersion:
 class JavaRuntimeInstallableVersions:
     """Java runtime versions that can be installed automatically"""
 
+    JAVA_28 = RuntimeInstallableVersion("JAVA_28", "28.0.0.0+ea.26-open")  # Preview
     JAVA_27 = RuntimeInstallableVersion("JAVA_27", "27.0.1.0+9-zulu")
     JAVA_26 = RuntimeInstallableVersion("JAVA_26", "26.0.2.1+1-zulu")
     JAVA_25 = RuntimeInstallableVersion("JAVA_25", "25.0.5.0+8-zulu")
@@ -24,6 +25,7 @@ class JavaRuntimeInstallableVersions:
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
         return [
+            JavaRuntimeInstallableVersions.JAVA_28,
             JavaRuntimeInstallableVersions.JAVA_27,
             JavaRuntimeInstallableVersions.JAVA_26,
             JavaRuntimeInstallableVersions.JAVA_25,
@@ -56,6 +58,7 @@ class PHPRuntimeInstallableVersions:
     PHP83 = RuntimeInstallableVersion("PHP83", "8.3")
     PHP84 = RuntimeInstallableVersion("PHP84", "8.4")
     PHP85 = RuntimeInstallableVersion("PHP85", "8.5")
+    PHP86 = RuntimeInstallableVersion("PHP86", "8.6")
 
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
@@ -72,6 +75,7 @@ class PHPRuntimeInstallableVersions:
             PHPRuntimeInstallableVersions.PHP83,
             PHPRuntimeInstallableVersions.PHP84,
             PHPRuntimeInstallableVersions.PHP85,
+            PHPRuntimeInstallableVersions.PHP86,
         ]
 
     @staticmethod
@@ -141,6 +145,7 @@ class JSRuntimeInstallableVersions:
     JS2422 = RuntimeInstallableVersion("JS2422", "24.22")
     JS2509 = RuntimeInstallableVersion("JS2509", "25.9")
     JS2613 = RuntimeInstallableVersion("JS2613", "26.13")
+    JS2700 = RuntimeInstallableVersion("JS2700", "27.0")  # Not supported (expected_ssi_result: abort)
 
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
@@ -162,6 +167,7 @@ class JSRuntimeInstallableVersions:
             JSRuntimeInstallableVersions.JS2422,
             JSRuntimeInstallableVersions.JS2509,
             JSRuntimeInstallableVersions.JS2613,
+            JSRuntimeInstallableVersions.JS2700,
         ]
 
     @staticmethod
@@ -175,6 +181,7 @@ class JSRuntimeInstallableVersions:
 class DotnetRuntimeInstallableVersions:
     """.NET runtime versions that can be installed automatically"""
 
+    DOTNET11 = RuntimeInstallableVersion("DOTNET11", "11.0.100")
     DOTNET10 = RuntimeInstallableVersion("DOTNET10", "10.0.403")
     DOTNET9 = RuntimeInstallableVersion("DOTNET9", "9.0.320")
     DOTNET80 = RuntimeInstallableVersion("DOTNET80", "8.0.404")
@@ -184,6 +191,7 @@ class DotnetRuntimeInstallableVersions:
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
         return [
+            DotnetRuntimeInstallableVersions.DOTNET11,
             DotnetRuntimeInstallableVersions.DOTNET10,
             DotnetRuntimeInstallableVersions.DOTNET9,
             DotnetRuntimeInstallableVersions.DOTNET80,
