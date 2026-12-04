@@ -175,6 +175,7 @@ class JSRuntimeInstallableVersions:
 class DotnetRuntimeInstallableVersions:
     """.NET runtime versions that can be installed automatically"""
 
+    DOTNET11 = RuntimeInstallableVersion("DOTNET11", "11.0.100")
     DOTNET10 = RuntimeInstallableVersion("DOTNET10", "10.0.403")
     DOTNET9 = RuntimeInstallableVersion("DOTNET9", "9.0.320")
     DOTNET80 = RuntimeInstallableVersion("DOTNET80", "8.0.404")
@@ -184,6 +185,7 @@ class DotnetRuntimeInstallableVersions:
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
         return [
+            DotnetRuntimeInstallableVersions.DOTNET11,
             DotnetRuntimeInstallableVersions.DOTNET10,
             DotnetRuntimeInstallableVersions.DOTNET9,
             DotnetRuntimeInstallableVersions.DOTNET80,
