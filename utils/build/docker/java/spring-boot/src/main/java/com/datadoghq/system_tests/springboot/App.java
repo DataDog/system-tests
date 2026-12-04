@@ -568,10 +568,17 @@ public class App {
     }
 
     @RequestMapping("/kafka/produce")
-    ResponseEntity<String> kafkaProduce(@RequestParam(required = true) String topic) {
+    ResponseEntity<String> kafkaProduce(
+        @RequestParam(required = true) String topic,
+        @RequestParam(required = false) String headers
+    ) {
         KafkaConnector kafka = new KafkaConnector(topic);
         try {
-            kafka.produceMessageWithoutNewThread("DistributedTracing from Java");
+            Map<String, String> customHeaders = null;
+            if (headers != null && !headers.isEmpty()) {
+                customHeaders = new ObjectMapper().readValue(headers, new TypeReference<Map<String, String>>() {});
+            }
+            kafka.produceMessageWithoutNewThread("DistributedTracing from Java", customHeaders);
         } catch (Exception e) {
             System.out.println("[kafka] Failed to start producing message...");
             e.printStackTrace();
@@ -581,7 +588,11 @@ public class App {
     }
 
     @RequestMapping("/kafka/consume")
-    ResponseEntity<String> kafkaConsume(@RequestParam(required = true) String topic, @RequestParam(required = false) Integer timeout) {
+    ResponseEntity<?> kafkaConsume(
+        @RequestParam(required = true) String topic,
+        @RequestParam(required = false) Integer timeout,
+        @RequestParam(required = false, name = "downstream_url") String downstreamUrl
+    ) {
         KafkaConnector kafka = new KafkaConnector(topic);
         if (timeout == null) {
             timeout = Integer.MAX_VALUE;
@@ -589,10 +600,12 @@ public class App {
             // convert from seconds to ms
             timeout *= 1000;
         }
-        boolean consumed = false;
         try {
-            consumed = kafka.consumeMessageWithoutNewThread(timeout);
-            return consumed ? new ResponseEntity<>("consume ok", HttpStatus.OK) : new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
+            Map<String, Object> result = kafka.consumeMessageWithDetails(timeout, downstreamUrl);
+            if (result != null) {
+                return ResponseEntity.ok(result);
+            }
+            return new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
             System.out.println("[kafka] Failed to start consuming message...");
             e.printStackTrace();
@@ -716,11 +729,18 @@ public class App {
     }
 
     @RequestMapping("/rabbitmq/produce")
-    ResponseEntity<String> rabbitmqProduce(@RequestParam(required = true) String queue, @RequestParam(required = true) String exchange) {
+    ResponseEntity<String> rabbitmqProduce(
+        @RequestParam(required = true) String queue,
+        @RequestParam(required = true) String exchange,
+        @RequestParam(required = false) String headers
+    ) {
         RabbitmqConnector rabbitmq = new RabbitmqConnector();
         try {
-            Thread produceThread = rabbitmq.startProducingMessageWithQueue("RabbitMQ Context Propagation Test from Java", queue, exchange);
-            produceThread.join(this.PRODUCE_CONSUME_THREAD_TIMEOUT);
+            Map<String, String> customHeaders = null;
+            if (headers != null && !headers.isEmpty()) {
+                customHeaders = new ObjectMapper().readValue(headers, new TypeReference<Map<String, String>>() {});
+            }
+            rabbitmq.produceMessageWithQueue("RabbitMQ Context Propagation Test from Java", queue, exchange, customHeaders);
         } catch (Exception e) {
             System.out.println("[RabbitMQ] Failed to start producing message...");
             e.printStackTrace();
@@ -730,17 +750,17 @@ public class App {
     }
 
     @RequestMapping("/rabbitmq/consume")
-    ResponseEntity<String> rabbitmqConsume(
+    ResponseEntity<?> rabbitmqConsume(
         @RequestParam(required = true) String queue,
         @RequestParam(required = true) String exchange,
-        @RequestParam(required = false) Integer timeout
+        @RequestParam(required = false) Integer timeout,
+        @RequestParam(required = false, name = "downstream_url") String downstreamUrl
     ) {
         RabbitmqConnector rabbitmq = new RabbitmqConnector();
         if (timeout == null) timeout = 60;
-        boolean consumed = false;
         try {
-            consumed = rabbitmq.startConsumingMessagesWithQueue(queue, exchange, timeout).get();
-            return consumed ? new ResponseEntity<>("consume ok", HttpStatus.OK) : new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
+            Map<String, Object> result = rabbitmq.consumeMessageWithDetails(queue, exchange, timeout, downstreamUrl);
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             System.out.println("[RabbitMQ] Failed to start consuming message...");
             e.printStackTrace();

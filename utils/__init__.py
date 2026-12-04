@@ -18,7 +18,7 @@ from utils._decorators import (
     auxiliary_test,
 )
 from utils._logger import logger
-from utils import interfaces, _remote_config as remote_config
+from utils import interfaces, _remote_config as remote_config, _context_propagation as context_propagation
 from utils.interfaces._core import ValidationError
 from utils._features import features
 
@@ -28,6 +28,7 @@ __all__ = [
     "auxiliary_test",
     "bug",
     "context",
+    "context_propagation",
     "features",
     "flaky",
     "incomplete_test_app",

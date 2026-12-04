@@ -1,20 +1,24 @@
+import json
 import logging
 import time
+import urllib3
 
 from confluent_kafka import Producer, Consumer
 
 
-def kafka_produce(topic, message, callback=None):
+def kafka_produce(topic, message, callback=None, headers=None):
     producer = Producer({"bootstrap.servers": "kafka:9092", "client.id": "python-producer"})
+    kwargs = {"value": message}
     if callback:
-        producer.produce(topic, value=message, callback=callback)
-    else:
-        producer.produce(topic, value=message)
+        kwargs["callback"] = callback
+    if headers:
+        kwargs["headers"] = [(k, v.encode("utf-8") if isinstance(v, str) else v) for k, v in headers.items()]
+    producer.produce(topic, **kwargs)
     producer.flush()
     return {"result": "ok"}
 
 
-def kafka_consume(topic, group_id, timeout=120):
+def kafka_consume(topic, group_id, timeout=120, downstream_url=None):
     consumer = Consumer(
         {
             "bootstrap.servers": "kafka:9092",
@@ -34,12 +38,24 @@ def kafka_consume(topic, group_id, timeout=120):
             logging.info("[kafka] Message not found, still polling.")
         elif msg.error():
             logging.info("[kafka] Consumed message but got error " + msg.error().str())
+            msg = None
         else:
             logging.info("[kafka] Consumed message")
 
-    consumer.close()
-
     if msg is None:
+        consumer.close()
         return {"error": "message not found"}
 
-    return {"message": msg.value().decode("utf-8")}
+    raw_headers = {}
+    for k, v in msg.headers() or []:
+        if v is not None:
+            raw_headers[k] = v.decode("utf-8", errors="replace") if isinstance(v, (bytes, bytearray)) else str(v)
+
+    result = {"message": msg.value().decode("utf-8"), "headers": raw_headers}
+    if downstream_url:
+        http = urllib3.PoolManager()
+        resp = http.request("GET", downstream_url)
+        result["downstream_headers"] = json.loads(resp.data.decode("utf-8"))
+
+    consumer.close()
+    return result

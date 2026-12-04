@@ -2212,12 +2212,24 @@ manifest:
         "*": irrelevant
         express4: v0.1  # real version not known
         express5: v0.1  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
         express4: *ref_5_3_0
         express5: *ref_5_3_0
         fastify: *ref_5_3_0
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -3410,6 +3422,7 @@ manifest:
         nextjs: missing_feature (Missing endpoint)
         openai-js: missing_feature (Missing endpoint)
         uds-express4: v5.93.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Http: *ref_5_56_0
   tests/test_distributed.py::Test_DistributedHttp: *ref_3_0_0
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: *ref_5_27_0

@@ -2525,10 +2525,27 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         flask-poc: v2.5.0
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        flask-poc: v4.16.0
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage: missing_feature (ddtrace confluent-kafka poll does not activate extracted context for downstream calls)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_canary_not_leaked: missing_feature (ddtrace confluent-kafka poll does not activate extracted context for downstream calls)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_datadog_headers: missing_feature (ddtrace confluent-kafka poll does not activate extracted context for downstream calls)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_traceparent: missing_feature (ddtrace confluent-kafka poll does not activate extracted context for downstream calls)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_tracestate: missing_feature (ddtrace confluent-kafka poll does not activate extracted context for downstream calls)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
         flask-poc: v2.6.0
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        flask-poc: v4.16.0
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -3820,6 +3837,19 @@ manifest:
   tests/test_distributed.py:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": incomplete_test_app (Missing on weblog)
+        aiohttp: v4.16.0
+        django-poc: v4.3.1
+        django-py3.13: v4.3.1
+        fastapi: v4.3.1
+        flask-poc: v4.3.1
+        python3.12: v4.3.1
+        tornado: v4.4.0-rc2
+        uds-flask: v4.3.1
+        uwsgi-poc: v4.3.1
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
   tests/test_distributed.py::Test_DistributedHttp:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)

@@ -1,7 +1,7 @@
 import json
 
 from utils.buddies import java_buddy, _Weblog as Weblog
-from utils import interfaces, scenarios, weblog, features, logger
+from utils import context_propagation as cp, interfaces, scenarios, weblog, features, logger, HttpResponse
 from utils.dd_types import DataDogLibrarySpan
 
 
@@ -249,3 +249,180 @@ class Test_RabbitMQ_Trace_Context_Propagation(_BaseRabbitMQ):
     BUDDY_TO_WEBLOG_QUEUE = "Test_RabbitMQ_Propagation_buddy_to_weblog"
     BUDDY_TO_WEBLOG_EXCHANGE = "Test_RabbitMQ_Propagation_buddy_to_weblog_exchange"
     BUDDY_TO_WEBLOG_ROUTING_KEY = "Test_RabbitMQ_Propagation_buddy_to_weblog_routing_key"
+
+
+@scenarios.crossed_tracing_libraries
+@features.rabbitmq_span_creationcontext_propagation_with_dd_trace
+class Test_RabbitMQ_Context_Propagation:
+    """Verify full context propagation across HTTP -> RabbitMQ (produce) and RabbitMQ -> HTTP (consume)."""
+
+    PRODUCE_QUEUE = "Test_RabbitMQ_CP_produce_queue"
+    PRODUCE_EXCHANGE = "Test_RabbitMQ_CP_produce_exchange"
+    PRODUCE_ROUTING_KEY = "Test_RabbitMQ_CP_produce_routing_key"
+
+    CONSUME_QUEUE = "Test_RabbitMQ_CP_consume_queue"
+    CONSUME_EXCHANGE = "Test_RabbitMQ_CP_consume_exchange"
+    CONSUME_ROUTING_KEY = "Test_RabbitMQ_CP_consume_routing_key"
+
+    _produce_cache: tuple[str, HttpResponse, HttpResponse] | None = None
+    _consume_cache: tuple[str, HttpResponse, HttpResponse] | None = None
+
+    def _ensure_produce_setup(self):
+        if Test_RabbitMQ_Context_Propagation._produce_cache is None:
+            seed = "rabbitmq-produce"
+            case = cp.make_propagation_case(seed)
+            prod_resp = weblog.get(
+                "/rabbitmq/produce",
+                params={
+                    "queue": self.PRODUCE_QUEUE,
+                    "exchange": self.PRODUCE_EXCHANGE,
+                    "routing_key": self.PRODUCE_ROUTING_KEY,
+                },
+                headers=case.w3c_headers(),
+                timeout=60,
+            )
+            cons_resp = weblog.get(
+                "/rabbitmq/consume",
+                params={
+                    "queue": self.PRODUCE_QUEUE,
+                    "exchange": self.PRODUCE_EXCHANGE,
+                    "routing_key": self.PRODUCE_ROUTING_KEY,
+                    "timeout": 60,
+                },
+                timeout=61,
+            )
+            Test_RabbitMQ_Context_Propagation._produce_cache = (seed, prod_resp, cons_resp)
+        self.seed, self.production_response, self.consume_response = Test_RabbitMQ_Context_Propagation._produce_cache
+
+    def _ensure_consume_setup(self):
+        if Test_RabbitMQ_Context_Propagation._consume_cache is None:
+            seed = "rabbitmq-consume"
+            case = cp.make_propagation_case(seed)
+            wire_headers = case.w3c_headers()
+            prod_resp = weblog.get(
+                "/rabbitmq/produce",
+                params={
+                    "queue": self.CONSUME_QUEUE,
+                    "exchange": self.CONSUME_EXCHANGE,
+                    "routing_key": self.CONSUME_ROUTING_KEY,
+                    "headers": json.dumps(wire_headers),
+                },
+                headers=wire_headers,
+                timeout=60,
+            )
+            cons_resp = weblog.get(
+                "/rabbitmq/consume",
+                params={
+                    "queue": self.CONSUME_QUEUE,
+                    "exchange": self.CONSUME_EXCHANGE,
+                    "routing_key": self.CONSUME_ROUTING_KEY,
+                    "timeout": 60,
+                    "downstream_url": "http://localhost:7777/returnheaders",
+                },
+                timeout=61,
+            )
+            Test_RabbitMQ_Context_Propagation._consume_cache = (seed, prod_resp, cons_resp)
+        self.seed, self.production_response, self.consume_response = Test_RabbitMQ_Context_Propagation._consume_cache
+
+    def _consumed_payload(self) -> dict:
+        assert self.production_response.status_code == 200, self.production_response.text
+        assert self.consume_response.status_code == 200, self.consume_response.text
+        return json.loads(self.consume_response.text)
+
+    def _wire_headers(self) -> dict[str, list[str]]:
+        return cp.normalize_headers(self._consumed_payload().get("headers"))
+
+    def _downstream_headers(self) -> dict[str, list[str]]:
+        payload = self._consumed_payload()
+        downstream = payload.get("downstream_headers")
+        assert downstream is not None, f"Consumer did not return downstream_headers: {payload}"
+        return cp.normalize_headers(downstream)
+
+    def setup_produce_traceparent(self):
+        self._ensure_produce_setup()
+
+    def test_produce_traceparent(self):
+        cp.assert_traceparent(self._wire_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_produce_tracestate(self):
+        self._ensure_produce_setup()
+
+    def test_produce_tracestate(self):
+        cp.assert_tracestate_vendor(self._wire_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_produce_baggage(self):
+        self._ensure_produce_setup()
+
+    def test_produce_baggage(self):
+        cp.assert_baggage(self._wire_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_produce_ot_baggage(self):
+        self._ensure_produce_setup()
+
+    def test_produce_ot_baggage(self):
+        cp.assert_ot_baggage(self._wire_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_produce_datadog_headers(self):
+        self._ensure_produce_setup()
+
+    def test_produce_datadog_headers(self):
+        cp.assert_datadog_headers(self._wire_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_produce_canary_not_leaked(self):
+        self._ensure_produce_setup()
+
+    def test_produce_canary_not_leaked(self):
+        case = cp.make_propagation_case(self.seed)
+        wire_headers = self._wire_headers()
+        cp.assert_traceparent(wire_headers, case)
+        cp.assert_canary_not_leaked(wire_headers, case)
+
+    def setup_consume_traceparent(self):
+        self._ensure_consume_setup()
+
+    def test_consume_traceparent(self):
+        case = cp.make_propagation_case(self.seed)
+        cp.assert_traceparent(self._wire_headers(), case, require_new_span_id=False)
+        cp.assert_traceparent(self._downstream_headers(), case)
+
+    def setup_consume_tracestate(self):
+        self._ensure_consume_setup()
+
+    def test_consume_tracestate(self):
+        case = cp.make_propagation_case(self.seed)
+        cp.assert_tracestate_vendor(self._wire_headers(), case)
+        cp.assert_tracestate_vendor(self._downstream_headers(), case)
+
+    def setup_consume_baggage(self):
+        self._ensure_consume_setup()
+
+    def test_consume_baggage(self):
+        case = cp.make_propagation_case(self.seed)
+        cp.assert_baggage(self._wire_headers(), case)
+        cp.assert_baggage(self._downstream_headers(), case)
+
+    def setup_consume_ot_baggage(self):
+        self._ensure_consume_setup()
+
+    def test_consume_ot_baggage(self):
+        case = cp.make_propagation_case(self.seed)
+        cp.assert_ot_baggage(self._wire_headers(), case)
+        cp.assert_ot_baggage(self._downstream_headers(), case)
+
+    def setup_consume_datadog_headers(self):
+        self._ensure_consume_setup()
+
+    def test_consume_datadog_headers(self):
+        case = cp.make_propagation_case(self.seed)
+        cp.assert_traceparent(self._wire_headers(), case, require_new_span_id=False)
+        cp.assert_datadog_headers(self._downstream_headers(), case)
+
+    def setup_consume_canary_not_leaked(self):
+        self._ensure_consume_setup()
+
+    def test_consume_canary_not_leaked(self):
+        case = cp.make_propagation_case(self.seed)
+        assert case.canary_header in self._wire_headers(), "Precondition: canary must be present on wire message"
+        downstream_headers = self._downstream_headers()
+        cp.assert_traceparent(downstream_headers, case)
+        cp.assert_canary_not_leaked(downstream_headers, case)

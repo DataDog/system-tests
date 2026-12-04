@@ -3646,6 +3646,12 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v0.2.0  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.69.1
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_baggage: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
@@ -3656,6 +3662,12 @@ manifest:
   : missing_feature (Expected to fail, Java defaults to using Xray headers to propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Java does not extract message attribute context for Kinesis)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Java defaults to using Xray headers to propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.69.1
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_baggage: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_baggage: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -5056,6 +5068,19 @@ manifest:
         spring-boot-3-native: missing_feature (Missing endpoint)
         vertx3: missing_feature (Missing endpoint)
         vertx4: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
+        play: v1.60.1
+        spring-boot: v1.58.2
+        spring-boot-jetty: v1.58.2
+        spring-boot-openliberty: v1.58.2
+        spring-boot-payara: v1.58.2
+        spring-boot-undertow: v1.58.2
+        spring-boot-wildfly: v1.58.2
+        uds-spring-boot: v1.58.2
+        vertx3: v1.58.2
+        vertx4: v1.58.2
   tests/test_distributed.py::Test_DistributedHttp:  # Modified by easy win activation script
     - weblog_declaration:
         '*': missing_feature
