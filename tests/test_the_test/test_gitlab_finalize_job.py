@@ -248,6 +248,67 @@ def test_generated_jobs_point_to_the_checkout_they_run_in(
     assert {job: pipeline[job]["variables"]["SYSTEM_TESTS_DIR"] for job in expected_dirs} == expected_dirs
 
 
+def _run_print_logs(tmp_path: Path, **env: str) -> str:
+    """Run gitlab_print_logs.sh from a working directory that has a reports/ folder."""
+    script = Path("utils/scripts/gitlab_print_logs.sh").resolve()
+    process_env = {key: value for key, value in os.environ.items() if not key.startswith(("CI_", "PRINT_LOGS_"))}
+    result = subprocess.run(
+        ["bash", str(script)],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={**process_env, **env},
+    )
+    return result.stdout
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("status", ["success", "canceled"])
+def test_print_logs_does_not_dump_files_unless_the_job_failed(tmp_path: Path, status: str):
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "docker.log", "some content\n")
+    _write(tmp_path / "run_output.log", "run summary\n")
+
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS=status, CI_PROJECT_DIR=str(tmp_path))
+
+    assert "some content" not in output
+    assert "run summary" not in output
+    assert "section_start" not in output
+    assert "skipping log dump" in output
+
+
+@scenarios.test_the_test
+def test_print_logs_dumps_only_the_configured_tail_on_failure(tmp_path: Path):
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "long.log", "".join(f"long {i}\n" for i in range(1, 11)))
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "short.log", "short 1\nshort 2\n")
+
+    _write(tmp_path / "run_output.log", "".join(f"run {i}\n" for i in range(1, 11)))
+
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS="failed", PRINT_LOGS_TAIL_LINES="3", CI_PROJECT_DIR=str(tmp_path))
+
+    assert "[... showing last 3 of 10 lines" in output
+    assert "long 7\n" not in output
+    assert all(f"long {i}\n" in output for i in (8, 9, 10))
+    assert "short 1\nshort 2\n" in output
+    assert output.count("showing last") == 1
+    assert [line for line in output.splitlines() if line.startswith("run ")] == ["run 8", "run 9", "run 10"]
+
+
+@scenarios.test_the_test
+def test_collapsible_logs_never_dump_the_whole_file(tmp_path: Path):
+    log = _write(tmp_path / "big.log", "".join(f"row {i}\n" for i in range(1, 501)))
+
+    result = subprocess.run(
+        ["bash", "utils/scripts/gitlab_collapsible_logs.sh", str(log), "section", "header"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    rows = [line for line in result.stdout.splitlines() if line.startswith("row ")]
+    assert rows == [f"row {i}" for i in range(301, 501)]
+
+
 @pytest.mark.parametrize("build_status", [0, 3])
 @scenarios.test_the_test
 def test_docker_ssi_build_output_is_collapsed_and_keeps_the_exit_code(
