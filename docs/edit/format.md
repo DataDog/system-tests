@@ -1,4 +1,4 @@
-System tests code is in python, and is linted/formated using [mypy](https://mypy.readthedocs.io/en/stable/), [black](https://black.readthedocs.io/en/stable/) and [pylint](https://pylint.readthedocs.io/en/latest/).
+System tests code is in python, and is linted/formated using [mypy](https://mypy.readthedocs.io/en/stable/) and [ruff](https://docs.astral.sh/ruff/). YAML files, manifests, shell scripts and some generated fixtures are checked too.
 
 Ensure you meet the other pre-reqs in [README.md](../../README.md#requirements)
 Then, run the linter with:
@@ -7,6 +7,53 @@ Then, run the linter with:
 ./format.sh
 ```
 
-It also lints the `express` and `fastify` Node.js weblogs, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. This step is skipped when nothing changed in their folders or in `format.sh` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run it.
+It fixes everything that can be fixed. `./format.sh --check` only reports the errors, without modifying any file: this is what the CI runs.
+
+It also lints the `express` and `fastify` Node.js weblogs, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. Each of them is skipped when nothing changed in its folder, in `format.sh` or in `utils/scripts/format.py` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run them.
 
 Any library app code (that is, code written in Java, Golang, .NET, etc in weblog or parametric apps) will need to be formatted using that library's formatter.
+
+## How it works
+
+`./format.sh` runs [utils/scripts/format.py](../../utils/scripts/format.py). It installs the runner virtualenv if needed (except in a nix shell, which provides the tools), then runs all its steps in parallel. Each step output is printed as one block when the step is done. All steps always run: the failed ones are listed at the end.
+
+Each step declares the files it reads and writes, as locks: a directory and a file name glob, like `manifests/*.yml`, or `*.py` for all python files of the repository. A step waits only for the steps declared before it that use the same files, where at least one of them writes them:
+
+* in fix mode, `ruff format` and `ruff check --fix` both write `*.py`: `ruff check` waits for `ruff format`. A step running python, like the manifest validation, reads `*.py`: it waits for both. `shellcheck` uses neither: it runs at the same time.
+* in check mode nothing is written, so all steps run at the same time.
+
+## Add a step
+
+Append a `Step` to the list returned by `make_steps` in [utils/scripts/format.py](../../utils/scripts/format.py). Its position only matters relative to the steps using the same files: they run in declaration order.
+
+A step uses the same command in both modes:
+
+```python
+Step("yamllint", reads=["manifests/*.yml", ".yamllint"], run=["yamllint", "-s", "manifests/"]),
+```
+
+or one command per mode, and a hint printed when it fails:
+
+```python
+Step(
+    "ruff format",
+    writes=["*.py"],
+    check=["ruff", "format", "--check", "--diff"],
+    fix=["ruff", "format"],
+    hint="Run ./format.sh to fix it.",
+),
+```
+
+A command can also be a function, receiving a `StepContext` and returning `True` on success:
+
+```python
+def my_check(context: StepContext) -> bool:
+    if context.fix:
+        context.log("Fixing things")  # printed in the step output
+    return context.run(["my-tool", "--fix" if context.fix else "--check"])  # True if the command succeeded
+
+
+Step("my check", writes=["utils/build/*.json"], run=my_check),
+```
+
+Declare everything the step reads or writes, in both modes: in check mode, `writes` are seen as reads. A step running python must read `*.py`, the files it imports.

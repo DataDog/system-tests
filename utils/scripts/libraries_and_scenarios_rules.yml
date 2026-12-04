@@ -285,6 +285,8 @@ patterns:
     utils/scripts/compute_libraries_and_scenarios.py:
         scenario_groups: null
         libraries: null
+    utils/scripts/format.py:
+        scenario_groups: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
