@@ -9,10 +9,15 @@ package common
 
 import (
 	"net/http"
+	"time"
 
 	httptrace "github.com/DataDog/dd-trace-go/contrib/net/http/v2"
 )
 
 func httpClient() *http.Client {
 	return httptrace.WrapClient(http.DefaultClient, httptrace.WithPropagation(true))
+}
+
+func downstreamClient() *http.Client {
+	return httptrace.WrapClient(&http.Client{Timeout: 10 * time.Second}, httptrace.WithPropagation(true))
 }

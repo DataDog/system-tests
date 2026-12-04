@@ -359,6 +359,10 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+    utils/_context_propagation.py:
+        scenario_groups: null
+        scenarios: [DEFAULT, CROSSED_TRACING_LIBRARIES, TEST_THE_TEST]
+
     utils/format/*:  # format.sh, run by the lint workflow
         scenario_groups: null
     utils/_features.py:

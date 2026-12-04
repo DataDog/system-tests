@@ -924,7 +924,13 @@ manifest:
   tests/ffe/test_flag_eval_metrics.py: v3.44.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka: v2.0.0-prerelease
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation: v3.26.3
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES: missing_feature
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation: v3.26.3
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation: v2.0.0-prerelease
   tests/integrations/crossed_integrations/test_sns_to_sqs.py::Test_SNS_Propagation: missing_feature (Endpoint not implemented)
   tests/integrations/crossed_integrations/test_sqs.py::Test_SQS_PROPAGATION_VIA_AWS_XRAY_HEADERS:
@@ -1729,6 +1735,8 @@ manifest:
       weblog: [uds, poc]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [uds, poc]
+  tests/test_distributed.py::Test_ContextPropagation_Http: v3.26.3
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_DistributedHttp: v3.26.3
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: v3.26.3

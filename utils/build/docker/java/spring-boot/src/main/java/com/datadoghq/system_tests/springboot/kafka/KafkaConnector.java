@@ -1,6 +1,12 @@
 package com.datadoghq.system_tests.springboot.kafka;
 
+import com.datadoghq.system_tests.iast.utils.Utils;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.header.Header;
+import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -10,6 +16,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 
 import javax.annotation.Nonnull;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
@@ -106,9 +113,19 @@ public class KafkaConnector {
 
     // For APM testing, produce message without starting a new thread
     public void produceMessageWithoutNewThread(String message) throws Exception {
+        produceMessageWithoutNewThread(message, (Map<String, String>) null);
+    }
+
+    public void produceMessageWithoutNewThread(String message, Map<String, String> headers) throws Exception {
         KafkaTemplate<String, String> kafkaTemplate = createKafkaTemplateForProducer();
         System.out.printf("Publishing message: %s%n", message);
-        kafkaTemplate.send(topic, message);
+        ProducerRecord<String, String> record = new ProducerRecord<>(topic, message);
+        if (headers != null) {
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                record.headers().add(new RecordHeader(entry.getKey(), entry.getValue().getBytes(StandardCharsets.UTF_8)));
+            }
+        }
+        kafkaTemplate.send(record).get();
     }
 
     // For APM testing, produce message without starting a new thread
@@ -120,22 +137,39 @@ public class KafkaConnector {
 
     // For APM testing, a consume message without starting a new thread
     public boolean consumeMessageWithoutNewThread(Integer timeout_ms) throws Exception {
-        KafkaConsumer<String, String> consumer = createKafkaConsumer(topic);
-        consumer.subscribe(Collections.singletonList(topic));
-        boolean recordFound = false;
-        long startTime = System.currentTimeMillis();
+        return consumeMessageWithDetails(timeout_ms, null) != null;
+    }
 
-        while (System.currentTimeMillis() - startTime < timeout_ms) {
-            ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(100));
-            for (ConsumerRecord<String, String> record : records) {
-                System.out.println("got record! " + record.value() + " from " + record.topic());
-                recordFound = true;
-            }
-            if (recordFound) {
-                return true;
+    public Map<String, Object> consumeMessageWithDetails(Integer timeoutMs, String downstreamUrl) throws Exception {
+        try (KafkaConsumer<String, String> consumer = createKafkaConsumer(topic)) {
+            consumer.subscribe(Collections.singletonList(topic));
+            long startTime = System.currentTimeMillis();
+            ObjectMapper mapper = new ObjectMapper();
+
+            while (System.currentTimeMillis() - startTime < timeoutMs) {
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(100));
+                for (ConsumerRecord<String, String> record : records) {
+                    System.out.println("got record! " + record.value() + " from " + record.topic());
+                    Map<String, String> rawHeaders = new HashMap<>();
+                    for (Header header : record.headers()) {
+                        if (header.value() != null) {
+                            rawHeaders.put(header.key(), new String(header.value(), StandardCharsets.UTF_8));
+                        }
+                    }
+                    Map<String, Object> result = new HashMap<>();
+                    result.put("message", record.value());
+                    result.put("headers", rawHeaders);
+                    if (downstreamUrl != null && !downstreamUrl.isEmpty()) {
+                        String body = Utils.sendGetRequest(downstreamUrl);
+                        Map<String, Object> downstreamHeaders = mapper.readValue(
+                            body, new TypeReference<Map<String, Object>>() {}
+                        );
+                        result.put("downstream_headers", downstreamHeaders);
+                    }
+                    return result;
+                }
             }
         }
-
-        return false;
+        return null;
     }
 }
