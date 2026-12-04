@@ -34,6 +34,9 @@ ROOT = Path(__file__).resolve().parents[2]
 class Lock:
     """Files of `directory` (recursively) whose name matches `glob`.
 
+    The glob only applies to the file name: an exact name, like "CLAUDE.md", covers all files with this name,
+    in any sub directory.
+
     A shared lock only reads the files, an exclusive one writes them.
     """
 
@@ -138,8 +141,15 @@ class Step:
         assert command is not None
         return command
 
+    def runs_python(self) -> bool:
+        """One of its commands is a python command, that reads the python files it imports."""
+        commands = (self.run, self.check, self.fix)
+        return any(isinstance(c, (list, tuple)) and c and Path(c[0]).name.startswith("python") for c in commands)
+
     def locks(self, *, fix: bool) -> list[Lock]:
-        return [Lock.parse(spec, exclusive=False) for spec in self.reads] + [
+        """Its locks. A python command reads all python files: it must not see a half formatted one."""
+        reads = [*self.reads, *(["*.py"] if self.runs_python() else [])]
+        return [Lock.parse(spec, exclusive=False) for spec in reads] + [
             Lock.parse(spec, exclusive=fix) for spec in self.writes
         ]
 
@@ -224,7 +234,13 @@ class StepContext:
         """Run a command, and return its success and its output, without logging it."""
         try:
             process = subprocess.run(
-                command, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False
+                command,
+                cwd=self.root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",  # a tool output that is not UTF-8 must not make the step fail
+                check=False,
             )
         except OSError as e:
             return False, f"Can't run {command[0]}: {e}\n"
@@ -246,6 +262,7 @@ def _snapshot(locks: Sequence[Lock], root: Path) -> dict[str, str]:
         cwd=root,
         capture_output=True,
         text=True,
+        errors="replace",
         check=False,
     )
     snapshot = {}

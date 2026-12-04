@@ -1,3 +1,5 @@
+# ruff: noqa: SLF001
+
 from __future__ import annotations
 
 import subprocess
@@ -18,6 +20,7 @@ from utils.format.engine import (
     globs_intersect,
     run_steps,
 )
+from utils.format import __main__ as cli, bootstrap, steps as format_steps
 from utils.format.steps import make_steps
 
 if TYPE_CHECKING:
@@ -136,7 +139,8 @@ class Test_FormatDependencies:
         assert {"ruff check", "yamlfmt", "yamllint"} <= waits_for("Manifests")
         assert "AI Guard redaction fixtures" in waits_for("AI Guard extra_tags fixtures")
         assert waits_for("mypy") == set()
-        assert waits_for("Node.js lint") == {"Trailing whitespaces"}
+        # writes *.js like trailing whitespaces, and reads *.py to resolve its image
+        assert waits_for("Node.js lint") == {"Trailing whitespaces", "ruff format", "ruff check"}
 
 
 @scenarios.test_the_test
@@ -274,3 +278,330 @@ class Test_FormatOutput:
         assert execute_step(step, fix=True, root=tmp_path).modified == ["manifests/a.yml", "manifests/new.yml"]
         # in check mode, the step is not expected to write anything
         assert execute_step(step, fix=False, root=tmp_path).modified == []
+
+
+@scenarios.test_the_test
+class Test_FormatPythonLock:
+    def test_python_commands_read_python_files(self):
+        """A forgotten reads=["*.py"] can't make a python command race with ruff format."""
+        python = Lock(".", "*.py", exclusive=False)
+
+        assert python in Step("a", run=["python", "script.py"]).locks(fix=True)
+        assert python in Step("b", check=["python3.12", "x.py"], fix=["true"]).locks(fix=True)
+        assert python in Step("c", run=["/venv/bin/python", "-m", "x"]).locks(fix=True)
+        assert python not in Step("d", run=["yamllint", "."]).locks(fix=True)
+        assert python not in Step("e", run=lambda _: True).locks(fix=True)
+
+        steps = [Step("ruff format", writes=["*.py"], run=["ruff"]), Step("gen", run=["python", "gen.py"])]
+        assert dependencies(steps, fix=True) == [set(), {0}]
+
+    def test_capture_replaces_non_utf8_output(self):
+        step = Step("binary output", run=["sh", "-c", "printf 'ok \\377\\n'"])
+        result = execute_step(step, fix=False)
+
+        assert result.success
+        assert result.output == "ok \ufffd\n"
+
+
+@pytest.fixture
+def git_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hermetic git: no user config, a fixed identity."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for kind in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{kind}_NAME", "test")
+        monkeypatch.setenv(f"GIT_{kind}_EMAIL", "test@example.com")
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+def _write(root: Path, name: str, content: str = "content\n") -> None:
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(content)
+
+
+def _origin_and_clone(tmp_path: Path, *, depth: int | None = None) -> Path:
+    """An origin repository with two commits on main, and a clone of it."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    for i in range(2):
+        _write(origin, "utils/build/docker/nodejs/express/app.js", f"v{i}\n")
+        _write(origin, "other.txt", f"v{i}\n")
+        _git(origin, "add", ".")
+        _git(origin, "commit", "-q", "-m", f"commit {i}")
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", *(["--depth", str(depth)] if depth else []), f"file://{origin}", str(clone))
+    return clone
+
+
+@pytest.mark.usefixtures("git_env")
+@scenarios.test_the_test
+class Test_FormatChangedSinceMain:
+    def test_lists_committed_staged_unstaged_and_untracked_changes(self, tmp_path: Path):
+        clone = _origin_and_clone(tmp_path)
+        _write(clone, "utils/format/committed.py")
+        _git(clone, "add", ".")
+        _git(clone, "commit", "-q", "-m", "change")
+        _write(clone, "utils/format/staged.py")
+        _git(clone, "add", "utils/format/staged.py")
+        _write(clone, "utils/build/docker/nodejs/express/app.js", "unstaged\n")
+        _write(clone, "utils/format/untracked.py")
+        _write(clone, "other.txt", "outside of the paths\n")
+
+        changed = format_steps._changed_since_main(StepContext(fix=False, root=clone), ["utils/"])
+
+        assert sorted(changed or []) == [
+            "utils/build/docker/nodejs/express/app.js",
+            "utils/format/committed.py",
+            "utils/format/staged.py",
+            "utils/format/untracked.py",
+        ]
+
+    def test_nothing_changed(self, tmp_path: Path):
+        clone = _origin_and_clone(tmp_path)
+
+        assert format_steps._changed_since_main(StepContext(fix=False, root=clone), ["utils/"]) == []
+
+    def test_shallow_clone(self, tmp_path: Path):
+        clone = _origin_and_clone(tmp_path, depth=1)
+
+        assert format_steps._changed_since_main(StepContext(fix=False, root=clone), ["utils/"]) is None
+
+    def test_no_origin_main(self, tmp_path: Path):
+        _git(tmp_path, "init", "-q", "-b", "main")
+        _write(tmp_path, "a.txt")
+        _git(tmp_path, "add", ".")
+        _git(tmp_path, "commit", "-q", "-m", "commit")
+
+        assert format_steps._changed_since_main(StepContext(fix=False, root=tmp_path), ["."]) is None
+
+    def test_not_a_git_checkout(self, tmp_path: Path):
+        assert format_steps._changed_since_main(StepContext(fix=False, root=tmp_path), ["."]) is None
+
+
+@pytest.mark.usefixtures("git_env")
+@scenarios.test_the_test
+class Test_FormatNodejsSkip:
+    """The linter itself runs in Docker: these tests stop at the image resolution, to tell whether the step
+    was skipped.
+    """
+
+    @pytest.fixture(autouse=True)
+    def resolved(self, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+        resolved: list[str] = []
+
+        def mirrored_image(_: StepContext, image: str) -> None:
+            resolved.append(image)
+
+        monkeypatch.setattr(format_steps, "_mirrored_image", mirrored_image)
+        return resolved
+
+    def test_skipped_when_nothing_changed(self, tmp_path: Path, resolved: list[str]):
+        context = StepContext(fix=False, root=_origin_and_clone(tmp_path))
+
+        assert format_steps.nodejs_lint(force=False)(context)
+        assert "Skipping: nothing changed" in context.output
+        assert resolved == []
+
+    def test_runs_when_a_linted_weblog_changed(self, tmp_path: Path, resolved: list[str]):
+        clone = _origin_and_clone(tmp_path)
+        _write(clone, "utils/build/docker/nodejs/express/app.js", "changed\n")
+        context = StepContext(fix=False, root=clone)
+
+        assert not format_steps.nodejs_lint(force=False)(context)
+        assert "Skipping" not in context.output
+        assert resolved == [format_steps.NODEJS_LINT_IMAGE]
+
+    def test_runs_when_the_shared_setup_changed(self, tmp_path: Path, resolved: list[str]):
+        clone = _origin_and_clone(tmp_path)
+        _write(clone, "utils/format/nodejs/.eslintrc.json", "{}\n")
+        context = StepContext(fix=False, root=clone)
+
+        assert not format_steps.nodejs_lint(force=False)(context)
+        assert resolved == [format_steps.NODEJS_LINT_IMAGE]
+
+    def test_runs_when_changes_cant_be_listed(self, tmp_path: Path, resolved: list[str]):
+        context = StepContext(fix=False, root=_origin_and_clone(tmp_path, depth=1))
+
+        assert not format_steps.nodejs_lint(force=False)(context)
+        assert "running the linter anyway" in context.output
+        assert resolved == [format_steps.NODEJS_LINT_IMAGE]
+
+    def test_forced(self, tmp_path: Path, resolved: list[str]):
+        context = StepContext(fix=False, root=_origin_and_clone(tmp_path))
+
+        assert not format_steps.nodejs_lint(force=True)(context)
+        assert "Skipping" not in context.output
+        assert "running the linter anyway" not in context.output
+        assert resolved == [format_steps.NODEJS_LINT_IMAGE]
+
+
+@pytest.mark.usefixtures("git_env")
+@scenarios.test_the_test
+class Test_FormatTrailingWhitespace:
+    @staticmethod
+    def _repo(root: Path) -> None:
+        _git(root, "init", "-q")
+        _write(root, "doc.md", "trailing  \nclean\ntab\t\n")
+        _write(root, "clean.yml", "a: 1\n")
+        _write(root, "script.py", "not checked  \n")
+        _write(root, "app/node_modules/lib.js", "excluded  \n")
+        _write(root, "utils/build/virtual_machine/vm.yml", "excluded  \n")
+        _write(root, "untracked.md", "not tracked  \n")
+        _git(root, "add", "-f", "doc.md", "clean.yml", "script.py", "app", "utils")
+
+    def test_check(self, tmp_path: Path):
+        self._repo(tmp_path)
+        context = StepContext(fix=False, root=tmp_path)
+
+        assert not format_steps.trailing_whitespace(context)
+        assert context.output.splitlines()[1:] == ["doc.md"]
+        assert (tmp_path / "doc.md").read_text() == "trailing  \nclean\ntab\t\n"
+
+    def test_fix(self, tmp_path: Path):
+        self._repo(tmp_path)
+        context = StepContext(fix=True, root=tmp_path)
+
+        assert format_steps.trailing_whitespace(context)
+        assert context.output == "Fixing doc.md\n"
+        assert (tmp_path / "doc.md").read_text() == "trailing\nclean\ntab\t\n"  # only spaces are removed
+        assert (tmp_path / "script.py").read_text() == "not checked  \n"
+        assert (tmp_path / "app/node_modules/lib.js").read_text() == "excluded  \n"
+
+    def test_clean(self, tmp_path: Path):
+        _git(tmp_path, "init", "-q")
+        _write(tmp_path, "clean.md")
+        _git(tmp_path, "add", ".")
+
+        assert format_steps.trailing_whitespace(StepContext(fix=False, root=tmp_path))
+
+
+def _fake_yamlfmt(path: Path, version: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'#!/bin/sh\necho "yamlfmt {version} (abc)"; echo "$@" > {path}.args\n')
+    path.chmod(0o755)
+
+
+@scenarios.test_the_test
+class Test_FormatYamlfmt:
+    @pytest.fixture(autouse=True)
+    def _not_in_nix(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("IN_NIX_SHELL", raising=False)
+        monkeypatch.setattr(format_steps, "_yamlfmt_platform", lambda: "Linux_x86_64")
+
+    def test_pinned_version_is_used(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        binary = tmp_path / "venv/bin/yamlfmt"
+        _fake_yamlfmt(binary, format_steps.YAMLFMT_VERSION)
+        monkeypatch.setattr(format_steps, "_yamlfmt_install", lambda *_: pytest.fail("must not reinstall"))
+
+        assert format_steps.yamlfmt(StepContext(fix=False, root=tmp_path))
+        assert binary.with_suffix(".args").read_text().split()[0] == "-lint"
+
+    def test_other_version_is_reinstalled(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        binary = tmp_path / "venv/bin/yamlfmt"
+        _fake_yamlfmt(binary, "0.1.0")
+        installed: list[Path] = []
+
+        def install(_: StepContext, path: Path) -> bool:
+            assert not path.exists(), "the old binary must be removed first"
+            installed.append(path)
+            _fake_yamlfmt(path, format_steps.YAMLFMT_VERSION)
+            return True
+
+        monkeypatch.setattr(format_steps, "_yamlfmt_install", install)
+        context = StepContext(fix=True, root=tmp_path)
+
+        assert format_steps.yamlfmt(context)
+        assert installed == [binary]
+        assert f"is version 0.1.0, expected {format_steps.YAMLFMT_VERSION}" in context.output
+        assert binary.with_suffix(".args").read_text().split() == ["manifests/"]
+
+    def test_missing_binary_is_installed(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        installed: list[Path] = []
+
+        def install(_: StepContext, path: Path) -> bool:
+            installed.append(path)
+            return False
+
+        monkeypatch.setattr(format_steps, "_yamlfmt_install", install)
+
+        assert not format_steps.yamlfmt(StepContext(fix=False, root=tmp_path))
+        assert installed == [tmp_path / "venv/bin/yamlfmt"]
+
+    def test_unknown_platform_is_not_installed(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(format_steps, "_yamlfmt_platform", lambda: "Plan9_mips")
+        context = StepContext(fix=False, root=tmp_path)
+
+        assert not format_steps._yamlfmt_install(context, tmp_path / "yamlfmt")
+        assert "No known yamlfmt checksum for Plan9_mips" in context.output
+
+
+@scenarios.test_the_test
+class Test_FormatBootstrap:
+    @pytest.fixture
+    def builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+        """Runs bootstrap in tmp_path, recording the build commands instead of running them."""
+        (tmp_path / "requirements.txt").write_text("pytest==1\n")
+        monkeypatch.setattr(bootstrap, "ROOT", tmp_path)
+        monkeypatch.setattr(bootstrap, "VENV", tmp_path / "venv")
+        monkeypatch.setenv("PATH", "/usr/bin")
+        monkeypatch.setenv("VIRTUAL_ENV", "")
+        monkeypatch.delenv("PYTHONHOME", raising=False)
+        calls: list[list[str]] = []
+
+        def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        monkeypatch.setattr(bootstrap.subprocess, "run", run)
+        return calls
+
+    def test_installs_a_missing_venv(self, builds: list[list[str]], tmp_path: Path):
+        bootstrap.bootstrap()
+
+        assert builds == [["./build.sh", "-i", "runner"]]
+        assert bootstrap.os.environ["VIRTUAL_ENV"] == str(tmp_path / "venv")
+        assert bootstrap.os.environ["PATH"] == f"{tmp_path / 'venv/bin'}:/usr/bin"
+
+    def test_up_to_date_venv(self, builds: list[list[str]], tmp_path: Path):
+        (tmp_path / "venv").mkdir()
+        (tmp_path / "venv/requirements.txt").write_text("pytest==1\n")
+        bootstrap.bootstrap()
+
+        assert builds == []
+
+    def test_reinstalls_on_requirements_change(
+        self, builds: list[list[str]], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ):
+        (tmp_path / "venv").mkdir()
+        (tmp_path / "venv/requirements.txt").write_text("pytest==0\n")
+        bootstrap.bootstrap()
+
+        assert builds == [["./build.sh", "-i", "runner"]]
+        assert "-pytest==1\n+pytest==0\n" in capsys.readouterr().out
+
+    def test_build_failure_exits(self, builds: list[list[str]], monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(bootstrap.subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 3))
+
+        with pytest.raises(SystemExit) as exc_info:
+            bootstrap.bootstrap()
+        assert exc_info.value.code == 3
+        assert builds == []
+
+
+@scenarios.test_the_test
+class Test_FormatMain:
+    @pytest.mark.parametrize(("command", "expected"), [(["true"], 0), (["false"], 1)])
+    def test_exit_code(self, command: list[str], expected: int, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(cli, "make_steps", lambda **_: [Step("a", run=["true"]), Step("b", run=command)])
+
+        assert cli.main(["--check"]) == expected
+
+    def test_bad_argument_exits_1(self, capsys: pytest.CaptureFixture[str]):
+        with pytest.raises(SystemExit) as exc_info:
+            cli.main(["--bogus"])
+        assert exc_info.value.code == 1
+        assert "unrecognized arguments: --bogus" in capsys.readouterr().err

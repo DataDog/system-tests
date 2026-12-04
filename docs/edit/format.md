@@ -29,7 +29,7 @@ All steps run in parallel, and always all of them. A status line is printed as s
 
 Passing steps print nothing else. The failed steps are listed at the end.
 
-Each step declares the files it reads and writes, as locks: a directory and a file name glob, like `manifests/*.yml`, or `*.py` for all python files of the repository. A step waits only for the steps declared before it that use the same files, where at least one of them writes them:
+Each step declares the files it reads and writes, as locks: a directory and a file name glob, like `manifests/*.yml`, or `*.py` for all python files of the repository. The glob only applies to file names, in the directory and all its sub directories: `CLAUDE.md` covers every file named `CLAUDE.md` in the repository, and `utils/CLAUDE.md` every one under `utils/`. A step waits only for the steps declared before it that use the same files, where at least one of them writes them:
 
 * in fix mode, `ruff format` and `ruff check --fix` both write `*.py`: `ruff check` waits for `ruff format`. A step running python, like the manifest validation, reads `*.py`: it waits for both. `shellcheck` uses neither: it runs at the same time.
 * in check mode nothing is written, so all steps run at the same time.
@@ -68,4 +68,6 @@ def my_check(context: StepContext) -> bool:
 Step("my check", writes=["utils/build/*.json"], run=my_check),
 ```
 
-Declare everything the step reads or writes, in both modes: in check mode, `writes` are seen as reads. In fix mode, the files covered by `writes` tell which files the step modified. A step running python must read `*.py`, the files it imports.
+Declare everything the step reads or writes, in both modes: in check mode, `writes` are seen as reads. In fix mode, the files covered by `writes` tell which files the step modified.
+
+A step running a python command (`python ...`) reads `*.py` automatically: python reads the files it imports, which must not be formatted at the same time. A function step running python must declare `reads=["*.py"]` itself.

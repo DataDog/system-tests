@@ -14,12 +14,10 @@ import tarfile
 import tempfile
 from typing import TYPE_CHECKING
 
-from utils.format.engine import ROOT, Step, StepContext
+from utils.format.engine import Step, StepContext
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
-
-VENV = ROOT / "venv"
 
 # Keep it a literal value on a single line: utils/scripts/update_mirror_images.py reads it, to keep it mirrored
 NODEJS_LINT_IMAGE = "node:18-alpine"
@@ -52,7 +50,7 @@ def trailing_whitespace(context: StepContext) -> bool:
         return False
 
     files = [
-        ROOT / name
+        context.root / name
         for name in output.split("\0")
         if any(fnmatch(posixpath.basename(name), glob) for glob in TRAILING_WHITESPACE_GLOBS)
         and not TRAILING_WHITESPACE_EXCLUDE.search(name)
@@ -63,7 +61,7 @@ def trailing_whitespace(context: StepContext) -> bool:
             continue
         content = path.read_bytes()
         if TRAILING_WHITESPACE.search(content):
-            found.append(path.relative_to(ROOT).as_posix())
+            found.append(path.relative_to(context.root).as_posix())
             if context.fix:
                 context.log(f"Fixing {found[-1]}")
                 path.write_bytes(TRAILING_WHITESPACE.sub(b"", content))
@@ -125,7 +123,9 @@ def yamlfmt(context: StepContext) -> bool:
         # yamlfmt is provided (and version-pinned) by the nix flake, use it as-is
         binary = Path(shutil.which("yamlfmt") or "yamlfmt")
     else:
-        binary = VENV / "bin" / ("yamlfmt.exe" if _yamlfmt_platform().startswith("Windows") else "yamlfmt")
+        binary = (
+            context.root / "venv" / "bin" / ("yamlfmt.exe" if _yamlfmt_platform().startswith("Windows") else "yamlfmt")
+        )
         if binary.exists():
             _, output = context.capture([str(binary), "-version"])
             installed = re.search(r"\d+\.\d+\.\d+", output)
@@ -159,6 +159,17 @@ NODEJS_WEBLOGS_DIR = "utils/build/docker/nodejs"
 NODEJS_LINT_DIR = "utils/format/nodejs"
 
 
+def _mirrored_image(context: StepContext, image: str) -> str | None:
+    """With USE_IMAGE_MIRROR, the image is pulled from the mirror, like the scenarios do."""
+    resolve = "import sys; from utils._context._image_mirror import mirror_image; print(mirror_image(sys.argv[1]))"
+    success, output = context.capture(["python", "-c", resolve, image])
+    if not success:
+        context.log(output)
+        context.log(f"Can't resolve the {image} image.")
+        return None
+    return output.strip()
+
+
 def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
     def lint(context: StepContext) -> bool:
         # The linter only needs to run if a linted file, its setup, or this script, has changed
@@ -172,12 +183,8 @@ def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
             context.log("Use --force-nodejs-lint to run it anyway.")
             return True
 
-        # with USE_IMAGE_MIRROR, pulled from the mirror, like the scenarios do
-        resolve = "import sys; from utils._context._image_mirror import mirror_image; print(mirror_image(sys.argv[1]))"
-        success, image = context.capture(["python", "-c", resolve, NODEJS_LINT_IMAGE])
-        if not success:
-            context.log(image)
-            context.log("Can't resolve the Node.js linters image.")
+        image = _mirrored_image(context, NODEJS_LINT_IMAGE)
+        if image is None:
             return False
 
         # The weblogs are mounted in /src, the shared setup in /lint. --no-eslintrc: only the shared config
@@ -189,17 +196,17 @@ def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
             *NODEJS_LINTED_WEBLOGS,
         ]
         script = f"npm install --prefix /lint --silent --no-audit --no-fund && {' '.join(eslint)}"
-        mounts = [f"{ROOT / NODEJS_LINT_DIR}:/lint"] + [
-            f"{ROOT / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}" for weblog in NODEJS_LINTED_WEBLOGS
+        mounts = [f"{context.root / NODEJS_LINT_DIR}:/lint"] + [
+            f"{context.root / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}" for weblog in NODEJS_LINTED_WEBLOGS
         ]
         docker = ["docker", "run", "--rm", "-w", "/src", "-e", "NODE_NO_WARNINGS=1"]
         docker += [arg for mount in mounts for arg in ("-v", mount)]
-        return context.run([*docker, image.strip(), "sh", "-c", script])
+        return context.run([*docker, image, "sh", "-c", script])
 
     return lint
 
 
-PYTHON = "*.py"  # Running python reads the scripts it imports: it must not see a half formatted file
+PYTHON = "*.py"  # Steps running a python command read it automatically, others must declare it
 
 MANIFESTS = "manifests/*.yml"
 REDACTION_CASSETTES = "utils/build/docker/vcr/cassettes/aiguard/*.json"
@@ -212,7 +219,7 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         Step("Import policy", reads=[PYTHON, ".importlinter"], run=["lint-imports"]),
         Step(
             "Shared agent instructions",
-            reads=[PYTHON, "AGENTS.md"],
+            reads=["AGENTS.md"],
             writes=["CLAUDE.md"],
             check=["python", "utils/scripts/check_agent_instructions.py", "--check"],
             fix=["python", "utils/scripts/check_agent_instructions.py", "--fix"],
@@ -228,13 +235,12 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         Step("yamlfmt", writes=[MANIFESTS, "manifests/*.yaml"], run=yamlfmt),
         Step(
             "yamllint",
-            reads=[MANIFESTS, "utils/ci/gitlab/*.yml", ".gitlab-ci.yml", ".yamllint"],
+            reads=[MANIFESTS, "manifests/*.yaml", "utils/ci/gitlab/*.yml", ".gitlab-ci.yml", ".yamllint"],
             run=["yamllint", "-s", "manifests/", "utils/ci/gitlab/", ".gitlab-ci.yml"],
             hint="yamllint checks failed.",
         ),
         Step(
             "Manifests",
-            reads=[PYTHON],
             writes=[MANIFESTS],
             check=["python", "utils/manifest/validate.py"],
             fix=["python", "utils/manifest/format.py"],
@@ -246,7 +252,6 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         # drift on its own; --check compares against the files it owns without writing any of them.
         Step(
             "AI Guard redaction fixtures",
-            reads=[PYTHON],
             writes=[REDACTION_CASSETTES, "tests/ai_guard/redaction_scenarios.json"],
             check=["python", "utils/scripts/gen_redaction_cassettes.py", "--check"],
             fix=["python", "utils/scripts/gen_redaction_cassettes.py"],
@@ -254,7 +259,7 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         ),
         Step(
             "AI Guard extra_tags fixtures",
-            reads=[PYTHON, "tests/ai_guard/redaction_scenarios.json"],
+            reads=["tests/ai_guard/redaction_scenarios.json"],
             writes=[REDACTION_CASSETTES, "tests/ai_guard/extra_tags_scenarios.json"],
             check=["python", "utils/scripts/gen_extra_tags_cassettes.py", "--check"],
             fix=["python", "utils/scripts/gen_extra_tags_cassettes.py"],
@@ -263,7 +268,6 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         # Same as above: the hand-crafted MCP cassettes are addressed by a hash of the request body.
         Step(
             "AI Guard MCP cassettes",
-            reads=[PYTHON],
             writes=["tests/integration_frameworks/utils/vcr-cassettes/*.json"],
             check=["python", "utils/scripts/gen_aiguard_mcp_cassettes.py", "--check"],
             fix=["python", "utils/scripts/gen_aiguard_mcp_cassettes.py"],
@@ -272,6 +276,7 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         Step("shellcheck", reads=["*.sh", ".shellcheck", ".shellcheckrc"], run=["./utils/scripts/shellcheck.sh"]),
         Step(
             "Node.js lint",
+            reads=[PYTHON],  # resolves the mirrored image with utils
             # eslint only lints *.js files. npm install may also update the lock file, and writes node_modules,
             # that no other step reads
             writes=[

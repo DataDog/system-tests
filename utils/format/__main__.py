@@ -6,7 +6,7 @@ import argparse
 import os
 import sys
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NoReturn
 
 from utils.format.engine import ROOT, execute_step, format_progress, format_report, run_steps
 from utils.format.steps import make_steps
@@ -15,8 +15,15 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        """Exit 1 on a bad argument, like the former format.sh, rather than argparse's 2."""
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
+    parser = _ArgumentParser(
         prog="./format.sh",
         description="Try to fix everything that can be fixed to make the system-tests CI happy.",
     )

@@ -5,10 +5,10 @@ Run from a system-tests checkout, with the runner venv active:
     python utils/scripts/update_mirror_images.py
 
 It unions every Docker image required by the CI-run ``DockerScenario`` instances
-(across the full library x weblog matrix) and by the ``format.sh`` Node.js linters,
-(declared in ``utils/format/steps.py``),
-records them in ``mirror_images.yaml`` via the dd-repo-tools ``mirror_images.py add``
-command, then resolves digests into ``mirror_images.lock.yaml`` via ``lock``.
+(across the full library x weblog matrix) and by the ``format.sh`` Node.js linters
+(declared in ``utils/format/steps.py``), records them in ``mirror_images.yaml`` via the
+dd-repo-tools ``mirror_images.py add`` command, then resolves digests into
+``mirror_images.lock.yaml`` via ``lock``.
 
 ``mirror_images.yaml`` is rebuilt from scratch on every run: images no longer
 required by any scenario (e.g. an image whose tag was replaced) are
