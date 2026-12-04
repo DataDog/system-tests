@@ -246,3 +246,28 @@ def test_generated_jobs_point_to_the_checkout_they_run_in(
     pipeline = build_ssi_gitlab_pipeline("php", matrix_data, "dev")
 
     assert {job: pipeline[job]["variables"]["SYSTEM_TESTS_DIR"] for job in expected_dirs} == expected_dirs
+
+
+@pytest.mark.parametrize("build_status", [0, 3])
+@scenarios.test_the_test
+def test_docker_ssi_build_output_is_collapsed_and_keeps_the_exit_code(
+    tmp_path: Path, build_status: int, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("CI_PROJECT_NAME", "system-tests")
+    matrix_data: dict[str, dict] = {
+        "aws_ssi_scenario_defs": {},
+        "dockerssi_scenario_defs": {"DOCKER_SSI": {"php-app": [{"ubuntu:22.04": ["8.3"], "arch": "linux/amd64"}]}},
+        "libinjection_scenario_defs": {},
+    }
+    pipeline = build_ssi_gitlab_pipeline("php", matrix_data, "dev")
+    job = next(
+        job for job in pipeline.values() if isinstance(job, dict) and job.get("extends") == ".base_docker_ssi_job"
+    )
+    build_step = job["script"][1]
+    _write(tmp_path / "utils" / "scripts" / "use_prebuilt_runner_venv.sh", f"echo building\nexit {build_status}\n")
+
+    result = subprocess.run(["bash", "-c", build_step], cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    assert result.returncode == build_status
+    assert result.stdout.index("section_start") < result.stdout.index("building") < result.stdout.index("section_end")
+    assert "[collapsed=true]" in result.stdout
