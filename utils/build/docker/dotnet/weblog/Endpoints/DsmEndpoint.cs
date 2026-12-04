@@ -38,22 +38,21 @@ namespace weblog
                     consumerThread.Start();
                     await context.Response.WriteAsync("ok");
                 } else if ("rabbitmq".Equals(integration)) {
-                    Thread producerThread = new Thread(() => RabbitMQProducer.DoWork(queue, exchange, routing_key));
-                    Thread consumerThread = new Thread(() => RabbitMQConsumer.DoWork(queue, exchange, routing_key));
-                    producerThread.Start();
-                    consumerThread.Start();
+                    // Declare the topology once, before the threads start: concurrent declarations of the
+                    // same durable queue may fail with NOT_FOUND "home node ... is down or inaccessible"
+                    RabbitMQTopology.DeclareDirect(queue, exchange, routing_key);
+                    RabbitMQTopology.StartThread(() => RabbitMQProducer.DoWork(exchange, routing_key));
+                    RabbitMQTopology.StartThread(() => RabbitMQConsumer.DoWork(queue));
                     await context.Response.WriteAsync("ok");
                 } else if ("rabbitmq_fanout_exchange".Equals(integration)) {
-                    Thread producerThread = new Thread(RabbitMQProducerFanoutExchange.DoWork);
-                    Thread consumerThread = new Thread(RabbitMQConsumerFanoutExchange.DoWork);
-                    producerThread.Start();
-                    consumerThread.Start();
+                    RabbitMQTopology.DeclareFanout();
+                    RabbitMQTopology.StartThread(RabbitMQProducerFanoutExchange.DoWork);
+                    RabbitMQTopology.StartThread(RabbitMQConsumerFanoutExchange.DoWork);
                     await context.Response.WriteAsync("ok");
                 } else if ("rabbitmq_topic_exchange".Equals(integration)) {
-                    Thread producerThread = new Thread(RabbitMQProducerTopicExchange.DoWork);
-                    Thread consumerThread = new Thread(RabbitMQConsumerTopicExchange.DoWork);
-                    producerThread.Start();
-                    consumerThread.Start();
+                    RabbitMQTopology.DeclareTopic();
+                    RabbitMQTopology.StartThread(RabbitMQProducerTopicExchange.DoWork);
+                    RabbitMQTopology.StartThread(RabbitMQConsumerTopicExchange.DoWork);
                     await context.Response.WriteAsync("ok");
                 } else if ("sqs".Equals(integration)) {
                     Console.WriteLine($"[SQS] Begin producing DSM message: {message}");
@@ -112,27 +111,69 @@ namespace weblog
         }
     }
 
-    class RabbitMQProducer {
-        public static void DoWork(string queue, string exchange, string routing_key)
+    static class RabbitMQTopology {
+        public static void DeclareDirect(string queue, string exchange, string routing_key)
         {
-            var helper = new RabbitMQHelper();
+            using var helper = new RabbitMQHelper();
             helper.ExchangeDeclare(exchange, ExchangeType.Direct);
             helper.CreateQueue(queue);
             helper.QueueBind(queue, exchange, routing_key);
+        }
 
+        public static void DeclareFanout()
+        {
+            using var helper = new RabbitMQHelper();
+            helper.ExchangeDeclare("systemTestFanoutExchange", ExchangeType.Fanout);
+            helper.CreateQueue("systemTestRabbitmqFanoutQueue1");
+            helper.CreateQueue("systemTestRabbitmqFanoutQueue2");
+            helper.CreateQueue("systemTestRabbitmqFanoutQueue3");
+            helper.QueueBind("systemTestRabbitmqFanoutQueue1", "systemTestFanoutExchange", "");
+            helper.QueueBind("systemTestRabbitmqFanoutQueue2", "systemTestFanoutExchange", "");
+            helper.QueueBind("systemTestRabbitmqFanoutQueue3", "systemTestFanoutExchange", "");
+        }
+
+        public static void DeclareTopic()
+        {
+            using var helper = new RabbitMQHelper();
+            helper.ExchangeDeclare("systemTestTopicExchange", ExchangeType.Topic);
+            helper.CreateQueue("systemTestRabbitmqTopicQueue1");
+            helper.CreateQueue("systemTestRabbitmqTopicQueue2");
+            helper.CreateQueue("systemTestRabbitmqTopicQueue3");
+            helper.QueueBind("systemTestRabbitmqTopicQueue1", "systemTestTopicExchange", "test.topic.*.cake");
+            helper.QueueBind("systemTestRabbitmqTopicQueue2", "systemTestTopicExchange", "test.topic.vanilla.*");
+            helper.QueueBind("systemTestRabbitmqTopicQueue3", "systemTestTopicExchange", "test.topic.chocolate.*");
+        }
+
+        // An unhandled exception in a thread kills the whole weblog: log it instead
+        public static void StartThread(Action work)
+        {
+            new Thread(() =>
+            {
+                try
+                {
+                    work();
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"[rabbitmq] Background work failed: {e}");
+                }
+            }).Start();
+        }
+    }
+
+    class RabbitMQProducer {
+        public static void DoWork(string exchange, string routing_key)
+        {
+            var helper = new RabbitMQHelper();
             helper.ExchangePublish(exchange, routing_key, "hello world");
             Console.WriteLine("[rabbitmq] Produced message");
         }
     }
 
     class RabbitMQConsumer {
-        public static void DoWork(string queue, string exchange, string routing_key)
+        public static void DoWork(string queue)
         {
             var helper = new RabbitMQHelper();
-            helper.ExchangeDeclare(exchange, ExchangeType.Direct);
-            helper.CreateQueue(queue);
-            helper.QueueBind(queue, exchange, routing_key);
-
             helper.AddListener(queue, message =>
             {
                 Console.WriteLine("[rabbitmq] Consumed message");
@@ -144,14 +185,6 @@ namespace weblog
         public static void DoWork()
         {
             var helper = new RabbitMQHelper();
-            helper.ExchangeDeclare("systemTestFanoutExchange", ExchangeType.Fanout);
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue1");
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue2");
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue3");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue1", "systemTestFanoutExchange", "");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue2", "systemTestFanoutExchange", "");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue3", "systemTestFanoutExchange", "");
-
             helper.ExchangePublish("systemTestFanoutExchange", "", "hello world, fanout exchange!");
             Console.WriteLine("[rabbitmq_fanout] Produced message");
         }
@@ -161,14 +194,6 @@ namespace weblog
         public static void DoWork()
         {
             var helper = new RabbitMQHelper();
-            helper.ExchangeDeclare("systemTestFanoutExchange", ExchangeType.Fanout);
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue1");
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue2");
-            helper.CreateQueue("systemTestRabbitmqFanoutQueue3");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue1", "systemTestFanoutExchange", "");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue2", "systemTestFanoutExchange", "");
-            helper.QueueBind("systemTestRabbitmqFanoutQueue3", "systemTestFanoutExchange", "");
-
             helper.AddListener("systemTestRabbitmqFanoutQueue1", message =>
             {
                 Console.WriteLine("[rabbitmq_fanout] Consumed message: " + message);
@@ -189,14 +214,6 @@ namespace weblog
         public static void DoWork()
         {
             var helper = new RabbitMQHelper();
-            helper.ExchangeDeclare("systemTestTopicExchange", ExchangeType.Topic);
-            helper.CreateQueue("systemTestRabbitmqTopicQueue1");
-            helper.CreateQueue("systemTestRabbitmqTopicQueue2");
-            helper.CreateQueue("systemTestRabbitmqTopicQueue3");
-            helper.QueueBind("systemTestRabbitmqTopicQueue1", "systemTestTopicExchange", "test.topic.*.cake");
-            helper.QueueBind("systemTestRabbitmqTopicQueue2", "systemTestTopicExchange", "test.topic.vanilla.*");
-            helper.QueueBind("systemTestRabbitmqTopicQueue3", "systemTestTopicExchange", "test.topic.chocolate.*");
-
             helper.ExchangePublish("systemTestTopicExchange", "test.topic.chocolate.cake", "hello world");
             helper.ExchangePublish("systemTestTopicExchange", "test.topic.chocolate.icecream", "hello world");
             helper.ExchangePublish("systemTestTopicExchange", "test.topic.vanilla.icecream", "hello world");
@@ -209,14 +226,6 @@ namespace weblog
         public static void DoWork()
         {
             var helper = new RabbitMQHelper();
-            helper.ExchangeDeclare("systemTestTopicExchange", ExchangeType.Topic);
-            helper.CreateQueue("systemTestRabbitmqTopicQueue1");
-            helper.CreateQueue("systemTestRabbitmqTopicQueue2");
-            helper.CreateQueue("systemTestRabbitmqTopicQueue3");
-            helper.QueueBind("systemTestRabbitmqTopicQueue1", "systemTestTopicExchange", "test.topic.*.cake");
-            helper.QueueBind("systemTestRabbitmqTopicQueue2", "systemTestTopicExchange", "test.topic.vanilla.*");
-            helper.QueueBind("systemTestRabbitmqTopicQueue3", "systemTestTopicExchange", "test.topic.chocolate.*");
-
             helper.AddListener("systemTestRabbitmqTopicQueue1", message =>
             {
                 Console.WriteLine("[rabbitmq_topic] Consumed message from queue1: " + message);

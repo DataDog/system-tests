@@ -33,7 +33,7 @@ def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary) -> AgentR
             pass
         library.dd_flush()
 
-    requests = [request for request in test_agent.requests() if request["url"].endswith("/v1/traces")]
+    requests = test_agent.wait_for_otlp_requests("/v1/traces")
     assert requests, f"Expected OTLP trace request, got {test_agent.requests()}"
     return requests[0]
 

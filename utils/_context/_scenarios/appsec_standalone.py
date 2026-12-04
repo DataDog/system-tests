@@ -1,7 +1,12 @@
-from ._core import DdTraceEndToEndScenario, scenario_groups
+from utils._context.constants import ContainerPorts
+from utils._context.containers import VCRCassettesContainer
+
+from ._core import DdTraceEndToEndScenario, FakeDatadogKey, scenario_groups
 
 
 class AppsecStandalone(DdTraceEndToEndScenario):
+    """Appsec standalone mode (APM opt out), with the infra product disabled on the agent"""
+
     def __init__(self) -> None:
         super().__init__(
             "APPSEC_STANDALONE",
@@ -18,20 +23,24 @@ class AppsecStandalone(DdTraceEndToEndScenario):
             agent_env={
                 "DD_INFRASTRUCTURE_MODE": "none",
             },
-            mocked_backend=True,
-            use_proxy_for_agent=False,
-            doc="Appsec standalone mode (APM opt out), with the infra product disabled on the agent",
             scenario_groups=[scenario_groups.appsec],
         )
 
 
 class AppsecApmStandalone(DdTraceEndToEndScenario):
+    """Appsec with APM Standalone (infra opt out)"""
+
     def __init__(self) -> None:
         super().__init__(
             "APPSEC_APM_STANDALONE",
             rc_api_enabled=True,
+            other_weblog_containers=(VCRCassettesContainer,),
             weblog_env={
                 "DD_APM_TRACING_ENABLED": "true",
+                "DD_AI_GUARD_ENABLED": "true",
+                "DD_AI_GUARD_ENDPOINT": f"http://vcr_cassettes:{ContainerPorts.vcr_cassettes}/vcr/aiguard",
+                "DD_API_KEY": FakeDatadogKey.AI_GUARD_API,
+                "DD_APP_KEY": FakeDatadogKey.AI_GUARD_APP,
                 "DD_TELEMETRY_METRICS_ENABLED": "true",
                 "DD_TELEMETRY_METRICS_INTERVAL_SECONDS": "2.0",
                 "DD_API_SECURITY_REQUEST_SAMPLE_RATE": "1.0",
@@ -40,20 +49,24 @@ class AppsecApmStandalone(DdTraceEndToEndScenario):
             agent_env={
                 "DD_INFRASTRUCTURE_MODE": "none",
             },
-            mocked_backend=True,
-            use_proxy_for_agent=False,
-            doc="Appsec with APM Standalone (infra opt out)",
             scenario_groups=[scenario_groups.appsec],
         )
 
 
 class AppsecStandaloneApmStandalone(DdTraceEndToEndScenario):
+    """Appsec standalone mode (APM opt out) with APM Standalone (infra opt out)"""
+
     def __init__(self) -> None:
         super().__init__(
             "APPSEC_STANDALONE_APM_STANDALONE",
             rc_api_enabled=True,
+            other_weblog_containers=(VCRCassettesContainer,),
             weblog_env={
                 "DD_APM_TRACING_ENABLED": "false",
+                "DD_AI_GUARD_ENABLED": "true",
+                "DD_AI_GUARD_ENDPOINT": f"http://vcr_cassettes:{ContainerPorts.vcr_cassettes}/vcr/aiguard",
+                "DD_API_KEY": FakeDatadogKey.AI_GUARD_API,
+                "DD_APP_KEY": FakeDatadogKey.AI_GUARD_APP,
                 "DD_TELEMETRY_METRICS_ENABLED": "true",
                 "DD_TELEMETRY_METRICS_INTERVAL_SECONDS": "2.0",
                 "DD_API_SECURITY_REQUEST_SAMPLE_RATE": "1.0",
@@ -62,15 +75,14 @@ class AppsecStandaloneApmStandalone(DdTraceEndToEndScenario):
             agent_env={
                 "DD_INFRASTRUCTURE_MODE": "none",
             },
-            mocked_backend=True,
-            use_proxy_for_agent=False,
-            doc="Appsec standalone mode (APM opt out) with APM Standalone (infra opt out)",
             scenario_groups=[scenario_groups.appsec],
         )
 
 
 # Combined scenario for API Security in standalone mode
 class AppsecStandaloneApiSecurity(DdTraceEndToEndScenario):
+    """Scenario to test API Security in AppSec standalone mode"""
+
     def __init__(self) -> None:
         super().__init__(
             "APPSEC_STANDALONE_API_SECURITY",
@@ -83,12 +95,13 @@ class AppsecStandaloneApiSecurity(DdTraceEndToEndScenario):
                 "DD_API_SECURITY_ENABLED": "true",
                 "DD_API_SECURITY_SAMPLE_DELAY": "3",
             },
-            doc="Scenario to test API Security in AppSec standalone mode",
             scenario_groups=[scenario_groups.appsec, scenario_groups.essentials],
         )
 
 
 class IastStandalone(DdTraceEndToEndScenario):
+    """Source code vulnerability standalone mode (APM opt out), with the infra product disabled on the agent"""
+
     def __init__(self) -> None:
         super().__init__(
             "IAST_STANDALONE",
@@ -105,14 +118,13 @@ class IastStandalone(DdTraceEndToEndScenario):
             agent_env={
                 "DD_INFRASTRUCTURE_MODE": "none",
             },
-            mocked_backend=True,
-            use_proxy_for_agent=False,
-            doc="Source code vulnerability standalone mode (APM opt out), with the infra product disabled on the agent",
             scenario_groups=[scenario_groups.appsec],
         )
 
 
 class ScaStandalone(DdTraceEndToEndScenario):
+    """SCA standalone mode (APM opt out), with the infra product disabled on the agent"""
+
     def __init__(self) -> None:
         super().__init__(
             "SCA_STANDALONE",
@@ -127,8 +139,5 @@ class ScaStandalone(DdTraceEndToEndScenario):
             agent_env={
                 "DD_INFRASTRUCTURE_MODE": "none",
             },
-            mocked_backend=True,
-            use_proxy_for_agent=False,
-            doc="SCA standalone mode (APM opt out), with the infra product disabled on the agent",
             scenario_groups=[scenario_groups.appsec],
         )

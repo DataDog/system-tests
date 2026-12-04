@@ -17,7 +17,7 @@ from utils.docker_fixtures._test_agent_pool import WorkerAgentPool, agent_env_ke
 from utils._context.docker import get_docker_client
 from utils._context.constants import WeblogCategory
 from utils._logger import logger
-from .scenario import Scenario, ScenarioGroup, scenario_groups as groups
+from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups as groups
 
 
 _NETWORK_PREFIX = "apm_shared_tests_network"
@@ -27,16 +27,14 @@ class DockerFixturesScenario(Scenario):
     def __init__(
         self,
         name: str,
-        github_workflow: str,
-        doc: str,
+        ci_workflow: CiWorkflow,
         agent_image: str,
         weblog_categories: list[WeblogCategory],
         scenario_groups: tuple[ScenarioGroup, ...] = (),
     ) -> None:
         super().__init__(
             name=name,
-            doc=doc,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=[*scenario_groups, groups.all, groups.tracer_release, groups.docker_fixtures],
             weblog_categories=weblog_categories,
         )

@@ -115,8 +115,16 @@ check_and_set_env_var() {
     fi
 }
 
+wizard_usage_begin aws
 welcome "AWS/Onboarding Tests"
-ask_load_requirements
+
+# The next steps need the virtual environment created by the build, so this step is not optional
+spacer
+echo -e "${YELLOW}📌 Step: system-tests requirements${NC}"
+echo "🔧 Running ./build.sh -i runner (mandatory: it creates the virtual environment used by the next steps)"
+load_requirements
+
+wizard_usage_step pulumi
 echo -e "${YELLOW}📌 Step: Check the Pulumi installation${NC}"
 check_pulumi_installed
 get_pulumi_version
@@ -153,15 +161,15 @@ verify_aws_environment() {
     fi
 }
 
+wizard_usage_step aws_variables
 spacer
 echo -e "${YELLOW}📌 Step: Check the AWS variables${NC}"
 # Call the function to verify AWS setup
 verify_aws_environment
 
 # Required environment variables
+wizard_usage_step env
 check_and_set_env_var "PULUMI_CONFIG_PASSPHRASE" "Passphrase to store secure data in Pulumi."
-check_and_set_env_var "DD_API_KEY_ONBOARDING" "🔑 API Key required for system-tests.\n🏢 You can retrieve this key from the Datadog system-tests organization.\n🔗 Access the organization page here: https://system-tests.datadoghq.com/dashboard/zqg-kqn-2mc?fromUser=false&refresh_mode=sliding&from_ts=1736776640739&to_ts=1739368640739&live=true"
-check_and_set_env_var "DD_APP_KEY_ONBOARDING" "🔑 Application Key required for system-tests.\n🏢 You can retrieve this key from the Datadog system-tests organization.\n🔗 Access the organization page here: https://system-tests.datadoghq.com/dashboard/zqg-kqn-2mc?fromUser=false&refresh_mode=sliding&from_ts=1736776640739&to_ts=1739368640739&live=true"
 check_and_set_env_var "ONBOARDING_AWS_INFRA_SUBNET_ID" "🌐 Networking configuration for AWS.\n📖 You can find this value in the internal documentation:\n🔗 https://datadoghq.atlassian.net/wiki/spaces/APMINT/pages/3487138295/Using+virtual+machines+to+test+your+software+components+against+different+operating+systems#Run-command" "subnet-0597477128c3d3a6b"
 check_and_set_env_var "ONBOARDING_AWS_INFRA_SECURITY_GROUPS_ID" "🌐 Networking configuration for AWS.\n📖 You can find this value in the internal documentation:\n🔗 https://datadoghq.atlassian.net/wiki/spaces/APMINT/pages/3487138295/Using+virtual+machines+to+test+your+software+components+against+different+operating+systems#Run-command" "sg-02e547f03cf2b5955"
 
@@ -232,6 +240,7 @@ create_key_pair() {
 
 # Step: AWS Key Pair Selection
 ask_for_key_pair_selection() {
+    wizard_usage_step key_pair
     spacer
     echo -e "${YELLOW}📌 Step: AWS key pair ${NC}"
     echo "🔑 AWS Key Pair Configuration"
@@ -297,6 +306,7 @@ select_weblog
 
 # Step 14: Select the virtual machine for testing
 select_virtual_machine() {
+    wizard_usage_step virtual_machine
     spacer
      echo -e "${YELLOW}📌 Step: Select virtual machine to test ${NC}"
     echo "🔄 Fetching available virtual machines for:"
@@ -345,6 +355,7 @@ select_virtual_machine
 
 # Step: Select the environment for testing
 select_test_environment() {
+    wizard_usage_step environment
     spacer
     echo -e "${YELLOW}📌 Step: Test environment${NC}"
     echo "🌍 Choose the environment for testing:"
@@ -372,6 +383,7 @@ select_test_environment
 
 # Step: Ask for optional OCI image versions
 ask_for_optional_versions() {
+    wizard_usage_step versions
     spacer
     echo -e "${YELLOW}📌 Step: Custom versions for the tracer or injector ${NC}"
     echo "🛠️ Optional: Use a custom version of the tracer or injector OCI image."
@@ -400,8 +412,44 @@ ask_for_optional_versions() {
 # Call the function to ask for optional versions
 ask_for_optional_versions
 
+# Print the ssh command to debug the VM that stays alive (ONBOARDING_KEEP_VMS)
+# The IP is the last one logged for the VM in vms_desc.log, the user comes from virtual_machines.json
+print_vm_ssh_command() {
+    local logs_folder vm_ip vm_user key_path
+    logs_folder="logs_$(echo "$SCENARIO" | tr '[:upper:]' '[:lower:]')"
+    vm_ip=$(awk -F: -v vm="$VIRTUAL_MACHINE" '$3 == vm {ip = $2} END {print ip}' "$logs_folder/vms_desc.log" 2>/dev/null)
+    vm_user=$(python -c "
+import json, sys
+for vm in json.load(open('utils/virtual_machine/virtual_machines.json'))['virtual_machines']:
+    if vm['name'] == sys.argv[1] and vm.get('aws_config'):
+        print(vm['aws_config']['user'])
+" "$VIRTUAL_MACHINE" 2>/dev/null)
+
+    if [[ -z "$vm_ip" || -z "$vm_user" ]]; then
+        echo "ℹ️  Could not find the IP of the VM. Look for it in $logs_folder/vms_desc.log"
+        return
+    fi
+
+    key_path="${ONBOARDING_AWS_INFRA_KEY_PATH:-}"
+    echo ""
+    echo -e "🔌 ${YELLOW}To debug the VM, copy and run this command${NC} (the IP is private: you need network access to the VPC, e.g. through the VPN):"
+    echo ""
+    if [[ -n "$key_path" ]]; then
+        # IdentitiesOnly: do not offer the keys of the ssh-agent first, or the server rejects the login with "Too many authentication failures"
+        echo -e "   ${GREEN}ssh -o IdentitiesOnly=yes -i \"$key_path\" $vm_user@$vm_ip${NC}"
+        echo ""
+    else
+        echo -e "   ${GREEN}ssh $vm_user@$vm_ip${NC}"
+        echo ""
+        echo -e "   ⚠️  ${YELLOW}No key pair is configured (ONBOARDING_AWS_INFRA_KEY_PATH): the key of this run is temporary,${NC}"
+        echo -e "      ${YELLOW}so you can not log in. Use your own or a generated key pair in the next run to debug the VM.${NC}"
+        echo ""
+    fi
+}
+
 # Step 17: Run the final test command
 run_test_command() {
+    wizard_usage_step confirm
     echo ""
     echo "==============================================="
     echo "🚀 READY TO RUN THE TESTS! 🚀"
@@ -438,34 +486,58 @@ run_test_command() {
     echo "   $TEST_COMMAND"
     echo ""
 
+    wizard_usage wizard.configured \
+        "library=${TEST_LIBRARY}" \
+        "scenario=${SCENARIO}" \
+        "weblog=${WEBLOG}" \
+        "vm=${VIRTUAL_MACHINE}" \
+        "env=${CI_ENVIRONMENT}" \
+        "keep_vms=$([[ -n ${ONBOARDING_KEEP_VMS:-} ]] && echo true || echo false)" \
+        "custom_tracer=$([[ -n ${DD_INSTALLER_LIBRARY_VERSION:-} ]] && echo true || echo false)" \
+        "custom_injector=$([[ -n ${DD_INSTALLER_INJECTOR_VERSION:-} ]] && echo true || echo false)"
+
     # Ask for user confirmation
     read -p "❓ Do you want to execute this command now? (y/n): " execute_choice
 
     if [[ "$execute_choice" =~ ^[Yy]$ ]]; then
         echo "🚀 Running the test command..."
+        wizard_usage_step run
+        wizard_usage wizard.executed "library=${TEST_LIBRARY}"
+        local run_start rc
+        run_start=$(date +%s)
         eval "$TEST_COMMAND"
+        rc=$?
+        wizard_usage_finish wizard.finished \
+            "library=${TEST_LIBRARY}" \
+            "scenario=${SCENARIO}" \
+            "weblog=${WEBLOG}" \
+            "outcome=$([[ ${rc} -eq 0 ]] && echo success || echo failed)" \
+            "exit_code=${rc}" \
+            "run_seconds=$(( $(date +%s) - run_start ))"
 
         # Check if the command was successful
-        if [[ $? -eq 0 ]]; then
+        if [[ ${rc} -eq 0 ]]; then
             echo "🎉 ✅ TESTS COMPLETED SUCCESSFULLY! 🎉"
-
-            # If ONBOARDING_KEEP_VMS is set, remind the user to destroy the stack
-            if [[ -n "$ONBOARDING_KEEP_VMS" ]]; then
-                echo ""
-                echo "⚠️  🔥 **REMINDER: YOU MUST MANUALLY DESTROY THE PULUMI STACK!** 🔥 ⚠️"
-                echo "🖥️  Run the following command to stop your EC2 instance:"
-                echo ""
-                echo "   🛑 aws-vault exec sso-dev-apm-dcs-system-tests-account-admin -- pulumi destroy"
-                echo ""
-                echo "📝 **Why?** Since ONBOARDING_KEEP_VMS is set, your virtual machine will stay running."
-                echo "💡 **To avoid extra AWS costs, remember to manually destroy the stack when finished.**"
-                echo "🚀 Have a great debugging session! 🖥️"
-                echo ""
-            fi
         else
             echo "❌ There was an error running the tests. Please check the logs above."
         fi
+
+        # The VM stays running whatever the result of the tests: remind the user to destroy the stack
+        if [[ -n "${ONBOARDING_KEEP_VMS:-}" ]]; then
+            echo ""
+            echo "⚠️  🔥 **REMINDER: YOU MUST MANUALLY DESTROY THE PULUMI STACK!** 🔥 ⚠️"
+            echo "🖥️  Run the following command from the root of the repository to stop your EC2 instance:"
+            echo ""
+            echo "   🛑 utils/scripts/ssi_wizards/destroy_aws_stack.sh"
+            echo ""
+            echo "📝 **Why?** Since ONBOARDING_KEEP_VMS is set, your virtual machine will stay running."
+            print_vm_ssh_command
+            echo "💡 **To avoid extra AWS costs, remember to manually destroy the stack when finished.**"
+            echo "🚀 Have a great debugging session! 🖥️"
+            echo ""
+        fi
     else
+        wizard_usage_finish wizard.canceled "library=${TEST_LIBRARY}" "scenario=${SCENARIO}" "weblog=${WEBLOG}" "outcome=canceled"
         echo "🛑 Test command execution skipped."
         echo "📌 You can run it manually later by copying and pasting this command:"
         echo ""

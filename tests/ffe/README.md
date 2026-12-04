@@ -12,6 +12,7 @@ This directory contains system tests for the Feature Flags & Experimentation (FF
 | `test_flag_eval_metrics.py` | Evaluation metrics (OTel counter) |
 | `test_flag_eval_evp.py` | Server-side EVP flagevaluation payloads, aggregation, and bounds |
 | `test_evaluation_telemetry_opt_out.py` | Per-subject evaluation telemetry opt-out, default-off behavior, and unchanged exposures |
+| `test_evaluation_telemetry_and_exposures_switches.py` | Per-provider options that turn off evaluation telemetry and exposures |
 
 ## Canonical parametric fixtures
 
@@ -27,11 +28,16 @@ first, then refresh the snapshot:
 python3 utils/scripts/update_ffe_fixtures.py --ref <branch-tag-or-commit>
 ```
 
-The updater imports `ufc-config.json` and `evaluation-cases/*.json` only. Ordinary
-test runs use those checked-in files without submodules or network access. A
-weekly/manual workflow opens a signed draft PR when their contents change and
-leaves any existing fixture update PR untouched. Review and resolve newly exposed
-SDK failures before merging an update.
+The updater imports `ufc-config.json`, `evaluation-cases/*.json`,
+`flag-selection/selection-vectors.json`, and every self-contained suite under
+`evaluation-suites/`. Suite discovery is structural, so adding a suite or a case
+file does not require an importer change. Importing a suite does not select it
+for execution: each test harness separately decides whether suite existence or
+explicit opt-in controls execution. Ordinary test runs use those checked-in
+files without submodules or network access. A weekly/manual workflow opens a
+signed draft PR when their contents change and leaves any existing fixture
+update PR untouched. Review and resolve newly exposed SDK failures before
+merging an update.
 
 Dynamic evaluation checks each case's value, reason, and explicit error code.
 `Test_Feature_Flag_Split_Features` additionally checks every canonical case with
@@ -64,6 +70,12 @@ configuration copies are needed.
 Standalone rules-configuration helpers are covered in `tests/parametric/test_ffe/test_rules_configuration.py` (Node.js only for now). These tests use `dd-trace/openfeature/rules-based` in a fresh process without initializing a tracer or provider, fetch protobuf over HTTP, and validate the portable wire output, channel credentials, typed errors, deadlines and cancellation during headers/body delivery, transport failures, invalid options, and redirect protection. They do not initialize a browser SDK or contact Datadog.
 
 These tests report to [Offline initialization and portable configuration helpers (#562)](https://feature-parity.us1.prod.dog/?feature=562). Current coverage is limited to Node's rules-based fetching and serialization; precomputed helpers and provider offline initialization are not covered here.
+
+`Test_FFE_Rules_Configuration_Selection` covers tag/key-pattern query parameters on both distribution channels, invalid/URL-overflow selections dropped with diagnostics, quiet empty-selection omission, and retention of the full response when the backend ignores selection. It also checks diagnostics for nonempty `DD-Flag-Selection-Ignored` response headers, including unknown reasons. The mock does not implement backend filtering. These cases require [openfeature-js-client #445](https://github.com/DataDog/openfeature-js-client/pull/445) in the `dd-trace` dependency and remain gated in the Node manifest until a containing build is available. Other SDKs retain the existing file-level gate.
+
+The class also runs the canonical selection vectors' `sdk` expectations through real HTTP requests, grouped by distribution channel to share container startup. These cover Unicode `White_Space` trimming, UTF-8 byte ordering and length, the 31/32-value and 200/201-byte boundaries, and drop-reason precedence. Raw-query percent-decoding and server-side `selectedKeys` expectations are intentionally excluded. The fixture updater validates the SDK vector shape before replacing the snapshot, and the existing update workflow tracks changes to both evaluator and selection fixtures.
+
+To validate an unreleased build containing the selection change, use the [custom Node tracer instructions](../../docs/execute/binaries.md#nodejs-library), select `tests/parametric/test_ffe/test_rules_configuration.py::Test_FFE_Rules_Configuration_Selection`, and pass the same node ID to `-F`. Once released, update the class gate and the existing file-level version restriction together.
 
 With Docker and the Python 3.12 runner installed:
 
@@ -175,6 +187,49 @@ Brackets require that exact version. A plain version is a minimum; NuGet can sel
 Use unique candidate versions that are not published on nuget.org, so only `binaries/` can supply them.
 Verify the resolved packages before reporting local validation. These arguments do not select the installed tracer binary.
 The `uds` weblog does not support these build arguments or the local package source.
+
+## Evaluation telemetry and exposures provider options
+
+A provider built with evaluation telemetry off sends no flag evaluation EVP events and no
+`feature_flag.evaluations` metric for its evaluations. A provider built with exposures off sends
+no exposures and records nothing in the exposure deduplication cache. Both default to on, are set
+in code only, and do not change flag values. The fixture has a single allocation, so the tests
+check that values are unchanged, not that assignment interactions such as experimentation opt-out
+are; SDK unit tests cover those. The Java reference is
+`Provider.Options#evaluationTelemetryEnabled(boolean)` and `#exposuresEnabled(boolean)` in
+[dd-trace-java#12387](https://github.com/DataDog/dd-trace-java/pull/12387).
+
+The tests run in `FEATURE_FLAGGING_AND_EXPERIMENTATION`. `POST /ffe/provider-options` evaluates
+through an OpenFeature domain whose provider is built with the requested options, and `POST /ffe`
+through the default domain. Exposure, EVP, and metric classes each check three providers: telemetry
+off, exposures off, and both off.
+
+| Provider | Subject evaluated only through it | Subject evaluated through it, then the default client |
+| --- | --- | --- |
+| Telemetry off | One exposure; no EVP evaluations or metric | EVP evaluation from the default client only; exposures not checked |
+| Exposures off | No exposures; EVP evaluations and metric | Exactly one exposure, same variant; EVP evaluations from both |
+| Both off | Nothing | Exactly one exposure, same variant; one EVP evaluation |
+
+A subject evaluated first through a provider with exposures off, then through the default client,
+must get exactly one exposure; a subject evaluated only through that provider must get none. When the first
+provider sends an exposure, whether the default client sends another depends on whether providers share
+their cache, so that case is not checked. Metrics carry no subject, so suppression is checked only on
+flags evaluated through the configured provider alone. Span enrichment is not covered: the scenario
+does not enable it.
+
+Only the Java `spring-boot` weblog implements `POST /ffe/provider-options`. It sets the options by
+reflection and answers 501 on SDK versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
+`1.70.0-SNAPSHOT+4e30ec57b3` (the parent of the dd-trace-java#12387 merge), passes this version gate
+but lacks the option methods, so the weblog answers 501 and the tests fail.
+C and PHP are marked `incomplete_test_app`, and the other libraries `missing_feature` or `irrelevant`; Go and Ruby also mark these classes `incomplete_test_app` until their weblogs implement
+the endpoint, and any other library must do the same when it enables the tests. To validate a local
+build, put its artifacts in `binaries/` (see [binaries](../../docs/execute/binaries.md#java-library)).
+A local Java build at or above the manifest version runs the tests directly; otherwise, force them:
+
+```bash
+./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION tests/ffe/test_evaluation_telemetry_and_exposures_switches.py \
+  -F tests/ffe/test_evaluation_telemetry_and_exposures_switches.py
+```
 
 ## Test-contract self-tests
 

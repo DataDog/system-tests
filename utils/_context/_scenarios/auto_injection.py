@@ -1,5 +1,3 @@
-import copy
-import json
 import os
 import warnings
 from pathlib import Path
@@ -11,7 +9,7 @@ from utils.onboarding.debug_vm import download_vm_logs
 from utils.virtual_machine.ssh_reverse_tunnel import SSHReverseTunnel
 from utils.virtual_machine.ami_candidate import candidate_result_state
 from utils.virtual_machine.virtual_machines import _VirtualMachine, load_virtual_machines
-from ._core import Scenario, scenario_groups, ScenarioGroup
+from ._core import CiWorkflow, FakeDatadogKey, Scenario, scenario_groups, ScenarioGroup
 
 # Port the SSH reverse tunnel binds on the VM loopback to expose the mocked backend
 _MOCKED_BACKEND_VM_PORT = 4901
@@ -24,15 +22,14 @@ class _VirtualMachineScenario(Scenario):
         self,
         name: str,
         *,
-        github_workflow: str,
-        doc: str,
+        ci_workflow: CiWorkflow,
         vm_provision: str | None = None,
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
         mocked_backend: bool = True,
     ) -> None:
-        super().__init__(name, doc=doc, github_workflow=github_workflow, scenario_groups=scenario_groups)
+        super().__init__(name, ci_workflow=ci_workflow, scenario_groups=scenario_groups)
         self.vm_provision_name = vm_provision
         # When True, the agent on the VM sends its payloads to the mocked backend (running in the pytest
         # process, reached through an SSH reverse tunnel) instead of the real Datadog backend
@@ -151,9 +148,13 @@ class _VirtualMachineScenario(Scenario):
             # The tunnel binds a fixed port on the VM loopback, so the URL is known before provisioning: the
             # provision configures the agent with it before starting the weblog, no agent restart needed later
             self.virtual_machine.set_agent_backend_url(f"http://127.0.0.1:{_MOCKED_BACKEND_VM_PORT}")
-            # The agent install script and the agent itself refuse to run without an API key, the mock ignores it
-            if not self.virtual_machine.datadog_config.dd_api_key:
-                self.virtual_machine.datadog_config.dd_api_key = "0" * 32
+            # The agent install script and the agent itself refuse to run without an API key, the mock ignores it.
+            # Never give it the real one: the agent still sends some payloads to the real intake, like the tracer
+            # telemetry, which it only sends over HTTPS, so not through the tunnel. With a fake key, the intake
+            # rejects them instead of storing them in the Datadog organization of the key. Nothing on the VM
+            # needs an app key.
+            self.virtual_machine.datadog_config.dd_api_key = FakeDatadogKey.DEFAULT
+            self.virtual_machine.datadog_config.dd_app_key = None
 
         if self.is_main_worker:
             self.warmups.append(lambda: logger.terminal.write_sep("=", "Provisioning Virtual Machines", bold=True))
@@ -275,57 +276,52 @@ class _VirtualMachineScenario(Scenario):
     def configuration(self):
         return self._os_configurations
 
-    def customize_feature_parity_dashboard(self, result: dict):
-        # Customize the general report
-        for test in result["tests"]:
-            last_index = test["path"].rfind("::") + 2
-            test["description"] = test["path"][last_index:]
+    def get_junit_properties(self) -> dict[str, dict[str, str] | str]:
+        """Machine identity goes in the JUnit report. Component versions use a nested ``version`` key.
 
-        # We are going to split the FPD report in multiple reports, one per VM-runtime
-        vms, vm_ids = self.virtual_machine.get_tested_apps_vms()
-        for i in range(len(vms)):
-            vm = vms[i]
-            vm_id = vm_ids[i]
-            vm_name_clean = vm.name.replace("_amd64", "").replace("_arm64", "")
-            new_result = copy.copy(result)
-            new_tested_deps = result["testedDependencies"].copy()
-            new_result["configuration"] = {"os": vm_name_clean, "arch": vm.os_cpu}
-            new_result["configuration"]["app_type"] = vm.get_deployed_weblog().app_type
-            if (
-                self.virtual_machine.get_deployed_weblog().app_type == "host"
-                and "runtime_version" in self.virtual_machine.tested_components
-            ):
-                new_result["configuration"]["runtime_version"] = (
-                    self.virtual_machine.tested_components["runtime_version"].lstrip(" ").replace(",", "")
-                )
-            else:
-                new_result["configuration"]["runtime_version"] = vm.get_deployed_weblog().runtime_version
+        ``fingerprint_parameters`` drops that key from ``test.parameters`` and the suite context tags keep it.
+        """
+        result = super().get_junit_properties()
+        vm = self.virtual_machine
+        if not vm.name:
+            return result
 
-            if "glibc" in vm.tested_components:
-                new_tested_deps.append({"name": "glibc", "version": vm.tested_components["glibc"]})
-                new_tested_deps.append({"name": "glibc_type", "version": vm.tested_components["glibc_type"]})
-                new_result["testedDependencies"] = new_tested_deps
+        result["os"] = vm.name.removesuffix("_amd64").removesuffix("_arm64")
+        result["arch"] = vm.os_cpu
+        result["weblog_variant"] = self.weblog_variant
+        result["library"] = {"name": self.library.name, "version": str(self.library.version)}
 
-            new_result["tests"] = []
-            for test in result["tests"]:
-                new_test = test.copy()
-                new_test["description"] = new_test["description"]
-                new_test["path"] = new_test["path"]
-                new_result["tests"].append(new_test)
-            with open(f"{self.host_log_folder}/{vm_id}_feature_parity.json", "w", encoding="utf-8") as f:
-                json.dump(new_result, f, indent=2)
+        weblog = vm.get_deployed_weblog() if vm.provision_install_error is None else None
+        runtime = ""
+        if weblog is not None and weblog.app_type:
+            result["app_type"] = weblog.app_type
+            if weblog.app_type == "host":
+                runtime = str(vm.tested_components.get("runtime_version", "")).lstrip(" ").replace(",", "")
+            elif weblog.runtime_version:
+                runtime = str(weblog.runtime_version)
+        if runtime:
+            result["installed_language_runtime"] = runtime
+
+        agent = self.components.get("agent")
+        if agent is not None:
+            result["agent"] = str(agent)
+        if self.components.get("datadog-apm-inject") is not None:
+            result["datadog-apm-inject"] = {"version": self.dd_apm_inject_version}
+        installer = self.components.get("datadog-installer")
+        if installer is not None:
+            result["datadog-installer"] = {"version": str(installer)}
+        return result
 
 
 class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
     def __init__(
         self,
         name: str,
-        doc: str,
         vm_provision: str = "installer-auto-inject",
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
-        github_workflow: str | None = None,
+        ci_workflow: CiWorkflow | None = None,
         *,
         mocked_backend: bool = True,
     ) -> None:
@@ -342,8 +338,7 @@ class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
             vm_provision=vm_provision,
             agent_env=agent_env,
             app_env=app_env_defaults,
-            doc=doc,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
             mocked_backend=mocked_backend,
         )
@@ -351,65 +346,71 @@ class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
 
 # Single Step Instrumentation scenarios (HOST and CONTAINER)
 class SimpleInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario (minimal test scenario)"""
+
     def __init__(self) -> None:
         super().__init__(
             "SIMPLE_INSTALLER_AUTO_INJECTION",
-            "Onboarding Container Single Step Instrumentation scenario (minimal test scenario)",
             scenario_groups=[scenario_groups.simple_onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class MultiInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario for multicontainer apps"""
+
     def __init__(self) -> None:
         super().__init__(
             "MULTI_INSTALLER_AUTO_INJECTION",
-            "Onboarding Container Single Step Instrumentation scenario for multicontainer apps",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class InstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Installer auto injection scenario"""
+
     def __init__(self) -> None:
         super().__init__(
             "INSTALLER_AUTO_INJECTION",
-            doc="Installer auto injection scenario",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class InstallerNotSupportedAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding host Single Step Instrumentation scenario for not supported languages"""
+
     def __init__(self) -> None:
         super().__init__(
             "INSTALLER_NOT_SUPPORTED_AUTO_INJECTION",
-            "Onboarding host Single Step Instrumentation scenario for not supported languages",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class ChaosInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario. Machines with previous ld.so.preload entries. Perform
+    chaos testing
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "CHAOS_INSTALLER_AUTO_INJECTION",
-            doc=(
-                "Onboarding Host Single Step Instrumentation scenario. "
-                "Machines with previous ld.so.preload entries. Perform chaos testing"
-            ),
             vm_provision="auto-inject-ld-preload",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class SimpleAutoInjectionProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Single Step Instrumentation scenario with profiling activated by the stable config
+    (application_monitoring.yaml)
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "SIMPLE_AUTO_INJECTION_PROFILING",
-            "Onboarding Single Step Instrumentation scenario with profiling activated by the "
-            "stable config (application_monitoring.yaml)",
             agent_env={"DD_PROFILING_ENABLED": "auto"},
             app_env={
                 "DD_PROFILING_UPLOAD_PERIOD": "5",
@@ -417,18 +418,18 @@ class SimpleAutoInjectionProfiling(_InstallerAutoInjectionScenario):
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_profiling],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class HostAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script with profiling activating
+    by the installation process
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "HOST_AUTO_INJECTION_INSTALL_SCRIPT_PROFILING",
-            doc=(
-                "Onboarding Host Single Step Instrumentation scenario using agent "
-                "auto install script with profiling activating by the installation process"
-            ),
             vm_provision="host-auto-inject-install-script",
             agent_env={"DD_PROFILING_ENABLED": "auto"},
             app_env={
@@ -437,15 +438,16 @@ class HostAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class ContainerAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation profiling scenario using agent auto install script"""
+
     def __init__(self) -> None:
         super().__init__(
             "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_PROFILING",
-            "Onboarding Container Single Step Instrumentation profiling scenario using agent auto install script",
             vm_provision="container-auto-inject-install-script",
             agent_env={"DD_PROFILING_ENABLED": "auto"},
             app_env={
@@ -454,82 +456,94 @@ class ContainerAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenar
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
+# Same value the end-to-end appsec scenarios use. The tracer default times out on these VMs.
+_APPSEC_APP_ENV: dict[str, str] = {"DD_APPSEC_WAF_TIMEOUT": "10000000"}
+
+
 class SimpleAutoInjectionAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Single Step Instrumentation scenario with Appsec activated by the stable config
+    (application_monitoring.yaml)
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "SIMPLE_AUTO_INJECTION_APPSEC",
-            "Onboarding Single Step Instrumentation scenario with Appsec activated by the "
-            "stable config (application_monitoring.yaml)",
             agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_appsec],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class HostAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script with Appsec activated by
+    the installation process
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "HOST_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC",
-            doc=(
-                "Onboarding Host Single Step Instrumentation scenario using agent "
-                "auto install script with Appsec activated by the installation process"
-            ),
             vm_provision="host-auto-inject-install-script",
             agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class ContainerAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation Appsec scenario using agent auto install script"""
+
     def __init__(self) -> None:
         super().__init__(
             "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC",
-            "Onboarding Container Single Step Instrumentation Appsec scenario using agent auto install script",
             vm_provision="container-auto-inject-install-script",
             agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class HostAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script"""
+
     def __init__(self) -> None:
         super().__init__(
             "HOST_AUTO_INJECTION_INSTALL_SCRIPT",
-            "Onboarding Host Single Step Instrumentation scenario using agent auto install script",
             vm_provision="host-auto-inject-install-script",
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class ContainerAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario using agent auto install script"""
+
     def __init__(self) -> None:
         super().__init__(
             "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT",
-            "Onboarding Container Single Step Instrumentation scenario using agent auto install script",
             vm_provision="container-auto-inject-install-script",
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
 class LocalAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """To be executed locally with krunvm. Installs all the software fron agent installation script, and the replace
+    the apm-library with the uploaded tar file from binaries
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "LOCAL_AUTO_INJECTION_INSTALL_SCRIPT",
-            doc=(
-                "To be executed locally with krunvm. Installs all the software fron agent installation script, "
-                "and the replace the apm-library with the uploaded tar file from binaries"
-            ),
             vm_provision="local-auto-inject-install-script",
             scenario_groups=[],
             # krunvm VMs are not reachable through SSH, so the reverse tunnel to the mocked backend can't be opened
             mocked_backend=False,
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )

@@ -13,16 +13,19 @@ print_usage() {
     echo -e "  ./format.sh [options...]"
     echo
     echo -e "${WHITE_BOLD}OPTIONS${NC}"
-    echo -e "  ${CYAN}--check${NC}     Only performs checks without modifying files. Command unsed in the CI."
-    echo -e "  ${CYAN}--help${NC}      Prints this message and exits."
+    echo -e "  ${CYAN}--check${NC}               Only performs checks without modifying files. Command unsed in the CI."
+    echo -e "  ${CYAN}--force-nodejs-lint${NC}   Runs the Node.js linters even if no linted Node.js file has changed."
+    echo -e "  ${CYAN}--help${NC}                Prints this message and exits."
     echo
 }
 
 COMMAND=fix
+FORCE_NODEJS_LINT=false
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -c|--check) COMMAND=check ;;
+        --force-nodejs-lint) FORCE_NODEJS_LINT=true ;;
         -h|--help) print_usage; exit 0 ;;
         *) echo "Invalid argument: ${1:-}"; echo; print_usage; exit 1 ;;
     esac
@@ -49,6 +52,12 @@ fi
 echo "Running import policy checks..."
 if ! lint-imports; then
   echo "Import policy checks failed. Please fix the errors above. 💥 💔 💥"
+  exit 1
+fi
+
+echo "Checking shared agent instructions..."
+if ! python utils/scripts/check_agent_instructions.py "--$COMMAND"; then
+  echo "Agent instruction sync check failed. Please fix the errors above. 💥 💔 💥"
   exit 1
 fi
 
@@ -150,7 +159,12 @@ else
     esac
 
     YAMLFMT_URL="https://github.com/google/yamlfmt/releases/download/v${YAMLFMT_VERSION}/yamlfmt_${YAMLFMT_VERSION}_${YAMLFMT_OS}_${YAMLFMT_ARCH}.tar.gz"
-    curl -Lo "$YAMLFMT_BIN.tar.gz" "$YAMLFMT_URL"
+    # --retry-all-errors needs curl 7.71, a developer machine may have an older one
+    curl_retry=(--retry 3 --retry-delay 5 --retry-connrefused)
+    if curl --retry-all-errors --version >/dev/null 2>&1; then
+        curl_retry+=(--retry-all-errors)
+    fi
+    curl "${curl_retry[@]}" -fLo "$YAMLFMT_BIN.tar.gz" "$YAMLFMT_URL"
 
     # Validate checksum of downloaded archive
     if command -v sha256sum > /dev/null; then
@@ -198,12 +212,12 @@ echo "Checking AI Guard redaction fixtures..."
 # from ever matching the requests the tests send. The generator is deterministic, so it can report
 # drift on its own; --check compares against the files it owns without writing any of them.
 if [ "$COMMAND" == "check" ]; then
-  gen_redaction_args="--check"
+  fixture_generator_args="--check"
 else
-  gen_redaction_args=""
+  fixture_generator_args=""
 fi
 
-if ! gen_redaction_output="$(python utils/scripts/gen_redaction_cassettes.py $gen_redaction_args 2>&1)"; then
+if ! gen_redaction_output="$(python utils/scripts/gen_redaction_cassettes.py $fixture_generator_args 2>&1)"; then
   echo "$gen_redaction_output"
   echo "AI Guard redaction fixtures are out of date or invalid. Regenerate them with"
   echo "python utils/scripts/gen_redaction_cassettes.py 💥 💔 💥"
@@ -211,10 +225,19 @@ if ! gen_redaction_output="$(python utils/scripts/gen_redaction_cassettes.py $ge
 fi
 
 echo "Checking AI Guard extra_tags fixtures..."
-if ! gen_extra_tags_output="$(python utils/scripts/gen_extra_tags_cassettes.py $gen_redaction_args 2>&1)"; then
+if ! gen_extra_tags_output="$(python utils/scripts/gen_extra_tags_cassettes.py $fixture_generator_args 2>&1)"; then
   echo "$gen_extra_tags_output"
   echo "AI Guard extra_tags fixtures are out of date or invalid. Regenerate them with"
   echo "python utils/scripts/gen_extra_tags_cassettes.py 💥 💔 💥"
+  exit 1
+fi
+
+echo "Checking AI Guard MCP cassettes..."
+# Same as above: the hand-crafted MCP cassettes are addressed by a hash of the request body.
+if ! gen_mcp_output="$(python utils/scripts/gen_aiguard_mcp_cassettes.py $fixture_generator_args 2>&1)"; then
+  echo "$gen_mcp_output"
+  echo "AI Guard MCP cassettes are out of date. Regenerate them with"
+  echo "python utils/scripts/gen_aiguard_mcp_cassettes.py 💥 💔 💥"
   exit 1
 fi
 
@@ -224,25 +247,58 @@ if ! ./utils/scripts/shellcheck.sh; then
   exit 1
 fi
 
-echo "Running Node.js linters"
-# currently only fastify requires linting
-# this can be added later
 nodejs_dirs=("express" "fastify")
+# Keep it a literal value on a single line: utils/scripts/update_mirror_images.py reads it, to keep it mirrored
+NODEJS_LINT_IMAGE="node:18-alpine"
 
+# The linters only need to run if a linted file, or this script, has changed
+nodejs_lint_paths=("format.sh")
 for dir in "${nodejs_dirs[@]}"; do
+  nodejs_lint_paths+=("utils/build/docker/nodejs/$dir/")
+done
 
-  docker run \
-    --rm \
-    -w /app \
-    -v "$PWD"/utils/build/docker/nodejs/"$dir":/app \
-    -e NODE_NO_WARNINGS=1 \
-    node:18-alpine \
-    sh -c "npm install --silent && npm run --silent ${COMMAND}_lint"
+# Prints the files among the given paths that changed since the merge base with origin/main: committed, staged,
+# unstaged and untracked. Fails if they can't be computed (not a git checkout, shallow clone, no origin/main).
+changed_files() {
+  local merge_base
 
-  if [ $? -ne 0 ]; then
-    echo "$dir linter failed. Please fix the errors above. 💥 💔 💥"
+  [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == "false" ]] || return 1
+  merge_base="$(git merge-base origin/main HEAD 2>/dev/null)" || return 1
+  git diff --name-only --no-renames "$merge_base" -- "$@" || return 1
+  git ls-files --others --exclude-standard -- "$@" || return 1
+}
+
+run_nodejs_lint=true
+if [ "$FORCE_NODEJS_LINT" == "false" ]; then
+  if ! nodejs_changed_files="$(changed_files "${nodejs_lint_paths[@]}")"; then
+    echo "Can't list the changes since origin/main (e.g. not a git checkout, shallow clone, or no origin/main): running the Node.js linters anyway"
+  elif [ -z "$nodejs_changed_files" ]; then
+    run_nodejs_lint=false
+  fi
+fi
+
+if [ "$run_nodejs_lint" == "false" ]; then
+  echo "Skipping Node.js linters: nothing changed in ${nodejs_lint_paths[*]} since origin/main. Use --force-nodejs-lint to run them anyway."
+else
+  echo "Running Node.js linters"
+  # with USE_IMAGE_MIRROR, pulled from the mirror, like the scenarios do
+  if ! nodejs_lint_image="$(python -c 'import sys; from utils._context._image_mirror import mirror_image; print(mirror_image(sys.argv[1]))' "$NODEJS_LINT_IMAGE")"; then
+    echo "Can't resolve the Node.js linters image. Please fix the errors above. 💥 💔 💥"
     exit 1
   fi
-done
+
+  for dir in "${nodejs_dirs[@]}"; do
+    if ! docker run \
+      --rm \
+      -w /app \
+      -v "$PWD"/utils/build/docker/nodejs/"$dir":/app \
+      -e NODE_NO_WARNINGS=1 \
+      "$nodejs_lint_image" \
+      sh -c "npm install --silent && npm run --silent ${COMMAND}_lint"; then
+      echo "$dir linter failed. Please fix the errors above. 💥 💔 💥"
+      exit 1
+    fi
+  done
+fi
 
 echo "All good, the system-tests CI will be happy! ✨ 🍰 ✨"

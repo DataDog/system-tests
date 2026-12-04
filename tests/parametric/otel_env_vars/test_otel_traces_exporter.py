@@ -91,6 +91,13 @@ INVALID_VALUE = [
     ),
 ]
 
+OTLP_IN_LIST_VALUE = [
+    pytest.param(
+        {**BASE_ENV, "OTEL_TRACES_EXPORTER": f"{CONSOLE_EXPORTER},{OTLP_EXPORTER}"},
+        id="console-otlp",
+    ),
+]
+
 
 @pytest.fixture(autouse=True)
 def _exporter_endpoints(
@@ -124,8 +131,7 @@ def _assert_otlp_export(test_agent: TestAgentAPI, test_library: APMLibrary) -> N
             pass
         assert library.dd_flush()
 
-    requests = test_agent.wait_for_num_otlp_requests(1)
-    assert any(request["url"].endswith(OTLP_TRACE_PATH) for request in requests)
+    assert test_agent.wait_for_otlp_requests(OTLP_TRACE_PATH)
     _assert_no_native_trace(test_agent)
 
 
@@ -143,8 +149,8 @@ def _assert_stdout_export(test_agent: TestAgentAPI, test_library: APMLibrary) ->
         logs = _emit_span(library)
 
     assert SPAN_NAME in logs
-    assert not any(request["url"].endswith(OTLP_TRACE_PATH) for request in test_agent.otlp_requests())
     _assert_no_native_trace(test_agent)
+    assert not test_agent.wait_for_otlp_requests(OTLP_TRACE_PATH, timeout=0)
 
 
 def _assert_no_export(test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
@@ -240,6 +246,11 @@ class Test_OTEL_TRACES_EXPORTER:
 
     @pytest.mark.parametrize("library_env", INVALID_VALUE)
     def test_invalid_is_ignored(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        _assert_otlp_export(test_agent, test_library)
+
+    # The spec defines the value as a list: unsupported entries are ignored, so otlp still exports.
+    @pytest.mark.parametrize("library_env", OTLP_IN_LIST_VALUE)
+    def test_otlp_in_list(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
         _assert_otlp_export(test_agent, test_library)
 
     @pytest.mark.parametrize(
