@@ -26,7 +26,7 @@ import json
 import time
 from typing import Any
 
-from utils import features, pytest, scenarios
+from utils import context, features, pytest, scenarios
 from utils.dd_constants import RemoteConfigApplyState
 from utils.docker_fixtures import TestAgentAPI
 from tests.parametric.conftest import APMLibrary
@@ -38,6 +38,10 @@ FFE_READY_RETRY_ATTEMPTS = 10
 FFE_READY_RETRY_INTERVAL_SECONDS = 0.2
 
 parametrize = pytest.mark.parametrize
+
+
+def _expected_serial_id(serial_id: int) -> int | str:
+    return str(serial_id) if context.library.name == "dotnet" else serial_id
 
 
 UFC_SERIAL_ID_METADATA_DATA = load_ufc_fixture_for_cases("test-case-serial-id-metadata.json")
@@ -131,7 +135,7 @@ class BaseSerialIdMetadata:
         assert not _is_ffe_waiting_for_rc(result), f"FFE provider did not load RC data; result={result}"
 
         flag_metadata = _require_flag_metadata(result)
-        assert flag_metadata.get(self.metadata_key) == 42, (
+        assert flag_metadata.get(self.metadata_key) == _expected_serial_id(42), (
             f"Expected flagMetadata['{self.metadata_key}'] == 42 for the selected split, got flagMetadata={flag_metadata}"
         )
 
@@ -155,8 +159,8 @@ class BaseSerialIdMetadata:
             f"flagMetadata is missing '{self.metadata_key}' entirely; a 0 serial ID must not be "
             f"dropped by a truthiness check. flagMetadata={flag_metadata}"
         )
-        assert flag_metadata.get(self.metadata_key) == 0, (
-            f"Expected flagMetadata['{self.metadata_key}'] == 0, got flagMetadata={flag_metadata}"
+        assert flag_metadata.get(self.metadata_key) == _expected_serial_id(0), (
+            f"Expected flagMetadata['{self.metadata_key}'] == _expected_serial_id(0), got flagMetadata={flag_metadata}"
         )
 
     @parametrize("library_env", [{**DEFAULT_ENVVARS}])
@@ -217,12 +221,12 @@ class BaseSerialIdMetadata:
         standard_metadata = _require_flag_metadata(standard_result)
 
         assert vip_result.get("value") == "vip"
-        assert vip_metadata.get(self.metadata_key) == 201, (
+        assert vip_metadata.get(self.metadata_key) == _expected_serial_id(201), (
             f"VIP targeting should select the split with serialId 201, got flagMetadata={vip_metadata}"
         )
 
         assert standard_result.get("value") == "standard"
-        assert standard_metadata.get(self.metadata_key) == 200, (
+        assert standard_metadata.get(self.metadata_key) == _expected_serial_id(200), (
             f"Non-VIP targeting should select the split with serialId 200, got flagMetadata={standard_metadata}"
         )
 
@@ -251,7 +255,7 @@ class BaseSerialIdMetadata:
 
         first_id = _require_flag_metadata(first).get(self.metadata_key)
         second_id = _require_flag_metadata(second).get(self.metadata_key)
-        assert first_id == second_id == 42, (
+        assert first_id == second_id == _expected_serial_id(42), (
             f"Expected stable serial ID 42 across repeated evaluations, got {first_id} then {second_id}"
         )
 
