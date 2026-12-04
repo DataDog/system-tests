@@ -233,6 +233,10 @@
     ],
     "dotnet": [
       {
+        "version_id": "DOTNET11",
+        "version": "11.0.100"
+      },
+      {
         "version_id": "DOTNET10",
         "version": "10.0.403"
       },
