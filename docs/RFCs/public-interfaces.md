@@ -269,7 +269,7 @@ from utils.components import postgresql
         postgresql.live.execute("SELECT 1;")
 ```
 
-**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the flow doesn't change. The imports stop reaching into `utils.docker_fixtures` and `utils.dd_constants`, and the test agent calls take the grouped form:
+**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the flow doesn't change. The imports stop reaching into `utils.docker_fixtures`, `utils.dd_constants` and the parametric `conftest`, and the test agent calls take the grouped form:
 
 ```python
 # today
@@ -294,10 +294,10 @@ from .conftest import APMLibrary
         assert_sampling_rate(trace, RC_SAMPLING_RULE_RATE)
 
 # proposed
+from utils.components.parametric_app.live import ParametricTestClientApi
 from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
-from .conftest import APMLibrary
 
-    def test_rc_overrides_env(self, test_agent: TestAgent, test_library: APMLibrary) -> None:
+    def test_rc_overrides_env(self, test_agent: TestAgent, test_library: ParametricTestClientApi) -> None:
         with test_library.dd_start_span(name="env_name") as span:
             pass
         test_library.dd_flush()
