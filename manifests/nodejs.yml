@@ -3443,6 +3443,7 @@ manifest:
         nextjs: missing_feature (Missing endpoint)
         openai-js: missing_feature (Missing endpoint)
         uds-express4: v5.93.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": *ref_5_56_0

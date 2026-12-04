@@ -309,8 +309,19 @@ class _Weblog:
 
         return res
 
-    def grpc(self, string_value: str, *, streaming: bool = False):
+    def grpc(
+        self,
+        string_value: str,
+        *,
+        streaming: bool = False,
+        metadata: dict[str, str] | list[tuple[str, str]] | None = None,
+    ):
         rid = "".join(random.choices(string.ascii_uppercase, k=36))
+
+        grpc_metadata: list[tuple[str, str]] | None = None
+        if metadata is not None:
+            items = metadata.items() if isinstance(metadata, dict) else metadata
+            grpc_metadata = [(str(k).lower(), str(v)) for k, v in items]
 
         # We cannot set the user agent for each request. For now, start a new channel for each query
         _grpc_client = grpcapi.WeblogStub(
@@ -327,16 +338,19 @@ class _Weblog:
 
         try:
             if streaming:
-                for response in _grpc_client.ServerStream(request):
+                for response in _grpc_client.ServerStream(request, metadata=grpc_metadata):
                     response_data = response.string_value
             else:
-                response = _grpc_client.Unary(request)
+                response = _grpc_client.Unary(request, metadata=grpc_metadata)
                 response_data = response.string_value
 
         except Exception as e:
             logger.error(f"Request {rid} raise an error: {e}")
 
-        return GrpcResponse({"request": {"rid": rid, "string_value": string_value}, "response": response_data})
+        request_data: dict[str, Any] = {"rid": rid, "string_value": string_value}
+        if grpc_metadata is not None:
+            request_data["metadata"] = grpc_metadata
+        return GrpcResponse({"request": request_data, "response": response_data})
 
     @contextmanager
     def get_session(self) -> Generator["_Weblog", None, None]:

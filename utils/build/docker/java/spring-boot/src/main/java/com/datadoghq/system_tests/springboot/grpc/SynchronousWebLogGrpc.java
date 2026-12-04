@@ -19,6 +19,20 @@ public class SynchronousWebLogGrpc implements AutoCloseable {
         return unary.getStringValue();
     }
 
+    public String unary(String target, String message) {
+        if (target == null || target.isEmpty()) {
+            return unary(message);
+        }
+        ManagedChannel customChannel = ManagedChannelBuilder.forTarget(target).usePlaintext().build();
+        try {
+            WeblogGrpc.WeblogBlockingStub stub = WeblogGrpc.newBlockingStub(customChannel);
+            Value unary = stub.unary(Value.newBuilder().setStringValue(message).build());
+            return unary.getStringValue();
+        } finally {
+            customChannel.shutdown();
+        }
+    }
+
     @Override
     public void close() {
         channel.shutdown();
