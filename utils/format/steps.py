@@ -171,6 +171,39 @@ def _mirrored_image(context: StepContext, image: str) -> str | None:
     return output.strip()
 
 
+def nodejs_lint_command(root: Path, image: str, *, fix: bool) -> list[str]:
+    """The docker command linting the weblogs, mounted in /src, with the shared setup, mounted in /lint.
+
+    The eslint packages are installed in the container, in /deps, from a cache volume: on macOS, installing them
+    in a bind mount is much slower. In check mode, `npm ci` fails if package-lock.json is not in sync with
+    package.json, and nothing is mounted writable: the CI can't modify any file. In fix mode, `npm install`
+    updates package-lock.json after a package.json change, and it is copied back.
+    """
+    install = "npm install" if fix else "npm ci"
+    eslint = [
+        # --no-eslintrc: only the shared config applies, and the weblogs' own node_modules, if any, are ignored
+        *("/deps/node_modules/.bin/eslint", "--no-eslintrc", "-c", "/deps/.eslintrc.json"),
+        *("--resolve-plugins-relative-to", "/deps", "--ignore-pattern", "'**/node_modules/**'"),
+        *(["--fix"] if fix else []),
+        *NODEJS_LINTED_WEBLOGS,
+    ]
+    script = [
+        # the config extends shared configs: it must be next to the packages
+        "mkdir /deps && cp /lint/package.json /lint/package-lock.json /lint/.eslintrc.json /deps",
+        f"cd /deps && {install} --loglevel=error --no-audit --no-fund --prefer-offline",
+        *(["cp /deps/package-lock.json /lint/package-lock.json"] if fix else []),
+        f"cd /src && {' '.join(eslint)}",
+    ]
+    mode = "rw" if fix else "ro"
+    mounts = [
+        f"{root / NODEJS_LINT_DIR}:/lint:{mode}",
+        *(f"{root / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}:{mode}" for weblog in NODEJS_LINTED_WEBLOGS),
+        "system-tests-format-npm-cache:/root/.npm",
+    ]
+    docker = ["docker", "run", "--rm", "-e", "NODE_NO_WARNINGS=1", *(arg for m in mounts for arg in ("-v", m))]
+    return [*docker, image, "sh", "-c", " && ".join(script)]
+
+
 def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
     def lint(context: StepContext) -> bool:
         # The linter only needs to run if a linted file, its setup, or this script, has changed
@@ -188,21 +221,7 @@ def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
         if image is None:
             return False
 
-        # The weblogs are mounted in /src, the shared setup in /lint. --no-eslintrc: only the shared config
-        # applies, and the weblogs' own node_modules, if any, are ignored.
-        eslint = [
-            *("/lint/node_modules/.bin/eslint", "--no-eslintrc", "-c", "/lint/.eslintrc.json"),
-            *("--resolve-plugins-relative-to", "/lint", "--ignore-pattern", "'**/node_modules/**'"),
-            *(["--fix"] if context.fix else []),
-            *NODEJS_LINTED_WEBLOGS,
-        ]
-        script = f"npm install --prefix /lint --silent --no-audit --no-fund && {' '.join(eslint)}"
-        mounts = [f"{context.root / NODEJS_LINT_DIR}:/lint"] + [
-            f"{context.root / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}" for weblog in NODEJS_LINTED_WEBLOGS
-        ]
-        docker = ["docker", "run", "--rm", "-w", "/src", "-e", "NODE_NO_WARNINGS=1"]
-        docker += [arg for mount in mounts for arg in ("-v", mount)]
-        return context.run([*docker, image, "sh", "-c", script])
+        return context.run(nodejs_lint_command(context.root, image, fix=context.fix))
 
     return lint
 
@@ -278,12 +297,12 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
         Step(
             "Node.js lint",
             reads=[PYTHON],  # resolves the mirrored image with utils
-            # eslint only lints *.js files. npm install may also update the lock file, and writes node_modules,
-            # that no other step reads
+            # eslint only lints *.js files. In fix mode, npm install may update the lock file
             writes=[
                 *(f"{NODEJS_WEBLOGS_DIR}/{weblog}/*.js" for weblog in NODEJS_LINTED_WEBLOGS),
                 f"{NODEJS_LINT_DIR}/package-lock.json",
             ],
             run=nodejs_lint(force=force_nodejs_lint),
+            hint=f"After a change in {NODEJS_LINT_DIR}/package.json, run ./format.sh to update its lock file.",
         ),
     ]

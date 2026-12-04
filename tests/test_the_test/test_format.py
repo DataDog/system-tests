@@ -606,3 +606,29 @@ class Test_FormatMain:
             cli.main(["--bogus"])
         assert exc_info.value.code == 1
         assert "unrecognized arguments: --bogus" in capsys.readouterr().err
+
+
+@scenarios.test_the_test
+class Test_FormatNodejsCommand:
+    def test_check_mode_cant_modify_files(self, tmp_path: Path):
+        command = format_steps.nodejs_lint_command(tmp_path, "node", fix=False)
+        script = command[-1]
+
+        assert "npm ci " in script
+        assert "npm install" not in script
+        assert "--fix" not in script
+        assert "cp /deps/package-lock.json" not in script
+        mounts = [command[i + 1] for i, arg in enumerate(command) if arg == "-v"]
+        assert all(mount.endswith(":ro") for mount in mounts if mount.startswith(str(tmp_path)))
+        assert f"{tmp_path}/utils/format/nodejs:/lint:ro" in mounts
+        for weblog in format_steps.NODEJS_LINTED_WEBLOGS:
+            assert f"{tmp_path}/utils/build/docker/nodejs/{weblog}:/src/{weblog}:ro" in mounts
+
+    def test_fix_mode_updates_the_lock_file(self, tmp_path: Path):
+        command = format_steps.nodejs_lint_command(tmp_path, "node", fix=True)
+        script = command[-1]
+
+        assert "npm install " in script
+        assert "--fix" in script
+        assert "cp /deps/package-lock.json /lint/package-lock.json" in script
+        assert f"{tmp_path}/utils/format/nodejs:/lint:rw" in command
