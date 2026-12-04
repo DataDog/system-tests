@@ -291,7 +291,10 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
             writes=["tests/integration_frameworks/utils/vcr-cassettes/*.json"],
             check=["python", "utils/scripts/gen_aiguard_mcp_cassettes.py", "--check"],
             fix=["python", "utils/scripts/gen_aiguard_mcp_cassettes.py"],
-            hint="Regenerate them with python utils/scripts/gen_aiguard_mcp_cassettes.py",
+            hint=(
+                "Regenerate them with python utils/scripts/gen_aiguard_mcp_cassettes.py,"
+                " and record again the recorded tests it reports"
+            ),
         ),
         Step("shellcheck", reads=["*.sh", ".shellcheck", ".shellcheckrc"], run=["./utils/scripts/shellcheck.sh"]),
         Step(
