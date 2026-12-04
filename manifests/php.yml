@@ -1306,6 +1306,13 @@ manifest:
   tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language::test_expression_language_nulls_true: '>=1.16.0'
   ? tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language::test_expression_language_string_operations
   : '>=1.16.0'
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len:
+    - weblog_declaration:
+        "*": v1.19.0
+        laravel11x: incomplete_test_app
+        symfony7x: incomplete_test_app
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_unicode_codepoints: irrelevant (PHP evaluates len() in UTF-8 bytes, covered by test_len_utf8_bytes)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf16_units: irrelevant (PHP evaluates len() in UTF-8 bytes, covered by test_len_utf8_bytes)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail: irrelevant (PHP captures the bounded fixture natively in well under the 10 ms budget, so it never times out; the timeout is covered by dd-trace-php's own phpt tests)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe: irrelevant (Line-probe variant is only used by Node.js and Ruby)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe: missing_feature (Debugger evaluation timeout guardrail not implemented yet)

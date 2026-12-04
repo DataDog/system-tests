@@ -9,28 +9,21 @@ import tests.debugger.utils as debugger
 from utils import scenarios, features, slow
 
 
-@features.debugger_expression_language
-@scenarios.debugger_expression_language
-@slow
-class Test_Debugger_Expression_Language(debugger.BaseDebuggerTest):
+class _BaseDebuggerExpressionLanguageTest(debugger.BaseDebuggerTest):
     message_map: dict = {}
 
-    ############ setup ############
     def _setup(self, probes: list[dict], request_path: str):
         self.initialize_weblog_remote_config()
         self.set_probes(probes)
         self.send_rc_probes()
         if not self.wait_for_all_probes(statuses=["INSTALLED"], timeout=60):
             self.setup_failures = ["Probes did not reach INSTALLED status"]
-            # Stop the test if the probes did not reach INSTALLED status since the probe won't exist
-            # to send a snapshot.
             return
 
         self.send_weblog_request(request_path)
         self.wait_for_all_probes(statuses=["EMITTING"])
         self.wait_for_all_snapshots(timeout=60)
 
-    ############ assert ############
     def _assert(self, expected_response: int):
         self.collect()
 
@@ -73,6 +66,59 @@ class Test_Debugger_Expression_Language(debugger.BaseDebuggerTest):
         assert not error_messages, "Errors occurred during validation:\n" + "\n".join(error_messages)
         assert not not_found_ids, f"The following probes were not found:\n{not_found_list}"
 
+    def _create_expression_probes(self, method_name: str, expressions: list[list], lines: list | tuple = ()):
+        probes = []
+        expected_message_map = {}
+        prob_types = []
+        # Ruby method probes do not capture locals, so use line probes unless capturing @return/@exception.
+        if self.get_tracer()["language"] == "ruby":
+            if method_name == "Expression" and not lines:
+                prob_types.append("method")
+                method_name = "expression"
+            elif method_name == "ExpressionException":
+                prob_types.append("method")
+                method_name = "expression_exception"
+            else:
+                prob_types.append("line")
+        # Node.js lacks method probes; Go method probes at EXIT cannot resolve locals like inputValue.
+        elif self.get_tracer()["language"] not in ("nodejs", "golang"):
+            prob_types.append("method")
+        if len(lines) > 0 and "line" not in prob_types:
+            prob_types.append("line")
+
+        for probe_type in prob_types:
+            for expression in expressions:
+                expression_to_test, expected_result, dsl = expression[:3]
+                # Go's rcjson.SegmentList rejects empty dsl strings.
+                dsl_str = expression[3] if len(expression) > 3 else ""
+                message = f"Expression to test: '{expression_to_test}'. Result is: "
+
+                if isinstance(expected_result, bool):
+                    expected_result = "[Tt]rue" if expected_result else "[Ff]alse"
+                elif isinstance(expected_result, str) and expected_result:
+                    expected_result = f"[']?{expected_result}[']?"
+                else:
+                    expected_result = str(expected_result)
+
+                probe = debugger.read_probes("expression_probe_base")[0]
+                probe["id"] = debugger.generate_probe_id("log")
+                if probe_type == "method":
+                    probe["where"]["methodName"] = method_name
+                if probe_type == "line":
+                    self._rewrite_where_for_lines([probe], list(lines))
+
+                probe["segments"] = Segment().add_str(message).add_dsl(dsl, dsl_str).to_dict()
+                probes.append(probe)
+
+                expected_message_map[probe["id"]] = message + expected_result
+
+        return expected_message_map, probes
+
+
+@features.debugger_expression_language
+@scenarios.debugger_expression_language
+@slow
+class Test_Debugger_Expression_Language(_BaseDebuggerExpressionLanguageTest):
     ############ test ############
     ############ access variables ############
     def setup_expression_language_access_variables(self):
@@ -996,57 +1042,47 @@ class Test_Debugger_Expression_Language(debugger.BaseDebuggerTest):
 
         return instance_type
 
-    def _create_expression_probes(self, method_name: str, expressions: list[list], lines: list | tuple = ()):
-        probes = []
-        expected_message_map = {}
-        prob_types = []
-        # Method probes do not capture locals in Ruby, therefore in Ruby
-        # we set line probes.
-        # The exception is the test case testing @exception capture
-        # which requires a method probe (and this case does not capture
-        # local variables).
-        if self.get_tracer()["language"] == "ruby":
-            if method_name == "Expression" and not lines:
-                prob_types.append("method")
-                method_name = "expression"
-            elif method_name == "ExpressionException":
-                prob_types.append("method")
-                method_name = "expression_exception"
-            else:
-                prob_types.append("line")
-        elif self.get_tracer()["language"] != "nodejs":  # Method probes are not supported in Node.js
-            prob_types.append("method")
-        if len(lines) > 0 and "line" not in prob_types:
-            prob_types.append("line")
 
-        for probe_type in prob_types:
-            for expression in expressions:
-                expression_to_test, expected_result, dsl = expression
-                message = f"Expression to test: '{expression_to_test}'. Result is: "
+@features.debugger_expression_language
+@scenarios.debugger_expression_language
+@slow
+class Test_Debugger_Expression_Language_Unicode_Len(_BaseDebuggerExpressionLanguageTest):
+    # "ñ🎃x" has 3 Unicode code points, 4 UTF-16 code units, and 7 UTF-8 bytes; tracers defer len() to native string length.
+    def _setup_unicode_len(self, expected_length: int) -> None:
+        language, method = self.get_tracer()["language"], "Expression"
+        message_map, probes = self._create_expression_probes(
+            method_name=method,
+            expressions=[
+                [
+                    "inputValue len unicode",
+                    expected_length,
+                    Dsl("len", Dsl("ref", "inputValue")),
+                    "len(inputValue)",
+                ]
+            ],
+            lines=self.method_and_language_to_line_number(method, language),
+        )
 
-                if isinstance(expected_result, bool):
-                    expected_result = "[Tt]rue" if expected_result else "[Ff]alse"
-                elif isinstance(expected_result, str) and expected_result and expected_result != "":
-                    expected_result = f"[']?{expected_result}[']?"
-                else:
-                    expected_result = str(expected_result)
+        self.message_map = {probe_id: f"{pattern}$" for probe_id, pattern in message_map.items()}
+        self._setup(probes, "/debugger/expression?inputValue=%C3%B1%F0%9F%8E%83x")
 
-                probe = debugger.read_probes("expression_probe_base")[0]
-                probe["id"] = debugger.generate_probe_id("log")
-                if probe_type == "method":
-                    probe["where"]["methodName"] = method_name
-                if probe_type == "line":
-                    del probe["where"]["methodName"]
-                    probe["where"]["lines"] = lines
-                    probe["where"]["sourceFile"] = "ACTUAL_SOURCE_FILE"
-                    probe["where"]["typeName"] = None
+    def setup_len_utf16_units(self) -> None:
+        self._setup_unicode_len(4)
 
-                probe["segments"] = Segment().add_str(message).add_dsl(dsl).to_dict()
-                probes.append(probe)
+    def test_len_utf16_units(self) -> None:
+        self._assert(expected_response=200)
 
-                expected_message_map[probe["id"]] = message + expected_result
+    def setup_len_unicode_codepoints(self) -> None:
+        self._setup_unicode_len(3)
 
-        return expected_message_map, probes
+    def test_len_unicode_codepoints(self) -> None:
+        self._assert(expected_response=200)
+
+    def setup_len_utf8_bytes(self) -> None:
+        self._setup_unicode_len(7)
+
+    def test_len_utf8_bytes(self) -> None:
+        self._assert(expected_response=200)
 
 
 class Segment:
@@ -1057,8 +1093,8 @@ class Segment:
         self.segments.append({"str": string})
         return self
 
-    def add_dsl(self, dsl_creator: "Segment"):
-        self.segments.append({"dsl": "", "json": dsl_creator.to_dict()})
+    def add_dsl(self, dsl_creator: "Dsl", dsl: str = ""):
+        self.segments.append({"dsl": dsl, "json": dsl_creator.to_dict()})
         return self
 
     def to_dict(self) -> list:
