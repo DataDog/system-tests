@@ -1001,7 +1001,8 @@ Request body (not declared by the reference server, which reads the raw request;
 
 Response: not declared by the reference server. It contains `value`, `reason`, `errorCode`, `providerStatus`
 (see [Feature Flag evaluation provider status](../scenarios/parametric.md#feature-flag-evaluation-provider-status)),
-and `exposureHooks` when requested.
+and `exposureHooks` when requested. Evaluation details expose `flagMetadata` as an object
+or `null`; adapters preserve the SDK metadata values and their types. Ruby also forwards `variant` and `errorMessage` from the evaluation details.
 
 #### `POST /ffe/fetch-rules-configuration`
 
