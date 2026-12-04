@@ -58,6 +58,7 @@ class PHPRuntimeInstallableVersions:
     PHP83 = RuntimeInstallableVersion("PHP83", "8.3")
     PHP84 = RuntimeInstallableVersion("PHP84", "8.4")
     PHP85 = RuntimeInstallableVersion("PHP85", "8.5")
+    PHP86 = RuntimeInstallableVersion("PHP86", "8.6")
 
     @staticmethod
     def get_all_versions() -> list["RuntimeInstallableVersion"]:
@@ -74,6 +75,7 @@ class PHPRuntimeInstallableVersions:
             PHPRuntimeInstallableVersions.PHP83,
             PHPRuntimeInstallableVersions.PHP84,
             PHPRuntimeInstallableVersions.PHP85,
+            PHPRuntimeInstallableVersions.PHP86,
         ]
 
     @staticmethod
