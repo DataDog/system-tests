@@ -199,6 +199,19 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    def test_ai_guard_mcp_sdk_cassette_generator_does_not_select_scenarios(self) -> None:
+        inputs = build_inputs(["utils/scripts/gen_aiguard_mcp_sdk_cassettes.py"])
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
     def test_gitignore_does_not_select_scenarios(self):
         inputs = build_inputs([".gitignore"])
 
