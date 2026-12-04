@@ -199,6 +199,21 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    def test_ssi_watch_file_does_not_select_scenarios(self):
+        inputs = build_inputs(
+            ["utils/scripts/ssi_watch/detect.py", "utils/scripts/ssi_watch/tracer_runtime_limits.json"]
+        )
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
     def test_gitignore_does_not_select_scenarios(self):
         inputs = build_inputs([".gitignore"])
 
