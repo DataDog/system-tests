@@ -71,7 +71,7 @@ A network capture belongs to the record of the component that receives it, and a
 
 The cost: `interfaces.library`, the most used interface, becomes `agent.record`, the one big rename. A receiver can have several senders (the weblog and the buddies into the agent, the agent and an agentless library into the backend), so reads without a request selector filter by sender. Tests of what the agent transforms compare `agent.record` with `mocked_backend.record`.
 
-The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record.traces import get_traces`, or `agent.record.traces.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components.
+The API is organised by component, then phase, because authors know which components their scenario starts but not each component's interface. Completion goes from what they know to what they don't: `utils.components.` lists the components, then `agent.` gives `live` and `record`, then the methods. A flat module would list every method of every component. The dedicated package keeps that first list short and avoids clashes with implementation packages (`utils.proxy`). The import style (`from utils.components.agent.record.traces import get_traces`, or `agent.record.traces.get_traces(...)`) is up to authors. Large parts are grouped by product: the agent's record carries everything the libraries send it (traces, AppSec, telemetry, remote config, profiling), so it reads `agent.record.appsec.assert_waf_attack(...)`, `agent.record.telemetry...`. Authors know the product they test as well as the components. Whether a part is grouped by product is decided per component.
 
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
@@ -230,7 +230,7 @@ from utils.components import agent, weblog
         agent.record.appsec.assert_waf_attack(self.r, rule="ua0-600-12x")
 ```
 
-**Mocked agent responses** (`tests/test_sampling_rules_agent_rate.py`). Today the test imports an internal module of the proxy. The mocks stay the same, only their access path changes: the proxy is the component that answers the library in the agent's place, so they go through its live handle, next to their types:
+**Mocked agent responses** (`tests/test_sampling_rules_agent_rate.py`). Today the test imports an internal module of the proxy. The code stays the same, only the access path changes: the proxy is the component that answers the library in the agent's place, so the mocks go through its live handle, next to their types:
 
 ```python
 # today
@@ -248,7 +248,7 @@ from utils.components.proxy import live as proxy
 from utils.components.proxy.live import SequentialJsonMockedTracerResponse
 
         mocked_json = {"rate_by_service": {"service:,env:": AGENT_RATE}}
-        proxy.send_mocked_responses([
+        proxy.send_mocked_tracer_responses([
             SequentialJsonMockedTracerResponse(path="/v0.4/traces", mocked_json_sequence=[mocked_json]),
             SequentialJsonMockedTracerResponse(path="/v0.5/traces", mocked_json_sequence=[mocked_json]),
             SequentialJsonMockedTracerResponse(path="/v1.0/traces", mocked_json_sequence=[mocked_json]),
@@ -269,7 +269,7 @@ from utils.components import postgresql
         postgresql.live.execute("SELECT 1;")
 ```
 
-**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the flow doesn't change. The imports stop reaching into `utils.docker_fixtures`, `utils.dd_constants` and the parametric `conftest`, and the test agent calls take the grouped form:
+**Interleaved actions and checks in parametric tests** (`tests/parametric/test_dynamic_configuration.py`). These tests act, observe, then act again depending on what they saw. Everything is live and fixtures return the live handles, so the flow doesn't change. The imports stop reaching into `utils.docker_fixtures` and `utils.dd_constants`, and the test agent calls take the grouped form:
 
 ```python
 # today
@@ -294,10 +294,10 @@ from .conftest import APMLibrary
         assert_sampling_rate(trace, RC_SAMPLING_RULE_RATE)
 
 # proposed
-from utils.components.parametric_app.live import ParametricApp
 from utils.components.test_agent.live import RemoteConfigApplyState, TestAgent
+from .conftest import APMLibrary
 
-    def test_rc_overrides_env(self, test_agent: TestAgent, test_library: ParametricApp) -> None:
+    def test_rc_overrides_env(self, test_agent: TestAgent, test_library: APMLibrary) -> None:
         with test_library.dd_start_span(name="env_name") as span:
             pass
         test_library.dd_flush()
