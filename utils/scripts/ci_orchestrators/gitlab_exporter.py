@@ -340,7 +340,16 @@ def print_docker_ssi_gitlab_pipeline(
 
                 result_pipeline[vm_job]["script"] = [
                     "aws ecr get-login-password | docker login --username ${PRIVATE_DOCKER_REGISTRY_USER} --password-stdin ${PRIVATE_DOCKER_REGISTRY}",  # noqa: E501
-                    "bash utils/scripts/use_prebuilt_runner_venv.sh",
+                    (
+                        # Collapsed GitLab section for the runner build output.
+                        "BUILD_SECTION_TS=$(date +%s)\n"
+                        "printf '\\e[0Ksection_start:%s:build_runner[collapsed=true]"
+                        "\\r\\e[0KPrepare runner virtualenv\\n' "
+                        '"${BUILD_SECTION_TS}"\n'
+                        "bash utils/scripts/use_prebuilt_runner_venv.sh; BUILD_STATUS=$?\n"
+                        "printf '\\e[0Ksection_end:%s:build_runner\\r\\e[0K\\n' \"${BUILD_SECTION_TS}\"\n"
+                        '[ "${BUILD_STATUS}" -eq 0 ] || exit "${BUILD_STATUS}"'
+                    ),
                     "echo 'Running SSI tests'",
                     (
                         # Capture stdout+stderr so the after_script can re-print the

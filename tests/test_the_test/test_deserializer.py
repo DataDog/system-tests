@@ -7,7 +7,11 @@ from utils.proxy.traces.trace_v1 import (
     _uncompress_agent_v1_trace,
 )
 import base64
+import json
 import msgpack
+from utils.proxy._deserializer import deserialize
+from utils.proxy._utf8_validation import check_lone_surrogates, collect_invalid_utf8, unpackb
+from utils.proxy.trace_bytes_decoding import decode_v1_bytes_value_attribute
 from utils import pytest
 
 
@@ -251,9 +255,9 @@ def test_deserialize_v1_trace_bytes_attributes_match_convert_bytes_values():
 
     Non-v1 msgpack traces run ``_convert_bytes_values`` after unpack (see
     ``utils/proxy/_deserializer.py``): bytes under path ``[][].meta_struct`` are
-    decoded with ``msgpack.unpackb``; all other bytes are ASCII-decoded to str.
+    decoded with ``msgpack.unpackb``; all other bytes are UTF-8-decoded to str.
 
-    v1 has no ``meta_struct``; the same two behaviors should apply to span (and
+    v1 has no ``meta_struct``; similar behaviors apply to span (and
     chunk / link / event) attributes whose wire type is **bytes_value**:
     msgpack payloads become structured Python values; plain ASCII payloads
     become str. Implemented in ``utils/proxy/trace_bytes_decoding.py`` and
@@ -471,3 +475,124 @@ def test_uncompress_agent_v1_trace_int_and_key_value_list_attributes():
     assert attrs["_dd.stack"] == {
         "exploit": [{"language": "php", "id": "stack-id", "frames": [{"line": 21}]}],
     }
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_is_recorded_and_replaced():
+    content = b"\x92\xa5hello\xa3a\xffb"  # ["hello", "a\xffb"] where "a\xffb" is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        result = unpackb(content)
+
+    assert result == ["hello", "a�b"]
+    assert len(errors) == 1
+    assert "invalid start byte" in errors[0]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_v1_string_table_is_recorded():
+    content = b"\x81\x02\xa5a\xc3(bc"  # {2: "a\xc3(bc"}, container_id is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        deserialize_v1_trace(content=content)
+
+    assert len(errors) == 1
+
+
+@scenarios.test_the_test
+def test_valid_utf8_records_nothing():
+    with collect_invalid_utf8() as errors:
+        assert unpackb(msgpack.packb(["café", "\U0001f600"])) == ["café", "\U0001f600"]
+        check_lone_surrogates({"k": ["ok"]}, "JSON")
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_lone_surrogate_in_json_is_recorded():
+    with collect_invalid_utf8() as errors:
+        check_lone_surrogates(json.loads('{"a": ["ok", "\\ud800"]}'), "JSON")
+
+    assert errors == ["JSON at .a[1]: lone surrogate in '\\ud800'"]
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8():
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\x91\x81\xa4name\xa2\xc3(", "library", None)
+
+    assert len(data["request"]["invalid_utf8"]) == 1
+    assert "traceback" not in data["request"]
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_not_msgpack_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        assert decode_v1_bytes_value_attribute(b"plain") == "plain"
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_parsing_as_msgpack_by_chance_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        decode_v1_bytes_value_attribute(b"\xa1\xff")  # binary value, also a msgpack str holding invalid UTF-8
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8_even_if_deserialization_fails():
+    data: dict = {
+        "path": "/v0.5/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\xa2\xc3(", "library", None)  # not a v0.5 payload, holding invalid UTF-8
+
+    assert "traceback" in data["request"]
+    assert len(data["request"]["invalid_utf8"]) == 1
+
+
+def _deserialize_v04_span(span: dict) -> dict:
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", msgpack.packb([[span]]), "library", None)
+    return data["request"]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_struct_is_not_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta_struct": {"appsec": b"\x91\xa2\xc3("}})
+
+    assert "invalid_utf8" not in request
+    assert "traceback" not in request
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_sent_as_bin_is_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta": {"good": "café".encode(), "bad": b"a\xc3(b"}})
+
+    assert request["content"][0][0]["meta"]["good"] == "café"
+    assert len(request["invalid_utf8"]) == 1
+    assert "[][].meta.bad" in request["invalid_utf8"][0]
+
+
+@scenarios.test_the_test
+def test_json_with_utf8_bom_is_accepted():
+    data: dict = {
+        "path": "/telemetry/proxy/api/v2/apmtelemetry",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/json")]},
+    }
+    deserialize(data, "request", b'\xef\xbb\xbf{"a": "caf\xc3\xa9"}', "library", None)
+
+    assert data["request"]["content"] == {"a": "café"}
+    assert "invalid_utf8" not in data["request"]

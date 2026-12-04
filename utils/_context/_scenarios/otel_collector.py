@@ -25,7 +25,7 @@ class OtelCollectorScenario(DockerScenario):
     def __init__(self) -> None:
         super().__init__(
             "OTEL_COLLECTOR",
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[scenario_groups.end_to_end, scenario_groups.all, scenario_groups.open_telemetry],
             # nothing goes through the proxy: the collector sends straight to the mocked backend
             use_proxy=False,

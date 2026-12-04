@@ -431,7 +431,7 @@ def _main():
     data = {
         scenario.name: {
             "name": scenario.name,
-            "github_workflow": scenario.github_workflow,
+            "ci_workflow": scenario.ci_workflow,
             "scenario_groups": scenario.scenario_groups,
         }
         for scenario in get_all_scenarios()

@@ -23,6 +23,7 @@ from .otel_env_vars.utils import (
     assert_histogram_aggregation,
     find_metric_by_name,
     get_expected_bucket_counts,
+    resource_attributes,
 )
 
 
@@ -1211,7 +1212,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert actual_attributes.get("host.name") == "ddhostname"
 
@@ -1240,7 +1241,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert actual_attributes.get(host_attribute) == "otelenv-host"
 
@@ -1269,7 +1270,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert "host.name" not in actual_attributes
 
@@ -1310,7 +1311,7 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
         assert actual_attributes.get("deployment.environment.name") == "otelenv"
@@ -1367,7 +1368,7 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
         assert actual_attributes.get("deployment.environment.name") == "otelenv"
@@ -1401,7 +1402,7 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
         assert actual_attributes.get("deployment.environment.name") == "otelenv"

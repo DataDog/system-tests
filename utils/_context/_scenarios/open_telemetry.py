@@ -46,7 +46,7 @@ class _OpenTelemetryScenario(DockerScenario):
     ) -> None:
         super().__init__(
             name,
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[scenario_groups.all, scenario_groups.open_telemetry],
             weblog_categories=[WeblogCategory.open_telemetry],
             use_proxy=True,
