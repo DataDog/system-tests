@@ -360,6 +360,13 @@ $router->addRoute('POST', '/ffe/start', new ClosureRequestHandler(function (Requ
         }
     }
 
+    if ($configuration === null
+        && getenv('DD_FEATURE_FLAGS_CONFIGURATION_SOURCE') === 'remote_config'
+        && function_exists('dd_trace_internal_fn')) {
+        // Apply delivered Remote Config while this CLI server is waiting on I/O.
+        \dd_trace_internal_fn('await_ffe_config');
+    }
+
     $ffeClient = new \DDTrace\FeatureFlags\Client();
 
     return jsonResponse(['success' => true]);
