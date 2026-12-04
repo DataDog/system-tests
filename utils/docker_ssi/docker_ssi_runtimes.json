@@ -102,6 +102,11 @@
       {
         "version_id": "JS2613",
         "version": "26.13"
+      },
+      {
+        "version_id": "JS2700",
+        "version": "27.0",
+        "expected_ssi_result": "abort"
       }
     ],
     "python": [

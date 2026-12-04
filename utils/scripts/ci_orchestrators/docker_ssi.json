@@ -82,6 +82,9 @@
             ],
             "weblogs": [
                 {
+                    "nodejs": [
+                        "js-app"
+                    ],
                     "python": [
                         "py-app"
                     ]
