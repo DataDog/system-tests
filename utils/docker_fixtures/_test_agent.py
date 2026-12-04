@@ -665,6 +665,43 @@ class TestAgentAPI:
             f"Number ({num}) of traces not available from test agent, got {num_received}:\n{llmobs_requests}"
         )
 
+    def wait_for_llmobs_span_events(self, num: int, *, wait_loops: int = 30, settle_loops: int = 5) -> list[Any]:
+        """Wait for `num` LLMObs span events, counted across all LLMObs requests.
+
+        Use it instead of wait_for_llmobs_requests when a test expects several span events: the tracer can send
+        them in one request or in several ones.
+
+        When `num` span events are received, the test agent is polled `settle_loops` more times, and all received
+        span events are returned, sorted by start time. So an extra span event is returned too, and the caller must
+        assert the exact count.
+        Raises if fewer than `num` span events are received after `wait_loops` polls.
+        """
+
+        def get_span_events() -> list[Any] | None:
+            try:
+                llmobs_requests = self.llmobs_requests()
+            except requests.exceptions.RequestException:
+                return None
+            return [span for request in llmobs_requests for event in request for span in event["spans"]]
+
+        span_events: list[Any] = []
+        for _ in range(wait_loops):
+            span_events = get_span_events() or span_events
+            if len(span_events) >= num:
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError(
+                f"Number ({num}) of LLMObs span events not available from test agent, "
+                f"got {len(span_events)}:\n{span_events}"
+            )
+
+        for _ in range(settle_loops):
+            time.sleep(0.1)
+            span_events = get_span_events() or span_events
+
+        return sorted(span_events, key=lambda span: span["start_ns"])
+
     def wait_for_llmobs_evaluations_requests(self, num: int, *, wait_loops: int = 30) -> list[Any]:
         """Wait for `num` LLMobs evaluations requests to be received from the test agent."""
         num_received = None
