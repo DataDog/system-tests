@@ -9,7 +9,7 @@ Then, run the linter with:
 
 It fixes everything that can be fixed. `./format.sh --check` only reports the errors, without modifying any file: this is what the CI runs.
 
-It also lints the `express` and `fastify` Node.js weblogs, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. Each of them is skipped when nothing changed in its folder, in `format.sh` or in `utils/format/` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run them.
+It also lints the `express` and `fastify` Node.js weblogs with eslint, in a Docker container, whose image is pulled from the system-tests mirror when `USE_IMAGE_MIRROR` is enabled. All of them share one eslint setup, in [utils/format/nodejs](../../utils/format/nodejs): its `package.json`, `package-lock.json` and `.eslintrc.json`. To lint another weblog, add it to `NODEJS_LINTED_WEBLOGS` in [steps.py](../../utils/format/steps.py). This step is skipped when nothing changed in a linted weblog folder, in `format.sh` or in `utils/format/` since the merge base with `origin/main`, committed or not. When the changes can't be listed (not a git checkout, shallow clone, or no `origin/main`), it runs. Use `./format.sh --force-nodejs-lint` to always run it.
 
 Any library app code (that is, code written in Java, Golang, .NET, etc in weblog or parametric apps) will need to be formatted using that library's formatter.
 

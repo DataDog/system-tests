@@ -136,8 +136,7 @@ class Test_FormatDependencies:
         assert {"ruff check", "yamlfmt", "yamllint"} <= waits_for("Manifests")
         assert "AI Guard redaction fixtures" in waits_for("AI Guard extra_tags fixtures")
         assert waits_for("mypy") == set()
-        assert waits_for("Node.js lint (express)") == {"Trailing whitespaces"}
-        assert waits_for("Node.js lint (fastify)") == {"Trailing whitespaces"}
+        assert waits_for("Node.js lint") == {"Trailing whitespaces"}
 
 
 @scenarios.test_the_test

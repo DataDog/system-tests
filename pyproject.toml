@@ -48,6 +48,7 @@ files = [
 exclude = [
     "utils/build/.*",  # more permissive on weblog codes
     "utils/grpc/weblog_pb2.py",  # auto generated
+    "utils/format/nodejs/node_modules/",  # eslint packages of format.sh, some contain python files
 
     # TODO
     "utils/_context/_scenarios/auto_injection.py",

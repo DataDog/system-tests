@@ -153,12 +153,16 @@ def _changed_since_main(context: StepContext, paths: Sequence[str]) -> list[str]
     return (diff[1] + untracked[1]).split()
 
 
-def nodejs_lint(weblog: str, *, force: bool) -> Callable[[StepContext], bool]:
-    directory = f"utils/build/docker/nodejs/{weblog}"
+# Node.js weblogs linted with the shared eslint setup of NODEJS_LINT_DIR. To lint another one, add it here.
+NODEJS_LINTED_WEBLOGS = ("express", "fastify")
+NODEJS_WEBLOGS_DIR = "utils/build/docker/nodejs"
+NODEJS_LINT_DIR = "utils/format/nodejs"
 
+
+def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
     def lint(context: StepContext) -> bool:
-        # The linter only needs to run if a linted file, or this script, has changed
-        paths = ["format.sh", "utils/format/", f"{directory}/"]
+        # The linter only needs to run if a linted file, its setup, or this script, has changed
+        paths = ["format.sh", "utils/format/", *(f"{NODEJS_WEBLOGS_DIR}/{weblog}/" for weblog in NODEJS_LINTED_WEBLOGS)]
         changed = None if force else _changed_since_main(context, paths)
         if changed is None and not force:
             context.log("Can't list the changes since origin/main (e.g. not a git checkout, shallow clone, or no")
@@ -176,8 +180,20 @@ def nodejs_lint(weblog: str, *, force: bool) -> Callable[[StepContext], bool]:
             context.log("Can't resolve the Node.js linters image.")
             return False
 
-        script = f"npm install --silent && npm run --silent {'fix' if context.fix else 'check'}_lint"
-        docker = ["docker", "run", "--rm", "-w", "/app", "-v", f"{ROOT / directory}:/app", "-e", "NODE_NO_WARNINGS=1"]
+        # The weblogs are mounted in /src, the shared setup in /lint. --no-eslintrc: only the shared config
+        # applies, and the weblogs' own node_modules, if any, are ignored.
+        eslint = [
+            *("/lint/node_modules/.bin/eslint", "--no-eslintrc", "-c", "/lint/.eslintrc.json"),
+            *("--resolve-plugins-relative-to", "/lint", "--ignore-pattern", "'**/node_modules/**'"),
+            *(["--fix"] if context.fix else []),
+            *NODEJS_LINTED_WEBLOGS,
+        ]
+        script = f"npm install --prefix /lint --silent --no-audit --no-fund && {' '.join(eslint)}"
+        mounts = [f"{ROOT / NODEJS_LINT_DIR}:/lint"] + [
+            f"{ROOT / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}" for weblog in NODEJS_LINTED_WEBLOGS
+        ]
+        docker = ["docker", "run", "--rm", "-w", "/src", "-e", "NODE_NO_WARNINGS=1"]
+        docker += [arg for mount in mounts for arg in ("-v", mount)]
         return context.run([*docker, image.strip(), "sh", "-c", script])
 
     return lint
@@ -254,16 +270,14 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
             hint="Regenerate them with python utils/scripts/gen_aiguard_mcp_cassettes.py",
         ),
         Step("shellcheck", reads=["*.sh", ".shellcheck", ".shellcheckrc"], run=["./utils/scripts/shellcheck.sh"]),
-        *[
-            # npm install also writes node_modules, in check mode too, but no other step reads it
-            Step(
-                f"Node.js lint ({weblog})",
-                writes=[
-                    *(f"utils/build/docker/nodejs/{weblog}/{glob}" for glob in ("*.js", "*.cjs", "*.mjs", "*.ts")),
-                    f"utils/build/docker/nodejs/{weblog}/package-lock.json",
-                ],
-                run=nodejs_lint(weblog, force=force_nodejs_lint),
-            )
-            for weblog in ("express", "fastify")
-        ],
+        Step(
+            "Node.js lint",
+            # eslint only lints *.js files. npm install may also update the lock file, and writes node_modules,
+            # that no other step reads
+            writes=[
+                *(f"{NODEJS_WEBLOGS_DIR}/{weblog}/*.js" for weblog in NODEJS_LINTED_WEBLOGS),
+                f"{NODEJS_LINT_DIR}/package-lock.json",
+            ],
+            run=nodejs_lint(force=force_nodejs_lint),
+        ),
     ]
