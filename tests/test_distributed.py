@@ -3,7 +3,7 @@
 # Copyright 2022 Datadog, Inc.
 
 import json
-from utils import features, interfaces, scenarios, slow, weblog
+from utils import context_propagation as cp, features, interfaces, scenarios, slow, weblog
 from utils.dd_types import DataDogSpanLink
 
 
@@ -251,3 +251,78 @@ class Test_Synthetics_APM_Datadog:
 
         assert span.get_span_origin() == "synthetics-browser"
         assert span.get_sampling_priority() == 1
+
+
+@scenarios.default
+@features.w3c_headers_injection_and_extraction
+class Test_ContextPropagation_Http:
+    """Verify end-to-end HTTP inbound -> HTTP outbound context propagation across header formats."""
+
+    def _setup_w3c_case(self, seed: str):
+        self.seed = seed
+        case = cp.make_propagation_case(seed)
+        self.r = weblog.get(
+            "/make_distant_call",
+            params={"url": "http://weblog:7777"},
+            headers=case.w3c_headers(),
+        )
+
+    def _outbound_headers(self) -> dict[str, list[str]]:
+        assert self.r.status_code == 200, self.r.text
+        data = json.loads(self.r.text)
+        return cp.normalize_headers(data.get("request_headers"))
+
+    def setup_traceparent(self):
+        self._setup_w3c_case("http-traceparent")
+
+    def test_traceparent(self):
+        cp.assert_traceparent(self._outbound_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_tracestate(self):
+        self._setup_w3c_case("http-tracestate")
+
+    def test_tracestate(self):
+        cp.assert_tracestate_vendor(self._outbound_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_baggage(self):
+        self._setup_w3c_case("http-baggage")
+
+    def test_baggage(self):
+        cp.assert_baggage(self._outbound_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_ot_baggage(self):
+        self._setup_w3c_case("http-ot-baggage")
+
+    def test_ot_baggage(self):
+        cp.assert_ot_baggage(self._outbound_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_datadog_headers(self):
+        self._setup_w3c_case("http-datadog-headers")
+
+    def test_datadog_headers(self):
+        cp.assert_datadog_headers(self._outbound_headers(), cp.make_propagation_case(self.seed))
+
+    def setup_canary_not_leaked(self):
+        self._setup_w3c_case("http-canary")
+
+    def test_canary_not_leaked(self):
+        case = cp.make_propagation_case(self.seed)
+        headers = self._outbound_headers()
+        cp.assert_traceparent(headers, case)
+        cp.assert_canary_not_leaked(headers, case)
+
+    def setup_datadog_inbound_headers(self):
+        self.seed = "http-dd-inbound"
+        case = cp.make_propagation_case(self.seed)
+        self.r = weblog.get(
+            "/make_distant_call",
+            params={"url": "http://weblog:7777"},
+            headers=case.datadog_headers(),
+        )
+
+    def test_datadog_inbound_headers(self):
+        case = cp.make_propagation_case(self.seed)
+        headers = self._outbound_headers()
+        cp.assert_datadog_headers(headers, case)
+        cp.assert_traceparent(headers, case)
+        cp.assert_canary_not_leaked(headers, case)

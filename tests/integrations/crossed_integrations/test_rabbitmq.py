@@ -1,7 +1,7 @@
 import json
 
 from utils.buddies import java_buddy, _Weblog as Weblog
-from utils import interfaces, scenarios, weblog, features, logger
+from utils import context_propagation as cp, interfaces, scenarios, weblog, features, logger, HttpResponse
 from utils.dd_types import DataDogLibrarySpan
 
 
@@ -249,3 +249,69 @@ class Test_RabbitMQ_Trace_Context_Propagation(_BaseRabbitMQ):
     BUDDY_TO_WEBLOG_QUEUE = "Test_RabbitMQ_Propagation_buddy_to_weblog"
     BUDDY_TO_WEBLOG_EXCHANGE = "Test_RabbitMQ_Propagation_buddy_to_weblog_exchange"
     BUDDY_TO_WEBLOG_ROUTING_KEY = "Test_RabbitMQ_Propagation_buddy_to_weblog_routing_key"
+
+
+@scenarios.crossed_tracing_libraries
+@features.rabbitmq_span_creationcontext_propagation_with_dd_trace
+class Test_RabbitMQ_Context_Propagation(cp.MessagingContextPropagationCase):
+    """Verify full context propagation across HTTP -> RabbitMQ (produce) and RabbitMQ -> HTTP (consume)."""
+
+    PRODUCE_QUEUE = "Test_RabbitMQ_CP_produce_queue"
+    PRODUCE_EXCHANGE = "Test_RabbitMQ_CP_produce_exchange"
+    PRODUCE_ROUTING_KEY = "Test_RabbitMQ_CP_produce_routing_key"
+
+    CONSUME_QUEUE = "Test_RabbitMQ_CP_consume_queue"
+    CONSUME_EXCHANGE = "Test_RabbitMQ_CP_consume_exchange"
+    CONSUME_ROUTING_KEY = "Test_RabbitMQ_CP_consume_routing_key"
+
+    def _produce_pair(self) -> tuple[str, HttpResponse, HttpResponse]:
+        seed = "rabbitmq-produce"
+        case = cp.make_propagation_case(seed)
+        prod_resp = weblog.get(
+            "/rabbitmq/produce",
+            params={
+                "queue": self.PRODUCE_QUEUE,
+                "exchange": self.PRODUCE_EXCHANGE,
+                "routing_key": self.PRODUCE_ROUTING_KEY,
+            },
+            headers=case.w3c_headers(),
+            timeout=60,
+        )
+        cons_resp = weblog.get(
+            "/rabbitmq/consume",
+            params={
+                "queue": self.PRODUCE_QUEUE,
+                "exchange": self.PRODUCE_EXCHANGE,
+                "routing_key": self.PRODUCE_ROUTING_KEY,
+                "timeout": 60,
+            },
+            timeout=61,
+        )
+        return seed, prod_resp, cons_resp
+
+    def _consume_pair(self) -> tuple[str, HttpResponse, HttpResponse]:
+        seed = "rabbitmq-consume"
+        wire_headers = cp.make_propagation_case(seed).w3c_headers()
+        prod_resp = weblog.get(
+            "/rabbitmq/produce",
+            params={
+                "queue": self.CONSUME_QUEUE,
+                "exchange": self.CONSUME_EXCHANGE,
+                "routing_key": self.CONSUME_ROUTING_KEY,
+                "headers": json.dumps(wire_headers),
+            },
+            headers=wire_headers,
+            timeout=60,
+        )
+        cons_resp = weblog.get(
+            "/rabbitmq/consume",
+            params={
+                "queue": self.CONSUME_QUEUE,
+                "exchange": self.CONSUME_EXCHANGE,
+                "routing_key": self.CONSUME_ROUTING_KEY,
+                "timeout": 60,
+                "downstream_url": self.DOWNSTREAM_URL,
+            },
+            timeout=61,
+        )
+        return seed, prod_resp, cons_resp

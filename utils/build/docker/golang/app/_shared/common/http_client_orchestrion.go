@@ -9,8 +9,13 @@ package common
 
 import (
 	"net/http"
+	"time"
 )
 
 func httpClient() *http.Client {
 	return http.DefaultClient
+}
+
+func downstreamClient() *http.Client {
+	return &http.Client{Timeout: 10 * time.Second}
 }
