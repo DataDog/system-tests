@@ -184,7 +184,60 @@ def test_ssi_watch_does_nothing_when_the_limit_is_undecided() -> None:
     report = detect(limits, runtimes, TODAY)
 
     assert report.gaps == []
-    assert any("java: no maximum supported version is decided" in notice for notice in report.notices)
+    assert any("java: the behaviour above the maximum" in notice for notice in report.notices)
+
+
+@scenarios.test_the_test
+def test_ssi_watch_reports_a_preview_when_the_tracer_has_no_limit() -> None:
+    limits = _limits(java=_language(None, "27", "28-ea", above_max="instrumented"))
+    runtimes = {"java": [_runtime("JAVA27", "27.0.1.0+9-zulu")]}
+
+    report = detect(limits, runtimes, TODAY)
+
+    assert _ids(report) == ["runtime-coverage/java/28"]
+    gap = report.gaps[0]
+    assert (gap.situation, gap.action, gap.candidate_version, gap.preview) == ("B", "add_runtime", "28-ea", True)
+    assert "(preview)" in render_report(report)
+
+
+@scenarios.test_the_test
+def test_ssi_watch_reports_the_release_and_the_preview_when_the_tracer_has_no_limit() -> None:
+    limits = _limits(ruby=_language(None, "4.0.10", "4.1.0-preview1", above_max="instrumented"))
+    runtimes = {"ruby": [_runtime("RB33", "3.3.9")]}
+
+    report = detect(limits, runtimes, TODAY)
+
+    assert _ids(report) == ["runtime-coverage/ruby/4.0", "runtime-coverage/ruby/4.1"]
+    assert [gap.preview for gap in report.gaps] == [False, True]
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("release", "preview", "tested"),
+    [
+        ("27", "28-ea", "28"),  # the cycle of the preview is already tested
+        ("28", "28-ea", "27"),  # the preview is the same cycle as the release: only the release can be reported
+        ("27", None, "27"),  # no preview
+    ],
+)
+def test_ssi_watch_reports_no_preview_when_it_is_covered(release: str, preview: str | None, tested: str) -> None:
+    limits = _limits(java=_language(None, release, preview, above_max="instrumented"))
+    runtimes = {"java": [_runtime("JAVA_TESTED", tested)]}
+
+    report = detect(limits, runtimes, TODAY)
+
+    assert not [gap for gap in report.gaps if gap.preview]
+
+
+@scenarios.test_the_test
+def test_ssi_watch_flips_an_abort_runtime_when_the_tracer_has_no_limit() -> None:
+    limits = _limits(java=_language(None, "27", None, above_max="instrumented"))
+    runtimes = {"java": [_runtime("JAVA27", "27.0.1", "abort")]}
+
+    report = detect(limits, runtimes, TODAY)
+
+    assert _ids(report) == ["abort-to-instrumented/java/27"]
+    assert "supports any version" in report.gaps[0].summary
 
 
 @scenarios.test_the_test

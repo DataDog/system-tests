@@ -11,6 +11,8 @@ It reports three kinds of gap:
 * ``A`` (``runtime-guardrail``): a runtime newer than the tracer supports, not tested yet.
   It must be tested with ``expected_ssi_result: abort``.
 * ``B`` (``runtime-coverage``): a released runtime that the tracer supports, not tested yet.
+  A language without limit (``max_supported`` null and ``above_max`` instrumented) also gets a ``B`` for
+  the newest pre-release of a cycle that is not tested yet, with ``preview`` true.
 * ``A_to_B`` (``abort-to-instrumented``): a runtime tested with ``abort`` that the tracer supports now.
 
 Usage:
@@ -52,6 +54,7 @@ class Gap:
     candidate_version: str | None
     version_id: str | None  # entry of docker_ssi_runtimes.json to change (A_to_B only)
     summary: str
+    preview: bool = False  # the candidate is a pre-release (only for a language without a limit)
 
 
 @dataclass
@@ -173,12 +176,17 @@ def _detect_language(
     notices: list[str],
     warnings: list[str],
 ) -> list[Gap]:
-    if config["max_supported"] is None or config["above_max"] == "undecided":
-        notices.append(f"{language}: no maximum supported version is decided, nothing to check")
+    above_max = config["above_max"]
+    if above_max == "undecided":
+        notices.append(
+            f"{language}: the behaviour above the maximum supported version is not decided, nothing to check"
+        )
         return []
 
-    max_cycle = parse_cycle(language, config["max_supported"])
-    above_max = config["above_max"]
+    # No maximum and instrumented: the tracer has no limit, any runtime is supported
+    no_limit = config["max_supported"] is None
+    max_cycle: Cycle = (sys.maxsize,) if no_limit else parse_cycle(language, config["max_supported"])
+    supported = "any version" if no_limit else f"up to {config['max_supported']}"
 
     tested = [(parse_cycle(language, entry["version"]), entry) for entry in entries]
     abort_cycles = {cycle for cycle, entry in tested if entry.get("expected_ssi_result") == "abort"}
@@ -188,8 +196,7 @@ def _detect_language(
     for cycle in sorted(instrumented_cycles):
         if cycle > max_cycle:
             warnings.append(
-                f"{language}: {_cycle_name(cycle)} is tested as instrumented, "
-                f"but the tracer supports up to {config['max_supported']}"
+                f"{language}: {_cycle_name(cycle)} is tested as instrumented, but the tracer supports {supported}"
             )
 
     gaps: list[Gap] = []
@@ -210,8 +217,7 @@ def _detect_language(
                     candidate_version=replacement,
                     version_id=entry["version_id"],
                     summary=(
-                        f"{language} {entry['version']} is tested with abort, "
-                        f"and the tracer supports up to {config['max_supported']}"
+                        f"{language} {entry['version']} is tested with abort, and the tracer supports {supported}"
                     ),
                 )
             )
@@ -231,6 +237,27 @@ def _detect_language(
                     candidate_version=latest_release,
                     version_id=None,
                     summary=f"{language} {latest_release} is released and supported, and it is not tested",
+                )
+            )
+
+    # B (preview): without a limit, a pre-release of a cycle newer than every tested one
+    if no_limit and latest_preview is not None:
+        preview_cycle = parse_cycle(language, latest_preview)
+        known_cycles = set(tested_cycles)
+        if latest_release is not None:
+            known_cycles.add(parse_cycle(language, latest_release))
+        if preview_cycle not in known_cycles and preview_cycle > max(known_cycles, default=()):
+            gaps.append(
+                Gap(
+                    id=f"runtime-coverage/{language}/{_cycle_name(preview_cycle)}",
+                    situation="B",
+                    language=language,
+                    cycle=_cycle_name(preview_cycle),
+                    action="add_runtime",
+                    candidate_version=latest_preview,
+                    version_id=None,
+                    summary=f"{language} {latest_preview} is a preview, the tracer has no limit, and it is not tested",
+                    preview=True,
                 )
             )
 
@@ -280,7 +307,8 @@ def render_report(report: Report) -> str:
     if report.gaps:
         lines += ["| Id | Situation | Action | Version | Summary |", "| --- | --- | --- | --- | --- |"]
         lines += [
-            f"| `{gap.id}` | {gap.situation} | `{gap.action}` | {gap.candidate_version or '-'} | {gap.summary} |"
+            f"| `{gap.id}` | {gap.situation} | `{gap.action}` | "
+            f"{(gap.candidate_version or '-') + (' (preview)' if gap.preview else '')} | {gap.summary} |"
             for gap in report.gaps
         ]
     else:

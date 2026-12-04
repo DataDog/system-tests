@@ -12,7 +12,7 @@
       "max_supported": null,
       "latest_release": "27",
       "latest_preview": "28-ea",
-      "above_max": "undecided"
+      "above_max": "instrumented"
     },
     "nodejs": {
       "max_supported": "26",
@@ -36,7 +36,7 @@
       "max_supported": null,
       "latest_release": "4.0.10",
       "latest_preview": "4.1.0-preview1",
-      "above_max": "undecided"
+      "above_max": "instrumented"
     }
   }
 }
