@@ -200,6 +200,10 @@
       {
         "version_id": "PHP85",
         "version": "8.5"
+      },
+      {
+        "version_id": "PHP86",
+        "version": "8.6"
       }
     ],
     "ruby": [
