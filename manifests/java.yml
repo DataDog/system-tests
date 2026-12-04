@@ -3613,7 +3613,10 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.70.0-SNAPSHOT
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:
+    - weblog_declaration:
+        "*": incomplete_test_app (weblog has no /ffe endpoint)
+        spring-boot: v1.68.0
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
