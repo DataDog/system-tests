@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-03",
+  "checked_at": "2026-12-04",
   "languages": {
     "dotnet": {
       "max_supported": "11",
@@ -35,7 +35,7 @@
     "ruby": {
       "max_supported": null,
       "latest_release": "4.0.10",
-      "latest_preview": null,
+      "latest_preview": "4.1.0-preview1",
       "above_max": "undecided"
     }
   }
