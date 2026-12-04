@@ -420,6 +420,9 @@ patterns:
     utils/build/docker/python/parametric/*:
         libraries: python
         scenarios: PARAMETRIC
+    utils/build/docker/python_otel/parametric/*:
+        libraries: python_otel
+        scenarios: PARAMETRIC
     utils/build/docker/ruby/parametric/*:
         libraries: ruby
         scenarios: PARAMETRIC
