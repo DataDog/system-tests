@@ -203,6 +203,15 @@ def test_python_version():
     assert v5 <= "python@1.2.3"
 
 
+def test_python_otel_version():
+    # the version of the main branch of the OpenTelemetry Python SDK is a pre-release of the next one
+    dev = ComponentVersion("python_otel", "1.46.0.dev0")
+    assert dev == "python_otel@1.46.0-dev0"
+    assert dev < "python_otel@1.46.0"
+    assert dev > "python_otel@1.45.3"
+    assert ComponentVersion("python_otel", "1.45.3") == "python_otel@1.45.3"
+
+
 def test_php_version():
     v1 = ComponentVersion("php", "1.8.9")
     v2 = ComponentVersion("php", "1.9.0-prerelease")

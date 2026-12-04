@@ -24,12 +24,17 @@ jobs:
           - php
           - python
           - python_lambda
+          - python_otel
           - nodejs_lambda
           - ruby
           - rust
           - cpp_nginx
         version:
           - prod
+        include:
+          # the upstream OpenTelemetry Python SDK: its latest release (prod), and its main branches (dev)
+          - library: python_otel
+            version: dev
       fail-fast: false
     uses: ./.github/workflows/system-tests.yml
     secrets:

@@ -2,11 +2,13 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# curl reads the Prometheus endpoint in tests/parametric/otel_env_vars/test_otel_metrics_exporter.py
+# curl reads the Prometheus endpoint in tests/parametric/otel_env_vars/test_otel_metrics_exporter.py, and downloads the
+# sources of the dev version of the SDK in install_opentelemetry.sh
 RUN apt-get update && apt-get -y install --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
-COPY utils/build/docker/python_otel/parametric/requirements.txt requirements.txt
-RUN python3.11 -m pip install --no-cache-dir -r requirements.txt
+# The latest release of the SDK, or the dev version given by binaries/ (see docs/execute/binaries.md)
+COPY utils/build/docker/python_otel/parametric/install_opentelemetry.sh utils/build/docker/python_otel/parametric/requirements.txt utils/build/docker/python_otel/parametric/opentelemetry.txt binaries* /binaries/
+RUN /binaries/install_opentelemetry.sh
 
 # read by the PARAMETRIC scenario to know the tested version
 RUN python3.11 -c "from importlib.metadata import version; print(version('opentelemetry-sdk'))" > SYSTEM_TESTS_LIBRARY_VERSION

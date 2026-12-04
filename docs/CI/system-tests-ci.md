@@ -7,7 +7,7 @@ The System-tests repository contains **one main workflow**: `ci.yml`. It is trig
 - When a PR is created.
 - When pushing a code into an existing PR.
 - When a PR or Branch is merged into the main branch.
-- Nightly the workflows are launched, executing the tests on the main branch.
+- Nightly the workflows are launched, executing the tests on the main branch (`nightly.yml`). They test the `prod` version of the libraries, and also the `dev` version of `python_otel`: the last commits of the main branches of the OpenTelemetry Python SDK (see [binaries](../execute/binaries.md#python-opentelemetry-sdk-python_otel)).
 
 ### Workflow during a PR
 
@@ -59,6 +59,6 @@ The dev agent image (`datadog/agent-dev`) is not in the image mirror: the run jo
 These libraries can't run in dev mode: alone (`SYSTEM_TESTS_E2E_DEV_MODE`), the pipeline generation fails, alongside the prod leg (`SYSTEM_TESTS_E2E_DEV_LEG`), they only get no dev leg:
 
 * libraries that need GitHub credentials the GitLab jobs don't have: `cpp_httpd`, `cpp_nginx`, `python_lambda` and `nodejs_lambda` (artifacts of GitHub workflows of other repositories), and `c` with a `c` or `auto_inject` target branch (internal repositories)
-* libraries without a dev version: `java_otel`, `nodejs_otel`, `python_otel` and `otel_collector`
+* libraries without a dev version: `java_otel`, `nodejs_otel` and `otel_collector`, and `python_otel`, whose dev version only covers its parametric app (its end-to-end weblogs would install the release in the dev leg)
 
 Both are rejected with `binaries_artifacts` or `binaries_artifact_path`: they give the binaries to test too.
