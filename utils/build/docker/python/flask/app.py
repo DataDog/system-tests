@@ -125,7 +125,17 @@ except ImportError:
     from ddtrace import tracer
 
 # Patch kombu and urllib3 since they are not patched automatically
-ddtrace.patch_all(kombu=True, urllib3=True)
+ddtrace.patch_all(kombu=True, urllib3=True, grpc=True)
+
+_GRPC_CALL_FN = None
+if os.environ.get("UWSGI_ENABLED", "false") == "false":
+    try:
+        from integrations.grpc_service import call_grpc as _GRPC_CALL_FN
+        from integrations.grpc_service import start_grpc_server
+
+        start_grpc_server()
+    except ImportError:
+        pass
 
 try:
     from ddtrace.contrib.trace_utils import set_user
@@ -1878,6 +1888,16 @@ def return_headers(*args, **kwargs):
     for key, value in flask_request.headers.items():
         headers[key] = value
     return jsonify(headers)
+
+
+@app.route("/grpc/call", methods=["GET"])
+def grpc_call():
+    if _GRPC_CALL_FN is None:
+        return jsonify({"error": "gRPC is not enabled on this weblog"}), 501
+    target = flask_request.args.get("target") or "localhost:7778"
+    downstream_url = flask_request.args.get("downstream_url") or None
+    result = _GRPC_CALL_FN(target=target, downstream_url=downstream_url)
+    return Response(result, mimetype="application/json")
 
 
 @app.route("/vulnerablerequestdownstream", methods=["GET", "POST", "OPTIONS"])

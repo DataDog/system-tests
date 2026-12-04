@@ -394,6 +394,7 @@ func main() {
 
 	mux.HandleFunc("/requestdownstream", common.Requestdownstream)
 	mux.HandleFunc("/returnheaders", common.Returnheaders)
+	mux.HandleFunc("/grpc/call", grpc.CallHandler)
 	mux.HandleFunc("/ffe", common.FFeEval())
 
 	mux.HandleFunc("/inferred-proxy/span-creation", func(w http.ResponseWriter, r *http.Request) {

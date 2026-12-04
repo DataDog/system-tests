@@ -3837,6 +3837,13 @@ manifest:
   tests/test_distributed.py:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on flask-poc and uds-flask)
+        flask-poc: v4.3.1
+        uds-flask: v4.3.1
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_ot_baggage: missing_feature (ot-baggage propagation is disabled by default in ddtrace)
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": incomplete_test_app (Missing on weblog)

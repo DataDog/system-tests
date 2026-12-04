@@ -80,3 +80,26 @@ class Test_ContextPropagationHelpers:
 
         with pytest.raises(AssertionError, match="leaked"):
             cp.assert_canary_not_leaked({case.canary_header: [case.canary_value]}, case)
+
+    def test_grpc_metadata_headers_normalization(self):
+        case = cp.make_propagation_case("grpc-meta")
+        new_span = "abcdef1234567890"
+        new_parent_dec = str(int(new_span, 16))
+        raw_grpc_metadata = {
+            "Traceparent": [f"00-{case.trace_id}-{new_span}-01"],
+            "tracestate": [f"dd=s:1;p:{new_span}", case.tracestate],
+            "baggage": [
+                f"routing-key={case.baggage_items['routing-key']}",
+                f"extra-key={case.baggage_items['extra-key']}",
+            ],
+            case.ot_baggage_header: [case.ot_baggage_value],
+            "x-datadog-trace-id": [case.dd_trace_id_low],
+            "x-datadog-parent-id": [new_parent_dec],
+        }
+        headers = cp.normalize_headers(raw_grpc_metadata)
+        cp.assert_traceparent(headers, case)
+        cp.assert_tracestate_vendor(headers, case)
+        cp.assert_baggage(headers, case)
+        cp.assert_ot_baggage(headers, case)
+        cp.assert_datadog_headers(headers, case)
+        cp.assert_canary_not_leaked(headers, case)
