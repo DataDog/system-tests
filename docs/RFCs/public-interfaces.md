@@ -58,7 +58,7 @@ Everything sits next to what uses it: mock classes and payload builders in `live
 |-----------|------|--------|------|
 | weblog (target) | HTTP and gRPC requests | its stdout | library name and version, weblog variant |
 | agent | waits on what it receives (`wait_for`) | what the libraries sent it, captured by the proxy (`interfaces.library` and the `*_buddy` interfaces today), grouped by product; its stdout (`interfaces.agent_stdout`) | version |
-| mocked backend | mocked responses, including remote config served to the agent; waits on what it receives | everything the backend received, from the agent or from an agentless library (`interfaces.mocked_backend` today) | none |
+| mocked backend | mocked responses, including remote config served to the agent; waits on what it receives | everything the backend received, from the agent or from an agentless library (`interfaces.mocked_backend` today), grouped by product with the same group names as `agent.record` where the products match (traces, appsec, profiling, telemetry, metrics, dsm, stats...) | none |
 | proxy | mocked responses to the library in the agent's place, including remote config on `/v0.7/config` | none: its captures are the agent's record | none |
 | parametric app (target) | tracer API calls | none | library name and version |
 | test agent | parametric client grouped by product (see below), `host` | in SSI scenarios, what the library sent (`interfaces.test_agent` today): traces, telemetry, crash reports | none |
@@ -76,8 +76,8 @@ The API is organised by component, then phase, because authors know which compon
 **Shared helpers.** A helper, constant, enum or type used by several components keeps a single implementation, re-exported in every component module that does the action or holds the record it works with. Completion from `utils.components.<component>.<part>.` then shows everything that component needs:
 
 - remote config payload helpers (`to_sdk_config_payload`, `resolve_sdk_configuration_support`, `Capabilities`, `RemoteConfigApplyState`) in `test_agent.live` (and its client's `remote_config` group), `proxy.live` and `mocked_backend.live`, and `Capabilities` also in `agent.record.remote_config`;
-- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in every record part that holds process tags: `agent.record.remote_config`, `.telemetry`, `.profiling` and `.debugger`, and `mocked_backend.record`;
-- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `agent.record.traces`, `mocked_backend.record` and `test_agent.live` (and its client's `traces` group).
+- process tags validators (`validate_process_tags`, `validate_process_tags_svc`) in every record part that holds process tags: `agent.record.remote_config`, `.telemetry`, `.profiling` and `.debugger`, and `mocked_backend.record.traces` and `.profiling`;
+- span constants and comparisons (`SamplingPriority`, `SAMPLING_PRIORITY_KEY`, `is_same_boolean`) in `agent.record.traces`, `mocked_backend.record.traces` and `test_agent.live` (and its client's `traces` group).
 
 Parts grouped by product take the helper in the product module, flat parts take it directly. The cost is that the same name appears in several modules. It is the same object, so nothing can drift, and the docs describe it once, as one function. A helper used by a single component is only there: `find_trace` works on what the test agent returns, and no end-to-end test uses it (their records hold a different data model), so it lives only with the test agent client (`test_agent.traces.find_trace`). Today's helpers stay public under their names; only their import path changes.
 
@@ -97,7 +97,7 @@ What a setup method keeps for its test (`self.r = ...`) is saved with that test 
 **Results.** These are the only things shared by the two parts, and the only content of the component root (`utils.components.weblog` for the responses, the component applying remote config for its results):
 
 - frozen data with no behaviour: what the live action observed, plus the key that identifies it in the records (the request id). Holding one in a test method can't reach a live component;
-- usable as a selector by any component's record (`agent.record.appsec.assert_waf_attack(self.r)`, `mocked_backend.record.get_spans(self.r)`);
+- usable as a selector by any component's record (`agent.record.appsec.assert_waf_attack(self.r)`, `mocked_backend.record.traces.get_spans(self.r)`);
 - serialized through a common protocol (`to_json`, `from_json`, key), so a component adds a result type without changing a central whitelist.
 
 The appendix shows the API in use on today's tests, including cases it fits less well.
