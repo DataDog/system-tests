@@ -741,23 +741,19 @@ async def stub_dbm():
         return await db_execute_and_retrieve_comment(operation, cursor)
 
     elif integration == "asyncpg":
+        if operation != "execute":
+            return Response(f"Cursor method is not supported: {operation}", 406)
+
         conn = await asyncpg.connect(**ASYNCPG_CONFIG)
-
-        orig = ddtrace.propagation._database_monitoring.set_argument_value
-
-        def mock_func(args, kwargs, sql_pos, sql_kw, sql_with_dbm_tags):
-            return orig(args, kwargs, sql_pos, sql_kw, sql_with_dbm_tags)
-
-        with mock.patch(
-            "ddtrace.propagation._database_monitoring.set_argument_value", side_effect=mock_func
-        ) as patched:
-            if operation == "execute":
-                await conn.execute("SELECT version()")
-                return get_dbm_comment(None, "execute", patched.call_args_list[0][0][4])
-            elif operation == "executemany":
-                await cursor.executemany("SELECT version()", [((),)])
-                return get_dbm_comment(None, "executemany", patched.call_args_list[0][0][4])
-        return Response(f"Cursor method is not supported: {operation}", 406)
+        try:
+            await conn.execute("SELECT version()")
+            # Observe the SQL received by PostgreSQL, independently of tracer internals.
+            with contextlib.closing(psycopg2.connect(**POSTGRES_CONFIG)) as observer, observer.cursor() as cursor:
+                cursor.execute("SELECT query FROM pg_stat_activity WHERE pid = %s", (conn.get_server_pid(),))
+                query = cursor.fetchone()[0]
+            return get_dbm_comment(None, operation, query)
+        finally:
+            await conn.close()
 
     elif integration == "aiomysql":
         conn = await aiomysql.connect(**AIOMYSQL_CONFIG)
