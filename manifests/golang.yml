@@ -1325,15 +1325,42 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         fiber-v2-orchestrion: '>=2.12.0'
+        chi: v2.12.0  # TODO: a lower version might be supported
+        uds-echo: v2.12.0  # TODO: a lower version might be supported
+        net-http: v2.12.0  # TODO: a lower version might be supported
+        gin: v2.12.0  # TODO: a lower version might be supported
+        echo: v2.12.0  # TODO: a lower version might be supported
+        net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc:
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_and_authentication_headers
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_header_limit
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   tests/appsec/test_extended_data_collection.py::Test_ExtendedResponseHeadersDataCollection: missing_feature
   tests/appsec/test_extended_header_collection.py::Test_ExtendedHeaderCollection: missing_feature
   tests/appsec/test_extended_request_body_collection.py::Test_ExtendedRequestBodyCollection: missing_feature
