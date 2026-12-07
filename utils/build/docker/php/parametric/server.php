@@ -492,9 +492,12 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
         ]);
     } finally {
         // This CLI server has one PHP request lifetime for all HTTP evaluations.
-        // Hand off queued exposures after each completed OpenFeature lifecycle.
+        // Hand off queued telemetry after each completed OpenFeature lifecycle.
         if (function_exists('\\DDTrace\\Testing\\flush_ffe_exposures')) {
             \DDTrace\Testing\flush_ffe_exposures();
+        }
+        if (function_exists('\\DDTrace\\Internal\\flush_ffe_evaluation_metrics')) {
+            \DDTrace\Internal\flush_ffe_evaluation_metrics();
         }
     }
 }));
