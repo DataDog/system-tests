@@ -465,13 +465,12 @@ class Test_Debugger_Exception_Replay(debugger.BaseDebuggerTest):
                     }:
                         keys_to_remove.append(meta_key)
                     elif (
-                        self.get_tracer()["language"] == "dotnet"
-                        and meta_key.startswith("_dd.debug.error.")
+                        meta_key.startswith("_dd.debug.error.")
                         and meta_key.endswith(".no_capture_reason")
                         and meta_key.removesuffix("no_capture_reason") + "snapshot_id" in span_meta
                     ):
-                        # Before dd-trace-dotnet #9854, a captured frame also had a no-capture reason.
-                        # Drop it so approvals match tracers with and without the fix.
+                        # A captured frame has no no-capture reason. .NET added one before
+                        # dd-trace-dotnet #9854: drop it so approvals match tracers with and without the fix.
                         keys_to_remove.append(meta_key)
                     elif meta_key.endswith(("id", "hash", "version")) or meta_key in {
                         "http.request.headers.user-agent",
