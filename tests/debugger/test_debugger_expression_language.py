@@ -1049,7 +1049,7 @@ class Test_Debugger_Expression_Language(_BaseDebuggerExpressionLanguageTest):
 @scenarios.debugger_expression_language
 @slow
 class Test_Debugger_Expression_Language_Unicode_Len(_BaseDebuggerExpressionLanguageTest):
-    # "ñ🎃x" has 3 Unicode code points, 4 UTF-16 code units, and 7 UTF-8 bytes; tracers defer len() to native string length.
+    # "ñ🎃x" is 3 code points, 4 UTF-16 code units, or 7 UTF-8 bytes; len() returns the native count.
     def _setup_unicode_len(self, expected_length: int) -> None:
         language, method = self.get_tracer()["language"], "Expression"
         message_map, probes = self._create_expression_probes(

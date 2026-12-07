@@ -774,8 +774,8 @@ manifest:
     - declaration: bug (DEBUG-2560)
       component_version: '<3.45.0'
   tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len: v2.50.0
-  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_unicode_codepoints: irrelevant (.NET evaluates len() in UTF-16 code units, covered by test_len_utf16_units)
-  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf8_bytes: irrelevant (.NET evaluates len() in UTF-16 code units, covered by test_len_utf16_units)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_unicode_codepoints: irrelevant (.NET stores strings as UTF-16, so len() returns the number of UTF-16 code units; covered by test_len_utf16_units)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf8_bytes: irrelevant (.NET stores strings as UTF-16, so len() returns the number of UTF-16 code units; covered by test_len_utf16_units)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail: v2.53.0
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe: irrelevant (Line-probe variant is only used by Node.js and Ruby)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe: v3.52.0

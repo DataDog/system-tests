@@ -2039,8 +2039,8 @@ manifest:
         rails72: v2.20.0
         rails80: v2.20.0
         uds-rails: v2.20.0
-  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf16_units: irrelevant (Ruby evaluates len() in Unicode code points, covered by test_len_unicode_codepoints)
-  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf8_bytes: irrelevant (Ruby evaluates len() in Unicode code points, covered by test_len_unicode_codepoints)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf16_units: irrelevant (Ruby len() returns the number of Unicode code points; covered by test_len_unicode_codepoints)
+  tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language_Unicode_Len::test_len_utf8_bytes: irrelevant (Ruby len() returns the number of Unicode code points; covered by test_len_unicode_codepoints)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail: missing_feature (Configurable capture timeout is not available)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe: missing_feature (Debugger evaluation timeout guardrail not implemented yet)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe: irrelevant (Method-probe variant is not used by Ruby)
