@@ -3,9 +3,11 @@
 DD_SDK_MODE=otel replaces the settings that enable OpenTelemetry mode: it makes "otlp" the default of
 OTEL_TRACES_EXPORTER, and true the default of DD_TRACE_OTEL_ENABLED, DD_TRACE_OTEL_SEMANTICS_ENABLED,
 DD_METRICS_OTEL_ENABLED and DD_LOGS_OTEL_ENABLED. These settings still win when they're set explicitly, and
-OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode. Other values are invalid: the SDK logs a warning that
-lists the valid values, and uses "datadog". DD_SDK_MODE=otel takes precedence over DD_TRACE_AGENT_PROTOCOL_VERSION:
-setting both is a misconfiguration, which the SDK logs and reports in its configuration telemetry.
+OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode. Adding DD_TRACE_ENABLED=true turns tracing back on, with the
+trace exporter and semantics of the mode: a misconfiguration, which the SDK logs. Other DD_SDK_MODE values are invalid:
+the SDK logs a warning that lists the valid values, and uses "datadog". DD_SDK_MODE=otel takes precedence over
+DD_TRACE_AGENT_PROTOCOL_VERSION: setting both is a misconfiguration, which the SDK logs and reports in its configuration
+telemetry.
 """
 
 import base64
@@ -59,6 +61,19 @@ VALID_SDK_MODES: Final = (
     re.compile(r"(?<![\w./])datadog(?!\w|\.\w)", re.IGNORECASE),
     re.compile(r"(?<![\w./])otel(?!\w|\.\w)", re.IGNORECASE),
 )
+# OTEL_SDK_DISABLED=true turns off OpenTelemetry mode, and DD_TRACE_ENABLED=true turns tracing back on
+OTEL_SDK_DISABLED_TRACE_ENABLED_ENV: Final[dict[str, str | None]] = {
+    **OTEL_MODE_ENV,
+    "OTEL_SDK_DISABLED": "true",
+    "DD_TRACE_ENABLED": "true",
+}
+# What the warning about OTEL_SDK_DISABLED=true and DD_TRACE_ENABLED=true mentions, besides OTEL_SDK_DISABLED:
+# DD_TRACE_ENABLED, and the OTLP export and OpenTelemetry semantics of the traces
+TRACE_ENABLED_WARNING_TERMS: Final = (
+    re.compile(r"\bDD_TRACE_ENABLED\b"),
+    re.compile(r"\bOTLP\b", re.IGNORECASE),
+    re.compile(r"\bsemantic", re.IGNORECASE),
+)
 
 
 @pytest.fixture
@@ -95,6 +110,14 @@ def _has_invalid_sdk_mode_warning(language: str, logs: str) -> bool:
     """Whether a warning about DD_SDK_MODE lists the valid values "datadog" and "otel"."""
     lines = [line for line in logs.splitlines() if all(value.search(line) for value in VALID_SDK_MODES)]
     return has_warning_for_value(language, "\n".join(lines), "DD_SDK_MODE")
+
+
+def _has_trace_enabled_misconfiguration_warning(language: str, logs: str) -> bool:
+    """Whether a warning that OTEL_SDK_DISABLED=true and DD_TRACE_ENABLED=true are set together says that traces are
+    exported over OTLP with OpenTelemetry semantics.
+    """
+    lines = [line for line in logs.splitlines() if all(term.search(line) for term in TRACE_ENABLED_WARNING_TERMS)]
+    return has_warning_for_value(language, "\n".join(lines), "OTEL_SDK_DISABLED")
 
 
 def _has_agent_protocol_version_warning(language: str, logs: str) -> bool:
@@ -405,6 +428,72 @@ class Test_DD_SDK_MODE:
 
         with pytest.raises(ValueError):
             test_agent.wait_for_num_log_payloads(1)
+
+    # DD_TRACE_ENABLED=true turns tracing back on after OTEL_SDK_DISABLED=true, but not the OpenTelemetry tracing API,
+    # metrics and logs. The mode still sets the defaults of the trace exporter and semantics.
+    @pytest.mark.parametrize("library_env", [{**OTEL_SDK_DISABLED_TRACE_ENABLED_ENV}])
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_otel_sdk_disabled_with_trace_enabled_exports_otel_traces(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        with test_library as library:
+            _emit_span(library)
+
+        assert _exported_semantics(test_agent) == {"otel"}, (
+            "DD_SDK_MODE=otel didn't apply OpenTelemetry semantics with OTEL_SDK_DISABLED=true and DD_TRACE_ENABLED=true"
+        )
+
+    @pytest.mark.parametrize("library_env", [{**OTEL_SDK_DISABLED_TRACE_ENABLED_ENV}])
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        # The Datadog span comes last, so an OpenTelemetry span would be exported with it or before it
+        with test_library as library:
+            _emit_otel_span(library)
+            _emit_span(library)
+
+        apis = _exported_span_apis(test_agent)
+        # Control: tracing is back on, over OTLP
+        assert "datadog" in apis, "DD_TRACE_ENABLED=true didn't export the Datadog span over OTLP"
+        assert "otel" not in apis, "DD_TRACE_ENABLED=true turned the OpenTelemetry tracing API back on"
+
+    @pytest.mark.parametrize("library_env", [{**OTEL_SDK_DISABLED_TRACE_ENABLED_ENV}])
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_otel_sdk_disabled_with_trace_enabled_disables_otel_metrics_and_logs(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        with test_library as library:
+            generate_default_counter_data_point(library, COUNTER)
+            _emit_log(library)
+            _emit_span(library)
+
+        # Control: tracing is back on, over OTLP
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "DD_TRACE_ENABLED=true didn't export traces over OTLP"
+        with pytest.raises(ValueError):
+            test_agent.wait_for_num_otlp_metrics(num=1)
+        with pytest.raises(ValueError):
+            test_agent.wait_for_num_log_payloads(1)
+
+    @pytest.mark.parametrize(
+        "library_env", [{**OTEL_SDK_DISABLED_TRACE_ENABLED_ENV, "DD_TRACE_LOG_DIRECTORY": LOG_DIRECTORY}]
+    )
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_otel_sdk_disabled_with_trace_enabled_logs_misconfiguration_warning(self, test_library: APMLibrary) -> None:
+        with test_library as library:
+            # Startup diagnostics can follow an asynchronous agent ping. One flushed span and a bounded wait allow
+            # the warning to arrive.
+            _emit_span(library)
+            deadline = time.monotonic() + 5
+            while True:
+                logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
+                if _has_trace_enabled_misconfiguration_warning(library.lang, logs):
+                    return
+                assert time.monotonic() < deadline, (
+                    "No warning that OTEL_SDK_DISABLED=true and DD_TRACE_ENABLED=true are set together, which says that"
+                    f" traces are exported over OTLP with OpenTelemetry semantics:\n{logs}"
+                )
+                time.sleep(0.1)
 
     @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV, "DD_TRACE_AGENT_PROTOCOL_VERSION": "0.4"}])
     @pytest.mark.usefixtures("otlp_endpoints")
