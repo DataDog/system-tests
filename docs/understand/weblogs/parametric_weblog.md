@@ -1011,8 +1011,9 @@ For `roundtrip`, `format: "rules"` retains the rules snapshot; any other value
 precomputes it for `contexts[0]`. Hashed (version 2) keys require a `clientFingerprint`
 advertising `assignment-encoding-flag-key-256-v1`; `format: "encoded"` alone does
 not select key encoding. The response includes serialized/restored snapshots and evaluations.
-`invalid-codec` accepts `invalidWires` and returns codec diagnostic categories,
-replacement errors, and evaluations from the retained configuration.
+`invalid-codec` accepts `invalidWires` and returns codec `diagnostics` values
+(strings or `null`), replacement `errorName` and `errorMessage`, and evaluations
+from the retained configuration.
 Each rejected input also reports the observed provider `status`, `errorEvents`,
 and `configurationChangedEvents`. Rejection must leave the provider ready without
 emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidStatus`

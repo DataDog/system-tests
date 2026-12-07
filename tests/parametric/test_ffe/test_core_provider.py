@@ -155,11 +155,12 @@ class Test_FFE_Core_Provider:
         assert len(result["rejected"]) == len(cases)
         for rejected, (_, diagnostic) in zip(result["rejected"], cases, strict=True):
             assert rejected["errorName"] == "TypeError"
+            assert isinstance(rejected["errorMessage"], str)
             assert rejected["status"] == "READY"
             assert rejected["errorEvents"] == 0
             assert rejected["configurationChangedEvents"] == 0
             assert rejected["unchanged"] is True
-            assert rejected["diagnostics"] == {
+            assert {key: isinstance(value, str) for key, value in rejected["diagnostics"].items()} == {
                 key: key == diagnostic for key in ("configurationError", "rulesError", "precomputedError")
             }
             assert_evaluation(rejected["result"], value=True, variant="on", reason="TARGETING_MATCH")

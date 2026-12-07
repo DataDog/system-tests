@@ -72,19 +72,22 @@ async function main () {
       for (const input of invalidWires) {
         const invalid = configurationFromString(input)
         let errorName
+        let errorMessage
         try {
           provider.setConfiguration(invalid)
         } catch (error) {
           if (!(error instanceof TypeError)) throw error
           errorName = error.name
+          errorMessage = error.message
         }
         rejected.push({
           errorName,
+          errorMessage,
           status: client.providerStatus,
           errorEvents,
           configurationChangedEvents,
           diagnostics: Object.fromEntries(['configurationError', 'rulesError', 'precomputedError']
-            .map(key => [key, typeof invalid[key] === 'string'])),
+            .map(key => [key, invalid[key] ?? null])),
           unchanged: configurationToString(provider.getConfiguration()) === snapshot,
           result: await evaluate(contexts[0])
         })
