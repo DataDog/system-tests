@@ -50,6 +50,7 @@
                 "cpp",
                 "dotnet",
                 "go",
+                "native",
                 "node",
                 "java",
                 "php",
