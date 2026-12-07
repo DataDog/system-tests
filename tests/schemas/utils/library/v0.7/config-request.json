@@ -47,10 +47,10 @@
             },
             "language": {
               "enum": [
+                "c",
                 "cpp",
                 "dotnet",
                 "go",
-                "native",
                 "node",
                 "java",
                 "php",
