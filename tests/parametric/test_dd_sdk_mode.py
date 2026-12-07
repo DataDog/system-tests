@@ -1,4 +1,4 @@
-"""DD_SDK_MODE selects how a Datadog SDK runs: "datadog" (the default) or "otel".
+"""DD_SDK_MODE selects how a Datadog SDK runs: "datadog" (the default) or "otel" ("opentelemetry" is an alias).
 
 DD_SDK_MODE=otel replaces the settings that enable OpenTelemetry mode: it makes "otlp" the default of
 OTEL_TRACES_EXPORTER, and true the default of DD_TRACE_OTEL_ENABLED, DD_TRACE_OTEL_SEMANTICS_ENABLED,
@@ -45,6 +45,8 @@ MODE_SETTINGS_UNSET: Final[dict[str, str | None]] = {
     "OTEL_TRACES_EXPORTER": None,
 }
 OTEL_MODE_ENV: Final[dict[str, str | None]] = {**MODE_SETTINGS_UNSET, "DD_SDK_MODE": "otel"}
+# "opentelemetry" is an alias of "otel"
+OPENTELEMETRY_MODE_ENV: Final[dict[str, str | None]] = {**MODE_SETTINGS_UNSET, "DD_SDK_MODE": "opentelemetry"}
 
 
 @pytest.fixture
@@ -149,6 +151,9 @@ class Test_DD_SDK_MODE:
             pytest.param({**OTEL_MODE_ENV}, id="otel"),
             pytest.param({**OTEL_MODE_ENV, "DD_SDK_MODE": "OTEL"}, id="otel-uppercase"),
             pytest.param({**OTEL_MODE_ENV, "DD_SDK_MODE": " otel "}, id="otel-whitespace"),
+            pytest.param({**OPENTELEMETRY_MODE_ENV}, id="opentelemetry"),
+            pytest.param({**OPENTELEMETRY_MODE_ENV, "DD_SDK_MODE": "OpenTelemetry"}, id="opentelemetry-mixed-case"),
+            pytest.param({**OPENTELEMETRY_MODE_ENV, "DD_SDK_MODE": " opentelemetry "}, id="opentelemetry-whitespace"),
         ],
     )
     @pytest.mark.usefixtures("otlp_endpoints")
@@ -200,7 +205,13 @@ class Test_DD_SDK_MODE:
         log_payloads = test_agent.wait_for_num_log_payloads(1)
         assert find_log_record(log_payloads, LOGGER, LOG_MESSAGE) is not None
 
-    @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV}])
+    @pytest.mark.parametrize(
+        "library_env",
+        [
+            pytest.param({**OTEL_MODE_ENV}, id="otel"),
+            pytest.param({**OPENTELEMETRY_MODE_ENV}, id="opentelemetry"),
+        ],
+    )
     def test_otel_mode_defaults_are_reported_as_calculated(
         self, test_agent: TestAgentAPI, test_library: APMLibrary
     ) -> None:
