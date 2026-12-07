@@ -267,6 +267,7 @@ class Test_FFE_Core_Provider:
             result = test_library.ffe_core_provider({"operation": "tracking", "wire": WIRE, "contexts": CONTEXTS})
 
         assert_offline(result, mocked_backend, exposure_events=8)
+        assert result["configurationChangedEvents"] == 2, result
         assert result["startup"]["hooks"] == 0
         assert result["beforeHook"] == 0
         assert result["deduplicated"] == 2
