@@ -3,11 +3,14 @@
 DD_SDK_MODE=otel replaces the settings that enable OpenTelemetry mode: it makes "otlp" the default of
 OTEL_TRACES_EXPORTER, and true the default of DD_TRACE_OTEL_ENABLED, DD_TRACE_OTEL_SEMANTICS_ENABLED,
 DD_METRICS_OTEL_ENABLED and DD_LOGS_OTEL_ENABLED. These settings still win when they're set explicitly, and
-OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode.
+OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode. Other values are invalid: the SDK logs a warning that
+lists the valid values, and uses "datadog".
 """
 
 import base64
 import json
+import re
+import time
 from typing import Any, Final
 
 from google.protobuf.json_format import MessageToDict
@@ -19,9 +22,10 @@ from tests.parametric.conftest import APMLibrary
 from tests.parametric.otel_env_vars.utils import (
     find_metric_by_name,
     generate_default_counter_data_point,
+    has_warning_for_value,
     wait_for_otlp_export_requests,
 )
-from tests.parametric.utils import find_log_record
+from tests.parametric.utils import find_log_record, get_tracer_logs
 from utils.docker_fixtures import TestAgentAPI
 from utils.docker_fixtures.parametric import LogLevel
 
@@ -47,6 +51,16 @@ MODE_SETTINGS_UNSET: Final[dict[str, str | None]] = {
 OTEL_MODE_ENV: Final[dict[str, str | None]] = {**MODE_SETTINGS_UNSET, "DD_SDK_MODE": "otel"}
 # "opentelemetry" is an alias of "otel"
 OPENTELEMETRY_MODE_ENV: Final[dict[str, str | None]] = {**MODE_SETTINGS_UNSET, "DD_SDK_MODE": "opentelemetry"}
+
+# An invalid value that doesn't contain the valid values, so that echoing it doesn't list them
+INVALID_SDK_MODE: Final = "not-an-sdk-mode"
+# Keeps the .NET diagnostic logs in a known location
+LOG_DIRECTORY: Final = "/tmp/dd-sdk-mode"
+# The valid values, as words: "datadog.trace" in a logger name, or "DD_TRACE_OTEL_ENABLED", don't list them
+VALID_SDK_MODES: Final = (
+    re.compile(r"(?<![\w./])datadog(?!\w|\.\w)", re.IGNORECASE),
+    re.compile(r"(?<![\w./])otel(?!\w|\.\w)", re.IGNORECASE),
+)
 
 
 @pytest.fixture
@@ -77,6 +91,12 @@ def _emit_log(library: APMLibrary) -> None:
     assert library.write_log(LOGGER, LogLevel.INFO, LOG_MESSAGE)
     # A disabled SDK may have no logger provider to flush
     library.otel_logs_flush()
+
+
+def _has_invalid_sdk_mode_warning(language: str, logs: str) -> bool:
+    """Whether a warning about DD_SDK_MODE lists the valid values "datadog" and "otel"."""
+    lines = [line for line in logs.splitlines() if all(value.search(line) for value in VALID_SDK_MODES)]
+    return has_warning_for_value(language, "\n".join(lines), "DD_SDK_MODE")
 
 
 def _otlp_resource_spans(test_agent: TestAgentAPI) -> list[dict[str, Any]]:
@@ -242,6 +262,26 @@ class Test_DD_SDK_MODE:
 
         assert test_agent.wait_for_num_traces(num=1)
         assert not wait_for_otlp_export_requests(test_agent, "traces", timeout=1)
+
+    @pytest.mark.parametrize(
+        "library_env",
+        [{**MODE_SETTINGS_UNSET, "DD_SDK_MODE": INVALID_SDK_MODE, "DD_TRACE_LOG_DIRECTORY": LOG_DIRECTORY}],
+    )
+    def test_invalid_value_logs_warning(self, test_library: APMLibrary) -> None:
+        with test_library as library:
+            # Startup diagnostics can follow an asynchronous agent ping. One flushed span and a bounded wait allow
+            # the warning to arrive.
+            _emit_span(library)
+            deadline = time.monotonic() + 5
+            while True:
+                logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
+                if _has_invalid_sdk_mode_warning(library.lang, logs):
+                    return
+                assert time.monotonic() < deadline, (
+                    f"No warning about the invalid DD_SDK_MODE value that lists the valid values datadog and otel:\n"
+                    f"{logs}"
+                )
+                time.sleep(0.1)
 
     @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV, "DD_TRACE_OTEL_ENABLED": "false"}])
     @pytest.mark.usefixtures("otlp_endpoints")
