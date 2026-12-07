@@ -18,6 +18,8 @@ class _BaseDebuggerExpressionLanguageTest(debugger.BaseDebuggerTest):
         self.send_rc_probes()
         if not self.wait_for_all_probes(statuses=["INSTALLED"], timeout=60):
             self.setup_failures = ["Probes did not reach INSTALLED status"]
+            # Stop the test if the probes did not reach INSTALLED status since the probe won't exist
+            # to send a snapshot.
             return
 
         self.send_weblog_request(request_path)
