@@ -21,14 +21,19 @@ from utils._logger import logger
 from utils import interfaces, _remote_config as remote_config
 from utils.interfaces._core import ValidationError
 from utils._features import features
+from utils.docker_fixtures import ParametricTestClientApi
+from utils.mocked_backend import MockedBackendServer, ffe
 
 __all__ = [
     "HttpResponse",
+    "MockedBackendServer",
+    "ParametricTestClientApi",
     "ValidationError",
     "auxiliary_test",
     "bug",
     "context",
     "features",
+    "ffe",
     "flaky",
     "incomplete_test_app",
     "interfaces",
