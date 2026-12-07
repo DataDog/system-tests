@@ -8,7 +8,6 @@ from utils.docker_fixtures._test_agent import AgentRequest
 
 VARIABLE = "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"
 OTLP_TRACE_PATH = "/v1/traces"
-ROUTING_HEADERS = "dd-protocol=otlp,dd-otlp-path=agent"
 SPECIFICATION_DEFAULT = "http/protobuf"
 
 BASE_ENVIRONMENT = {
@@ -16,7 +15,6 @@ BASE_ENVIRONMENT = {
     "DD_TRACE_ENABLED": None,
     "DD_TRACE_OTEL_ENABLED": "true",
     "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
-    "OTEL_EXPORTER_OTLP_TRACES_HEADERS": ROUTING_HEADERS,
     "OTEL_TRACES_EXPORTER": "otlp",
 }
 
