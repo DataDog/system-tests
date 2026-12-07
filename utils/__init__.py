@@ -2,6 +2,10 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
 
+# Public types used by parametric tests
+from utils.dd_constants import RemoteConfigApplyState
+from utils.docker_fixtures import TestAgentAPI
+
 # singletons
 from utils._weblog import weblog, HttpResponse
 from utils._context.core import context
@@ -24,6 +28,8 @@ from utils._features import features
 
 __all__ = [
     "HttpResponse",
+    "RemoteConfigApplyState",
+    "TestAgentAPI",
     "ValidationError",
     "auxiliary_test",
     "bug",

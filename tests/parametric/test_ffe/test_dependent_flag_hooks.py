@@ -8,8 +8,7 @@ from tests.ffe.utils.fixtures import make_ufc_fixture
 from tests.parametric.conftest import APMLibrary
 from tests.parametric.test_ffe.utils import ffe_events_from_requests
 from utils import features, pytest, scenarios, slow
-from utils.dd_constants import RemoteConfigApplyState
-from utils.docker_fixtures import TestAgentAPI
+from utils import RemoteConfigApplyState, TestAgentAPI
 
 ROOT = "after-hook-root"
 PARENT = "after-hook-parent"
