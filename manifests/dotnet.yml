@@ -1265,6 +1265,9 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=3.55.2'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
   tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_logs_misconfiguration_warning: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_takes_precedence_over_agent_protocol_version: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v2.53.2
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_with_tags:
     - declaration: bug (APMRP-360)

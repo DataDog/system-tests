@@ -4,7 +4,8 @@ DD_SDK_MODE=otel replaces the settings that enable OpenTelemetry mode: it makes 
 OTEL_TRACES_EXPORTER, and true the default of DD_TRACE_OTEL_ENABLED, DD_TRACE_OTEL_SEMANTICS_ENABLED,
 DD_METRICS_OTEL_ENABLED and DD_LOGS_OTEL_ENABLED. These settings still win when they're set explicitly, and
 OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode. Other values are invalid: the SDK logs a warning that
-lists the valid values, and uses "datadog".
+lists the valid values, and uses "datadog". DD_SDK_MODE=otel takes precedence over DD_TRACE_AGENT_PROTOCOL_VERSION:
+setting both is a misconfiguration, which the SDK logs and reports in its configuration telemetry.
 """
 
 import base64
@@ -96,6 +97,18 @@ def _has_invalid_sdk_mode_warning(language: str, logs: str) -> bool:
     return has_warning_for_value(language, "\n".join(lines), "DD_SDK_MODE")
 
 
+def _has_agent_protocol_version_warning(language: str, logs: str) -> bool:
+    """Whether a warning about DD_TRACE_AGENT_PROTOCOL_VERSION names DD_SDK_MODE, the setting it conflicts with."""
+    lines = [line for line in logs.splitlines() if "DD_SDK_MODE" in line]
+    return has_warning_for_value(language, "\n".join(lines), "DD_TRACE_AGENT_PROTOCOL_VERSION")
+
+
+def _has_configuration_error(entry: dict[str, Any]) -> bool:
+    """Whether a configuration telemetry entry reports an error. Some SDKs only set its message."""
+    error = entry.get("error") or {}
+    return bool(error.get("code") or error.get("message"))
+
+
 def _otlp_resource_spans(test_agent: TestAgentAPI) -> list[dict[str, Any]]:
     """The resource spans exported over OTLP, waiting for the first export."""
     requests = test_agent.wait_for_otlp_requests("/v1/traces")
@@ -156,6 +169,16 @@ def _assert_sdk_mode_supported(test_agent: TestAgentAPI) -> None:
     """
     assert _telemetry_configurations(test_agent).get("DD_SDK_MODE"), (
         "DD_SDK_MODE isn't in the configuration telemetry: the SDK doesn't support it"
+    )
+
+
+def _assert_agent_protocol_version_supported(test_agent: TestAgentAPI) -> None:
+    """Fail unless the SDK supports DD_TRACE_AGENT_PROTOCOL_VERSION, which it then reports in its configuration telemetry.
+
+    The precedence of DD_SDK_MODE=otel over it would otherwise pass with an SDK that ignores DD_TRACE_AGENT_PROTOCOL_VERSION.
+    """
+    assert _telemetry_configurations(test_agent).get("DD_TRACE_AGENT_PROTOCOL_VERSION"), (
+        "DD_TRACE_AGENT_PROTOCOL_VERSION isn't in the configuration telemetry: the SDK doesn't support it"
     )
 
 
@@ -389,8 +412,43 @@ class Test_DD_SDK_MODE:
         self, test_agent: TestAgentAPI, test_library: APMLibrary
     ) -> None:
         with test_library as library:
+            _assert_agent_protocol_version_supported(test_agent)
             _emit_span(library)
 
         assert test_agent.wait_for_otlp_requests("/v1/traces"), (
             "DD_TRACE_AGENT_PROTOCOL_VERSION turned off the OTLP export that DD_SDK_MODE=otel enables"
+        )
+
+    @pytest.mark.parametrize(
+        "library_env",
+        [{**OTEL_MODE_ENV, "DD_TRACE_AGENT_PROTOCOL_VERSION": "0.4", "DD_TRACE_LOG_DIRECTORY": LOG_DIRECTORY}],
+    )
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_agent_protocol_version_logs_misconfiguration_warning(self, test_library: APMLibrary) -> None:
+        with test_library as library:
+            # Startup diagnostics can follow an asynchronous agent ping. One flushed span and a bounded wait allow
+            # the warning to arrive.
+            _emit_span(library)
+            deadline = time.monotonic() + 5
+            while True:
+                logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
+                if _has_agent_protocol_version_warning(library.lang, logs):
+                    return
+                assert time.monotonic() < deadline, (
+                    f"No warning that DD_SDK_MODE=otel and DD_TRACE_AGENT_PROTOCOL_VERSION are set together:\n{logs}"
+                )
+                time.sleep(0.1)
+
+    @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV, "DD_TRACE_AGENT_PROTOCOL_VERSION": "0.4"}])
+    @pytest.mark.usefixtures("otlp_endpoints")
+    def test_agent_protocol_version_reports_configuration_error(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        with test_library:
+            configurations = _telemetry_configurations(test_agent)
+
+        entries = configurations.get("DD_TRACE_AGENT_PROTOCOL_VERSION")
+        assert entries, "DD_TRACE_AGENT_PROTOCOL_VERSION isn't in the configuration telemetry"
+        assert _has_configuration_error(entries[0]), (
+            f"DD_TRACE_AGENT_PROTOCOL_VERSION is reported without an error while DD_SDK_MODE=otel: {entries[0]}"
         )
