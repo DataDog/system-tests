@@ -56,6 +56,7 @@ ignore_imports =
     # public submodules
     tests.** -> utils.pytest
     tests.** -> utils.interfaces
+    tests.** -> utils.kubernetes
     tests.** -> utils.waf_rules
     # tests of the framework itself test its internals
     tests.test_the_test.** -> utils.**
@@ -186,7 +187,6 @@ ignore_imports =
     tests.integration_frameworks.llm.google_genai.test_google_genai_apm -> utils.docker_fixtures
     tests.integration_frameworks.llm.google_genai.test_google_genai_llmobs -> utils.docker_fixtures
     tests.integration_frameworks.llm.litellm.test_litellm_llmobs -> utils.docker_fixtures
-    tests.integration_frameworks.llm.litellm.utils -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_ai_guard -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_ai_guard_mcp -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_apm -> utils.docker_fixtures
@@ -268,8 +268,6 @@ ignore_imports =
     tests.parametric.otel_env_vars.test_otel_traces_exporter -> utils.docker_fixtures
     tests.parametric.otel_env_vars.test_otel_traces_sampler -> utils.docker_fixtures
     tests.parametric.otel_env_vars.test_otel_traces_sampler_arg -> utils.docker_fixtures
-    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures
-    tests.parametric.otel_env_vars.utils -> utils.docker_fixtures._test_agent
     tests.parametric.otel_env_vars.utils -> utils.docker_fixtures.parametric
     tests.parametric.test_128_bit_traceids -> utils.docker_fixtures
     tests.parametric.test_128_bit_traceids -> utils.docker_fixtures.spec.trace
@@ -412,6 +410,15 @@ ignore_imports =
 # from the user-facing interface (scenarios, weblogs, tests).
 # `TODO` ignores are a ratchet: remove them as the code is routed through the runtime layer,
 # never add new ones.
+
+[importlinter:contract:kubernetes-sdk-lazy-alias]
+name = Only utils.kubernetes imports the kubernetes SDK
+type = protected
+protected_modules =
+    kubernetes
+allowed_importers =
+    # lazy alias: importing the SDK costs ~200-600 ms, it must not happen on non-K8s runs
+    utils.kubernetes
 
 [importlinter:contract:docker-sdk-runtime-layer]
 name = Only the runtime layer imports the docker SDK

@@ -7,7 +7,10 @@ from .utils.schemas_validators import SchemaBug, assert_no_schema_error
 @features.not_reported
 @scenario_groups.end_to_end
 @auxiliary_test
-@irrelevant(context.scenario.name == "OTEL_COLLECTOR", reason="This scenario does not use library/agent interfaces")
+@irrelevant(
+    context.scenario.name == "OTEL_COLLECTOR",
+    reason="No library nor agent: Test_OtelSchemas checks the collector output",
+)
 class Test_DdtraceSchemas:
     def test_library(self):
         known_bugs = [
@@ -306,4 +309,4 @@ class Test_DdtraceSchemas:
 @auxiliary_test
 class Test_OtelSchemas:
     def test_main(self):
-        assert_no_schema_error(interfaces.otel_collector, [])
+        assert_no_schema_error(interfaces.mocked_backend, [])

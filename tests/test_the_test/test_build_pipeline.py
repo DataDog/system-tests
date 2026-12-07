@@ -18,7 +18,7 @@ MINIMAL_PARAMS = {
         "parallel_weblogs": [{"name": "flask"}],
         "parallel_jobs": [{"weblog": "flask", "scenarios": ["DEFAULT"], "weblog_build_required": True}],
     },
-    "miscs": {"binaries_artifact": "flask-binaries"},
+    "miscs": {"binaries_artifact": "flask-binaries", "ci_environment": "custom"},
     "parametric": {"enable": False, "parallel_jobs": []},
 }
 
@@ -39,7 +39,7 @@ def _timed_params(weblog: str, times: dict[str, int]) -> dict:
                 }
             ],
         },
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {"enable": False, "parallel_jobs": []},
     }
 
@@ -126,7 +126,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_c.json").write_text(json.dumps(params))
@@ -180,7 +180,7 @@ class Test_BuildPipeline:
                     {"weblog": "envoy", "scenarios": ["GO_PROXIES_DEFAULT"], "weblog_build_required": False}
                 ],
             },
-            "miscs": {"binaries_artifact": "envoy-binaries"},
+            "miscs": {"binaries_artifact": "envoy-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_golang.json").write_text(json.dumps(params))
@@ -206,6 +206,8 @@ class Test_BuildPipeline:
                 "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": "false",
                 "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": "bin",
                 "SYSTEM_TESTS_SCENARIOS": "GO_PROXIES_DEFAULT",
+                # binaries of upstream jobs: the custom CI environment, for Test Optimization
+                "SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom",
             },
             "needs": [{"job": "envoy-binaries", "artifacts": True, "pipeline": "$UPSTREAM_PIPELINE_ID"}],
         }
@@ -269,7 +271,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -293,7 +295,7 @@ class Test_BuildPipeline:
                     {"weblog": "flask", "scenarios": ["DEFAULT", "SAMPLING"], "weblog_build_required": True}
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -641,7 +643,7 @@ class Test_BuildPipeline:
                     {"weblog": "express5", "scenarios": ["DEFAULT"], "weblog_build_required": True},
                 ],
             },
-            "miscs": {"binaries_artifact": "nodejs-binaries"},
+            "miscs": {"binaries_artifact": "nodejs-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_nodejs.json").write_text(json.dumps(params))

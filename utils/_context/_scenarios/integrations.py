@@ -6,6 +6,7 @@ import pytest
 from utils._context.containers import (
     ElasticMQContainer,
     LocalstackContainer,
+    LocalstackKinesisContainer,
     KafkaContainer,
     RabbitMqContainer,
     PostgresContainer,
@@ -107,7 +108,7 @@ class AWSIntegrationsScenario(EndToEndScenario):
                 "SYSTEM_TESTS_AWS_URL": "http://localstack-main:4566",
                 "DD_EXPERIMENTAL_PROPAGATE_PROCESS_TAGS_ENABLED": "false",
             },
-            other_weblog_containers=(ElasticMQContainer, LocalstackContainer),
+            other_weblog_containers=(ElasticMQContainer, LocalstackKinesisContainer),
             scenario_groups=[scenario_groups.integrations, scenario_groups.essentials],
             weblog_categories=[WeblogCategory.dd_trace],
         )
@@ -132,7 +133,7 @@ class CrossedTracingLibraryScenario(EndToEndScenario):
             },
             other_weblog_containers=(
                 ElasticMQContainer,
-                LocalstackContainer,
+                LocalstackKinesisContainer,
                 RabbitMqContainer,
                 KafkaContainer,
             ),
