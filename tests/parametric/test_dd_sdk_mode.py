@@ -7,7 +7,7 @@ OTEL_SDK_DISABLED=true still turns off OpenTelemetry mode. Adding DD_TRACE_ENABL
 trace exporter and semantics of the mode: a misconfiguration, which the SDK logs. Other DD_SDK_MODE values are invalid:
 the SDK logs a warning that lists the valid values, and uses "datadog". DD_SDK_MODE=otel takes precedence over
 DD_TRACE_AGENT_PROTOCOL_VERSION: setting both is a misconfiguration, which the SDK logs and reports in its configuration
-telemetry.
+telemetry. Configuration telemetry reports the values that the mode sets with the default origin, as they're defaults.
 """
 
 import base64
@@ -273,17 +273,44 @@ class Test_DD_SDK_MODE:
             pytest.param({**OPENTELEMETRY_MODE_ENV}, id="opentelemetry"),
         ],
     )
-    def test_otel_mode_defaults_are_reported_as_calculated(
+    def test_otel_mode_defaults_are_reported_with_default_origin(
         self, test_agent: TestAgentAPI, test_library: APMLibrary
     ) -> None:
+        # The mode changes the defaults, so the values it sets have the default origin
         with test_library:
             configurations = _telemetry_configurations(test_agent)
 
-        _assert_reported(configurations, "OTEL_TRACES_EXPORTER", "otlp", "calculated")
-        _assert_reported(configurations, "DD_TRACE_OTEL_ENABLED", "true", "calculated")
-        _assert_reported(configurations, "DD_TRACE_OTEL_SEMANTICS_ENABLED", "true", "calculated")
-        _assert_reported(configurations, "DD_METRICS_OTEL_ENABLED", "true", "calculated")
-        _assert_reported(configurations, "DD_LOGS_OTEL_ENABLED", "true", "calculated")
+        _assert_reported(configurations, "OTEL_TRACES_EXPORTER", "otlp", "default")
+        _assert_reported(configurations, "DD_TRACE_OTEL_ENABLED", "true", "default")
+        _assert_reported(configurations, "DD_TRACE_OTEL_SEMANTICS_ENABLED", "true", "default")
+        _assert_reported(configurations, "DD_METRICS_OTEL_ENABLED", "true", "default")
+        _assert_reported(configurations, "DD_LOGS_OTEL_ENABLED", "true", "default")
+
+    @pytest.mark.parametrize(
+        "library_env",
+        [
+            {
+                **OTEL_MODE_ENV,
+                "OTEL_TRACES_EXPORTER": "otlp",
+                "DD_TRACE_OTEL_ENABLED": "true",
+                "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
+                "DD_METRICS_OTEL_ENABLED": "true",
+                "DD_LOGS_OTEL_ENABLED": "true",
+            }
+        ],
+    )
+    def test_explicit_settings_keep_their_origin(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        # The same values as the mode's defaults, so only the origin shows that the explicit values are used. An SDK that
+        # ignores DD_SDK_MODE would report the same origins, so the test first checks that the SDK supports it.
+        with test_library:
+            _assert_sdk_mode_supported(test_agent)
+            configurations = _telemetry_configurations(test_agent)
+
+        _assert_reported(configurations, "OTEL_TRACES_EXPORTER", "otlp", "env_var")
+        _assert_reported(configurations, "DD_TRACE_OTEL_ENABLED", "true", "env_var")
+        _assert_reported(configurations, "DD_TRACE_OTEL_SEMANTICS_ENABLED", "true", "env_var")
+        _assert_reported(configurations, "DD_METRICS_OTEL_ENABLED", "true", "env_var")
+        _assert_reported(configurations, "DD_LOGS_OTEL_ENABLED", "true", "env_var")
 
     @pytest.mark.parametrize(
         "library_env",
