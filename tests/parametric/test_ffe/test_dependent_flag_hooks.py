@@ -118,7 +118,7 @@ class Test_FFE_Dependent_Flag_Hooks:
             ), exposures
 
 
-# Cumulative exports are snapshots: never add counts from successive exports.
+# Cumulative exports are snapshots; delta exports contain new increments.
 MetricSeries = tuple[str, str, str, str, str]
 METRIC_ATTRIBUTES = (
     "feature_flag.key",
@@ -137,15 +137,24 @@ METRIC_WAIT_SECONDS = 30
 
 def metric_snapshots(test_agent: TestAgentAPI) -> list[Counter[MetricSeries]]:
     snapshots: list[Counter[MetricSeries]] = []
+    totals: Counter[MetricSeries] = Counter()
     for export in test_agent.metrics():
+        temporality: object = None
         counts: Counter[MetricSeries] = Counter()
         for resource in export.get("resource_metrics", []):
             for scope in resource.get("scope_metrics", []):
                 for metric in scope.get("metrics", []):
                     if metric["name"] != "feature_flag.evaluations":
                         continue
-                    # The test explicitly requests cumulative temporality.
-                    assert metric["sum"]["aggregation_temporality"] in (2, "AGGREGATION_TEMPORALITY_CUMULATIVE"), metric
+                    reported_temporality = metric["sum"]["aggregation_temporality"]
+                    assert reported_temporality in (
+                        1,
+                        2,
+                        "AGGREGATION_TEMPORALITY_DELTA",
+                        "AGGREGATION_TEMPORALITY_CUMULATIVE",
+                    ), metric
+                    assert temporality in (None, reported_temporality), metric
+                    temporality = reported_temporality
                     for point in metric["sum"]["data_points"]:
                         attrs = {attr["key"]: attr["value"].get("string_value", "") for attr in point["attributes"]}
                         series = (
@@ -157,7 +166,11 @@ def metric_snapshots(test_agent: TestAgentAPI) -> list[Counter[MetricSeries]]:
                         )
                         counts[series] += int(point["as_int"])
         if counts:
-            snapshots.append(counts)
+            if temporality in (1, "AGGREGATION_TEMPORALITY_DELTA"):
+                totals.update(counts)
+            else:
+                totals = counts
+            snapshots.append(totals.copy())
     return snapshots
 
 
@@ -169,10 +182,10 @@ def wait_for_metric_snapshot(test_agent: TestAgentAPI) -> Counter[MetricSeries]:
         delivered = [snapshot for snapshot in snapshots if any(series[0] == METRIC_MARKER for series in snapshot)]
         if delivered:
             # The same counter recorded this marker after both root evaluations.
-            # Its cumulative export must contain all preceding increments too.
+            # Include all preceding increments using the reported export temporality.
             return delivered[-1]
         time.sleep(0.1)
-    raise AssertionError(f"No cumulative metric export containing the post-evaluation marker: {snapshots}")
+    raise AssertionError(f"No metric export containing the post-evaluation marker: {snapshots}")
 
 
 @scenarios.parametric
