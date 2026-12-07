@@ -152,6 +152,7 @@ class Test_FFE_Core_Provider:
                 }
             )
         assert_offline(result, mocked_backend)
+        assert result["configurationChangedEvents"] == 0, result
         assert len(result["rejected"]) == len(cases)
         for rejected, (_, diagnostic) in zip(result["rejected"], cases, strict=True):
             assert rejected["errorName"] == "TypeError"

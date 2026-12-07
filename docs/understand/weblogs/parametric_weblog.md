@@ -1020,8 +1020,9 @@ emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidSta
 before the final valid replacement, so later recovery cannot hide an error state.
 
 The response reports actual OpenFeature startup/final status, operation results,
-error/configuration-change event counts, configuration-change notifications or explicit sink records, tracer/runtime
-versions, and HTTP/exposure-channel counts observed until child-process exit.
+configuration-change notifications or explicit sink records, and tracer/runtime
+versions. Its top-level error/configuration-change, HTTP, and exposure-channel counts
+are read when the child process exits, so deferred activity is included.
 An unexpected failure, process timeout, or invalid child output returns HTTP 500.
 The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
 This does not test tracer hook attachment or delivery to an intake.

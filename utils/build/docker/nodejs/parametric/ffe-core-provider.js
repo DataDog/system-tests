@@ -219,7 +219,7 @@ async function main () {
     tracking?.clear()
     // Observe deferred activity until exit; a leaked worker hits the endpoint's process deadline.
     process.once('exit', () => {
-      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, httpRequests, exposureEvents }))
+      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, errorEvents, configurationChangedEvents, httpRequests, exposureEvents }))
       sink.unsubscribe(captureExposure)
       for (const [name, listener] of subscriptions) channel(name).unsubscribe(listener)
     })
