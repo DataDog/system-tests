@@ -16,7 +16,7 @@ from typing import Any, Final
 from google.protobuf.json_format import MessageToDict
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
-from utils import features, pytest, scenarios
+from utils import LogLevel, TestAgentAPI, features, pytest, scenarios
 
 from tests.parametric.conftest import APMLibrary
 from tests.parametric.otel_env_vars.utils import (
@@ -25,8 +25,6 @@ from tests.parametric.otel_env_vars.utils import (
     has_warning_for_value,
 )
 from tests.parametric.utils import find_log_record, get_tracer_logs
-from utils.docker_fixtures import TestAgentAPI
-from utils.docker_fixtures.parametric import LogLevel
 
 
 COUNTER: Final = "dd_sdk_mode_probe"
