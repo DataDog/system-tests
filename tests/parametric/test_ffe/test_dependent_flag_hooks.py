@@ -14,6 +14,8 @@ ROOT = "after-hook-root"
 PARENT = "after-hook-parent"
 MARKERS = ("after-hook-rejected", "after-hook-retried", "after-hook-cached")
 SUBJECT = "after-hook-subject"
+# Allow the 30-second exposure flush interval plus delivery and scheduling time.
+EVENT_DELIVERY_TIMEOUT_SECONDS = 60
 
 
 def evaluate(test_library: APMLibrary, flag: str, *, fail_after: bool = False) -> dict[str, Any]:
@@ -29,7 +31,7 @@ def evaluate(test_library: APMLibrary, flag: str, *, fail_after: bool = False) -
 
 def wait_for_marker(test_agent: TestAgentAPI, marker: str) -> None:
     # Both writers must pass a post-evaluation marker before asserting absence or counts.
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + EVENT_DELIVERY_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         events = ffe_events_from_requests(test_agent.requests(), marker)
         if events["EXPOSURE"] and events["EVALUATION"]:
