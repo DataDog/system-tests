@@ -2290,6 +2290,9 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         *flask : v2.11.0
+    - declaration: bug (DEBUG-6535)
+      component_version: '>=4.17.0 <4.18.0-rc1'
+      weblog: [flask-poc, uds-flask, uwsgi-poc]
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
     - weblog_declaration:
         "*": missing_feature
