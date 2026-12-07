@@ -2288,8 +2288,9 @@ manifest:
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
   tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling:
     - weblog_declaration:
-        "*": missing_feature
+        "*": incomplete_test_app (non-Flask weblogs have no /debugger/log endpoint)
         *flask : v2.11.0
+    # The dev build reports 4.18.0-rc1 and has the fix, the released 4.18.0rc1 does not: drop this once 4.18.0 ships
     - declaration: bug (DEBUG-6535)
       component_version: '>=4.17.0 <4.18.0-rc1'
       weblog: [flask-poc, uds-flask, uwsgi-poc]
