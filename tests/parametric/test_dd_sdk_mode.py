@@ -23,7 +23,6 @@ from tests.parametric.otel_env_vars.utils import (
     find_metric_by_name,
     generate_default_counter_data_point,
     has_warning_for_value,
-    wait_for_otlp_export_requests,
 )
 from tests.parametric.utils import find_log_record, get_tracer_logs
 from utils.docker_fixtures import TestAgentAPI
@@ -101,7 +100,7 @@ def _has_invalid_sdk_mode_warning(language: str, logs: str) -> bool:
 
 def _otlp_resource_spans(test_agent: TestAgentAPI) -> list[dict[str, Any]]:
     """The resource spans exported over OTLP, waiting for the first export."""
-    requests = wait_for_otlp_export_requests(test_agent, "traces")
+    requests = test_agent.wait_for_otlp_requests("/v1/traces")
     assert requests, "DD_SDK_MODE=otel didn't export traces over OTLP"
     resource_spans: list[dict[str, Any]] = []
     for request in requests:
@@ -181,7 +180,7 @@ class Test_DD_SDK_MODE:
         with test_library as library:
             _emit_span(library)
 
-        assert wait_for_otlp_export_requests(test_agent, "traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
 
     @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV}])
     @pytest.mark.usefixtures("otlp_endpoints")
@@ -191,9 +190,7 @@ class Test_DD_SDK_MODE:
         with test_library as library:
             _emit_otel_span(library)
 
-        assert wait_for_otlp_export_requests(test_agent, "traces"), (
-            "DD_SDK_MODE=otel didn't capture OpenTelemetry spans"
-        )
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "DD_SDK_MODE=otel didn't capture OpenTelemetry spans"
 
     @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV}])
     @pytest.mark.usefixtures("otlp_endpoints")
@@ -261,7 +258,7 @@ class Test_DD_SDK_MODE:
             _emit_span(library)
 
         assert test_agent.wait_for_num_traces(num=1)
-        assert not wait_for_otlp_export_requests(test_agent, "traces", timeout=1)
+        assert not test_agent.wait_for_otlp_requests("/v1/traces", timeout=1)
 
     @pytest.mark.parametrize(
         "library_env",
@@ -321,7 +318,7 @@ class Test_DD_SDK_MODE:
             _emit_span(library)
 
         # Control: the mode still exports traces over OTLP, so it isn't ignored
-        assert wait_for_otlp_export_requests(test_agent, "traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
         with pytest.raises(ValueError):
             test_agent.wait_for_num_otlp_metrics(num=1)
 
@@ -334,7 +331,7 @@ class Test_DD_SDK_MODE:
             _emit_span(library)
 
         # Control: the mode still exports traces over OTLP, so it isn't ignored
-        assert wait_for_otlp_export_requests(test_agent, "traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), "DD_SDK_MODE=otel didn't export traces over OTLP"
         with pytest.raises(ValueError):
             test_agent.wait_for_num_log_payloads(1)
 
@@ -352,7 +349,7 @@ class Test_DD_SDK_MODE:
         assert find_log_record(test_agent.wait_for_num_log_payloads(1), LOGGER, LOG_MESSAGE) is not None
         with pytest.raises(ValueError):
             test_agent.wait_for_num_traces(num=1)
-        assert not wait_for_otlp_export_requests(test_agent, "traces", timeout=1)
+        assert not test_agent.wait_for_otlp_requests("/v1/traces", timeout=1)
 
     # OTEL_SDK_DISABLED=true turns off OpenTelemetry mode for every signal, and maps to DD_TRACE_ENABLED=false.
     # DD_SDK_MODE=otel doesn't turn them back on. An SDK that ignores DD_SDK_MODE would pass these tests, so they first
@@ -366,7 +363,7 @@ class Test_DD_SDK_MODE:
 
         with pytest.raises(ValueError):
             test_agent.wait_for_num_traces(num=1)
-        assert not wait_for_otlp_export_requests(test_agent, "traces", timeout=1)
+        assert not test_agent.wait_for_otlp_requests("/v1/traces", timeout=1)
 
     @pytest.mark.parametrize("library_env", [{**OTEL_MODE_ENV, "OTEL_SDK_DISABLED": "true"}])
     @pytest.mark.usefixtures("otlp_endpoints")
@@ -396,6 +393,6 @@ class Test_DD_SDK_MODE:
         with test_library as library:
             _emit_span(library)
 
-        assert wait_for_otlp_export_requests(test_agent, "traces"), (
+        assert test_agent.wait_for_otlp_requests("/v1/traces"), (
             "DD_TRACE_AGENT_PROTOCOL_VERSION turned off the OTLP export that DD_SDK_MODE=otel enables"
         )
