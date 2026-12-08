@@ -722,7 +722,8 @@ class ProxyContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             name="proxy",
             environment={
-                "DD_SITE": os.environ.get("DD_SITE"),
+                # the OTLP intake port forwards to the mocked backend, like the senders of every scenario
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
@@ -817,8 +818,10 @@ class MockedBackendContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             # a valid hostname: some HTTP clients reject an underscore
             name="mocked-backend",
-            # Docker rejects aliases on the default bridge network, used on GitLab (see _NETWORK_NAME). If a tls
-            # scenario runs there, map these hostnames to this container with extra_hosts on the senders instead
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
             network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
             working_dir="/app",
             volumes={
@@ -941,7 +944,13 @@ class AgentContainer(TestedContainer):
         rc_backend_enabled: bool = False,
         mocked_backend: bool = False,
         environment: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
     ) -> None:
+        self.agent_image_variant: Literal["classic", "full"] = agent_image_variant
+        """'classic': datadog/agent:latest (core/trace agent with built-in OTLP receiver, binaries/agent-image).
+        'full': datadog/agent:latest-full (adds bundled DDOT Collector otel-agent, binaries/agent-image-full).
+        """
+
         environment = environment or {}
         environment.update(
             {
@@ -964,13 +973,39 @@ class AgentContainer(TestedContainer):
             environment["DD_REMOTE_CONFIGURATION_CONFIG_ROOT"] = tuf_root_json
             environment["DD_REMOTE_CONFIGURATION_DIRECTOR_ROOT"] = tuf_root_json
 
+        image_name = "datadog/agent:latest"
+        binary_file_name = "agent-image"
+        healthcheck_test = (
+            f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info"
+        )
+
+        if agent_image_variant == "full":
+            image_name = "datadog/agent:latest-full"
+            binary_file_name = "agent-image-full"
+            # Enable DDOT's otel-agent OTLP endpoint instead of the core Agent OTLP endpoint.
+            environment.update(
+                {
+                    "DD_OTELCOLLECTOR_ENABLED": "true",
+                    "DD_OTLP_CONFIG_TRACES_ENABLED": "false",
+                    "DD_OTLP_CONFIG_METRICS_ENABLED": "false",
+                    "DD_OTLP_CONFIG_LOGS_ENABLED": "false",
+                }
+            )
+            healthcheck_test = (
+                "sh -c 'curl --fail --silent --show-error --max-time 2 --output /dev/null "
+                '--header "Content-Type: application/json" --data "{}" http://localhost:4318/v1/traces && '
+                f"{healthcheck_test}'"
+            )
+        elif agent_image_variant != "classic":
+            raise ValueError(f"Unsupported agent_image_variant: {agent_image_variant!r}")
+
         super().__init__(
             name="agent",
-            image_name="datadog/agent:latest",
-            binary_file_name="agent-image",
+            image_name=image_name,
+            binary_file_name=binary_file_name,
             environment=environment,
             healthcheck={
-                "test": f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info",
+                "test": healthcheck_test,
                 "retries": 60,
             },
             stdout_interface=interfaces.agent_stdout,
@@ -1267,6 +1302,19 @@ class WeblogContainer(TestedContainer):
 
         return dockerfile_image_list(Path(f"utils/build/docker/{library}/{weblog}.Dockerfile"))
 
+    def _mount_sca_cve_file(self, library: str) -> None:
+        """When the scenario sets _DD_APPSEC_SCA_CVE_FILE, mount there the synthetic SCA advisories of the library"""
+        container_path = self.environment.get("_DD_APPSEC_SCA_CVE_FILE")
+        if container_path is None:
+            return
+
+        # Lambda tracers read the same advisory format as their regular counterpart
+        host_path = Path("utils/build/docker") / library.removesuffix("_lambda") / "sca_advisories.json"
+        if not host_path.is_file():
+            raise FileNotFoundError(f"_DD_APPSEC_SCA_CVE_FILE is set, but {host_path} does not exist for {library}")
+
+        self.volumes[f"./{host_path}"] = {"bind": container_path, "mode": "ro"}
+
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
@@ -1282,6 +1330,7 @@ class WeblogContainer(TestedContainer):
             weblog.set_request_default_retry(5)
 
         self._set_aws_auth_environment()
+        self._mount_sca_cve_file(library)
 
         metadata = next((w for w in WeblogMetaData.load(library) if w.name == self.weblog_variant), None)
         if metadata is not None and metadata.request_timeout is not None:
@@ -1295,6 +1344,26 @@ class WeblogContainer(TestedContainer):
             header_tags = "user-agent"
         else:
             header_tags = ""
+
+        if library == "java":
+            # The tracer logs to a dedicated file, so that the other loggers of the weblog can't interleave
+            # their lines with its multi-line logs. JDK_JAVA_OPTIONS is read by the java launcher only, so it
+            # does not replace the JAVA_TOOL_OPTIONS set by the weblogs
+            log_file_option = (
+                f"-Ddatadog.slf4j.simpleLogger.logFile=/var/log/system-tests/{interfaces.JAVA_TRACER_LOG_FILENAME}"
+            )
+            existing_options = self.environment.get("JDK_JAVA_OPTIONS")
+            self.environment["JDK_JAVA_OPTIONS"] = (
+                f"{existing_options} {log_file_option}" if existing_options else log_file_option
+            )
+
+            if not replay:
+                # Created by the tracer, the file would get the umask of the app server: Liberty's server script
+                # removes all permissions for others (umask o=), so the host user could not read it
+                log_file = Path(f"{self.log_folder_path}/logs/{interfaces.JAVA_TRACER_LOG_FILENAME}")
+                log_file.unlink(missing_ok=True)
+                log_file.touch()
+                log_file.chmod(0o666)
 
         if library == "ruby" and "rails" in self.weblog_variant:
             # Ensure ruby on rails apps log to stdout
@@ -1632,6 +1701,17 @@ class LocalstackContainer(TestedContainer):
         )
 
 
+class LocalstackKinesisContainer(LocalstackContainer):
+    def __init__(self) -> None:
+        super().__init__()
+        # The first Kinesis call installs and starts the mock backend. Wait for it before test traffic.
+        self.healthcheck = {
+            "test": "timeout 3s env AWS_MAX_ATTEMPTS=1 awslocal kinesis list-streams --region us-east-1 --no-paginate",
+            "retries": 30,
+            "interval": 5_000_000_000,
+        }
+
+
 class MySqlContainer(SqlDbTestedContainer):
     def __init__(self) -> None:
         super().__init__(
@@ -1698,12 +1778,13 @@ class OpenTelemetryCollectorContainer(TestedContainer):
     ) -> None:
         self.config_file = config_file
 
+        # a remote docker host publishes the ports on its own address. Otherwise (no DOCKER_HOST, or a local unix
+        # socket, e.g. colima), they are on localhost
+        self._otel_host = "localhost"
         if "DOCKER_HOST" in os.environ:
             m = re.match(r"(?:ssh:|tcp:|fd:|)//(?:[^@]+@|)([^:]+)", os.environ["DOCKER_HOST"])
             if m is not None:
                 self._otel_host = m.group(1)
-        else:
-            self._otel_host = "localhost"
 
         self._otel_port = 13133
 

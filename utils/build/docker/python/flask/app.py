@@ -120,15 +120,9 @@ openfeature_client = api.get_client()
 
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
 
 # Patch kombu and urllib3 since they are not patched automatically
 ddtrace.patch_all(kombu=True, urllib3=True)
@@ -1857,7 +1851,7 @@ def db():
 def create_extra_service():
     new_service_name = request.args.get("serviceName", default="", type=str)
     if new_service_name:
-        Pin.override(Flask, service=new_service_name)
+        tracer.trace("extra.service", service=new_service_name).finish()
     return Response("OK")
 
 
@@ -2313,7 +2307,10 @@ def ai_guard_evaluate():
         from ddtrace.appsec.track_user_sdk import track_user_id
 
         should_block = flask_request.headers.get("X-AI-Guard-Block", "false").lower() == "true"
-        messages = flask_request.get_json()
+        # The body is a list of messages, or an object with the messages and the MCP servers they reference.
+        body = flask_request.get_json()
+        messages = body.get("messages") if isinstance(body, dict) else body
+        mcp_servers = body.get("mcp_servers") if isinstance(body, dict) else None
 
         user_id = flask_request.headers.get("X-User-Id")
         session_id = flask_request.headers.get("X-Session-Id")
@@ -2321,7 +2318,9 @@ def ai_guard_evaluate():
             track_user_id(user_id, session_id=session_id)
 
         client = new_ai_guard_client(endpoint=os.environ.get("DD_AI_GUARD_ENDPOINT"))
-        evaluation = client.evaluate(messages, Options(block=should_block))
+        # mcp_servers is only passed when sent, so tracers without the argument keep working.
+        kwargs = {"mcp_servers": mcp_servers} if mcp_servers is not None else {}
+        evaluation = client.evaluate(messages, Options(block=should_block), **kwargs)
         return jsonify(evaluation), 200
 
     except AIGuardAbortError as e:
@@ -2400,7 +2399,7 @@ async def llm():
 
 @app.route("/sca/vulnerable-call")
 def sca_requests_vulnerable_call():
-    """Trigger a call to requests.sessions.Session.send (CVE-2024-35195 target)."""
+    """Trigger the synthetic advisory's requests.sessions.Session.send target."""
     session = requests.Session()
     try:
         session.get("http://localhost:1")
@@ -2411,7 +2410,7 @@ def sca_requests_vulnerable_call():
 
 @app.route("/sca/vulnerable-call-alt")
 def sca_requests_vulnerable_call_alt():
-    """Alternate call site for same CVE-2024-35195 target (first-hit-wins test)."""
+    """Alternate call site for the same synthetic advisory (first-hit-wins test)."""
     session = requests.Session()
     try:
         session.post("http://localhost:1", data="x")

@@ -46,7 +46,6 @@ def _get_schemas_filenames():
         "tests/schemas/utils/library/",
         "tests/schemas/utils/mocked_backend/",
         "tests/schemas/utils/miscs/",
-        "tests/schemas/utils/otel_collector/",
     ):
         for root, _, files in os.walk(schema_dir):
             for f in files:
