@@ -6,11 +6,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from utils import MockedBackendServer, features, ffe, pytest, scenarios, slow
-from utils import ParametricTestClientApi as APMLibrary
+from utils import features, pytest, scenarios, slow
+from utils.docker_fixtures import ParametricTestClientApi as APMLibrary
+from utils.mocked_backend import MockedBackendServer
+from utils.mocked_backend.ffe import RULES_CONFIG_PATH, load_rules_wire_fixture
 
 WIRE = (Path(__file__).parent / "core-provider-rules-wire.json").read_text()
-FETCHED_WIRE = json.dumps(ffe.load_rules_wire_fixture())
+FETCHED_WIRE = json.dumps(load_rules_wire_fixture())
 CONTEXTS = [
     {"targetingKey": "subject-us", "country": "US", "dd_assignment_token": "private-token-us"},
     {"targetingKey": "subject-fr", "country": "FR", "dd_assignment_token": "private-token-fr"},
@@ -257,7 +259,7 @@ class Test_FFE_Core_Provider:
                 requests = mocked_backend.ffe_get_requests()[request_count:]
                 assert len(requests) == 1, requests
                 url = urlsplit(requests[0]["path"])
-                assert url.path == f"{ffe.RULES_CONFIG_PATH}/server"
+                assert url.path == f"{RULES_CONFIG_PATH}/server"
                 assert parse_qs(url.query) == {"dd_env": ["test"]}
                 assert requests[0]["headers"]["dd-api-key"] == "system-tests-key"
 
