@@ -3614,7 +3614,10 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.70.0-SNAPSHOT
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:
+    - weblog_declaration:
+        "*": incomplete_test_app (weblog has no /ffe endpoint)
+        spring-boot: v1.68.0
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
@@ -4579,6 +4582,7 @@ manifest:
     - declaration: bug (APMAPI-1937)
       component_version: <1.63.0-SNAPSHOT
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_MeterProvider::test_otel_get_meter_by_distinct_scope_attributes: irrelevant (OTel API does not support scope attributes on Java)
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series: v1.69.0
   ? tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint::test_otlp_custom_endpoint_grpc
   : incomplete_test_app (GPRC fails for system-test but works with real collector)
   ? tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint::test_otlp_metrics_custom_endpoint_grpc
