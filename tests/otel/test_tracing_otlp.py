@@ -313,6 +313,21 @@ class Test_Otlp_Forwards_Inherited_Ot:
         assert ot.get("th") == FORWARD_TH, "inherited th was not forwarded unchanged onto the exported OTLP span"
 
 
+def _is_distant_call_client_span(span: dict[str, Any]) -> bool:
+    if span.get("kind") != SpanKind.CLIENT.value:
+        return False
+    attributes = span.get("attributes", {})
+    if not isinstance(attributes, dict):
+        return False
+    return (
+        attributes.get("server.address") == "weblog"
+        or attributes.get("net.peer.name") == "weblog"
+        or attributes.get("peer.hostname") == "weblog"
+        or attributes.get("out.host") == "weblog"
+        or any("weblog:7777" in str(attributes.get(key, "")) for key in ("url.full", "http.url", "http.host"))
+    )
+
+
 @features.otel_api
 @scenarios.apm_tracing_otlp
 class Test_Otlp_Span_Type:
@@ -350,10 +365,13 @@ class Test_Otlp_Span_Type:
         client_spans = [
             span
             for _, _, span in data
-            if span.get("kind") == SpanKind.CLIENT.value and otlp_trace_id_to_hex(span.get("traceId")) == trace_id
+            if otlp_trace_id_to_hex(span.get("traceId")) == trace_id and _is_distant_call_client_span(span)
         ]
-        assert client_spans, f"Expected at least one CLIENT span in trace {trace_id}, found none"
-        assert any(span.get("type") == "http.client.request" for span in client_spans), (
-            f"Expected at least one CLIENT span in trace {trace_id} with OTLP Span.type='http.client.request', "
-            f"got {[span.get('type') for span in client_spans]!r}"
+        assert client_spans, (
+            f"Expected at least one outbound HTTP CLIENT span to weblog:7777 in trace {trace_id}, found none"
         )
+        for client_span in client_spans:
+            assert client_span.get("type") == "http.client.request", (
+                f"Expected OTLP Span.type='http.client.request' on outbound HTTP CLIENT span "
+                f"(spanId={client_span.get('spanId')!r}), got {client_span.get('type')!r}"
+            )
