@@ -11,6 +11,7 @@
 - "alpine:3.22"
 - "apache/kafka:3.7.1"
 - "cassandra:latest"
+- "datadog/agent-data-plane-dev:v158583361-7eae5c1d"
 - "datadog/agent:latest"
 - "datadog/agent:latest-full"
 - "datadog/serverless-init:1.10.4"
