@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          persist-credentials: false
+          persist-credentials: true  # the script deletes branches with git push
       - run: ./utils/scripts/delete_stale_branches.sh closed-pr ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          persist-credentials: false
+          persist-credentials: true  # the script deletes branches with git push
       - run: ./utils/scripts/delete_stale_branches.sh no-pr ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
