@@ -250,13 +250,10 @@ class MessagingContextPropagationCase:
     case: PropagationCase
     production_response: HttpResponse
     consume_response: HttpResponse
-    _payload: dict[str, Any] | None
+    _payload: dict[str, Any] | None = None
 
     _produce_cache: ClassVar[tuple[str, HttpResponse, HttpResponse] | None] = None
     _consume_cache: ClassVar[tuple[str, HttpResponse, HttpResponse] | None] = None
-
-    def __init__(self) -> None:
-        self._payload = None
 
     def _produce_pair(self) -> tuple[str, HttpResponse, HttpResponse]:
         raise NotImplementedError
