@@ -303,9 +303,18 @@ manifest:
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration:  # TODO: a lower version might be supported
     - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
       component_version: <0.6.1-dev+c374e58
-  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_capability_sdk_configuration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
-  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_field_is_applied: missing_feature (SDK_CONFIGURATION capability not yet implemented)
-  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_capability_sdk_configuration:
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+      component_version: <0.6.1-dev+c374e58
+  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_field_is_applied:
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+      component_version: <0.6.1-dev+c374e58
+  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled:
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+    - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+      component_version: <0.6.1-dev+c374e58
   tests/parametric/test_extract_behavior.py: '>=0.4.1-dev'
   tests/parametric/test_ffe/test_configuration_sources.py: irrelevant (rust is not in scope for v1 agentless server SDK configuration-source coverage)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)

@@ -2,6 +2,7 @@ import pytest
 from utils import interfaces
 from utils.interfaces._core import ProxyBasedInterfaceValidator
 from ._core import (
+    CiWorkflow,
     DockerScenario,
     FakeDatadogKey,
     scenario_groups,
@@ -33,7 +34,7 @@ class _LambdaScenario(DockerScenario):
         self,
         name: str,
         *,
-        github_workflow: str = "endtoend",
+        ci_workflow: CiWorkflow = "endtoend",
         scenario_groups: list[ScenarioGroup] | None = None,
         weblog_env: dict[str, str | None] | None = None,
         weblog_volumes: dict[str, dict[str, str]] | None = None,
@@ -48,7 +49,7 @@ class _LambdaScenario(DockerScenario):
 
         super().__init__(
             name,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
             weblog_categories=[WeblogCategory.dd_trace_lambda],
         )
@@ -275,7 +276,7 @@ class AppsecLambdaRasp(_LambdaScenario):
             weblog_volumes={
                 "./tests/appsec/rasp/rasp_ruleset.json": {"bind": "/appsec_rasp_ruleset.json", "mode": "ro"}
             },
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[
                 scenario_groups.appsec_rasp,
                 scenario_groups.appsec_rasp_scenario,
