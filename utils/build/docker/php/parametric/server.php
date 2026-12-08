@@ -116,7 +116,7 @@ function ffeDetailsPayload($details) {
         'variant' => $details->getVariant(),
         'errorCode' => $details->getErrorCode(),
         'errorMessage' => $details->getErrorMessage(),
-        'flagMetadata' => $details->getFlagMetadata(),
+        'flagMetadata' => (object) $details->getFlagMetadata(),
         'exposureData' => $details->getExposureData(),
         'providerState' => $details->getProviderState(),
     ];
@@ -358,6 +358,13 @@ $router->addRoute('POST', '/ffe/start', new ClosureRequestHandler(function (Requ
                 'message' => 'Failed to load FFE test configuration',
             ]));
         }
+    }
+
+    if ($configuration === null
+        && getenv('DD_FEATURE_FLAGS_CONFIGURATION_SOURCE') === 'remote_config'
+        && function_exists('dd_trace_internal_fn')) {
+        // Apply delivered Remote Config while this CLI server is waiting on I/O.
+        \dd_trace_internal_fn('await_ffe_config');
     }
 
     $ffeClient = new \DDTrace\FeatureFlags\Client();

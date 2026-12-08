@@ -96,6 +96,33 @@ resolve_github_branch_sha() {
     printf '%s' "$sha"
 }
 
+# Last commit of a branch of a public repository, through git (no GitHub API: no token, no API rate limit), retried
+resolve_git_branch_sha() {
+    local repository="$1"
+    local branch="$2"
+    local output
+    local sha
+
+    for attempt in 1 2 3 4; do
+        if output=$(git ls-remote "$repository" "refs/heads/${branch}"); then
+            sha=$(printf '%s\n' "$output" | awk 'NR == 1 { print $1 }')
+            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "Branch '${branch}' not found in ${repository}" >&2
+                exit 1
+            fi
+            printf '%s' "$sha"
+            return 0
+        fi
+        if [ "$attempt" -lt 4 ]; then
+            echo "git ls-remote ${repository} failed (attempt ${attempt}/4), retrying in 5s" >&2
+            sleep 5
+        fi
+    done
+
+    echo "Unable to resolve branch '${branch}' in ${repository}" >&2
+    exit 1
+}
+
 validate_oci_image() {
     local image="$1"
 
@@ -297,7 +324,7 @@ elif [ "$TARGET" = "golang" ]; then
 
     LIBRARY_TARGET_BRANCH="${LIBRARY_TARGET_BRANCH:-main}"
     echo "load last commit on $LIBRARY_TARGET_BRANCH for DataDog/dd-trace-go"
-    COMMIT_ID=$(curl_get -sS --fail "${GITHUB_AUTH_HEADER[@]}" "https://api.github.com/repos/DataDog/dd-trace-go/branches/$LIBRARY_TARGET_BRANCH" | jq -r .commit.sha)
+    COMMIT_ID=$(resolve_git_branch_sha "https://github.com/DataDog/dd-trace-go" "$LIBRARY_TARGET_BRANCH")
 
     echo "Using github.com/DataDog/dd-trace-go/v2@$COMMIT_ID"
     {

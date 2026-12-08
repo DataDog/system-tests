@@ -301,8 +301,8 @@ class TestAgentAPI:
         self._write_log("traces", resp_json)
         return resp_json
 
-    def otlp_requests(self) -> list[dict]:
-        """Raw requests intercepted by the OTLP HTTP port (e.g. /v1/traces, /v1/metrics)."""
+    def otlp_requests(self) -> list[AgentRequest]:
+        """Read the shared request history through the agent's OTLP HTTP port."""
         resp = self._session.get(self._otlp_url("/test/session/requests"))
         resp.raise_for_status()
         return resp.json()
@@ -315,8 +315,14 @@ class TestAgentAPI:
         self._write_log("metrics", resp_json)
         return cast("list[Any]", resp_json)
 
-    def set_remote_config(self, path: str, payload: dict):
-        resp = self._session.post(self._url("/test/session/responses/config/path"), json={"path": path, "msg": payload})
+    def set_remote_config(self, path: str, payload: dict, *, version: int | None = None) -> None:
+        if version is None:
+            resp = self._session.post(
+                self._url("/test/session/responses/config/path"), json={"path": path, "msg": payload}
+            )
+        else:
+            response = self._build_config_path_response([{"path": path, "msg": payload}], version=version)
+            resp = self._session.post(self._url("/test/session/responses/config"), data=response)
         assert resp.status_code == HTTPStatus.ACCEPTED
 
     def get_remote_config(self):
@@ -339,7 +345,7 @@ class TestAgentAPI:
         assert resp.status_code == HTTPStatus.ACCEPTED
 
     @staticmethod
-    def _build_config_path_response(config: list) -> str:
+    def _build_config_path_response(config: list, *, version: int = 0) -> str:
         expires_date = datetime.datetime.strftime(
             datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(days=1), "%Y-%m-%dT%H:%M:%SZ"
         )
@@ -380,7 +386,7 @@ class TestAgentAPI:
             }
             target_files.append(tf)
             targets_tmp[item["path"]] = {
-                "custom": {"c": [""], "v": 0},
+                "custom": {"c": [""], "v": version},
                 "hashes": {"sha256": hashlib.sha256(item["msg_enc"]).hexdigest()},
                 "length": len(item["msg_enc"]),
             }
@@ -393,7 +399,7 @@ class TestAgentAPI:
                 "expires": expires_date,
                 "spec_version": "1.0.0",
                 "targets": targets_tmp,
-                "version": 0,
+                "version": version,
             },
         }
         targets = str(base64.b64encode(bytes(json.dumps(data), encoding="utf-8")), encoding="utf-8")
@@ -659,6 +665,43 @@ class TestAgentAPI:
             f"Number ({num}) of traces not available from test agent, got {num_received}:\n{llmobs_requests}"
         )
 
+    def wait_for_llmobs_span_events(self, num: int, *, wait_loops: int = 30, settle_loops: int = 5) -> list[Any]:
+        """Wait for `num` LLMObs span events, counted across all LLMObs requests.
+
+        Use it instead of wait_for_llmobs_requests when a test expects several span events: the tracer can send
+        them in one request or in several ones.
+
+        When `num` span events are received, the test agent is polled `settle_loops` more times, and all received
+        span events are returned, sorted by start time. So an extra span event is returned too, and the caller must
+        assert the exact count.
+        Raises if fewer than `num` span events are received after `wait_loops` polls.
+        """
+
+        def get_span_events() -> list[Any] | None:
+            try:
+                llmobs_requests = self.llmobs_requests()
+            except requests.exceptions.RequestException:
+                return None
+            return [span for request in llmobs_requests for event in request for span in event["spans"]]
+
+        span_events: list[Any] = []
+        for _ in range(wait_loops):
+            span_events = get_span_events() or span_events
+            if len(span_events) >= num:
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError(
+                f"Number ({num}) of LLMObs span events not available from test agent, "
+                f"got {len(span_events)}:\n{span_events}"
+            )
+
+        for _ in range(settle_loops):
+            time.sleep(0.1)
+            span_events = get_span_events() or span_events
+
+        return sorted(span_events, key=lambda span: span["start_ns"])
+
     def wait_for_llmobs_evaluations_requests(self, num: int, *, wait_loops: int = 30) -> list[Any]:
         """Wait for `num` LLMobs evaluations requests to be received from the test agent."""
         num_received = None
@@ -726,19 +769,16 @@ class TestAgentAPI:
             time.sleep(0.1)
         raise ValueError(f"Number ({num}) of metrics not available from test agent, got {len(metrics)}")
 
-    def wait_for_num_otlp_requests(self, num: int, *, wait_loops: int = 30) -> list[dict]:
-        """Wait for `num` OTLP requests to be received from the test agent."""
-        otlp_requests = []
-        for _ in range(wait_loops):
-            try:
-                otlp_requests = self.otlp_requests()
-            except requests.exceptions.RequestException:
-                pass
-            else:
-                if len(otlp_requests) >= num:
-                    return otlp_requests
+    def wait_for_otlp_requests(self, path: str, *, timeout: float = 5) -> list[AgentRequest]:
+        """Return requests to `path`, or an empty list when the polling window expires."""
+        deadline = time.monotonic() + timeout
+        while True:
+            matching = [
+                request for request in self.otlp_requests() if urllib.parse.urlsplit(request["url"]).path == path
+            ]
+            if matching or time.monotonic() >= deadline:
+                return matching
             time.sleep(0.1)
-        raise ValueError(f"Number ({num}) of OTLP requests not available from test agent, got {len(otlp_requests)}")
 
     def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 200):
         """Wait for and return the given telemetry event from the test agent."""

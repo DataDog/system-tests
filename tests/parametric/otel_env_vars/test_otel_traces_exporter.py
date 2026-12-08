@@ -131,8 +131,7 @@ def _assert_otlp_export(test_agent: TestAgentAPI, test_library: APMLibrary) -> N
             pass
         assert library.dd_flush()
 
-    requests = test_agent.wait_for_num_otlp_requests(1)
-    assert any(request["url"].endswith(OTLP_TRACE_PATH) for request in requests)
+    assert test_agent.wait_for_otlp_requests(OTLP_TRACE_PATH)
     _assert_no_native_trace(test_agent)
 
 
@@ -150,8 +149,8 @@ def _assert_stdout_export(test_agent: TestAgentAPI, test_library: APMLibrary) ->
         logs = _emit_span(library)
 
     assert SPAN_NAME in logs
-    assert not any(request["url"].endswith(OTLP_TRACE_PATH) for request in test_agent.otlp_requests())
     _assert_no_native_trace(test_agent)
+    assert not test_agent.wait_for_otlp_requests(OTLP_TRACE_PATH, timeout=0)
 
 
 def _assert_no_export(test_agent: TestAgentAPI, test_library: APMLibrary) -> None:

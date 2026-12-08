@@ -10,7 +10,7 @@ This page covers all local SSI test suites in system-tests.
 | Test suite | Use it to test | Runs on | Validation |
 | --- | --- | --- | --- |
 | Docker SSI | Tracer versions, guardrails, service naming, and other fast checks | Local Docker | APM Test Agent |
-| AWS SSI | Host and container injection on real virtual machines | AWS EC2 | Datadog backend |
+| AWS SSI | Host and container injection on real virtual machines | AWS EC2 | Mocked backend |
 | K8s library injection | Kubernetes injection components | Local Kind or Minikube | APM Test Agent (Datadog backend for Operator) |
 | K8s injector-dev | Changes to the `injector-dev` tool | Local Colima and Minikube | APM Test Agent |
 
@@ -60,8 +60,8 @@ manual command and development details.
 
 ## AWS SSI
 
-AWS SSI creates an EC2 instance and installs SSI on it. It sends telemetry to
-the system-tests Datadog organization.
+AWS SSI creates an EC2 instance and installs SSI on it. It checks what the
+agent sends to the mocked backend.
 
 Complete the [AWS access steps](ssi-access.md#configure-aws-access) and the
 [network access steps](ssi-access.md#configure-network-access-for-aws-ssi).
@@ -73,12 +73,21 @@ Run the wizard:
 ./utils/scripts/ssi_wizards/aws_onboarding_wizard.sh
 ```
 
-The wizard checks Pulumi and AWS access. It also configures the local `.env`
-file. You then select a language, scenario, weblog, virtual machine, and
+The wizard first builds the system-tests runner (`./build.sh -i runner`). This
+step is not optional: the next steps need the virtual environment it creates.
+The wizard then checks Pulumi and AWS access. It also configures the local
+`.env` file. You then select a language, scenario, weblog, virtual machine, and
 released or development components.
 
 The wizard shuts down the EC2 instance after the run. If you keep the instance
-for debugging, follow its `pulumi destroy` reminder.
+for debugging, the wizard prints two commands at the end of the run:
+
+* the `ssh` command to connect to the instance. To use it, configure your own
+  key pair in the wizard.
+* `utils/scripts/ssi_wizards/destroy_aws_stack.sh`, to destroy the instance
+  when you are done.
+
+A plain `pulumi destroy` does not work from the repository.
 
 See the [AWS SSI reference](../understand/scenarios/onboarding.md) for manual
 execution, logs, and troubleshooting.
