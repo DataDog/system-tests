@@ -59,6 +59,7 @@ manifest:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         "spring-boot": v1.57.0
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature (AI Guard SDK has no MCP servers option)
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -1695,6 +1696,10 @@ manifest:
         resteasy-netty3: missing_feature (login endpoints not implemented)
         vertx3: missing_feature (login endpoints not implemented)
         vertx4: missing_feature (login endpoints not implemented)
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": v1.65.0-SNAPSHOT
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
     - weblog_declaration:
         play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
@@ -1702,6 +1707,10 @@ manifest:
     - weblog_declaration:
         "*": v1.60.3
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": v1.62.0
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast:
     - weblog_declaration:
         play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
@@ -1728,6 +1737,16 @@ manifest:
     - weblog_declaration:
         "*": v1.62.0
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
     - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
       component_version: '<1.70.0-SNAPSHOT'
@@ -2685,27 +2704,27 @@ manifest:
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_After_Vulnerable_Call:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_Registered_At_Load_Time:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Deduplication:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Dependencies_Have_Metadata:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_First_Hit_Wins:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarConfigurationMetric: missing_feature
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarMetric: missing_feature
@@ -3463,6 +3482,10 @@ manifest:
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
         uds-spring-boot: v1.38.0
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_different_casing
   :  # TODO: a lower version might be supported
     - declaration: bug (DEBUG-5105)
@@ -3493,6 +3516,7 @@ manifest:
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe::test_remove_config_with_other_config_remaining: missing_feature (DI config deletion does not restore local enablement while other APM_TRACING configs remain)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: incomplete_test_app (no /debugger/correlation endpoint)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6451)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
     - weblog_declaration:
         "*": missing_feature
@@ -3586,7 +3610,14 @@ manifest:
       weblog: [spring-boot]
     - declaration: bug (FFL-2184)
       excluded_weblog: [spring-boot]
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.70.0-SNAPSHOT
+  tests/ffe/test_evaluation_telemetry_opt_out.py:
+    - weblog_declaration:
+        "*": incomplete_test_app (weblog has no /ffe endpoint)
+        spring-boot: v1.68.0
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
@@ -4082,6 +4113,9 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_max_queue_size.py::Test_OTEL_BLRP_MAX_QUEUE_SIZE: v1.62.0
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY: v1.62.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: v1.60.0
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT::test_empty_endpoint_falls_back_to_default
   :  # TODO: a lower version might be supported
@@ -4105,6 +4139,9 @@ manifest:
   :  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2474)
       component_version: <1.69.0
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT::test_empty_falls_back_to_global_endpoint
   :  # TODO: a lower version might be supported
@@ -4144,6 +4181,9 @@ manifest:
   :  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2474)
       component_version: <1.69.0
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT::test_empty_falls_back_to_global_endpoint
   :  # TODO: a lower version might be supported

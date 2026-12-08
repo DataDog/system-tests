@@ -14,6 +14,7 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags: missing_feature
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactedMessagesInSDKResponse: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_Redaction: missing_feature
@@ -170,51 +171,69 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": missing_feature
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/catch-all not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
+    - weblog_declaration:
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux redirects /api_security/catch-all// to a cleaned path)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/multi-params-in-segment, /three-params not implemented in Go weblogs)
+        "*": incomplete_test_app (router allows one parameter per segment)
+        chi, fiber-v2-orchestrion: v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-chain not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/search not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText::test_optional_after_static_text_present
+  : - weblog_declaration:
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcards must be whole segments)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-params not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_optional_routes_are_distinct
+  : - weblog_declaration:
+        echo, gin, uds-echo, net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (router allows one parameter per segment)
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_with_optional:
+    - weblog_declaration:
+        echo, gin, uds-echo, net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (router allows one parameter per segment)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-segment not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/drafts[/preview] not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/param-names not implemented in Go weblogs)
+        "*": v2.14.0-dev
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcard names must be Go identifiers)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": missing_feature
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/encoded not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/static-text, /version, /files not implemented in Go weblogs)
+        "*": v2.14.0-dev
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcards must be whole segments)
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment::test_static_text_after_param
+  : - weblog_declaration:
+        echo, gin, uds-echo: incomplete_test_app (parameter name runs to the next slash)
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_StackTrace: missing_feature
@@ -736,8 +755,10 @@ manifest:
     - declaration: missing_feature (Fiber v2 has no HTTP AppSec integration)
       weblog: fiber-v2-orchestrion
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_UserEvents: missing_feature
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py: v2.7.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_ApiSecurity:  # Easy win for fiber-v2-orchestrion and version 2.12.0
     - declaration: missing_feature (Fiber v2 has no HTTP AppSec integration)
       weblog: fiber-v2-orchestrion
@@ -772,6 +793,8 @@ manifest:
     - weblog_declaration:
         "*": v2.8.0
         fiber-v2-orchestrion: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard: missing_feature (AI Guard SDK is not implemented)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp: missing_feature (The Go exporter does not encode structured reports as MessagePack byte attributes)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp::test_lfi_smoke:
     - weblog_declaration:
@@ -1302,15 +1325,42 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         fiber-v2-orchestrion: '>=2.12.0'
+        chi: v2.12.0  # TODO: a lower version might be supported
+        uds-echo: v2.12.0  # TODO: a lower version might be supported
+        net-http: v2.12.0  # TODO: a lower version might be supported
+        gin: v2.12.0  # TODO: a lower version might be supported
+        echo: v2.12.0  # TODO: a lower version might be supported
+        net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc:
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_and_authentication_headers
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_header_limit
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        uds-echo: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   tests/appsec/test_extended_data_collection.py::Test_ExtendedResponseHeadersDataCollection: missing_feature
   tests/appsec/test_extended_header_collection.py::Test_ExtendedHeaderCollection: missing_feature
   tests/appsec/test_extended_request_body_collection.py::Test_ExtendedRequestBodyCollection: missing_feature
@@ -1889,6 +1939,10 @@ manifest:
       excluded_weblog: [gin, net-http, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_log_line_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_metric_line_status: missing_feature (Not yet implemented)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_different_casing
+  : irrelevant (Go source-file matching is case-sensitive)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_unknown_path_prefix
+  : irrelevant (Go source-file matching does not strip unknown prefixes)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_span_decoration_line_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses: v2.2.3
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_metric_status: missing_feature (Not yet implemented)
@@ -1896,6 +1950,7 @@ manifest:
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_span_method_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: missing_feature (no per-trace coordinated sampling; probabilistic per-trace rate not implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6452)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb: v2.2.3
   # TODO(andrei): un-skip when datadog-agent v7.79.0 is released (Go's symdb upload comes from the agent, not from dd-trace-go)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_event_metadata:  # TODO: a lower version might be supported
@@ -1922,6 +1977,10 @@ manifest:
       weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
     - declaration: bug (FFL-2182)
       excluded_weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: missing_feature (Evaluation telemetry and exposures switches are not released yet)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_EVP: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Exposures: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Metrics: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py: v2.6.0-dev  # Easy win for chi, echo, gin, net-http, net-http-orchestrion, uds-echo and version 2.5.0
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct: v2.12.0-dev
@@ -2195,6 +2254,9 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY: v2.12.0
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY::test_zero_value: bug (APMAPI-2502)  # OTel Go SDK replaces values below 1 with the default
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS: v2.6.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_logs_percent_encoded_value
@@ -2202,6 +2264,9 @@ manifest:
     - declaration: bug (APMAPI-2497)
       component_version: <2.12.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: v2.7.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS: v2.7.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS::test_logs_percent_encoded_value
@@ -2209,23 +2274,28 @@ manifest:
     - declaration: bug (APMAPI-2497)
       component_version: <2.12.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: v2.7.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_default: irrelevant (The SDK documents HTTP JSON as its logs default)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_documented_json_default
-  : bug (APMAPI-2501)
+  : irrelevant (Go logs default to http/protobuf)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_empty:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_http_json: bug (APMAPI-2501)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_invalid:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_timeout.py::Test_OTEL_EXPORTER_OTLP_LOGS_TIMEOUT: missing_feature (OTLP exporter timeout configuration is not centralized)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_headers.py::Test_OTEL_EXPORTER_OTLP_METRICS_HEADERS: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: v2.6.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL::test_http_json
-  : missing_feature (OTLP HTTP JSON exporter is not implemented)
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_temporality_preference.py::Test_OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
   : v2.5.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_temporality_preference.py::Test_OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE::test_default_matches_specification
@@ -2236,15 +2306,18 @@ manifest:
   : missing_feature (LowMemory temporality is not implemented)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_timeout.py::Test_OTEL_EXPORTER_OTLP_METRICS_TIMEOUT: missing_feature (OTLP exporter timeout configuration is not centralized)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL: v2.5.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL::test_http_json: missing_feature (OTLP HTTP JSON exporter is not implemented)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs: v2.7.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_default: irrelevant (The SDK documents HTTP JSON as its logs default)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_documented_json_default
-  : bug (APMAPI-2501)
+  : irrelevant (Go logs default to http/protobuf)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_empty:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_http_json: bug (APMAPI-2501)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_invalid:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
@@ -2291,7 +2364,9 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS::test_duplicate_propagators: bug (APMAPI-2582)
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS::test_xray: missing_feature (X-Ray propagation is not implemented)
   tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES: v2.3.0
-  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_invalid_value_is_discarded: bug (APMAPI-2432)
+  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_invalid_value_is_discarded:
+    - declaration: bug (APMAPI-2432)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_percent_encoded_separators: bug (APMAPI-2425)
   ? tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_reserved_attributes_are_mapped
   : '>=2.12.0'  # TODO: a lower version might be supported

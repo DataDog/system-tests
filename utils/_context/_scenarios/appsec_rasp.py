@@ -35,7 +35,7 @@ class _AppsecRaspScenario(EndToEndScenario):
                 "./tests/appsec/rasp/rasp_ruleset.json": {"bind": "/appsec_rasp_ruleset.json", "mode": "ro"}
             }
             | weblog_volumes,
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[scenario_groups.appsec, scenario_groups.appsec_rasp, scenario_groups.appsec_rasp_scenario],
             weblog_categories=[WeblogCategory.dd_trace],
             other_weblog_containers=(InternalServerContainer,),
