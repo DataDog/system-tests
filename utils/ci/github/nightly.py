@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 class ActivationConfig:
     library: str
     excluded_owners: tuple[str, ...] = ()
-    use_dev: bool = False
 
 
 @dataclass(frozen=True)
@@ -111,7 +110,7 @@ class SubprocessRunner:
 
 
 LIBRARIES: tuple[ActivationConfig, ...] = tuple(
-    ActivationConfig(library, use_dev=library == "rust") for library in sorted(COMPONENT_GROUPS.easy_win)
+    ActivationConfig(library) for library in sorted(COMPONENT_GROUPS.easy_win)
 )
 
 AUTO_MERGE_OPT_OUTS_OWNERS: tuple[str, ...] = ()
@@ -211,8 +210,6 @@ def activate_library(config: ActivationConfig, runner: CommandRunner) -> list[st
     if config.excluded_owners:
         command.append("--exclude")
         command.extend(config.excluded_owners)
-    if config.use_dev:
-        command.append("--dev")
 
     activation = runner.run(command)
     branches = _list_activation_branches(config.library, runner)
@@ -242,7 +239,15 @@ def process_activation_branch(
             return
         print(f"PR #{pr_number} exists but has no human activity, updating")  # noqa: T201
 
-    _push_signed_branch(branch_name, options, runner)
+    try:
+        _push_signed_branch(branch_name, options, runner)
+    except RuntimeError:
+        # The PR may have been merged (auto-merge) or closed between the lookup and the push:
+        # GitHub then refuses to update its branch. The next nightly recreates it from an up-to-date main.
+        if pr_number is None or _get_pr_state(pr_number, runner) == "OPEN":
+            raise
+        print(f"PR #{pr_number} for {branch_name} was merged or closed during the update, skipping")  # noqa: T201
+        return
 
     if pr_number is None:
         _create_pr(branch_name, owner, library, options.github, runner)
@@ -295,6 +300,11 @@ def _find_pr_number(branch_name: str, runner: CommandRunner) -> str | None:
     if value in ("", "null"):
         return None
     return value
+
+
+def _get_pr_state(pr_number: str, runner: CommandRunner) -> str:
+    """Returns OPEN, CLOSED or MERGED"""
+    return _run_checked(["gh", "pr", "view", pr_number, "--json", "state", "--jq", ".state"], runner).stdout.strip()
 
 
 def _get_pr_activity(repository: str, pr_number: str, runner: CommandRunner) -> PullRequestActivity:

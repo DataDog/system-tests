@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 from multiprocessing import context
 from typing import Dict
@@ -8,6 +9,7 @@ from typing import Any
 from typing import Union
 import logging
 import os
+import re
 import enum
 import threading
 
@@ -107,6 +109,11 @@ otel_meters: Dict[str, Meter] = {}
 otel_meter_instruments: Dict[str, Instrument] = {}
 # Observations reported by asynchronous instrument callbacks, keyed by instrument key
 otel_asynchronous_observations: Dict[str, List[Tuple[Union[int, float], dict]]] = {}
+# Instruments the SDK refused to create because of an invalid name, so measurements on them are rejected cleanly.
+# Keyed on the raw name: create_instrument_key normalizes it, so a rejected "foo " would shadow a valid "foo"
+otel_rejected_instruments: set = set()
+# OTel instrument name syntax: https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax
+OTEL_INSTRUMENT_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.\-/]{0,254}")
 logger_dict: Dict[str, Any] = {}
 # Store the active span for each tracer in an array to allow for easy global access
 # FastAPI resets the contextvar containing the active span after each request
@@ -1049,9 +1056,21 @@ def otel_create_counter(args: OtelCreateCounterArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
-    counter = meter.create_counter(args.name, args.unit, args.description)
-
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    try:
+        counter = meter.create_counter(args.name, args.unit, args.description)
+    except Exception as e:
+        # The SDK raises a bare Exception for an invalid name. Only absorb it when the name really breaks the syntax,
+        # so any other failure still surfaces. Return it instead of raising: an unhandled exception makes uvicorn drop
+        # the connection
+        if OTEL_INSTRUMENT_NAME_RE.fullmatch(args.name):
+            raise
+        log.warning("create_counter rejected by the SDK for invalid name %r: %s", args.name, e)
+        otel_rejected_instruments.add(rejected_key)
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    otel_rejected_instruments.discard(rejected_key)
     otel_meter_instruments[instrument_key] = counter
     return OtelCreateCounterReturn()
 
@@ -1075,6 +1094,10 @@ def otel_counter_add(args: OtelCounterAddArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    if instrument_key not in otel_meter_instruments and rejected_key in otel_rejected_instruments:
+        return JSONResponse({"error": f"Counter {args.name} was rejected at creation"}, status_code=400)
 
     if instrument_key not in otel_meter_instruments:
         raise ValueError(
@@ -1576,6 +1599,21 @@ async def ffe_start(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
+@contextlib.contextmanager
+def _active_span(span: Optional[Span]):
+    """Make span the active span while the block runs. Do nothing if span is None."""
+    if span is None:
+        yield
+        return
+    provider = ddtrace.tracer.context_provider
+    previous = provider.active()
+    provider.activate(span)
+    try:
+        yield
+    finally:
+        provider.activate(previous)
+
+
 @app.post("/ffe/evaluate", response_class=JSONResponse)
 async def ffe_evaluate(request: Request) -> JSONResponse:
     """Evaluate feature flag."""
@@ -1600,27 +1638,31 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
         reason = "DEFAULT"
         error_code = None
 
-        try:
-            if variation_type == "BOOLEAN":
-                details = openfeature_client.get_boolean_details(flag, default_value, context)
-            elif variation_type == "STRING":
-                details = openfeature_client.get_string_details(flag, default_value, context)
-            elif variation_type == "INTEGER":
-                details = openfeature_client.get_integer_details(flag, default_value, context)
-            elif variation_type == "NUMERIC":
-                details = openfeature_client.get_float_details(flag, default_value, context)
-            elif variation_type == "JSON":
-                details = openfeature_client.get_object_details(flag, default_value, context)
-            else:
-                details = None
+        # The test passes the span it created, as a string. Activate it during the
+        # evaluation, so the span enrichment hook finds its root span (as the Node.js app does).
+        span_id = body.get("span_id")
+        with _active_span(spans.get(int(span_id)) if span_id is not None else None):
+            try:
+                if variation_type == "BOOLEAN":
+                    details = openfeature_client.get_boolean_details(flag, default_value, context)
+                elif variation_type == "STRING":
+                    details = openfeature_client.get_string_details(flag, default_value, context)
+                elif variation_type == "INTEGER":
+                    details = openfeature_client.get_integer_details(flag, default_value, context)
+                elif variation_type == "NUMERIC":
+                    details = openfeature_client.get_float_details(flag, default_value, context)
+                elif variation_type == "JSON":
+                    details = openfeature_client.get_object_details(flag, default_value, context)
+                else:
+                    details = None
 
-            if details is not None:
-                value = details.value
-                reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
-                error_code = getattr(details.error_code, "value", details.error_code)
-        except Exception:
-            value = default_value
-            reason = "ERROR"
+                if details is not None:
+                    value = details.value
+                    reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
+                    error_code = getattr(details.error_code, "value", details.error_code)
+            except Exception:
+                value = default_value
+                reason = "ERROR"
 
         return JSONResponse(
             {

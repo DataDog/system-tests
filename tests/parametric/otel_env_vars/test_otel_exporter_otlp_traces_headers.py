@@ -1,5 +1,4 @@
 from tests.parametric.conftest import APMLibrary
-from tests.parametric.otel_env_vars import utils as otel_env_var_utils
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 from utils.docker_fixtures._test_agent import AgentRequest
@@ -11,7 +10,7 @@ BASE_ENVIRONMENT = {
     "DD_TRACE_AGENT_PROTOCOL_VERSION": None,
     "DD_TRACE_ENABLED": None,
     "DD_TRACE_OTEL_ENABLED": "true",
-    "OTEL_EXPORTER_OTLP_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+    "OTEL_EXPORTER_OTLP_HEADERS": "global-header=global-value",
     "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL": "http/protobuf",
     "OTEL_TRACES_EXPORTER": "otlp",
 }
@@ -34,7 +33,7 @@ def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary) -> AgentR
             pass
         library.dd_flush()
 
-    requests = otel_env_var_utils.wait_for_otlp_export_requests(test_agent, "traces")
+    requests = test_agent.wait_for_otlp_requests("/v1/traces")
     assert requests, f"Expected OTLP trace request, got {test_agent.requests()}"
     return requests[0]
 
@@ -43,9 +42,8 @@ def _request_headers(request: AgentRequest) -> dict[str, str]:
     return {name.lower(): value for name, value in request["headers"].items()}
 
 
-def _assert_routing_headers(headers: dict[str, str]) -> None:
-    assert headers.get("dd-protocol") == "otlp"
-    assert headers.get("dd-otlp-path") == "agent"
+def _assert_global_headers(headers: dict[str, str]) -> None:
+    assert headers.get("global-header") == "global-value", f"Expected OTEL_EXPORTER_OTLP_HEADERS, got {headers}"
 
 
 @scenarios.parametric
@@ -57,7 +55,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
             pytest.param(
                 {
                     **BASE_ENVIRONMENT,
-                    VARIABLE: "dd-protocol=otlp,dd-otlp-path=agent,header-one=value-one,header-two=value-two",
+                    VARIABLE: "header-one=value-one,header-two=value-two",
                 },
                 {"header-one": "value-one", "header-two": "value-two"},
                 id="two-header-pairs",
@@ -72,7 +70,6 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         expected_headers: dict[str, str],
     ) -> None:
         headers = _request_headers(_trace_request(test_agent, test_library))
-        _assert_routing_headers(headers)
         for name, value in expected_headers.items():
             assert headers.get(name) == value, f"Expected {name}={value}, got {headers}"
 
@@ -83,7 +80,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         test_library: APMLibrary,
     ) -> None:
         headers = _request_headers(_trace_request(test_agent, test_library))
-        _assert_routing_headers(headers)
+        _assert_global_headers(headers)
         assert all(name not in headers for name in ("header-one", "header-two"))
 
     @pytest.mark.parametrize("library_env", [pytest.param({**BASE_ENVIRONMENT, VARIABLE: ""}, id="empty")])
@@ -93,5 +90,5 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS:
         test_library: APMLibrary,
     ) -> None:
         headers = _request_headers(_trace_request(test_agent, test_library))
-        _assert_routing_headers(headers)
+        _assert_global_headers(headers)
         assert all(name not in headers for name in ("header-one", "header-two"))
