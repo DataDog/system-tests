@@ -3232,11 +3232,27 @@ manifest:
       component_version: <4.15.2
   tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER::test_jaeger_remote_values: missing_feature (Jaeger remote sampling is not implemented)
   tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER::test_third_party_values: missing_feature (X-Ray sampling is not implemented)
+  tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER_Otel_API: v4.11.0
+  ? tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER_Otel_API::test_default_matches_specification
+  : - declaration: missing_feature (OTel default sampler semantics are not implemented)
+      component_version: <4.15.2
+  tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER_Otel_API::test_empty_is_treated_as_unset:
+    - declaration: missing_feature (OTel default sampler semantics are not implemented)
+      component_version: <4.15.2
+  tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER_Otel_API::test_invalid_value_is_ignored:
+    - declaration: missing_feature (OTel default sampler semantics are not implemented)
+      component_version: <4.15.2
   tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG: v4.11.0
   tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG::test_above_range_is_ignored:  # TODO: a lower version might be supported
     - declaration: missing_feature (Out-of-range sampler arguments are not ignored)
       component_version: <4.15.2
   tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG::test_below_range_is_ignored: missing_feature (Out-of-range sampler arguments are not ignored)
+  tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG_Otel_API: v4.11.0
+  ? tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG_Otel_API::test_above_range_is_ignored
+  : - declaration: missing_feature (Out-of-range sampler arguments are not ignored)
+      component_version: <4.15.2
+  ? tests/parametric/otel_env_vars/test_otel_traces_sampler_arg.py::Test_OTEL_TRACES_SAMPLER_ARG_Otel_API::test_below_range_is_ignored
+  : missing_feature (Out-of-range sampler arguments are not ignored)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids: v2.6.0
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_b3single_128_bit_generation_disabled: irrelevant (Supports the value `b3` instead of the deprecated `B3 single header`)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_b3single_128_bit_generation_enabled: irrelevant (Supports the value `b3` instead of the deprecated `B3 single header`)
