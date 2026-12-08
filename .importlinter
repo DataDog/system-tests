@@ -64,6 +64,9 @@ ignore_imports =
     tests.parametric.test_ffe.test_core_provider -> utils.docker_fixtures
     tests.parametric.test_ffe.test_core_provider -> utils.mocked_backend
     tests.parametric.test_ffe.test_core_provider -> utils.mocked_backend.ffe
+    tests.parametric.test_ffe.test_precomputed_configuration -> utils.docker_fixtures
+    tests.parametric.test_ffe.test_precomputed_configuration -> utils.mocked_backend
+    tests.parametric.test_ffe.test_precomputed_configuration -> utils.mocked_backend.ffe
     # TODO: existing imports of internals, to migrate to `from utils import ...`
     tests.ai_guard.test_ai_guard_sdk -> utils._weblog
     tests.ai_guard.test_ai_guard_sdk -> utils.dd_constants
