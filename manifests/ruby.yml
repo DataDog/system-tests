@@ -2245,7 +2245,7 @@ manifest:
         rails72: v2.23.0-dev
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py:
     - weblog_declaration:
-        "*": irrelevant
+        "*": incomplete_test_app (Only the rails72 weblog provides POST /ffe/provider-options)
         rails72: missing_feature (Evaluation telemetry and exposures switches are not released yet)
   tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py:

@@ -150,32 +150,39 @@ func ffeRespond(writer http.ResponseWriter, request *http.Request, ofClient *of.
 	}
 
 	var val any
+	var reason of.Reason
 	for _, targetingKey := range targetingKeys {
 		evalCtx := of.NewEvaluationContext(targetingKey, body.Attributes)
 		switch body.VariationType {
 		case "BOOLEAN":
 			defBool, _ := body.DefaultValue.(bool)
-			val, _ = ofClient.BooleanValue(ctx, body.Flag, defBool, evalCtx)
+			details, _ := ofClient.BooleanValueDetails(ctx, body.Flag, defBool, evalCtx)
+			val, reason = details.Value, details.Reason
 		case "STRING":
 			defStr, _ := body.DefaultValue.(string)
-			val, _ = ofClient.StringValue(ctx, body.Flag, defStr, evalCtx)
+			details, _ := ofClient.StringValueDetails(ctx, body.Flag, defStr, evalCtx)
+			val, reason = details.Value, details.Reason
 		case "INTEGER":
 			defFloat, _ := body.DefaultValue.(float64)
-			val, _ = ofClient.IntValue(ctx, body.Flag, int64(defFloat), evalCtx)
+			details, _ := ofClient.IntValueDetails(ctx, body.Flag, int64(defFloat), evalCtx)
+			val, reason = details.Value, details.Reason
 		case "NUMERIC":
 			defFloat, _ := body.DefaultValue.(float64)
-			val, _ = ofClient.FloatValue(ctx, body.Flag, defFloat, evalCtx)
+			details, _ := ofClient.FloatValueDetails(ctx, body.Flag, defFloat, evalCtx)
+			val, reason = details.Value, details.Reason
 		default:
-			val = ofClient.Object(ctx, body.Flag, body.DefaultValue, evalCtx)
+			details, _ := ofClient.ObjectValueDetails(ctx, body.Flag, body.DefaultValue, evalCtx)
+			val, reason = details.Value, details.Reason
 		}
 	}
 
 	writer.WriteHeader(http.StatusOK)
 
 	response := struct {
-		Value any `json:"value"`
-		Count int `json:"count"`
-	}{val, len(targetingKeys)}
+		Value  any       `json:"value"`
+		Reason of.Reason `json:"reason"`
+		Count  int       `json:"count"`
+	}{val, reason, len(targetingKeys)}
 
 	if err := json.NewEncoder(writer).Encode(response); err != nil {
 		http.Error(writer, "failed to encode response", http.StatusInternalServerError)

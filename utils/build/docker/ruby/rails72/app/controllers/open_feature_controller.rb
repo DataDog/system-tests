@@ -33,6 +33,8 @@ class OpenFeatureController < ApplicationController
       exposures_enabled: payload['exposuresEnabled'] != false
     }
     render_evaluation(option_client(options), payload)
+  rescue JSON::ParserError => e
+    render json: {errorCode: 'PARSE_ERROR', errorMessage: e.message}, status: :bad_request
   rescue => e
     render json: {errorCode: 'GENERAL', errorMessage: e.message}, status: :internal_server_error
   end
