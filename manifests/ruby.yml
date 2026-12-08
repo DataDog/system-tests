@@ -2085,6 +2085,7 @@ manifest:
         uds-rails: missing_feature (feature not implemented)
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_budgets: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_per_trace_budget: missing_feature (per-trace snapshot budget of 1 not implemented)
+  tests/debugger/test_debugger_probe_precise_budget.py::Test_Debugger_Probe_Precise_Budget: incomplete_test_app (no /debugger/budgets endpoint; precise probe budget is DEBUG-6619)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots:
     - weblog_declaration:
         "*": irrelevant
