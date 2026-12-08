@@ -311,3 +311,49 @@ class Test_Otlp_Forwards_Inherited_Ot:
         ot = _parse_ot_from_trace_state(span.get("traceState", ""))
         assert ot.get("rv") == FORWARD_RV, "inherited rv was not forwarded unchanged onto the exported OTLP span"
         assert ot.get("th") == FORWARD_TH, "inherited th was not forwarded unchanged onto the exported OTLP span"
+
+
+@features.otel_api
+@scenarios.apm_tracing_otlp
+class Test_Otlp_Span_Type:
+    """Validates that OTLP spans populate the protobuf Span.type field (opentelemetry-proto v1.12.0, field 17)
+    per OpenTelemetry semantic conventions (docs/general/naming.md#span-types).
+    """
+
+    def setup_http_server_span_type(self):
+        self.req = weblog.get("/")
+
+    def test_http_server_span_type(self):
+        """HTTP server spans populate OTLP Span.type with 'http.server.request'."""
+        data = list(interfaces.open_telemetry.get_otel_spans(self.req))
+        _, _, server_span = _server_span_by_request_id(data, self.req.get_rid())
+
+        assert server_span.get("type") == "http.server.request", (
+            f"Expected OTLP Span.type='http.server.request' on HTTP server span, got {server_span.get('type')!r}"
+        )
+
+    def setup_http_client_span_type(self):
+        self.req = weblog.get("/make_distant_call", params={"url": "http://weblog:7777/"})
+
+    def test_http_client_span_type(self):
+        """HTTP server and outbound client spans populate OTLP Span.type with their semantic convention types."""
+        data = list(interfaces.open_telemetry.get_otel_spans(self.req))
+        _, _, server_span = _server_span_by_request_id(data, self.req.get_rid())
+
+        assert server_span.get("type") == "http.server.request", (
+            f"Expected OTLP Span.type='http.server.request' on HTTP server span, got {server_span.get('type')!r}"
+        )
+
+        trace_id = otlp_trace_id_to_hex(server_span.get("traceId"))
+        assert trace_id, f"invalid traceId on server span: {server_span.get('traceId')!r}"
+
+        client_spans = [
+            span
+            for _, _, span in data
+            if span.get("kind") == SpanKind.CLIENT.value and otlp_trace_id_to_hex(span.get("traceId")) == trace_id
+        ]
+        assert client_spans, f"Expected at least one CLIENT span in trace {trace_id}, found none"
+        assert any(span.get("type") == "http.client.request" for span in client_spans), (
+            f"Expected at least one CLIENT span in trace {trace_id} with OTLP Span.type='http.client.request', "
+            f"got {[span.get('type') for span in client_spans]!r}"
+        )
