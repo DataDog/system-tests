@@ -298,6 +298,9 @@ patterns:
     utils/scripts/compute_libraries_and_scenarios.py:
         scenario_groups: null
         libraries: null
+    utils/scripts/delete_stale_branches.sh:
+        scenario_groups: null
+        libraries: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
