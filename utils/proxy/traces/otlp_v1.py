@@ -6,7 +6,8 @@ from google.protobuf.unknown_fields import UnknownFieldSet
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.trace.v1.trace_pb2 import Span
 
-from utils.proxy._utf8_validation import decode_utf8
+# Relative import: mitmproxy Docker image uses /app/proxy without a top-level ``utils`` package.
+from .._utf8_validation import decode_utf8  # noqa: TID252
 
 # opentelemetry-proto v1.12.0 (PR #884) added `string type = 17;` to `opentelemetry.proto.trace.v1.Span`.
 # PyPI opentelemetry-proto does not yet include field 17, so protobuf keeps it in UnknownFieldSet and
