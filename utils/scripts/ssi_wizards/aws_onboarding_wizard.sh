@@ -64,7 +64,9 @@ save_to_env_file() {
     touch "$ENV_FILE"
 
     # Remove existing entry if present
-    grep -q "^$var_name=" "$ENV_FILE" && sed -i "/^$var_name=/d" "$ENV_FILE"
+    if grep -q "^$var_name=" "$ENV_FILE"; then
+        grep -v "^$var_name=" "$ENV_FILE" > "${ENV_FILE}.tmp" && mv "${ENV_FILE}.tmp" "$ENV_FILE"
+    fi
 
     # Append new value (without quotes)
     echo "$var_name=$var_value" >> "$ENV_FILE"
