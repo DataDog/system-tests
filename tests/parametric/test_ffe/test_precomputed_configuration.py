@@ -56,6 +56,8 @@ def assert_error(result: dict[str, Any], code: str, *, requests: int, status: in
     assert result["error"]["code"] == code, result
     assert result["error"].get("status") == status, result
     assert result["httpRequests"] == requests, result
+    if requests == 0:
+        assert "requestUrl" not in result, result
     assert result["exposureEvents"] == 0, result
     for secret in (TOKEN, RESPONSE_SECRET, "private-cancellation-reason", "private-invalid"):
         assert secret not in json.dumps(result)
