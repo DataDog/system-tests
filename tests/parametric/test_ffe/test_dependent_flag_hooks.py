@@ -237,7 +237,7 @@ class Test_FFE_Dependent_Flag_Metrics:
         # Register before waiting: some SDKs do not request FFE_FLAGS until then.
         test_library.ffe_start()
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id=METRIC_RC_ID, wait_loops=500
+            "FFE_FLAGS", state=remote_config.ApplyState.ACKNOWLEDGED, config_id=METRIC_RC_ID, wait_loops=500
         )
         assert test_library.ffe_start()
 
