@@ -1227,6 +1227,10 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_ApiSecurity:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
+    - weblog_declaration:
+        aiohttp: v4.18.0-rc1
+        tornado: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
@@ -2263,6 +2267,10 @@ manifest:
       component_version: 2.16.0
     - declaration: bug (DEBUG-3127)
       component_version: 2.16.1
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_different_casing
   : bug (DEBUG-5106)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_windows_path:  # TODO: a lower version might be supported
@@ -2282,6 +2290,14 @@ manifest:
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe: missing_feature (DI config deletion does not restore local enablement)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: missing_feature (no per-trace coordinated sampling; probabilistic per-trace rate not implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling:
+    - weblog_declaration:
+        "*": incomplete_test_app (non-Flask weblogs have no /debugger/log endpoint)
+        *flask : v2.11.0
+    # The dev build reports 4.18.0-rc1 and has the fix, the released 4.18.0rc1 does not: drop this once 4.18.0 ships
+    - declaration: bug (DEBUG-6535)
+      component_version: '>=4.17.0 <4.18.0-rc1'
+      weblog: [flask-poc, uds-flask, uwsgi-poc]
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
     - weblog_declaration:
         "*": missing_feature
@@ -3271,6 +3287,7 @@ manifest:
   tests/parametric/test_ffe/test_configuration_sources.py: v4.14.0-dev
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Missing_Api_Key::test_default_endpoint_fails_fast
   : 'missing_feature (Requires a release containing dd-trace-py#21548)'
+  tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release; dd-trace-py PR 21346)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC:
     - declaration: irrelevant (Legacy coverage is pinned to Python 4.16.0)
@@ -3284,12 +3301,6 @@ manifest:
   tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
   tests/parametric/test_ffe/test_span_enrichment.py: '>=4.9.0'  # TODO: a lower version might be supported
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Child_Span_Propagation: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Default_Fallback: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Experiments_Per_Subject: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Serial_IDs: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Serial_IDs: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Subjects: missing_feature
   tests/parametric/test_headers_b3.py::Test_Headers_B3: v2.8.0
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_extract_invalid:
     - declaration: irrelevant (Deprecated in 3.x)

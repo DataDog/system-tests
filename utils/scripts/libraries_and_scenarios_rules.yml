@@ -273,6 +273,19 @@ patterns:
         scenario_groups: null
     utils/scripts/check_version.sh:
         scenario_groups: null
+    utils/scripts/ci_orchestrators/aws_ssi.json:
+        scenario_groups: [onboarding, simple_onboarding, simple_onboarding_appsec, simple_onboarding_profiling]
+        scenarios:
+            - HOST_AUTO_INJECTION_INSTALL_SCRIPT
+            - HOST_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC
+            - CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT
+            - CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC
+    utils/scripts/ci_orchestrators/docker_ssi.json:
+        scenario_groups: docker_ssi
+    utils/scripts/ci_orchestrators/k8s_injector_dev.json:
+        scenario_groups: k8s_injector_dev
+    utils/scripts/ci_orchestrators/k8s_ssi.json:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh:
         scenario_groups: null
         libraries: null
@@ -283,6 +296,9 @@ patterns:
         scenario_groups: null
         libraries: null
     utils/scripts/compute_libraries_and_scenarios.py:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/delete_stale_branches.sh:
         scenario_groups: null
         libraries: null
     utils/scripts/get-change-log.py:
@@ -303,9 +319,6 @@ patterns:
         scenarios: PARAMETRIC
     utils/scripts/replay_scenarios.sh:
         scenario_groups: null
-    utils/scripts/review_learning/*:
-        scenario_groups: null
-        libraries: null
     utils/scripts/slack/send_changelog.sh:
         scenario_groups: null
         libraries: null
@@ -346,8 +359,12 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+    utils/format/*:  # format.sh, run by the lint workflow
+        scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
+    utils/k8s/*:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/k8s_lib_injection*:
         scenario_groups: lib_injection
     utils/manifest/_internal/format.py:

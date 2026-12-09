@@ -139,7 +139,7 @@ def test_main():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A", events)
             container_b = FakeContainer("B", events)
@@ -165,7 +165,7 @@ def test_main():
 def test_recursive():
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")
@@ -189,7 +189,7 @@ def test_recursive_2():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")

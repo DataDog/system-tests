@@ -31,6 +31,5 @@ TODO=(
   utils/build/docker/ruby/install_ddtrace.sh
   utils/build/build.sh
   build.sh
-  format.sh
   *node_modules*
 )

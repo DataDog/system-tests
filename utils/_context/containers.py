@@ -724,7 +724,8 @@ class ProxyContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             name="proxy",
             environment={
-                "DD_SITE": os.environ.get("DD_SITE"),
+                # the OTLP intake port forwards to the mocked backend, like the senders of every scenario
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
@@ -819,8 +820,10 @@ class MockedBackendContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             # a valid hostname: some HTTP clients reject an underscore
             name="mocked-backend",
-            # Docker rejects aliases on the default bridge network, used on GitLab (see _NETWORK_NAME). If a tls
-            # scenario runs there, map these hostnames to this container with extra_hosts on the senders instead
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
             network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
             working_dir="/app",
             volumes={
@@ -1703,6 +1706,17 @@ class LocalstackContainer(TestedContainer):
         )
 
 
+class LocalstackKinesisContainer(LocalstackContainer):
+    def __init__(self) -> None:
+        super().__init__()
+        # The first Kinesis call installs and starts the mock backend. Wait for it before test traffic.
+        self.healthcheck = {
+            "test": "timeout 3s env AWS_MAX_ATTEMPTS=1 awslocal kinesis list-streams --region us-east-1 --no-paginate",
+            "retries": 30,
+            "interval": 5_000_000_000,
+        }
+
+
 class MySqlContainer(SqlDbTestedContainer):
     def __init__(self) -> None:
         super().__init__(
@@ -1769,12 +1783,13 @@ class OpenTelemetryCollectorContainer(TestedContainer):
     ) -> None:
         self.config_file = config_file
 
+        # a remote docker host publishes the ports on its own address. Otherwise (no DOCKER_HOST, or a local unix
+        # socket, e.g. colima), they are on localhost
+        self._otel_host = "localhost"
         if "DOCKER_HOST" in os.environ:
             m = re.match(r"(?:ssh:|tcp:|fd:|)//(?:[^@]+@|)([^:]+)", os.environ["DOCKER_HOST"])
             if m is not None:
                 self._otel_host = m.group(1)
-        else:
-            self._otel_host = "localhost"
 
         self._otel_port = 13133
 
