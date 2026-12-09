@@ -29,7 +29,7 @@ _TELEMETRY_PATH = "/api/v2/apmtelemetry"
 _DEBUGGER_V2_INPUT_PATH = "/debugger/v2/input"
 
 # Type definitions
-ProbeStatus = Literal["RECEIVED", "INSTALLED", "EMITTING", "ERROR"]
+ProbeStatus = Literal["RECEIVED", "INSTALLED", "EMITTING", "ERROR", "BUDGET_EXCEEDED"]
 
 
 class ProbeDiagnosticsData(TypedDict):
@@ -597,14 +597,17 @@ class BaseDebuggerTest:
             for data in interfaces.mocked_backend.get_data(path)
         }
 
-    def wait_for_all_probes_installed(self, *, ignored_files: set[str] | None = None, timeout: int = 30) -> bool:
+    def wait_for_all_probes_installed(
+        self, *, ignored_files: set[str] | None = None, probe_version: int | None = None, timeout: int = 30
+    ) -> bool:
         """Wait until every expected probe reports INSTALLED, for probes whose method has not been called yet.
 
         Unlike wait_for_all_probes, a .NET span probe must report INSTALLED too, so that the probed
         method is not called before it is instrumented. EMITTING doesn't end the wait: it can only come
         from an earlier call of the method, which the agent may receive after ignored_files was read.
         Diagnostics in ignored_files are not taken into account, so that statuses sent before the probes
-        were installed again cannot end the wait.
+        were installed again cannot end the wait. When probe_version is set, only the INSTALLED status
+        of that version of the probes ends the wait.
         """
         ignored = ignored_files or set()
         installed_ids: set[str] = set()
@@ -613,9 +616,13 @@ class BaseDebuggerTest:
             if data["path"] not in (_LOGS_PATH, _DEBUGGER_PATH) or data["log_filename"] in ignored:
                 return False
 
-            for probe_id, diagnostics in self._process_diagnostics_data([data]).items():
-                if probe_id in self.probe_ids and diagnostics["status"] == "INSTALLED":
-                    installed_ids.add(probe_id)
+            for diagnostics, _ in self._iter_diagnostics([data]):
+                if (
+                    diagnostics["probeId"] in self.probe_ids
+                    and diagnostics["status"] == "INSTALLED"
+                    and (probe_version is None or diagnostics.get("probeVersion") == probe_version)
+                ):
+                    installed_ids.add(diagnostics["probeId"])
 
             logger.debug(f"Installed probes: {installed_ids}, expected: {self.probe_ids}")
             return set(self.probe_ids).issubset(installed_ids)
@@ -889,28 +896,73 @@ class BaseDebuggerTest:
         self._collect_symbols()
         self._collect_symdb_upload_events()
 
-    def _collect_probe_diagnostics(self):
-        def _read_data():
-            if context.library == "java":
-                if context.library.version > "1.27.0":
-                    path = _DEBUGGER_PATH
-                else:
-                    path = _LOGS_PATH
-            elif context.library == "dotnet":
-                if context.library.version > "2.49.0":
-                    path = _DEBUGGER_PATH
-                else:
-                    path = _LOGS_PATH
-            elif context.library in ("python", "ruby", "nodejs", "php", "golang"):
+    def _read_probe_diagnostics_data(self) -> list[dict[str, Any]]:
+        if context.library == "java":
+            if context.library.version > "1.27.0":
                 path = _DEBUGGER_PATH
             else:
-                path = _LOGS_PATH  # TODO: Should the default not be _DEBUGGER_PATH?
+                path = _LOGS_PATH
+        elif context.library == "dotnet":
+            if context.library.version > "2.49.0":
+                path = _DEBUGGER_PATH
+            else:
+                path = _LOGS_PATH
+        elif context.library in ("python", "ruby", "nodejs", "php", "golang"):
+            path = _DEBUGGER_PATH
+        else:
+            path = _LOGS_PATH  # TODO: Should the default not be _DEBUGGER_PATH?
 
-            logger.debug(f"Reading data from {path}")
-            return list(interfaces.mocked_backend.get_data(path))
+        logger.debug(f"Reading data from {path}")
+        return list(interfaces.mocked_backend.get_data(path))
 
-        all_data = _read_data()
-        self.probe_diagnostics = self._process_diagnostics_data(all_data)
+    def _collect_probe_diagnostics(self):
+        self.probe_diagnostics = self._process_diagnostics_data(self._read_probe_diagnostics_data())
+
+    @staticmethod
+    def _iter_diagnostics(datas: list[dict[str, Any]]) -> Iterator[tuple[dict[str, Any], str]]:
+        """Yield each probe diagnostics of the given backend requests, with the request query, in order."""
+        for data in datas:
+            logger.debug(f"Processing data: {data['log_filename']}")
+            contents = data["request"].get("content", []) or []  # Ensures contents is a list
+
+            for content in contents:
+                if "content" in content and isinstance(content["content"], list):
+                    # content["content"] may be a dict, and not a list ?
+                    for d_content in content["content"]:
+                        assert isinstance(d_content, dict), f"Unexpected content: {json.dumps(content, indent=2)}"
+                        if "diagnostics" in d_content["debugger"]:
+                            yield d_content["debugger"]["diagnostics"], data["query"]
+                elif "debugger" in content and "diagnostics" in content["debugger"]:
+                    yield content["debugger"]["diagnostics"], data["query"]
+
+    def get_probe_status_history(self) -> dict[str, list[str]]:
+        """Return every status reported by each expected probe, in the order they were received.
+
+        Unlike probe_diagnostics, which only keeps the furthest status of the RECEIVED, INSTALLED,
+        EMITTING lifecycle, this keeps the statuses a probe can report after EMITTING, such as
+        BUDGET_EXCEEDED, and a later EMITTING.
+        """
+        history: dict[str, list[str]] = {probe_id: [] for probe_id in self.probe_ids}
+        for diagnostics, _ in self._iter_diagnostics(self._read_probe_diagnostics_data()):
+            if diagnostics["probeId"] in history:
+                history[diagnostics["probeId"]].append(diagnostics["status"])
+        return history
+
+    def wait_for_probe_status(self, status: ProbeStatus, timeout: int = 30) -> bool:
+        """Wait until every expected probe has reported the given status at least once."""
+        found_ids: set[str] = set()
+
+        def _all_probes_reported(data: dict[str, Any]) -> bool:
+            if data["path"] not in (_LOGS_PATH, _DEBUGGER_PATH):
+                return False
+
+            for diagnostics, _ in self._iter_diagnostics([data]):
+                if diagnostics["probeId"] in self.probe_ids and diagnostics["status"] == status:
+                    found_ids.add(diagnostics["probeId"])
+
+            return set(self.probe_ids).issubset(found_ids)
+
+        return interfaces.mocked_backend.wait_for(_all_probes_reported, timeout=timeout)
 
     def _process_diagnostics_data(self, datas: list[dict[str, Any]]) -> ProbeDiagnosticsCollection:
         probe_diagnostics: ProbeDiagnosticsCollection = {}
@@ -923,34 +975,19 @@ class BaseDebuggerTest:
             }
             return transitions.get(current_status, False)
 
-        def _process_debugger(debugger: dict[str, Any], query: str) -> None:
-            if "diagnostics" in debugger:
-                diagnostics = debugger["diagnostics"]
-                probe_id = diagnostics["probeId"]
-                status = diagnostics["status"]
+        for diagnostics, query in self._iter_diagnostics(datas):
+            probe_id = diagnostics["probeId"]
+            status = diagnostics["status"]
 
-                logger.debug(f"Processing probe diagnostics: {probe_id} - {status}")
-                if probe_id in probe_diagnostics:
-                    current_status = probe_diagnostics[probe_id]["status"]
-                    if _should_update_status(current_status, status):
-                        probe_diagnostics[probe_id]["status"] = status
-                else:
-                    probe_diagnostics[probe_id] = diagnostics.copy()
+            logger.debug(f"Processing probe diagnostics: {probe_id} - {status}")
+            if probe_id in probe_diagnostics:
+                current_status = probe_diagnostics[probe_id]["status"]
+                if _should_update_status(current_status, status):
+                    probe_diagnostics[probe_id]["status"] = status
+            else:
+                probe_diagnostics[probe_id] = diagnostics.copy()  # type: ignore[assignment]
 
-                probe_diagnostics[probe_id]["query"] = parse_qs(query)
-
-        for data in datas:
-            logger.debug(f"Processing data: {data['log_filename']}")
-            contents = data["request"].get("content", []) or []  # Ensures contents is a list
-
-            for content in contents:
-                if "content" in content and isinstance(content["content"], list):
-                    # content["content"] may be a dict, and not a list ?
-                    for d_content in content["content"]:
-                        assert isinstance(d_content, dict), f"Unexpected content: {json.dumps(content, indent=2)}"
-                        _process_debugger(d_content["debugger"], data["query"])
-                elif "debugger" in content:
-                    _process_debugger(content["debugger"], data["query"])
+            probe_diagnostics[probe_id]["query"] = parse_qs(query)
 
         return probe_diagnostics
 
@@ -1204,6 +1241,22 @@ class BaseDebuggerTest:
                     errors.append(f"State for {rc_id} is error: {state.get('apply_error')}")
 
         assert not errors, "\n".join(errors)
+
+    def assert_rc_state_error(self) -> None:
+        """Assert that the tracer rejected the Remote Config of every probe: its apply state is ERROR."""
+        assert self.rc_states, "RC states are empty"
+
+        for probe_id in self.probe_ids:
+            apply_states = [
+                state.get("apply_state")
+                for entry in self.rc_states
+                for state in entry.configs.values()
+                if state.get("id", "").endswith(probe_id)
+            ]
+            assert apply_states, f"no Remote Config state for probe {probe_id}"
+            assert ApplyState.ERROR in apply_states, (
+                f"Remote Config of probe {probe_id} was not rejected, apply states: {apply_states}"
+            )
 
     def assert_all_probes_are_emitting(self) -> None:
         expected = self.probe_ids
