@@ -464,13 +464,12 @@ class Test_Debugger_Exception_Replay(debugger.BaseDebuggerTest):
                         "http.response.headers.content-length",  # not emitted by all tracer versions
                     }:
                         keys_to_remove.append(meta_key)
-                    elif (
-                        meta_key.startswith("_dd.debug.error.")
-                        and meta_key.endswith(".no_capture_reason")
-                        and meta_key.removesuffix("no_capture_reason") + "snapshot_id" in span_meta
+                    elif meta_key.startswith("_dd.debug.error.") and any(
+                        meta_key.endswith("." + suffix) and meta_key.removesuffix(suffix) + "snapshot_id" in span_meta
+                        for suffix in ("no_capture_reason", "frame_data.name")
                     ):
-                        # A captured frame has no no-capture reason. .NET added one before
-                        # dd-trace-dotnet #9854: drop it so approvals match tracers with and without the fix.
+                        # Before dd-trace-dotnet #9854, .NET also tagged a captured frame as missing, which
+                        # adds frame_data.name and no_capture_reason: drop both so approvals match either tracer.
                         keys_to_remove.append(meta_key)
                     elif meta_key.endswith(("id", "hash", "version")) or meta_key in {
                         "http.request.headers.user-agent",
