@@ -328,6 +328,26 @@ class Test_ComputeLibrariesAndScenarios:
             "lib_injection",
         )
 
+    @pytest.mark.parametrize(
+        "file",
+        [
+            "utils/k8s/k8s_components.json",
+            "utils/k8s/k8s_components_parser.py",
+        ],
+    )
+    def test_k8s_utils_files(self, file: str) -> None:
+        inputs = build_inputs([file])
+
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "lib_injection,lib_injection_appsec,lib_injection_profiling",
+        )
+
     def test_integration_frameworks_docker_file(self):
         for library, file, desired_execution_time in (
             ("python", "utils/build/docker/python/openai-py.Dockerfile", 600),
