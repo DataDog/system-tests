@@ -256,6 +256,8 @@ class Test_FFE_Precomputed_Configuration:
                 assert mocked_backend.ffe_get_requests()[-1]["body"]["data"]["attributes"]["evaluation_options"] == {
                     "experimentation_opt_out_mode": mode
                 }
+                sent_subject = mocked_backend.ffe_get_requests()[-1]["body"]["data"]["attributes"]["subject"]
+                assert sent_subject["targeting_attributes"]["dd_experimentation_opt_out_at"] == CUTOFF
                 for invalid_response in ("valid", other_mode, "opt_out_mismatch"):
                     mocked_backend.client.ffe_set_response(invalid_response, response_format="precomputed")
                     invalid = test_library.ffe_fetch_precomputed_configuration({"options": options, "evaluate": False})
