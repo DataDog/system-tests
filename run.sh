@@ -14,7 +14,7 @@ SYSTEM_TESTS_RUN_ID="${SYSTEM_TESTS_RUN_ID:-$(uuidgen 2>/dev/null | tr 'A-F' 'a-
 export SYSTEM_TESTS_RUN_ID
 
 function send_telemetry() {
-    [[ -z "${CI:-}${GITLAB_CI:-}${GITHUB_ACTIONS:-}${DO_NOT_TRACK:-}" && ! "${SYSTEM_TESTS_TELEMETRY:-}" =~ ^(0|false)$ ]] || return 0
+    [[ -z "${CI:-}${GITLAB_CI:-}${GITHUB_ACTIONS:-}${DO_NOT_TRACK:-}" && ! "$(echo "${SYSTEM_TESTS_TELEMETRY:-}" | tr '[:upper:]' '[:lower:]')" =~ ^(0|false)$ ]] || return 0
     local sha level=error json
     sha="$(git rev-parse HEAD 2>/dev/null)" || sha=""
     [[ "$1" != 0 ]] || level=info

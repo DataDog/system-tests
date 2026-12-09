@@ -25,6 +25,10 @@ PREFIX = "system-tests telemetry (not sent): "
 # re-enables telemetry in MOCK_THE_TEST runs, which are silent otherwise
 UNSILENCE = "from utils.usage_telemetry import run\ndef pytest_sessionstart(session):\n    run.self_test = False\n"
 CRASH = "def pytest_sessionstart(session):\n    raise RuntimeError('private-host.corp')\n"
+EXIT = "import pytest\ndef pytest_sessionstart(session):\n    pytest.exit('docker is not running on private-host.corp', 1)\n"
+INTERRUPT = "def pytest_sessionstart(session):\n    raise KeyboardInterrupt\n"
+# trylast: after conftest.py, which installs the telemetry plugin
+CONFIGURE = "import pytest\n@pytest.hookimpl(trylast=True)\ndef pytest_configure(config):\n    raise RuntimeError('private-host.corp')\n"
 
 
 def _env(**extra: str) -> dict[str, str]:
@@ -112,7 +116,7 @@ class Test_Payload:
         assert (payload["test_files"], payload["tests_selected"]) == (["tests/test_smoke.py"], 2)
         assert (payload["passed"], payload["failed"], payload["failed_tests"]) == (1, 2, ["tests/test_smoke.py::T::t"])
         assert payload["crash"]["exception_type"] == "RuntimeError"
-        assert payload["crash"]["container"] is None
+        assert payload["failed_container"] is None
 
     def test_send_never_blocks_nor_raises(self, capsys: pytest.CaptureFixture[str]):
         poster = MagicMock(side_effect=OSError)
@@ -161,11 +165,24 @@ class Test_RealRuns:
         )
         assert payload["run_id"] == RUN_ID
 
-    def test_crash_in_sessionstart(self, tmp_path: Path):
-        result = self._pytest(tmp_path, "-S", "TODO", plugin=CRASH)
+    @pytest.mark.parametrize(
+        ("plugin", "expected", "crash_type"),
+        [
+            (CRASH, ("crashed", "error", "warmup", 3), "RuntimeError"),
+            (CONFIGURE, ("crashed", "error", "configure", 3), "RuntimeError"),
+            (EXIT, ("environment_error", "warn", "warmup", 1), None),
+            (INTERRUPT, ("interrupted", "info", "warmup", 2), None),
+        ],
+    )
+    def test_crashes(self, tmp_path: Path, plugin: str, expected: tuple, crash_type: str | None):
+        result = self._pytest(tmp_path, "-S", "TODO", plugin=plugin)
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["phase"], payload["exit_code"]) == ("crashed", "warmup", 3)
-        assert (payload["crash"]["phase"], payload["crash"]["exception_type"]) == ("warmup", "RuntimeError")
+        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        assert result.returncode == expected[3]
+        if crash_type is None:
+            assert payload["crash"] is None
+        else:
+            assert (payload["crash"]["phase"], payload["crash"]["exception_type"]) == (expected[2], crash_type)
         assert "private-host" not in result.stderr.split(PREFIX)[1]
 
     @pytest.mark.parametrize("xdist", [[], ["-n", "2"]])
@@ -195,7 +212,9 @@ class Test_RealRuns:
         [
             (["+nope"], {}, {"exit_code": 64, "phase": "args", "level": "error", "scenarios": ""}),
             (["+y", "DEFAULT"], {}, {"exit_code": 0, "phase": "finished", "level": "info", "scenarios": "DEFAULT"}),
+            (["NOT_A_SCENARIO"], {}, {"exit_code": 1, "phase": "pytest", "scenarios": "NOT_A_SCENARIO"}),
             (["+nope"], {"CI": "true"}, None),
+            (["+nope"], {"SYSTEM_TESTS_TELEMETRY": "False"}, None),
             (["+y", "MOCK_THE_TEST"], {}, None),
         ],
     )
@@ -215,4 +234,18 @@ class Test_RealRuns:
             assert payloads == []
         else:
             assert result.returncode == expected["exit_code"]
-            assert payloads[0].items() >= {"source": "run.sh", **expected}.items()
+            assert payloads[-1].items() >= {"source": "run.sh", **expected}.items()
+            assert len({payload["run_id"] for payload in payloads}) == 1, "pytest reuses the run id of run.sh"
+
+    def test_run_sh_docker_mode_forwards_telemetry_variables(self, tmp_path: Path):
+        (tmp_path / "docker").write_text("#!/usr/bin/env bash\n")  # a docker that does nothing
+        (tmp_path / "docker").chmod(0o755)
+        env = _env(PATH=f"{tmp_path}:{os.environ['PATH']}")
+        result = subprocess.run(
+            ["./run.sh", "+d", "+y", "DEFAULT"], cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
+        )
+        assert result.returncode == 0, result.stderr
+        expected = (
+            "-e SYSTEM_TESTS_RUN_ID -e SYSTEM_TESTS_TELEMETRY -e SYSTEM_TESTS_TELEMETRY_DEBUG -e DO_NOT_TRACK -e CI "
+        )
+        assert expected in result.stdout

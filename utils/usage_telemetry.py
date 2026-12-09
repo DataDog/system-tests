@@ -56,6 +56,7 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.failed_tests: list[str] = []
         self.container: str | None = None
         self.crash: dict[str, Any] | None = None
+        self.environment_error = False
 
     def record_scenario(self, name: str, *, self_test: bool) -> None:  # self tests and their child runs are silent
         if self_test:
@@ -63,13 +64,13 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.scenario, self.self_test = name, self_test
 
     def record_crash(self, exc: BaseException) -> None:
-        deliberate = isinstance(exc, pytest.exit.Exception) and exc.returncode in (None, 0)
-        if self.crash is None and not deliberate and not isinstance(exc, KeyboardInterrupt):
+        if isinstance(exc, pytest.exit.Exception):  # a deliberate exit, e.g. docker not running: not a crash
+            self.environment_error = self.environment_error or exc.returncode not in (None, 0)
+        elif self.crash is None and not isinstance(exc, KeyboardInterrupt):
             self.crash = {
                 "phase": self.phase,
                 "exception_type": type(exc).__qualname__,
                 "stack": stack_fingerprint(exc),
-                "container": safe(self.container),
             }
 
     def add_tests(self, nodeids: list[str]) -> None:
@@ -114,11 +115,14 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         if self.session:
             exit_code: int | None = int(self.session.exitstatus)
             status = "crashed" if self.crash else STATUSES.get(int(self.session.exitstatus), "unknown")
+            status = "environment_error" if self.environment_error and not self.crash else status
         else:  # pytest_configure failed
             exit_code, status = (3, "crashed") if self.crash else (None, "usage_error")
         payload: dict[str, Any] = {
             "service": "system-tests",
-            "level": {"crashed": "error", "unknown": "error", "usage_error": "warn"}.get(status, "info"),
+            "level": {"crashed": "error", "unknown": "error", "usage_error": "warn", "environment_error": "warn"}.get(
+                status, "info"
+            ),
             "msg": f"system-tests run {status}",
             "source": "pytest",
             "run_id": safe(os.environ.get("SYSTEM_TESTS_RUN_ID"), re.compile(r"[0-9a-f-]{36}")),
@@ -132,6 +136,7 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             **self.outcomes,
             "failed_tests": self.failed_tests,
             "crash": self.crash,
+            "failed_container": safe(self.container),
             "env": {"os": platform.system(), "arch": platform.machine(), "python": platform.python_version()},
         }
         payload |= dict.fromkeys(("library", "library_version", "weblog"))

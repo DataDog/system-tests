@@ -10,8 +10,9 @@ At the end of a local run, `./run.sh` and pytest each send a small anonymous rep
 
 * `run.sh`: run id, exit code, last phase reached (args, venv, scenario_resolution, pytest, finished), scenario names, OS, architecture, system-tests commit SHA
 * pytest: run id, duration, exit code, status, last phase reached, scenario, library and version, weblog, test files selected (repo-relative), number of tests selected, number of tests per outcome, and nodeids of the failed tests, OS, architecture, Python version, commit SHA
-* on a crash: the phase, the exception type, `file:line:function` of the frames inside the repo, and the container that failed to start
+* on a crash: the phase, the exception type, and `file:line:function` of the frames inside the repo
+* on a crash or an environment error (e.g. Docker not running): the container that failed to start, if any
 
-**Never collected:** usernames, hostnames, emails, absolute paths, git branch or remotes, command lines, option values, environment variables, logs, exception messages, IP addresses.
+**Never collected:** usernames, hostnames, emails, absolute paths, git branch or remotes (but the library version is sent as-is, so a local version part such as `+mybranch` is kept), command lines, option values, environment variables, logs, exception messages, IP addresses.
 
 The code is in [`utils/usage_telemetry.py`](../../utils/usage_telemetry.py) and at the top of [`run.sh`](../../run.sh).
