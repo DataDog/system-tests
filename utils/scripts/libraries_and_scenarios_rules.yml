@@ -298,6 +298,12 @@ patterns:
     utils/scripts/compute_libraries_and_scenarios.py:
         scenario_groups: null
         libraries: null
+    utils/scripts/delete_stale_branches.sh:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/gen_aiguard_mcp_sdk_cassettes.py:
+        scenario_groups: null
+        libraries: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
@@ -360,6 +366,8 @@ patterns:
         scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
+    utils/k8s/*:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/k8s_lib_injection*:
         scenario_groups: lib_injection
     utils/manifest/_internal/format.py:
