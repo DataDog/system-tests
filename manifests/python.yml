@@ -1240,6 +1240,24 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_ApiSecurity:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Iast:
+    - weblog_declaration:
+        aiohttp: v4.18.0-rc1
+        tornado: incomplete_test_app (The weblog does not implement the IAST path endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Threats:
+    - weblog_declaration:
+        aiohttp: v4.17.0-rc1
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v4.13.0rc1
   tests/appsec/test_alpha.py:
     - weblog_declaration:

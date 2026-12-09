@@ -936,7 +936,7 @@ class Test_ComputeLibrariesAndScenarios:
             default_libs_with_dev,
             3600,
             "false",
-            "APPSEC_APM_STANDALONE,APPSEC_STANDALONE_APM_STANDALONE,DEFAULT,SECURITY_SMOKE,SECURITY_SMOKE_OTLP",
+            "APPSEC_APM_STANDALONE,APPSEC_STANDALONE_APM_STANDALONE,DEFAULT,SECURITY_SMOKE,SECURITY_SMOKE_OTLP,SECURITY_SMOKE_OTLP_DIRECT",
             "ai_guard",
         )
 

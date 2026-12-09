@@ -180,6 +180,9 @@ jobs:
     - name: Run SECURITY_SMOKE_OTLP scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP"')
       run: ./run.sh SECURITY_SMOKE_OTLP
+    - name: Run SECURITY_SMOKE_OTLP_DIRECT scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP_DIRECT"')
+      run: ./run.sh SECURITY_SMOKE_OTLP_DIRECT
     - name: Run APPSEC_APM_STANDALONE scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"APPSEC_APM_STANDALONE"')
       run: ./run.sh APPSEC_APM_STANDALONE
