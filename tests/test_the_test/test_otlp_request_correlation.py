@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, patch
 
@@ -7,6 +9,7 @@ from tests.otel.test_tracing_otlp import OtelSpanRecord, _server_span_by_request
 from utils import features, scenarios
 from utils._weblog import HttpResponse
 from utils.dd_constants import SpanKind
+from utils.interfaces._mocked_backend import _MockedBackendInterfaceValidator
 from utils.interfaces._open_telemetry import OpenTelemetryInterfaceValidator
 
 
@@ -101,3 +104,123 @@ def test_otlp_requires_exactly_one_matching_server_span() -> None:
         _server_span_by_request_id([client_record], REQUEST_ID)
     with pytest.raises(AssertionError, match="found 2"):
         _server_span_by_request_id([server_record, server_record], REQUEST_ID)
+
+
+def _mocked_backend_payload(
+    resource_spans: list[dict[str, Any]],
+    *,
+    api_key: str = "api-key-1",
+    host: str = "otlp.mocked-backend.invalid",
+    status_code: int = 202,
+    response_content: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "log_filename": "00001__v1_traces.json",
+        "path": "/v1/traces",
+        "host": host,
+        "request": {
+            "headers": [("dd-api-key", api_key)],
+            "content": {"resourceSpans": resource_spans},
+        },
+        "response": {"status_code": status_code, "content": response_content or {}},
+    }
+
+
+def _mocked_backend_interface(tmp_path: Path, payloads: list[dict[str, Any]]) -> _MockedBackendInterfaceValidator:
+    interface = _MockedBackendInterfaceValidator()
+    interface.configure(str(tmp_path), replay=True)
+    log_dir = Path(interface.log_folder)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    for index, payload in enumerate(payloads):
+        filename = payload.get("log_filename", f"{index:05d}__v1_traces.json")
+        (log_dir / filename).write_text(json.dumps(payload), encoding="utf-8")
+    interface.load_data_from_logs()
+    return interface
+
+
+@features.not_reported
+@scenarios.test_the_test
+def test_mocked_backend_get_otel_spans_filters_by_request_api_key_and_preserves_resource(tmp_path: Path) -> None:
+    root = {"spanId": "root", "traceId": "t1", "attributes": {TEST_TAG: USER_AGENT}}
+    child = {"spanId": "child", "parentSpanId": "root", "traceId": "t1", "attributes": {}}
+    unrelated = {"spanId": "other", "traceId": "t2", "attributes": {TEST_TAG: OTHER_USER_AGENT}}
+    rs_child = {"resource": {"attributes": {"host.name": "host-a"}}, "scopeSpans": [{"spans": [child]}]}
+    rs_root = {"resource": {"attributes": {"host.name": "host-b"}}, "scopeSpans": [{"spans": [root, unrelated]}]}
+    other_key_payload = _mocked_backend_payload(
+        [{"resource": {"attributes": {"host.name": "host-c"}}, "scopeSpans": [{"spans": [root]}]}],
+        api_key="other-key",
+    )
+    other_key_payload["log_filename"] = "00000__v1_traces.json"
+    payload = _mocked_backend_payload([rs_child, rs_root], api_key="weblog-key")
+    payload["log_filename"] = "00001__v1_traces.json"
+
+    request = Mock(spec=HttpResponse)
+    request.get_rid.return_value = REQUEST_ID
+    interface = _mocked_backend_interface(tmp_path, [other_key_payload, payload])
+
+    matched = list(interface.get_otel_spans(request, with_api_key="weblog-key"))
+    assert [(rs["resource"]["attributes"]["host.name"], sp["spanId"]) for _, rs, sp in matched] == [
+        ("host-a", "child"),
+        ("host-b", "root"),
+    ]
+    assert all(data["log_filename"] == "00001__v1_traces.json" for data, _, _ in matched)
+
+    all_for_key = list(interface.get_otel_spans(with_api_key="weblog-key"))
+    assert [sp["spanId"] for _, _, sp in all_for_key] == ["child", "root", "other"]
+
+
+@features.not_reported
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("host", "status_code", "response_content", "expected"),
+    [
+        ("otlp.mocked-backend.invalid", 202, {}, ["trace-1"]),
+        ("otlp.mocked-backend.invalid", 200, {}, ["trace-1"]),
+        ("otlp.mocked-backend.invalid", 202, {"partialSuccess": {"rejectedSpans": "1"}}, []),
+        ("otlp.mocked-backend.invalid", 500, {}, []),
+        ("other-host", 202, {}, []),
+    ],
+)
+def test_mocked_backend_get_otel_trace_id_acceptance(
+    tmp_path: Path,
+    host: str,
+    status_code: int,
+    response_content: dict[str, Any],
+    expected: list[str],
+) -> None:
+    span = {"spanId": "root", "traceId": "trace-1", "attributes": {TEST_TAG: USER_AGENT}}
+    payload = _mocked_backend_payload(
+        [{"scopeSpans": [{"spans": [span]}]}],
+        api_key="weblog-key",
+        host=host,
+        status_code=status_code,
+        response_content=response_content,
+    )
+    request = Mock(spec=HttpResponse)
+    request.get_rid.return_value = REQUEST_ID
+    interface = _mocked_backend_interface(tmp_path, [payload])
+
+    assert (
+        list(interface.get_otel_trace_id(request, accepted_by="otlp.mocked-backend.invalid", with_api_key="weblog-key"))
+        == expected
+    )
+    assert (
+        list(interface.get_otel_trace_id(request, accepted_by="otlp.mocked-backend.invalid", with_api_key="wrong-key"))
+        == []
+    )
+
+
+@features.not_reported
+@scenarios.test_the_test
+def test_mocked_backend_get_otel_spans_raises_on_deserialization_failure(tmp_path: Path) -> None:
+    bad_payload = {
+        "log_filename": "00001__v1_traces.json",
+        "path": "/v1/traces",
+        "host": "otlp.mocked-backend.invalid",
+        "request": {"headers": [("dd-api-key", "weblog-key")], "traceback": "boom"},
+        "response": {"status_code": 202},
+    }
+    interface = _mocked_backend_interface(tmp_path, [bad_payload])
+
+    with pytest.raises(ValueError, match="could not be deserialized"):
+        list(interface.get_otel_spans(with_api_key="weblog-key"))
