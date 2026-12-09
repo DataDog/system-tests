@@ -1071,8 +1071,11 @@ The custom Fetch transport routes to `SYSTEM_TESTS_FFE_RULES_BASE_URL` without
 changing the generated path, query, headers, body, or request options. `requestUrl`
 records the SDK's original URL before this rewrite, and is absent when validation
 or cancellation prevents the Fetch call. The response contains a portable `wire`,
-codec `restored` wire, diagnostics, and optional actual
-OpenFeature status/results; a typed fetch failure instead returns `error` with
+codec `restored` wire, and `diagnostics`. When evaluation is enabled,
+`providerStatus`, `results`, and `nullable` contain the actual OpenFeature status,
+boolean evaluation details, and object evaluation details. `httpRequests` and
+`exposureEvents` count HTTP requests and exposure-channel events. A typed fetch
+failure instead returns `error` with
 `name`, `code`, `message`, and optional HTTP `status`. HTTP and exposure-channel
 counts are observed through process exit. Unexpected errors/timeouts are HTTP 500.
 `responseHeadersReceived` records whether the custom Fetch transport received the
