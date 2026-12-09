@@ -366,7 +366,7 @@ configure_private_registry() {
 
 wizard_usage_begin docker
 welcome "Docker SSI Tests"
-ask_load_requirements
+load_requirements
 configure_private_registry
 ask_for_test_language
 load_workflow_data "docker-ssi" "dockerssi_scenario_defs"
