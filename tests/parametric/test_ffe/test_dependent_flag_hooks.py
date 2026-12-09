@@ -5,10 +5,9 @@ from collections import Counter
 from typing import Any
 
 from tests.ffe.utils.fixtures import make_ufc_fixture
-from tests.parametric.conftest import APMLibrary
+from tests.parametric.conftest import APMLibrary, TestAgentAPI
 from tests.parametric.test_ffe.utils import ffe_events_from_requests
-from utils import features, pytest, scenarios, slow
-from utils import RemoteConfigApplyState, TestAgentAPI
+from utils import features, pytest, remote_config, scenarios, slow
 
 ROOT = "after-hook-root"
 PARENT = "after-hook-parent"
@@ -84,7 +83,7 @@ class Test_FFE_Dependent_Flag_Hooks:
         # Startup may time out before the first RC poll; it still registers the provider.
         test_library.ffe_start()
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="after-hooks", wait_loops=500
+            "FFE_FLAGS", state=remote_config.ApplyState.ACKNOWLEDGED, config_id="after-hooks", wait_loops=500
         )
         assert test_library.ffe_start()
 
