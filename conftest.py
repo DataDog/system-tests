@@ -168,7 +168,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     # best-effort usage and crash telemetry of local runs, see docs/execute/telemetry.md
     usage_telemetry.install(config)
-    with usage_telemetry.phase("configure"):
+    with usage_telemetry.run.phase_of("configure"):
         _configure(config)
 
 
@@ -221,7 +221,7 @@ def _configure(config: pytest.Config) -> None:
             break
 
     if current_scenario is not None:
-        usage_telemetry.record_scenario(
+        usage_telemetry.run.record_scenario(
             current_scenario.name, self_test=isinstance(current_scenario, _TestTheTestScenario)
         )
         current_scenario.pytest_configure(config)

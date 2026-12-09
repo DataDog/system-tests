@@ -6,7 +6,6 @@ set -eu
 source "$(dirname "${BASH_SOURCE[0]}")/utils/scripts/telemetry.sh"
 st_telemetry_init build.sh
 st_telemetry_set_phase build
-st_telemetry_add_build_args "$@"
 trap 'rc=$?; st_telemetry_send "${rc}" || true; exit "${rc}"' EXIT
 
 ATTEMPT=${SYSTEM_TEST_BUILD_ATTEMPTS:=1}
@@ -29,7 +28,6 @@ do
     set -e
 
     if [ $exit_code -eq 0 ]; then
-        st_telemetry_set_int attempts "$i"
         exit 0
     fi
 
@@ -41,6 +39,4 @@ do
 done
 
 echo "Build step failed after $ATTEMPT attempts"
-st_telemetry_set_int attempts "$ATTEMPT"
-st_telemetry_set_int last_exit_code "$exit_code"
 exit 1

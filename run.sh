@@ -280,19 +280,15 @@ function main() {
                 exit
                 ;;
             +v|++verbose)
-                st_telemetry_add_script_flag "${1}"
                 verbosity=$(( verbosity + 1 ))
                 ;;
             +y|++dry)
-                st_telemetry_add_script_flag "${1}"
                 dry=1
                 ;;
             +d|++docker)
-                st_telemetry_add_script_flag "${1}"
                 docker=1
                 ;;
             +G|++scenario-group)
-                st_telemetry_add_script_flag "${1}"
                 if [[ "$#" -eq 1 ]]; then
                   error "missing argument value for: $1"
                   help
@@ -303,7 +299,6 @@ function main() {
                 shift
                 ;;
             +S|++scenario|-S|--scenario)
-                st_telemetry_add_script_flag "${1}"
                 # this also catches '-S' even though it's a pytest flag because
                 # there may be special treatment for specific scenarios
                 if [[ "$#" -eq 1 ]]; then
@@ -316,7 +311,6 @@ function main() {
                 shift
                 ;;
             +l|++library)
-                st_telemetry_add_script_flag "${1}"
                 if [[ "$#" -eq 1 ]]; then
                   error "missing argument value for: $1"
                   hint
@@ -326,7 +320,6 @@ function main() {
                 shift
                 ;;
             ++)
-                st_telemetry_add_script_flag "${1}"
                 # ignore and stop flag processing to force remainder to be captured as is
                 shift
                 break
@@ -353,15 +346,10 @@ function main() {
     # capture remainder of arguments to pass as-is for pytest
     pytest_args+=("$@")
 
-    # telemetry gets the names of the scenarios and pytest options, never the values of the options
+    # before ./build.sh may be called: telemetry is disabled for the framework's own tests
     for i in ${scenario_args[@]+"${scenario_args[@]}"}; do
         st_telemetry_add_scenario "${i}"
     done
-    for library in ${libraries[@]+"${libraries[@]}"}; do
-        st_telemetry_add_library "${library}"
-    done
-    st_telemetry_add_pytest_args ${pytest_args[@]+"${pytest_args[@]}"}
-    st_telemetry_set_bool docker_mode "${docker}"
 
     ## prepare commands
 

@@ -201,7 +201,7 @@ class Scenario:
         try:
             for warmup in self.warmups:
                 logger.info(f"Executing warmup {warmup}")
-                usage_telemetry.record_warmup(warmup)
+                usage_telemetry.run.record_warmup(warmup)
                 warmup()
         except:
             self.close_targets()
