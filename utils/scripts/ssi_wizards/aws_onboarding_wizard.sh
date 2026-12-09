@@ -65,7 +65,8 @@ save_to_env_file() {
 
     # Remove existing entry if present
     if grep -q "^$var_name=" "$ENV_FILE"; then
-        grep -v "^$var_name=" "$ENV_FILE" > "${ENV_FILE}.tmp" && mv "${ENV_FILE}.tmp" "$ENV_FILE"
+        grep -v "^$var_name=" "$ENV_FILE" > "${ENV_FILE}.tmp" || true
+        mv "${ENV_FILE}.tmp" "$ENV_FILE"
     fi
 
     # Append new value (without quotes)
