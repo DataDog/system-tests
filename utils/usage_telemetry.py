@@ -20,7 +20,6 @@ import pytest
 URL = "https://mosaic-telemetry-logs.us1.ddbuild.io"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+@~-]{0,63}")
-TEST_FILE = re.compile(r"tests/[A-Za-z0-9_./-]{1,200}\.py")
 STATUSES = {0: "passed", 1: "failed", 2: "interrupted", 3: "crashed", 5: "no_tests"}
 
 
@@ -51,9 +50,7 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.session: pytest.Session | None = None
         self.scenario: str | None = None
         self.selected: int | None = None
-        self.test_files: set[str] = set()
         self.outcomes = dict.fromkeys(("passed", "failed", "xfailed", "xpassed", "skipped", "error"), 0)
-        self.failed_tests: list[str] = []
         self.container: str | None = None
         self.crash: dict[str, Any] | None = None
         self.environment_error = False
@@ -75,7 +72,6 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
 
     def add_tests(self, nodeids: list[str]) -> None:
         self.phase, self.selected = "setup", len(nodeids)
-        self.test_files.update(path for nodeid in nodeids if (path := safe(nodeid.split("::")[0], TEST_FILE)))
 
     @pytest.hookimpl(hookwrapper=True)
     def pytest_sessionstart(self, session: pytest.Session) -> Generator[None, Any, None]:
@@ -102,10 +98,6 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             outcome = ("xfailed" if xfail else "skipped") if report.skipped else "error" if report.failed else ""
         if outcome:
             self.outcomes[outcome] += 1
-        home, nodeid = str(Path.home()), report.nodeid
-        leaks_home = home != "/" and home in nodeid
-        if outcome in ("failed", "error") and safe(nodeid.split("::")[0], TEST_FILE) and not leaks_home:
-            self.failed_tests = [*self.failed_tests, nodeid][:50]
 
     def pytest_unconfigure(self, config: pytest.Config) -> None:
         from utils import context  # noqa: PLC0415 (import cycle)
@@ -131,10 +123,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             "status": status,
             "phase": "finished" if status in ("passed", "failed", "no_tests") else self.phase,
             "scenario": self.scenario,
-            "test_files": sorted(self.test_files)[:200],
             "tests_selected": self.selected,
             **self.outcomes,
-            "failed_tests": self.failed_tests,
             "crash": self.crash,
             "failed_container": safe(self.container),
             "env": {"os": platform.system(), "arch": platform.machine(), "python": platform.python_version()},

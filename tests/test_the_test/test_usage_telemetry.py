@@ -113,8 +113,9 @@ class Test_Payload:
             RUN_ID,
         )
         assert (payload["scenario"], payload["library"], payload["weblog"]) == ("DEFAULT", "java", "spring")
-        assert (payload["test_files"], payload["tests_selected"]) == (["tests/test_smoke.py"], 2)
-        assert (payload["passed"], payload["failed"], payload["failed_tests"]) == (1, 2, ["tests/test_smoke.py::T::t"])
+        assert (payload["tests_selected"], payload["passed"], payload["failed"]) == (2, 1, 2)
+        assert "test_files" not in payload
+        assert "failed_tests" not in payload
         assert payload["crash"]["exception_type"] == "RuntimeError"
         assert payload["failed_container"] is None
 
@@ -196,9 +197,8 @@ class Test_RealRuns:
         ]
         (payload,) = _payloads(self._pytest(tmp_path, *args, *xdist, plugin=UNSILENCE).stderr)
         assert (payload["status"], payload["phase"], payload["exit_code"]) == ("failed", "finished", 1)
-        assert (payload["test_files"], payload["tests_selected"]) == (["tests/test_the_test/test_junit.py"], 3)
+        assert payload["tests_selected"] == 3
         assert (payload["passed"], payload["failed"], payload["xfailed"]) == (1, 1, 1)
-        assert payload["failed_tests"] == ["tests/test_the_test/test_junit.py::Test_Cases::test_fail"]
 
     def test_silent_for_self_tests_and_opt_out(self, tmp_path: Path):
         assert (
