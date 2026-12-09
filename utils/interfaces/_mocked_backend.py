@@ -7,7 +7,7 @@ Datadog backend. The mocked backend runs in its own container, or, for scenarios
 scenarios), in the pytest process (see start_mocked_backend).
 """
 
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Iterator
 import copy
 from pathlib import Path
 import threading
@@ -18,6 +18,7 @@ from utils._weblog import HttpResponse
 from utils.dd_types import DataDogAgentSpan, DataDogAgentTrace
 from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._misc_validators import HeadersPresenceValidator
+from utils.interfaces._open_telemetry import iter_otel_spans, iter_otel_trace_ids
 from utils.mocked_backend import MockedBackendServer
 
 
@@ -180,6 +181,41 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
         self, request: HttpResponse | None = None, *, with_api_key: str | None = None
     ) -> list[DataDogAgentSpan]:
         return [span for _, span in self.get_spans(request, with_api_key=with_api_key)]
+
+    def _otlp_trace_data(self, *, with_api_key: str | None = None) -> Iterator[dict[str, Any]]:
+        for data in self.get_data(path_filters="/v1/traces", with_api_key=with_api_key):
+            if "content" not in data["request"]:
+                raise ValueError(
+                    f"mocked_backend request in {data['log_filename']} could not be deserialized: "
+                    f"{data['request'].get('traceback', data['request'].get('raw_content'))}"
+                )
+            yield data
+
+    def get_otel_trace_id(
+        self,
+        request: HttpResponse,
+        *,
+        accepted_by: str | None = None,
+        with_api_key: str | None = None,
+    ) -> Iterator[str | None]:
+        """Yield matching OTLP trace IDs sent directly to the mocked backend `/v1/traces` intake."""
+        yield from iter_otel_trace_ids(
+            self._otlp_trace_data(with_api_key=with_api_key),
+            request,
+            accepted_by=accepted_by,
+        )
+
+    def get_otel_spans(
+        self,
+        request: HttpResponse | None = None,
+        *,
+        with_api_key: str | None = None,
+    ) -> Iterator[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
+        """Yield ``(data, resource_span, span)`` for OTLP spans sent to the mocked backend `/v1/traces` intake.
+
+        When ``request`` is given, filter to spans correlated to that request and their descendants.
+        """
+        yield from iter_otel_spans(self._otlp_trace_data(with_api_key=with_api_key), request)
 
     def get_appsec_data(
         self, request: HttpResponse, *, with_api_key: str | None = None
