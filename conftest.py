@@ -166,13 +166,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    # best-effort usage and crash telemetry of local runs, see docs/execute/telemetry.md
-    usage_telemetry.install(config)
-    with usage_telemetry.run.phase_of("configure"):
-        _configure(config)
-
-
-def _configure(config: pytest.Config) -> None:
+    usage_telemetry.install(config)  # best-effort telemetry of local runs, see docs/execute/telemetry.md
     if not config.option.force_dd_trace_debug and os.environ.get("SYSTEM_TESTS_FORCE_DD_TRACE_DEBUG") == "true":
         config.option.force_dd_trace_debug = True
 

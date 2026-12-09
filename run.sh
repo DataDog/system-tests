@@ -8,9 +8,24 @@ set -e
 set -u
 set -o pipefail
 
-# best-effort usage and crash telemetry of local runs, see docs/execute/telemetry.md
-# shellcheck source=utils/scripts/telemetry.sh
-source "$(dirname "${BASH_SOURCE[0]}")/utils/scripts/telemetry.sh"
+# best-effort telemetry of local runs, see docs/execute/telemetry.md
+phase=args st_scenarios=""
+SYSTEM_TESTS_RUN_ID="${SYSTEM_TESTS_RUN_ID:-$(uuidgen 2>/dev/null | tr 'A-F' 'a-f' || true)}"
+export SYSTEM_TESTS_RUN_ID
+
+function send_telemetry() {
+    [[ -z "${CI:-}${GITLAB_CI:-}${GITHUB_ACTIONS:-}${DO_NOT_TRACK:-}" && ! "${SYSTEM_TESTS_TELEMETRY:-}" =~ ^(0|false)$ ]] || return 0
+    local sha level=error json
+    sha="$(git rev-parse HEAD 2>/dev/null)" || sha=""
+    [[ "$1" != 0 ]] || level=info
+    # only values that can't carry personal data, nor break the JSON
+    [[ "${st_scenarios}" =~ ^[A-Z0-9_\ ]*$ && "${SYSTEM_TESTS_RUN_ID}${sha}" =~ ^[0-9a-f-]*$ ]] || return 0
+    json="$(printf '{"service":"system-tests","level":"%s","msg":"run.sh exited with %s","source":"run.sh","run_id":"%s","exit_code":%s,"phase":"%s","scenarios":"%s","os":"%s","arch":"%s","git_sha":"%s"}' \
+        "${level}" "$1" "${SYSTEM_TESTS_RUN_ID}" "$1" "${phase}" "${st_scenarios}" "$(uname -s)" "$(uname -m)" "${sha}")"
+    if [[ "${SYSTEM_TESTS_TELEMETRY_DEBUG:-}" == 1 ]]; then echo "system-tests telemetry (not sent): ${json}" >&2; return 0; fi
+    curl -s -o /dev/null --connect-timeout 0.5 -m 2 -H 'Content-Type: application/json' -d "${json}" \
+        https://mosaic-telemetry-logs.us1.ddbuild.io >/dev/null 2>&1 </dev/null & disown
+}
 
 function hint() {
     local program="${BASH_SOURCE[0]##*/}"
@@ -224,16 +239,7 @@ function run_scenario() {
               -e SYSTEM_TESTS_WEBLOG_PORT=7777
               -e SYSTEM_TESTS_WEBLOG_GRPC_PORT=7778
               -e SYSTEM_TESTS_HOST_PROJECT_DIR="${PWD}"
-              -e SYSTEM_TESTS_RUN_ID
-              -e SYSTEM_TESTS_TELEMETRY_DEBUG
-            )
-            # CI and opt-out variables are not forwarded to the runner: forward the decision instead
-            if st_telemetry_enabled; then
-                cmd+=(-e SYSTEM_TESTS_TELEMETRY)
-            else
-                cmd+=(-e SYSTEM_TESTS_TELEMETRY=0)
-            fi
-            cmd+=(
+              -e SYSTEM_TESTS_RUN_ID -e SYSTEM_TESTS_TELEMETRY -e SYSTEM_TESTS_TELEMETRY_DEBUG -e DO_NOT_TRACK -e CI
               --name system-tests-runner
               system_tests/runner
               venv/bin/pytest
@@ -346,11 +352,9 @@ function main() {
     # capture remainder of arguments to pass as-is for pytest
     pytest_args+=("$@")
 
-    # before ./build.sh may be called: telemetry is disabled for the framework's own tests
-    for i in ${scenario_args[@]+"${scenario_args[@]}"}; do
-        st_telemetry_add_scenario "${i}"
-    done
-
+    # no telemetry for the framework's own tests (TEST_THE_TEST, MOCK_THE_TEST...), nor for the runs they start
+    [[ " ${scenario_args[*]:-} " != *_THE_TEST* ]] || export SYSTEM_TESTS_TELEMETRY=0
+    phase=venv
     ## prepare commands
 
     # set run mode
@@ -359,8 +363,6 @@ function main() {
     else
         run_mode='direct'
     fi
-
-    st_telemetry_set_phase venv
 
     # check if runner is installed and up to date
     if [[ "${run_mode}" == "direct" ]] && ! is_using_nix && ! diff requirements.txt venv/requirements.txt; then
@@ -374,11 +376,9 @@ function main() {
         activate_venv
     fi
 
-    st_telemetry_set_phase python_check
     check_python "${run_mode}"
 
-    st_telemetry_set_phase scenario_resolution
-
+    phase=scenario_resolution
     # process scenario list
     local scenarios=()
 
@@ -449,10 +449,6 @@ function main() {
 
     # TODO: remove duplicates
 
-    for scenario in "${scenarios[@]}"; do
-        st_telemetry_add_scenario "${scenario}"
-    done
-
     # TODO: upgrade the dependencies to the latest version of pulumi once the protobuf bug is fixed
     # In the meantime remove the warning from the output
     pytest_args+=( '-p' 'no:warnings' )
@@ -501,8 +497,7 @@ function main() {
     if [[ "${run_mode}" == "docker" ]]; then
         ensure_network >/dev/null
     fi
-
-    st_telemetry_set_phase pytest
+    phase=pytest st_scenarios="${scenarios[*]}"
 
     for scenario in "${scenarios[@]}"; do
         #TODO SCENARIO WAS REMOVED, TEMPORARY FIX TILL CI IS FIXED
@@ -570,13 +565,10 @@ function main() {
 
         run_scenario "${dry}" "${run_mode}" "${scenario}" "${pytest_args[@]}"
     done
-
-    st_telemetry_set_phase finished
+    phase=finished
 }
 
 if [[ "$0" == "${BASH_SOURCE[0]}" ]]; then
-    st_telemetry_init run.sh
-    st_telemetry_set_phase args
-    trap 'rc=$?; st_telemetry_send "${rc}" || true; exit "${rc}"' EXIT
+    trap 'rc=$?; send_telemetry "${rc}" || true; exit "${rc}"' EXIT
     main "$@"
 fi
