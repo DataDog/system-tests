@@ -26,6 +26,7 @@ from utils.mocked_backend import MockedBackendClient, MockedBackendServer
 from utils.mocked_backend._tls import generate_certificate
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
 from utils.proxy.mocked_response import MockedBackendResponse
+from utils.proxy._decoders.protobuf_schemas import TracePayload
 
 
 @pytest.fixture
@@ -94,6 +95,37 @@ def test_records_the_host_without_port_like_the_proxy(server: MockedBackendServe
 
     (written,) = tmp_path.glob("*.json")
     assert json.loads(written.read_text())["host"] == "trace.agent.mocked-backend.invalid"
+
+
+def _post_protobuf(server: MockedBackendServer, tmp_path: Path, path: str, host: str, body: bytes) -> tuple:
+    headers = {"Content-Type": "application/x-protobuf", "Host": host}
+    response = requests.post(f"{server.base_url}{path}", data=body, headers=headers, timeout=5)
+    (written,) = tmp_path.glob("*.json")
+    return response, json.loads(written.read_text())["request"]["content"]
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(("signal", "resource"), [("traces", "Spans"), ("metrics", "Metrics"), ("logs", "Logs")])
+def test_accepts_otlp_exports_like_the_agentless_intake(
+    server: MockedBackendServer, tmp_path: Path, signal: str, resource: str
+):
+    # an Export*ServiceRequest with one empty resource
+    response, content = _post_protobuf(server, tmp_path, f"/v1/{signal}", "otlp.mocked-backend.invalid", b"\n\x00")
+
+    # like Datadog's intake: 202, and an empty Export*ServiceResponse, in the encoding of the request
+    assert response.status_code == 202
+    assert response.headers["Content-Type"] == "application/x-protobuf"
+    assert not response.content
+    assert content == {f"resource{resource}": [{}]}
+    assert requests.post(f"{server.base_url}/v1/{signal}", json={}, timeout=5).json() == {}
+
+
+@scenarios.test_the_test
+def test_datadog_trace_payloads_are_not_otlp(server: MockedBackendServer, tmp_path: Path):
+    payload = TracePayload(hostName="agent-host", env="system-tests").SerializeToString()
+    _, content = _post_protobuf(server, tmp_path, "/api/v0.2/traces", "trace.agent.mocked-backend.invalid", payload)
+
+    assert content == {"hostName": "agent-host", "env": "system-tests"}
 
 
 @scenarios.test_the_test

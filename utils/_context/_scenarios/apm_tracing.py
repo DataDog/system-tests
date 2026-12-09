@@ -31,8 +31,7 @@ class ApmTracingOtlp(DdTraceEndToEndScenario):
             "APM_TRACING_OTLP",
             weblog_env={
                 "OTEL_TRACES_EXPORTER": "otlp",
-                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
                 "DD_TRACE_OTEL_ENABLED": "true",
                 "DD_GIT_REPOSITORY_URL": "https://github.com/DataDog/system-tests",
                 "DD_GIT_COMMIT_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
