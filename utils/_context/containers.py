@@ -2040,11 +2040,18 @@ class GoProcessorContainer(TestedContainer, ABC):
 
     def _load_image_archive(self) -> None:
         logger.stdout(f"Loading {self.image.name} from {self.image_archive}")
+        client = get_docker_client()
         with self.image_archive.open("rb") as f:
-            images = get_docker_client().images.load(f)
+            images = client.images.load(f)
 
-        tags = sorted(tag for image in images for tag in image.tags)
-        if self.image.name not in tags:
+        # resolved by docker, so that a reference without tag matches its :latest tag
+        try:
+            named_id = client.images.get(self.image.name).id
+        except docker.errors.ImageNotFound:
+            named_id = None
+
+        if named_id not in {image.id for image in images}:
+            tags = sorted(tag for image in images for tag in image.tags)
             pytest.exit(
                 f"{self.image_archive} does not contain {self.image.name} (named by {self.image_pointer}), "
                 f"it contains {tags}",
