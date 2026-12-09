@@ -799,12 +799,14 @@ class Test_OtelSemantics_SamplingRules:
         )
 
     def setup_otel_http_request_method_is_available_to_sampling_rules(self) -> None:
-        self.matched_response = weblog.request("POST", "/")
+        self.matched_response = weblog.request("POST", "/waf", data={"value": "sampling"})
 
     def test_otel_http_request_method_is_available_to_sampling_rules(self) -> None:
+        assert self.matched_response.status_code == 200
         matched_span = _server_span(self.matched_response)
+        assert _attributes(matched_span).get("http.request.method") == "POST"
         assert _attributes(matched_span).get("_dd.rule_psr") == 1, (
-            "the POST* rule must be the sampling rule that kept the POST method call"
+            "the http.request.method=POST tag rule must be the sampling rule that kept the POST method call"
         )
         trace_id = matched_span.get("traceId")
         assert trace_id, "the request-correlated matched span carries no traceId"
