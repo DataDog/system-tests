@@ -1212,6 +1212,22 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_AiGuard:
+    - weblog_declaration:
+        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Iast:
+    - weblog_declaration:
+        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp:
+    - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+    - weblog_declaration:
+        nextjs: v6.19.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_UserEvents:
+    - weblog_declaration:
+        fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:

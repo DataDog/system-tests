@@ -451,7 +451,7 @@ patterns:
     # Also replayed by BaseAiGuardSmokeTests in the security smoke scenarios.
     utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_8919fde6.json:
       scenario_groups: ai_guard
-      scenarios: [SECURITY_SMOKE, SECURITY_SMOKE_OTLP, APPSEC_APM_STANDALONE, APPSEC_STANDALONE_APM_STANDALONE]
+      scenarios: [SECURITY_SMOKE, SECURITY_SMOKE_OTLP, SECURITY_SMOKE_OTLP_DIRECT, APPSEC_APM_STANDALONE, APPSEC_STANDALONE_APM_STANDALONE]
     utils/build/docker/vcr/cassettes/aiguard/*:
       scenario_groups: ai_guard
 
