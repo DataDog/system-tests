@@ -52,6 +52,7 @@ All detailed documentation lives in the [`docs/`](docs/README.md) folder. Here i
 | [Replay mode](docs/execute/replay.md) | Re-run tests without starting the containers |
 | [Custom tracer versions](docs/execute/binaries.md) | Testing with local tracer builds |
 | [Troubleshooting](docs/execute/troubleshooting.md) | Common issues and how to fix them |
+| [Telemetry](docs/execute/telemetry.md) | What local runs report, and how to turn it off |
 
 ### Write and edit tests
 

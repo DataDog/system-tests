@@ -30,6 +30,7 @@ from utils._features import NOT_REPORTED_ID as NOT_REPORTED_FEATURE_ID
 from utils._logger import logger
 from utils.manifest import Manifest
 from utils.properties_serialization import SetupProperties
+from utils import usage_telemetry
 
 # pytest does not keep a trace of deselected items, so we keep it in a global variable
 _deselected_items: list[pytest.Item] = []
@@ -165,6 +166,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    # best-effort usage and crash telemetry of local runs, see docs/execute/telemetry.md
+    usage_telemetry.install(config)
+    with usage_telemetry.phase("configure"):
+        _configure(config)
+
+
+def _configure(config: pytest.Config) -> None:
     if not config.option.force_dd_trace_debug and os.environ.get("SYSTEM_TESTS_FORCE_DD_TRACE_DEBUG") == "true":
         config.option.force_dd_trace_debug = True
 
@@ -213,6 +221,9 @@ def pytest_configure(config: pytest.Config) -> None:
             break
 
     if current_scenario is not None:
+        usage_telemetry.record_scenario(
+            current_scenario.name, self_test=isinstance(current_scenario, _TestTheTestScenario)
+        )
         current_scenario.pytest_configure(config)
         context.scenario = current_scenario
     else:

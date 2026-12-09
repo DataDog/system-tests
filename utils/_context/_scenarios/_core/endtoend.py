@@ -26,6 +26,7 @@ from utils._context.containers import (
 from utils._context.weblog_infrastructure import EndToEndWeblogInfra
 from utils._context.constants import WeblogCategory
 from utils._logger import logger
+from utils import usage_telemetry
 
 from .fake_datadog_keys import FakeDatadogKey
 from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups as all_scenario_groups
@@ -99,6 +100,7 @@ class DockerScenario(Scenario):
     def configure(self, config: pytest.Config):  # noqa: ARG002
         if not self.replay:
             docker_info = get_docker_client().info()
+            usage_telemetry.record_docker_info(docker_info)
             self.components["docker.Cgroup"] = docker_info.get("CgroupVersion", None)
             self.warmups.append(self._create_network)
             self.warmups.append(self._start_containers)
@@ -182,6 +184,7 @@ class DockerScenario(Scenario):
 
         for container in self._containers:
             if container.healthy is False:
+                usage_telemetry.record_failed_container(container.name)
                 pytest.exit(f"Container {container.name} can't be started", 1)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int):  # noqa: ARG002

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 import pytest
 from utils._logger import logger, get_log_formatter
 from utils._context.constants import WeblogCategory
+from utils import usage_telemetry
 
 
 class ScenarioGroup:
@@ -200,6 +201,7 @@ class Scenario:
         try:
             for warmup in self.warmups:
                 logger.info(f"Executing warmup {warmup}")
+                usage_telemetry.record_warmup(warmup)
                 warmup()
         except:
             self.close_targets()

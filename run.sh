@@ -8,6 +8,10 @@ set -e
 set -u
 set -o pipefail
 
+# best-effort usage and crash telemetry of local runs, see docs/execute/telemetry.md
+# shellcheck source=utils/scripts/telemetry.sh
+source "$(dirname "${BASH_SOURCE[0]}")/utils/scripts/telemetry.sh"
+
 function hint() {
     local program="${BASH_SOURCE[0]##*/}"
     echo "see ${program} ++help for documentation"
@@ -220,6 +224,16 @@ function run_scenario() {
               -e SYSTEM_TESTS_WEBLOG_PORT=7777
               -e SYSTEM_TESTS_WEBLOG_GRPC_PORT=7778
               -e SYSTEM_TESTS_HOST_PROJECT_DIR="${PWD}"
+              -e SYSTEM_TESTS_RUN_ID
+              -e SYSTEM_TESTS_TELEMETRY_DEBUG
+            )
+            # CI and opt-out variables are not forwarded to the runner: forward the decision instead
+            if st_telemetry_enabled; then
+                cmd+=(-e SYSTEM_TESTS_TELEMETRY)
+            else
+                cmd+=(-e SYSTEM_TESTS_TELEMETRY=0)
+            fi
+            cmd+=(
               --name system-tests-runner
               system_tests/runner
               venv/bin/pytest
@@ -266,15 +280,19 @@ function main() {
                 exit
                 ;;
             +v|++verbose)
+                st_telemetry_add_script_flag "${1}"
                 verbosity=$(( verbosity + 1 ))
                 ;;
             +y|++dry)
+                st_telemetry_add_script_flag "${1}"
                 dry=1
                 ;;
             +d|++docker)
+                st_telemetry_add_script_flag "${1}"
                 docker=1
                 ;;
             +G|++scenario-group)
+                st_telemetry_add_script_flag "${1}"
                 if [[ "$#" -eq 1 ]]; then
                   error "missing argument value for: $1"
                   help
@@ -285,6 +303,7 @@ function main() {
                 shift
                 ;;
             +S|++scenario|-S|--scenario)
+                st_telemetry_add_script_flag "${1}"
                 # this also catches '-S' even though it's a pytest flag because
                 # there may be special treatment for specific scenarios
                 if [[ "$#" -eq 1 ]]; then
@@ -297,6 +316,7 @@ function main() {
                 shift
                 ;;
             +l|++library)
+                st_telemetry_add_script_flag "${1}"
                 if [[ "$#" -eq 1 ]]; then
                   error "missing argument value for: $1"
                   hint
@@ -306,6 +326,7 @@ function main() {
                 shift
                 ;;
             ++)
+                st_telemetry_add_script_flag "${1}"
                 # ignore and stop flag processing to force remainder to be captured as is
                 shift
                 break
@@ -332,6 +353,16 @@ function main() {
     # capture remainder of arguments to pass as-is for pytest
     pytest_args+=("$@")
 
+    # telemetry gets the names of the scenarios and pytest options, never the values of the options
+    for i in ${scenario_args[@]+"${scenario_args[@]}"}; do
+        st_telemetry_add_scenario "${i}"
+    done
+    for library in ${libraries[@]+"${libraries[@]}"}; do
+        st_telemetry_add_library "${library}"
+    done
+    st_telemetry_add_pytest_args ${pytest_args[@]+"${pytest_args[@]}"}
+    st_telemetry_set_bool docker_mode "${docker}"
+
     ## prepare commands
 
     # set run mode
@@ -340,6 +371,8 @@ function main() {
     else
         run_mode='direct'
     fi
+
+    st_telemetry_set_phase venv
 
     # check if runner is installed and up to date
     if [[ "${run_mode}" == "direct" ]] && ! is_using_nix && ! diff requirements.txt venv/requirements.txt; then
@@ -353,7 +386,10 @@ function main() {
         activate_venv
     fi
 
+    st_telemetry_set_phase python_check
     check_python "${run_mode}"
+
+    st_telemetry_set_phase scenario_resolution
 
     # process scenario list
     local scenarios=()
@@ -425,6 +461,10 @@ function main() {
 
     # TODO: remove duplicates
 
+    for scenario in "${scenarios[@]}"; do
+        st_telemetry_add_scenario "${scenario}"
+    done
+
     # TODO: upgrade the dependencies to the latest version of pulumi once the protobuf bug is fixed
     # In the meantime remove the warning from the output
     pytest_args+=( '-p' 'no:warnings' )
@@ -473,6 +513,8 @@ function main() {
     if [[ "${run_mode}" == "docker" ]]; then
         ensure_network >/dev/null
     fi
+
+    st_telemetry_set_phase pytest
 
     for scenario in "${scenarios[@]}"; do
         #TODO SCENARIO WAS REMOVED, TEMPORARY FIX TILL CI IS FIXED
@@ -540,8 +582,13 @@ function main() {
 
         run_scenario "${dry}" "${run_mode}" "${scenario}" "${pytest_args[@]}"
     done
+
+    st_telemetry_set_phase finished
 }
 
 if [[ "$0" == "${BASH_SOURCE[0]}" ]]; then
+    st_telemetry_init run.sh
+    st_telemetry_set_phase args
+    trap 'rc=$?; st_telemetry_send "${rc}" || true; exit "${rc}"' EXIT
     main "$@"
 fi
