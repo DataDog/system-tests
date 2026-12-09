@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from requests_toolbelt.multipart.decoder import MultipartDecoder
 from google.protobuf.json_format import MessageToDict
+from google.protobuf.message import Message
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
     ExportTraceServiceRequest,
     ExportTraceServiceResponse,
@@ -112,6 +113,31 @@ def deserialize_dd_appsec_s_meta(payload: str):
     return decode_appsec_s_value(payload)
 
 
+OtlpSignal = Literal["traces", "metrics", "logs"]
+
+_OTLP_MESSAGE_TYPES: dict[OtlpSignal, tuple[type[Message], type[Message]]] = {
+    "traces": (ExportTraceServiceRequest, ExportTraceServiceResponse),
+    "metrics": (ExportMetricsServiceRequest, ExportMetricsServiceResponse),
+    "logs": (ExportLogsServiceRequest, ExportLogsServiceResponse),
+}
+"""Request and response message types of each OTLP signal"""
+
+
+def _get_otlp_signal(path: str, interface: Interface) -> OtlpSignal | None:
+    """OTLP payloads are recognised by their receiver, as nothing in an OTLP request says it is one:
+
+    * every OTLP port of the proxy records into the open_telemetry interface. Exporters can be configured with any
+      path for a signal: it is told by the path
+    * the mocked backend (that records as agent) serves the agentless OTLP intake, on the standard OTLP paths
+    """
+    for signal in _OTLP_MESSAGE_TYPES:
+        if interface == "open_telemetry" and signal in path:
+            return signal
+        if interface == "agent" and path == f"/v1/{signal}":
+            return signal
+    return None
+
+
 def deserialize_http_message(
     path: str,
     message: dict,
@@ -199,45 +225,13 @@ def deserialize_http_message(
 
     if content_type == "application/x-protobuf":
         assert isinstance(content, bytes)
-        dd_protocol = get_header_value("dd-protocol", message["headers"])
-        if dd_protocol == "otlp" and "traces" in path:
-            return deserialize_otlp_v1_trace(
-                MessageToDict(
-                    ExportTraceServiceRequest.FromString(content),
-                    preserving_proto_field_name=False,
-                    use_integers_for_enums=True,
-                )
+        otlp_signal = _get_otlp_signal(path, interface)
+        if otlp_signal is not None:
+            message_type = _OTLP_MESSAGE_TYPES[otlp_signal][0 if key == "request" else 1]
+            result = MessageToDict(
+                message_type.FromString(content), preserving_proto_field_name=False, use_integers_for_enums=True
             )
-        if dd_protocol == "otlp" and "metrics" in path:
-            return MessageToDict(
-                ExportMetricsServiceRequest.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if dd_protocol == "otlp" and "logs" in path:
-            return MessageToDict(
-                ExportLogsServiceRequest.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/traces":
-            return MessageToDict(
-                ExportTraceServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/metrics":
-            return MessageToDict(
-                ExportMetricsServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/logs":
-            return MessageToDict(
-                ExportLogsServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
+            return deserialize_otlp_v1_trace(result) if otlp_signal == "traces" and key == "request" else result
         if path == "/api/v0.2/traces":
             result = MessageToDict(TracePayload.FromString(content))
             _deserialized_nested_json_from_trace_payloads(result, interface)
