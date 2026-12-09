@@ -1,27 +1,37 @@
 #!/usr/bin/env python3
-"""Generate the hand-crafted AI Guard VCR cassettes of the SDK MCP tests.
+"""Keep the AI Guard SDK MCP test scenarios and their VCR cassettes in sync.
 
-Milestone 1 of the AI Guard MCP RFC adds two fields to the evaluate request: a request-level
-mcp_servers list, and an mcp.server_id on each tool call that runs on one of those servers. Through
-the SDK the caller builds both, and the tracer sends them as given: it does not renumber the
-request-local IDs, and checking that every reference resolves is the backend's job. The tracer
-omits an empty mcp_servers list, and reports the list it sent, unchanged, in the ai_guard meta
-struct.
+What it does, in short: for each scenario of the SDK MCP tests, this script builds the request the
+tracer must send to the AI Guard evaluate API. It writes the cassette of that request when the
+cassette is written by hand, or checks it when the cassette was recorded from the real API. It
+also writes tests/ai_guard/mcp_scenarios.json, the file the tests read their scenarios from.
 
-The cassettes of the RECORDED_SCENARIOS are recorded from the real AI Guard API, with
-./utils/scripts/generate-ai-guard-cassettes.sh: they show that the backend accepts these payloads.
-This script never writes them. It checks that each one still records the payload of its scenario
-and the declared outcome, and takes its reason from it. The other scenarios need an outcome that
-the real backend does not return for their payload (a DENY), so this script writes their
-cassettes by hand, each with its own reason so that a test can tell its cassette answered and no
-other. It reuses the request hashing and rendering of gen_redaction_cassettes.py, and writes
-tests/ai_guard/mcp_scenarios.json, the sidecar the tests read the scenarios from. The two are
-kept in sync because a cassette is addressed by the hash of its request body: a scenario whose
-payload drifts from its cassette would never be replayed again, so a recorded scenario whose
-payload changes must be recorded again.
+What is tested. The AI Guard MCP RFC adds two fields to the evaluate request:
+- mcp_servers, the list of MCP servers that the request uses
+- mcp.server_id, on each tool call that runs on one of those servers
+With the SDK, the application builds both fields itself. The tracer sends them unchanged, it does
+not send an empty mcp_servers list, and it reports the list it sent in the ai_guard meta struct.
+The backend checks that every mcp.server_id points to a server of the list.
 
-Run from the repo root:  python3 utils/scripts/gen_aiguard_mcp_sdk_cassettes.py
-Pass --check to report drift without writing anything (used by format.sh --check).
+Why the scenarios and the cassettes must stay in sync. In the AI_GUARD scenario, the weblog does
+not call the real AI Guard API: a VCR container answers with a recorded response. It finds that
+response by a hash of the request body. If a scenario changes and its cassette does not, the hash
+no longer matches and the test fails. This script prevents that drift.
+
+Two kinds of cassettes:
+- Recorded: the scenarios of RECORDED_SCENARIOS. Their cassettes come from the real AI Guard API,
+  with ./utils/scripts/generate-ai-guard-cassettes.sh, so they show that the real backend accepts
+  these requests. This script never writes them. It only checks that each one still holds the
+  request of its scenario, an HTTP 200 and the expected action. When the request of a recorded
+  scenario changes, record it again.
+- Written by hand: the other scenarios. They need an answer that the real backend does not give
+  for their request (a DENY), so this script writes it. Each one has its own reason, so a test
+  can tell that its own cassette answered.
+
+The request hashing and the cassette format come from gen_redaction_cassettes.py.
+
+Run from the repository root:  python3 utils/scripts/gen_aiguard_mcp_sdk_cassettes.py
+Add --check to only report drift, without writing anything. ./format.sh --check does this.
 """
 
 from __future__ import annotations
