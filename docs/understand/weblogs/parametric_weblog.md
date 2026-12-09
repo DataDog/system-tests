@@ -1075,6 +1075,9 @@ codec `restored` wire, diagnostics, and optional actual
 OpenFeature status/results; a typed fetch failure instead returns `error` with
 `name`, `code`, `message`, and optional HTTP `status`. HTTP and exposure-channel
 counts are observed through process exit. Unexpected errors/timeouts are HTTP 500.
+`responseHeadersReceived` records whether the custom Fetch transport received the
+response headers before the SDK succeeded or failed. The deadline/cancellation
+tests use it to distinguish waiting for headers from reading the response body.
 `exposuresBeforeTracking` records the count after fetching/serialization and before
 provider registration. The explicit tracking control proves this adapter's capture
 path using the same channel; it does not create an uploader.

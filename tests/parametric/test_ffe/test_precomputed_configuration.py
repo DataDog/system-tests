@@ -294,11 +294,12 @@ class Test_FFE_Precomputed_Configuration:
                     count = len(mocked_backend.ffe_get_requests())
                     result = test_library.ffe_fetch_precomputed_configuration(
                         {
-                            "options": {**OPTIONS, "timeoutMs": 5000 if cancel else 2000},
-                            **({"abortAfterMs": 2000} if cancel else {}),
+                            "options": {**OPTIONS, "timeoutMs": 5000 if cancel else 2250},
+                            **({"abortAfterMs": 2250} if cancel else {}),
                         }
                     )
                     assert_error(result, "cancelled" if cancel else "timeout", requests=1)
+                    assert result["responseHeadersReceived"] is (response == "delayed_body"), result
                     assert len(mocked_backend.ffe_get_requests()) == count + 1
             count = len(mocked_backend.ffe_get_requests())
             result = test_library.ffe_fetch_precomputed_configuration({"options": OPTIONS, "abort": True})

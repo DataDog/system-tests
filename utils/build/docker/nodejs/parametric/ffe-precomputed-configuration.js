@@ -8,6 +8,7 @@ async function main () {
   const { options, entryPoint = 'root', abort = false, abortAfterMs, mutateContext = false, evaluate = true, contexts, trackExposures = false } = JSON.parse(process.argv[2])
   let httpRequests = 0
   let exposureEvents = 0
+  let responseHeadersReceived = false
   let requestUrl
   let outcome
   const subscriptions = [
@@ -34,14 +35,16 @@ async function main () {
         ...options,
         signal: controller.signal,
         logger: { error: message => diagnostics.push(message) },
-        fetch: (url, init) => {
+        fetch: async (url, init) => {
           requestUrl = String(url)
           if (mutateContext) {
             options.context.country = 'changed-after-request'
             options.context.nested.tags.push('changed-after-request')
           }
           const { pathname, search } = new URL(url)
-          return fetch(`${process.env.SYSTEM_TESTS_FFE_RULES_BASE_URL}${pathname}${search}`, init)
+          const response = await fetch(`${process.env.SYSTEM_TESTS_FFE_RULES_BASE_URL}${pathname}${search}`, init)
+          responseHeadersReceived = true
+          return response
         }
       })
       const wire = sdk.configurationToString(configuration)
@@ -67,7 +70,7 @@ async function main () {
     clearTimeout(timer)
     await OpenFeature.clearProviders()
     process.once('exit', () => {
-      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, requestUrl, httpRequests, exposureEvents }))
+      if (outcome !== undefined) writeFileSync(1, JSON.stringify({ ...outcome, requestUrl, responseHeadersReceived, httpRequests, exposureEvents }))
       for (const [name, listener] of subscriptions) channel(name).unsubscribe(listener)
     })
   }
