@@ -313,6 +313,8 @@ class Test_ComputeLibrariesAndScenarios:
         [
             "lib-injection/build/build_lib_injection_images.sh",
             "lib-injection/build/build_lib_injection_weblog.sh",
+            "utils/k8s/k8s_components.json",
+            "utils/k8s/k8s_components_parser.py",
         ],
     )
     def test_lib_injection_build_script(self, file: str) -> None:

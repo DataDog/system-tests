@@ -363,6 +363,8 @@ patterns:
         scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
+    utils/k8s/*:
+        scenario_groups: lib_injection
     utils/k8s_lib_injection*:
         scenario_groups: lib_injection
     utils/manifest/_internal/format.py:
