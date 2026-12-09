@@ -99,6 +99,8 @@ To change Orchestrion version, create a file `orchestrion-load-from-go-get` unde
     * `github.com/DataDog/orchestrion@v1.1.0` Test the 1.1.0 release
     * `github.com/DataDog/orchestrion@<commit_hash>` Test un-merged changes
 
+The `envoy`, `haproxy` and `apim` weblogs test a processor image built by dd-trace-go. Its name is read from `golang-service-extensions-callout-image`, `golang-haproxy-spoa-image` or `golang-apim-callout-image` under `binaries` (the released `:latest` image by default), and it's pulled. To test an image that isn't in a registry, add a `docker save` archive of it next to the name file, with a `.tar` suffix (e.g. `binaries/golang-haproxy-spoa-image.tar`): it's loaded instead, and must contain the named image.
+
 ## Java library
 
 Follow these steps to run tests with a custom Java Tracer version:
