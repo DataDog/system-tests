@@ -244,10 +244,9 @@ def assert_canary_not_leaked(headers: dict[str, list[str]], case: PropagationCas
 
 
 class MessagingContextPropagationCase:
-    DOWNSTREAM_URL: ClassVar[str] = "http://localhost:7777/returnheaders"
+    DOWNSTREAM_URL: ClassVar[str] = "http://127.0.0.1:7777/returnheaders"
 
     seed: str
-    case: PropagationCase
     production_response: HttpResponse
     consume_response: HttpResponse
     _payload: dict[str, Any] | None = None
@@ -263,8 +262,11 @@ class MessagingContextPropagationCase:
 
     def _install_pair(self, pair: tuple[str, HttpResponse, HttpResponse]) -> None:
         self.seed, self.production_response, self.consume_response = pair
-        self.case = make_propagation_case(self.seed)
         self._payload = None
+
+    @property
+    def case(self) -> PropagationCase:
+        return make_propagation_case(self.seed)
 
     def _ensure_produce_setup(self) -> None:
         cls = type(self)
