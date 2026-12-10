@@ -82,10 +82,16 @@ def _load_image_archive(archive: Path) -> str:
     # never logger.stdout() here: containers are also built by utils/scripts/get-image-list.py, whose stdout is a
     # compose document
     logger.info(f"Loading image from {archive}")
+    # the tags of the archive, as reported by docker: unlike images.load(), it doesn't include the other tags the
+    # loaded image may already have locally
+    tags = []
     with archive.open("rb") as f:
-        images = get_docker_client().images.load(f)
+        for chunk in get_docker_client().api.load_image(f):
+            if "error" in chunk:
+                pytest.exit(f"Failed to load {archive}: {chunk['error']}", 1)
+            if chunk.get("stream", "").startswith("Loaded image: "):
+                tags.append(chunk["stream"].removeprefix("Loaded image: ").strip())
 
-    tags = [tag for image in images for tag in image.tags]
     if len(tags) != 1:
         pytest.exit(f"{archive} must contain one tagged image, it contains {tags}", 1)
 
