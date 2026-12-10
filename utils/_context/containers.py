@@ -2016,9 +2016,11 @@ class EnvoyContainer(TestedContainer):
 class GoProcessorContainer(TestedContainer, ABC):
     library: ComponentVersion
 
-    # binaries/ file naming the processor image to test. The image can also be provided next to it, as a
-    # `docker save` archive named <image_pointer>.tar: it is then loaded instead of pulled, so a CI can test an
-    # image it did not push
+    # The processor image to test is, by order of precedence:
+    # * the image in the `docker save` archive <image_pointer>.tar, loaded instead of pulled, so a CI can test an
+    #   image it did not push
+    # * the image named in the binaries/ file <image_pointer>
+    # * the released image
     image_pointer: str
 
     @property
@@ -2039,24 +2041,16 @@ class GoProcessorContainer(TestedContainer, ABC):
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
     def _load_image_archive(self) -> None:
-        logger.stdout(f"Loading {self.image.name} from {self.image_archive}")
-        client = get_docker_client()
+        logger.stdout(f"Loading the processor image from {self.image_archive}")
         with self.image_archive.open("rb") as f:
-            images = client.images.load(f)
+            images = get_docker_client().images.load(f)
 
-        # resolved by docker, so that a reference without tag matches its :latest tag
-        try:
-            named_id = client.images.get(self.image.name).id
-        except docker.errors.ImageNotFound:
-            named_id = None
+        if len(images) != 1:
+            pytest.exit(f"{self.image_archive} must contain one image, it contains {len(images)}", 1)
 
-        if named_id not in {image.id for image in images}:
-            tags = sorted(tag for image in images for tag in image.tags)
-            pytest.exit(
-                f"{self.image_archive} does not contain {self.image.name} (named by {self.image_pointer}), "
-                f"it contains {tags}",
-                1,
-            )
+        image = images[0]
+        # whatever its name, the image of the archive is the one to test
+        self.image = ImageInfo(image.tags[0] if image.tags else image.id, local_image_only=True)
 
     def post_start(self):
         with open(self.healthcheck_log_file, encoding="utf-8") as f:
@@ -2248,7 +2242,8 @@ class ApimCalloutContainer(GoProcessorContainer):
             image = "ghcr.io/datadog/dd-trace-go/apim-callout:latest"
             # the downgrade is significant: without the pointer file we test released code instead
             # of the commit under test
-            logger.warning(f"binaries/golang-apim-callout-image not found, falling back to released image {image}")
+            if not self.image_archive.is_file():
+                logger.warning(f"{self.image_pointer} not found, falling back to released image {image}")
 
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
