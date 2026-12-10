@@ -83,23 +83,36 @@ class Test_GetImageList:
         )
         assert isinstance(document["services"], dict), f"services must be a mapping:\n{stdout}"
 
-    @pytest.mark.parametrize("weblog", sorted(GO_PROXY_POINTER_FILES))
-    @pytest.mark.parametrize("archive_present", [False, True], ids=["archive_absent", "archive_present"])
-    def test_processor_image_archive_is_not_pulled(self, weblog: str, archive_present: bool, tmp_path: Path) -> None:  # noqa: FBT001
-        """A processor image provided as binaries/<pointer>.tar is loaded by the container, not pulled."""
+    @pytest.mark.parametrize(
+        ("archive", "pointer", "expected"),
+        [
+            (True, True, "from-archive"),
+            (True, False, "from-archive"),
+            (False, True, "from-pointer"),
+            (False, False, "default"),
+        ],
+    )
+    def test_image_name_precedence(
+        self,
+        archive: bool,  # noqa: FBT001
+        pointer: bool,  # noqa: FBT001
+        expected: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """binaries/<file>.tar wins over binaries/<file>, which wins over the default image."""
+        from utils._context import containers  # noqa: PLC0415
 
-        image = "ghcr.io/datadog/system-tests/fake-processor:test-the-test"
-        pointer = tmp_path / GO_PROXY_POINTER_FILES[weblog]
-        pointer.parent.mkdir(parents=True, exist_ok=True)
-        pointer.write_text(f"{image}\n", encoding="utf-8")
-        if archive_present:
-            pointer.with_name(f"{pointer.name}.tar").write_bytes(b"")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(containers, "_load_image_archive", lambda _: "from-archive")
+        (tmp_path / "binaries").mkdir()
+        if archive:
+            (tmp_path / "binaries/some-image.tar").write_bytes(b"")
+        if pointer:
+            (tmp_path / "binaries/some-image").write_text("from-pointer\n", encoding="utf-8")
 
-        images = [
-            service["image"] for service in yaml.safe_load(_run_get_image_list(weblog, tmp_path))["services"].values()
-        ]
-
-        assert (image in images) is not archive_present, images
+        container = containers.DummyServerContainer()
+        assert container._get_image_name("some-image", default_name="default") == expected  # noqa: SLF001
 
     @staticmethod
     def _flask_poc_images(tmp_path: Path, *, mirror: bool) -> list[str]:
