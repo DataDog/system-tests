@@ -2,7 +2,7 @@ from logging import FileHandler
 import os
 from pathlib import Path
 import shutil
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 
 if TYPE_CHECKING:
@@ -95,8 +95,7 @@ scenario_groups = _ScenarioGroups()
 # safeguard to ensure that names are set
 assert scenario_groups.all.name == "all", "Scenario group 'all' should be named 'all'"
 
-VALID_CI_WORKFLOWS = {
-    None,
+CiWorkflow = Literal[
     "endtoend",
     "libinjection",
     "k8s_injector_dev",
@@ -104,7 +103,7 @@ VALID_CI_WORKFLOWS = {
     "parametric",
     "testthetest",
     "dockerssi",
-}
+]
 
 
 class Scenario:
@@ -115,7 +114,7 @@ class Scenario:
     def __init__(
         self,
         name: str,
-        github_workflow: str | None,
+        ci_workflow: CiWorkflow | None,
         weblog_categories: list[WeblogCategory] | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
     ) -> None:
@@ -123,7 +122,7 @@ class Scenario:
         self.replay = False
         self.rc_api_enabled = False
         self.rc_backend_enabled = False
-        self.github_workflow = github_workflow  # TODO: rename this to workflow, as it may not be a github workflow
+        self.ci_workflow = ci_workflow
         self.scenario_groups = scenario_groups or []
 
         self.scenario_groups = list(set(self.scenario_groups))  # removes duplicates
@@ -136,10 +135,6 @@ class Scenario:
 
         self.is_main_worker: bool = True
         """ if xdist is used, this property will be set to false for sub workers """
-
-        assert self.github_workflow in VALID_CI_WORKFLOWS, (
-            f"Invalid github_workflow {self.github_workflow} for {self.name}"
-        )
 
         for group in self.scenario_groups:
             assert isinstance(group, ScenarioGroup), f"Invalid scenario group {group} for {self.name}"

@@ -5,15 +5,16 @@
 """Shared security smoke tests verifying payload carriers at backend intake."""
 
 import json
+import re
 from typing import Any
 
 import jsonschema
 
 from tests.appsec.utils import IAST_VULNERABILITY_SCHEMA_PATH
-from utils import context, interfaces, remote_config as rc, weblog
+from utils import context, interfaces, remote_config as rc, scenarios, weblog
 from utils._weblog import HttpResponse
-from utils.dd_constants import SamplingPriority
-from utils.dd_types import DataDogAgentSpan, is_same_boolean
+from utils.dd_constants import TRACE_SOURCE_PROPAGATION_KEY, SamplingMechanism, SamplingPriority, TraceSource
+from utils.dd_types import AgentTraceFormat, DataDogAgentSpan, is_same_boolean
 
 SMOKE_RC_RULE_ID = "smoke-rc-0001"
 SMOKE_RC_RASP_RULE_ID = "rasp-930-100"
@@ -95,6 +96,22 @@ SMOKE_RC_RULE_FILE: tuple[str, dict[str, object]] = (
         ],
     },
 )
+
+
+def assert_ddot_export(request: HttpResponse) -> None:
+    accepted_ids = {
+        f"0x{hex_id}"
+        for tid in interfaces.open_telemetry.get_otel_trace_id(request, accepted_by="agent")
+        if (hex_id := interfaces.otlp_trace_id_to_hex(tid))
+    }
+    assert accepted_ids, "DDOT must accept an OTLP trace for this request"
+    # Match by trace ID even if a native chunk lacks the root span, and by
+    # request ID in case a fallback produced a new trace. Ignore non-trace traffic.
+    rid = request.get_rid()
+    for _, trace in interfaces.library.get_traces():
+        message = f"Request {rid} was also exported via native trace intake ({trace.log_filename})"
+        assert not any(trace.trace_id_equals(tid) for tid in accepted_ids), message
+        assert not any(span.get_rid() == rid for span in trace), message
 
 
 def _assert_numeric_metric(span: DataDogAgentSpan, name: str) -> float:
@@ -548,3 +565,75 @@ class BaseIastSmokeTests:
         assert _has_executed_sink_metric(), (
             "Backend did not receive positive IAST executed.sink telemetry for path traversal"
         )
+
+
+# ---------------------------------------------------------------------------
+# AI Guard
+# ---------------------------------------------------------------------------
+
+# Replays the ALLOW cassette (aiguard_evaluate_post_8919fde6.json). Benign on purpose: AppSec is on
+# in smoke scenarios, and an attack-like body could let AppSec keep the trace instead of AI Guard.
+_AI_GUARD_SMOKE_MESSAGES = [{"role": "user", "content": "What is the weather like today?"}]
+
+
+def _attributed_to_ai_guard(span: DataDogAgentSpan, *, allow_trace_source: bool = False) -> bool:
+    # With APM on (or AppSec off), AI Guard is the decision maker. With APM off and AppSec on
+    # (APPSEC_STANDALONE_APM_STANDALONE), an SDK such as Java may keep the request span as AppSec
+    # (-5) before AI Guard evaluates and record AI Guard in the _dd.p.ts trace source bitmask.
+    if span.trace.format == AgentTraceFormat.efficient_trace_payload_format:
+        if (
+            isinstance(span.trace.raw_trace, dict)
+            and span.trace.raw_trace.get("samplingMechanism") == SamplingMechanism.AI_GUARD
+        ):
+            return True
+    elif span.get_tag("_dd.p.dm") == f"-{SamplingMechanism.AI_GUARD}":
+        return True
+    if not allow_trace_source:
+        return False
+    trace_source = span.meta.get(TRACE_SOURCE_PROPAGATION_KEY)
+    return (
+        isinstance(trace_source, str)
+        and bool(re.fullmatch(r"[0-9a-fA-F]{2}", trace_source))
+        and bool(int(trace_source, 16) & TraceSource.AI_GUARD)
+    )
+
+
+class BaseAiGuardSmokeTests:
+    """Verify that an AI Guard evaluation reaches intake, kept and attributed to AI Guard, with its decision and messages."""
+
+    def setup_ai_guard_smoke(self) -> None:
+        self.r = weblog.post("/ai_guard/evaluate", json=_AI_GUARD_SMOKE_MESSAGES)
+
+    def test_ai_guard_smoke(self) -> None:
+        assert self.r.status_code == 200
+        # Only the server span carries the request ID; the evaluation span can arrive in another chunk.
+        request_spans = [
+            span for span in interfaces.mocked_backend.get_spans_list(self.r) if span.get("parentID") in (None, 0, "0")
+        ]
+        assert request_spans, "No root span for the evaluation request reached backend intake"
+        kept = [span for span in request_spans if span.get_sampling_priority() == SamplingPriority.USER_KEEP]
+        assert kept, "AI Guard request lost its USER_KEEP priority at intake"
+        allow_trace_source = context.scenario is scenarios.appsec_standalone_apm_standalone
+        attributed = [span for span in kept if _attributed_to_ai_guard(span, allow_trace_source=allow_trace_source)]
+        assert attributed, "AI Guard request lost its AI Guard attribution"
+        event_spans = [span for span in attributed if span.get_tag("ai_guard.event") in (True, "true")]
+        assert event_spans, "AI Guard request lost its ai_guard.event tag at intake"
+
+        trace_ids = {span.trace.trace_id for span in event_spans}
+        evaluation_spans = [
+            span
+            for _, trace in interfaces.mocked_backend.get_traces()
+            if trace.trace_id in trace_ids
+            for span in trace.spans
+            if span.get_span_resource() == "ai_guard"
+        ]
+        assert evaluation_spans, "Request trace reached intake without its AI Guard evaluation"
+        for span in evaluation_spans:
+            assert span.get_sampling_priority() == SamplingPriority.USER_KEEP, (
+                "AI Guard evaluation chunk lost its USER_KEEP priority at intake"
+            )
+            assert span.get_tag("ai_guard.action") == "ALLOW"
+            payloads = span.get_structured_payloads("ai_guard")
+            assert payloads, "AI Guard evaluation lost its structured payload at intake"
+            for payload in payloads:
+                assert payload.get("messages") == _AI_GUARD_SMOKE_MESSAGES, "AI Guard messages changed in transit"

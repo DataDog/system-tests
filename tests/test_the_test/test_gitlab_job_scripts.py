@@ -51,6 +51,8 @@ def commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]
         "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH",
         "SYSTEM_TESTS_GENERATED_PIPELINE_START_TIME",
         "SYSTEM_TESTS_WEBLOG",
+        "SYSTEM_TESTS_REPORT_ENVIRONMENT",
+        "DD_TAGS",
     ):
         monkeypatch.delenv(name, raising=False)
     return recorded
@@ -441,6 +443,43 @@ class Test_GitlabJobScripts:
         ]
         assert "DD_API_KEY" not in _common.os.environ
         assert not list(tmp_path.glob("*.env"))
+
+    @pytest.mark.parametrize(
+        ("dd_tags", "expected"),
+        [
+            (None, "test.configuration.ci_environment:{}"),
+            ("team:apm", "team:apm,test.configuration.ci_environment:{}"),
+        ],
+    )
+    @pytest.mark.parametrize("ci_environment", ["dev", "prod", "custom"])
+    def test_push_to_test_optimization_tags_the_ci_environment(
+        self,
+        commands: list[list[str]],
+        monkeypatch: pytest.MonkeyPatch,
+        ci_environment: str,
+        dd_tags: str | None,
+        expected: str,
+    ) -> None:
+        """Like the GitHub workflows: a dev failure next to a prod pass of a test is not taken for a flaky test."""
+        Path("logs_default").mkdir()
+        Path("logs_default/reportJunit.xml").write_text("<testsuites/>")
+        monkeypatch.setenv("SYSTEM_TESTS_REPORT_ENVIRONMENT", ci_environment)
+        if dd_tags is not None:
+            monkeypatch.setenv("DD_TAGS", dd_tags)
+
+        push_to_test_optimization.main()
+
+        # for the upload only
+        assert commands[1][:3] == ["env", f"DD_TAGS={expected.format(ci_environment)}", "dd-sts"]
+        assert _common.os.environ.get("DD_TAGS") == dd_tags
+
+    def test_push_to_test_optimization_without_ci_environment(self, commands: list[list[str]]) -> None:
+        Path("logs_default").mkdir()
+        Path("logs_default/reportJunit.xml").write_text("<testsuites/>")
+
+        push_to_test_optimization.main()
+
+        assert commands[1][0] == "dd-sts"
 
     def test_push_to_test_optimization_without_report(self, commands: list[list[str]]) -> None:
         push_to_test_optimization.main()

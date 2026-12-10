@@ -1,6 +1,6 @@
 # Mocked Backend Interface Validation Methods
 
-`interfaces.mocked_backend` exposes what the [mocked backend](../mocked_backend/README.md) received: everything sent to the Datadog backend, by the agent, by an agentless library, or by the Lambda extension. Every end-to-end scenario uses it.
+`interfaces.mocked_backend` exposes what the [mocked backend](../mocked_backend/README.md) received: everything sent to the Datadog backend, by the agent, by an agentless library, by the Lambda extension, or by the OpenTelemetry collector (OTEL_COLLECTOR). Every end-to-end scenario uses it.
 
 The requests are recorded as JSON files in `logs_<scenario_name>/interfaces/mocked_backend`, and decoded like the proxy does (msgpack, protobuf, gzip...). Each recorded request has its `path`, `host`, `query`, `request` (`headers`, `content`) and `response`.
 

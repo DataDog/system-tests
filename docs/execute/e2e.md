@@ -2,11 +2,6 @@
 Note there's likely a more up-to-date version in [Confluence](https://datadoghq.atlassian.net/wiki/spaces/APMINT/pages/2882407122/APM+end-to-end+E2E+tests#Fetch-Single-Span-spans/events).
 Please check that for more information.
 
-### Prerequisites
-No Datadog API or APP key is needed: end-to-end scenarios send their data to a mocked backend. Do not export
-`DD_API_KEY` or `DD_APPLICATION_KEY`: in CI, the test runner fails if it finds a secret in its environment (see
-[troubleshooting](./troubleshooting.md#environment-variables-look-like-secrets)).
-
 ### Instructions
 
 #### Instructions to run the tests

@@ -1309,6 +1309,18 @@ timing. When the array is absent or empty, evaluate the single `targetingKey`.
 The response must be JSON and include at least `value` and `reason`. Error
 responses should also include `errorCode` and `errorMessage`.
 
+### POST /ffe/provider-options
+
+This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
+`evaluationTelemetryEnabled` and `exposuresEnabled` (absent means `true`), and
+returns the same response. It evaluates through the client of an OpenFeature
+domain whose Datadog provider is built with those options in code. On the first
+request for a combination of options, create its provider and reuse it for later
+requests with the same combination. When test setup applies a Remote Config
+fixture, ensure that the configured provider can evaluate against that fixture
+before its first evaluation. Keep the default `/ffe` client
+unchanged. If the SDK lacks either option, respond with status 501.
+
 ### GET /healthcheck
 
 Returns a JSON dict, with those values :
@@ -1491,7 +1503,10 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 
 **Request Format:**
 - **Content-Type:** `application/json`
-- **Body:** List of AI Guard `Message` objects to be evaluated
+- **Body:** List of AI Guard `Message` objects to be evaluated, or an object with:
+  - `messages`: that list
+  - `mcp_servers` (optional): the MCP servers that the `mcp.server_id` of the tool calls reference,
+    passed to the SDK evaluation (`mcp_servers` argument in Python, `mcpServers` option in Node.js)
 - **Header:** `X-AI-Guard-Block` (optional, default: `false`) - Controls whether blocking is enabled
 - **Header:** `X-User-Id` (optional) - If present and non-empty, sets `usr.id` on the local root span
 - **Header:** `X-Session-Id` (optional) - If present and non-empty, sets `session.id` on the local root span
@@ -1520,6 +1535,34 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
     ]
   }
 ]
+```
+
+**Request Body Example with MCP servers:**
+```json
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_mcp_1",
+          "function": { "name": "local_search", "arguments": "{\"query\":\"APPSEC\"}" },
+          "mcp": { "server_id": "mcp_1" }
+        }
+      ]
+    }
+  ],
+  "mcp_servers": [
+    {
+      "id": "mcp_1",
+      "managed_by": "client",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": ["mcp-example"],
+      "tools": { "local_search": "search" }
+    }
+  ]
+}
 ```
 
 **Response Behavior:**

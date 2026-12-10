@@ -27,7 +27,7 @@ class K8sInjectorDevSingleService(Scenario):
     def __init__(self) -> None:
         super().__init__(
             "K8S_INJECTOR_DEV_SINGLE_SERVICE",
-            github_workflow="k8s_injector_dev",
+            ci_workflow="k8s_injector_dev",
             scenario_groups=[scenario_groups.k8s_injector_dev],
         )
         # provision template
