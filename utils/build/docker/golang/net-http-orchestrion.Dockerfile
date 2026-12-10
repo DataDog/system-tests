@@ -57,4 +57,5 @@ ENV DD_LOGGING_RATE="0" \
   DD_ENV="system-tests" \
   DD_SERVICE="weblog" \
   DD_VERSION="1.0" \
-  DD_PROFILING_ENABLED="true"
+  DD_PROFILING_ENABLED="true" \
+  DD_IAST_TAINT_TRACKING_ENABLED="true"

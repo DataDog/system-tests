@@ -174,9 +174,18 @@ manifest:
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_StackTrace: missing_feature
-  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection: missing_feature
-  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection_ExtendedLocation: missing_feature
-  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection_StackTrace: missing_feature
+  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
+  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection_ExtendedLocation:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
+  tests/appsec/iast/sink/test_command_injection.py::TestCommandInjection_StackTrace:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
   tests/appsec/iast/sink/test_email_html_injection.py::TestEmailHtmlInjection: missing_feature
   tests/appsec/iast/sink/test_email_html_injection.py::TestEmailHtmlInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_email_html_injection.py::TestEmailHtmlInjection_StackTrace: missing_feature
@@ -339,9 +348,18 @@ manifest:
   tests/appsec/iast/sink/test_reflection_injection.py::TestReflectionInjection: missing_feature
   tests/appsec/iast/sink/test_reflection_injection.py::TestReflectionInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_reflection_injection.py::TestReflectionInjection_StackTrace: missing_feature
-  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection: missing_feature
-  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_ExtendedLocation: missing_feature
-  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_StackTrace: missing_feature
+  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
+  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_ExtendedLocation:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
+  tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_StackTrace:
+    - weblog_declaration:
+        "*": missing_feature
+        net-http-orchestrion: v2.11.0-dev
   tests/appsec/iast/sink/test_ssrf.py::TestSSRF: missing_feature
   tests/appsec/iast/sink/test_ssrf.py::TestSSRF_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_ssrf.py::TestSSRF_StackTrace: missing_feature
