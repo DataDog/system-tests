@@ -84,8 +84,7 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
             if need_sort:
                 self._data_list.sort(key=lambda item: item["log_filename"])
 
-        if self._wait_for_function and self._wait_for_function(data):
-            self._wait_for_event.set()
+        self._notify_waiter(data)
 
     @staticmethod
     def get_api_key(data: dict) -> str | None:

@@ -81,7 +81,6 @@ class _OpenTelemetryScenario(DockerScenario):
 
     def configure(self, config: pytest.Config):
         super().configure(config)
-        self._check_env_vars()
 
         dd_site = MOCKED_BACKEND_DOMAIN
         if self.include_intake:
@@ -186,16 +185,6 @@ class _OpenTelemetryScenario(DockerScenario):
         logger.terminal.flush()
 
         interface.wait(timeout)
-
-    def _check_env_vars(self):
-        if self.include_intake:
-            assert all(key in os.environ for key in ("DD_API_KEY_2", "DD_APP_KEY_2")), (
-                "OTel E2E test requires DD_API_KEY_2 and DD_APP_KEY_2"
-            )
-        if self.include_collector:
-            assert all(key in os.environ for key in ("DD_API_KEY_3", "DD_APP_KEY_3")), (
-                "OTel E2E test requires DD_API_KEY_3 and DD_APP_KEY_3"
-            )
 
     @property
     def library(self):

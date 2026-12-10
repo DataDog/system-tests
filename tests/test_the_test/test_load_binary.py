@@ -288,7 +288,13 @@ class Test_LoadBinaryFromClone:
     @pytest.mark.parametrize(
         ("target", "expected"),
         [
-            ("agent", {"agent-image": "datadog/agent-dev:master-py3\n"}),
+            (
+                "agent",
+                {
+                    "agent-image": "datadog/agent-dev:master-py3\n",
+                    "agent-image-full": "datadog/agent-dev:master-py3-full\n",
+                },
+            ),
             ("python", {"python-load-from-s3": "main\n"}),
         ],
     )

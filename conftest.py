@@ -119,7 +119,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "-L",
         type=str,
         action="store",
-        default="",
+        default=os.environ.get("SYSTEM_TESTS_LIBRARY", os.environ.get("TEST_LIBRARY", "")).strip(),
         help="Library to test (e.g. 'python', 'ruby')",
         choices=sorted(COMPONENT_GROUPS.parametric),
     )
@@ -145,7 +145,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--weblog",
         type=str,
         action="store",
-        default=None,
+        default=os.environ.get("SYSTEM_TESTS_WEBLOG", None),
         help="Framework to test (e.g. 'openai-py@2.0.0' for INTEGRATION_FRAMEWORKS scenario)",
     )
 
