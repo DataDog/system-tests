@@ -435,7 +435,7 @@ jobs:
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"OTEL_STARTUP_LOGS"')
       run: ./run.sh OTEL_STARTUP_LOGS
     - name: Run OTLP_RUNTIME_METRICS scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"OTLP_RUNTIME_METRICS"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"OTLP_RUNTIME_METRICS"')
       run: ./run.sh OTLP_RUNTIME_METRICS
     - name: Run PROFILING scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"PROFILING"')
@@ -460,7 +460,7 @@ jobs:
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"RUNTIME_METRICS_ENABLED"')
       run: ./run.sh RUNTIME_METRICS_ENABLED
     - name: Run RUNTIME_SCA_REACHABILITY scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"RUNTIME_SCA_REACHABILITY"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"RUNTIME_SCA_REACHABILITY"')
       run: ./run.sh RUNTIME_SCA_REACHABILITY
     - name: Run SAMPLING scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SAMPLING"')
@@ -508,22 +508,22 @@ jobs:
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION"')
       run: ./run.sh TRACE_STATS_COMPUTATION
     - name: Run TRACE_STATS_COMPUTATION_CLIENT_DROP_P0S_FALSE scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_CLIENT_DROP_P0S_FALSE"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_CLIENT_DROP_P0S_FALSE"')
       run: ./run.sh TRACE_STATS_COMPUTATION_CLIENT_DROP_P0S_FALSE
     - name: Run TRACE_STATS_COMPUTATION_ERROR_SAMPLER scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_ERROR_SAMPLER"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_ERROR_SAMPLER"')
       run: ./run.sh TRACE_STATS_COMPUTATION_ERROR_SAMPLER
     - name: Run TRACE_STATS_COMPUTATION_FUTURE_OBFUSCATION_VERSION scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_FUTURE_OBFUSCATION_VERSION"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_FUTURE_OBFUSCATION_VERSION"')
       run: ./run.sh TRACE_STATS_COMPUTATION_FUTURE_OBFUSCATION_VERSION
     - name: Run TRACE_STATS_COMPUTATION_MISSING_OBFUSCATION_VERSION scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_MISSING_OBFUSCATION_VERSION"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_MISSING_OBFUSCATION_VERSION"')
       run: ./run.sh TRACE_STATS_COMPUTATION_MISSING_OBFUSCATION_VERSION
     - name: Run TRACE_STATS_COMPUTATION_OBFUSCATION_DISABLED scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_OBFUSCATION_DISABLED"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_OBFUSCATION_DISABLED"')
       run: ./run.sh TRACE_STATS_COMPUTATION_OBFUSCATION_DISABLED
     - name: Run TRACE_STATS_COMPUTATION_OBFUSCATION_VERSION_ZERO scenario
-      if: always() && steps.build.outcome == 'success' && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_OBFUSCATION_VERSION_ZERO"')
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACE_STATS_COMPUTATION_OBFUSCATION_VERSION_ZERO"')
       run: ./run.sh TRACE_STATS_COMPUTATION_OBFUSCATION_VERSION_ZERO
     - name: Run TRACING_CONFIG_EMPTY scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACING_CONFIG_EMPTY"')
