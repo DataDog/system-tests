@@ -195,6 +195,20 @@ class Test_RealRuns:
             assert (payload["crash"]["phase"], payload["crash"]["exception_type"]) == (expected[2], crash_type)
         assert "private-host" not in result.stderr.split(PREFIX)[1]
 
+    @pytest.mark.parametrize(
+        ("args", "expected"),
+        [
+            (["--help"], ("usage_error", "info", "configure", 0)),
+            (["-S", "TODO", "--markers"], ("usage_error", "info", "configure", 0)),
+            (["-S", "TODO", "--declaration-report"], ("passed", "info", "setup", 0)),
+        ],
+    )
+    def test_early_exits(self, tmp_path: Path, args: list[str], expected: tuple):
+        result = self._pytest(tmp_path, *args)
+        (payload,) = _payloads(result.stderr)
+        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        assert result.returncode == 0
+
     def test_wrong_test_path_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "TODO", "tests/does_not_exist.py").stderr)
         assert (payload["status"], payload["level"], payload["exit_code"]) == ("usage_error", "warn", 4)

@@ -439,7 +439,7 @@ def pytest_collection_modifyitems(session: pytest.Session, config: pytest.Config
     if declaration_report:
         with open(f"{context.scenario.host_log_folder}/declarations.json", "w", encoding="utf-8") as f:
             json.dump(all_declarations, f, indent=2)
-            pytest.exit("Declaration collection mode, not running the tests")
+            pytest.exit("Declaration collection mode, not running the tests", returncode=0)
 
 
 def pytest_deselected(items: Sequence[pytest.Item]) -> None:

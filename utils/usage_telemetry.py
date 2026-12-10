@@ -113,7 +113,10 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         if self.self_test:
             return
         exit_code = int(self.session.exitstatus) if self.session else 3 if self.crash else self.exit_code
-        if self.crash:
+        level, finished = None, self.phase == "tests" or self.selected == 0
+        if not self.session and exit_code is None:  # --help, --markers...: pytest stops before the session
+            exit_code, status, level = 0, "usage_error", "info"
+        elif self.crash:
             status = "crashed"
         elif self.interrupted:
             status = "interrupted"
@@ -125,7 +128,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             status = STATUSES.get(exit_code if exit_code is not None else -1, "unknown")
         payload: dict[str, Any] = {
             "service": "system-tests",
-            "level": {"crashed": "error", "unknown": "error", "usage_error": "warn", "environment_error": "warn"}.get(
+            "level": level
+            or {"crashed": "error", "unknown": "error", "usage_error": "warn", "environment_error": "warn"}.get(
                 status, "info"
             ),
             "msg": f"system-tests run {status}",
@@ -134,9 +138,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             "duration_s": round(time.monotonic() - self.started, 1),
             "exit_code": exit_code,
             "status": status,
-            "phase": "finished"
-            if status in ("passed", "failed", "no_tests") and self.selected is not None
-            else self.phase,
+            # finished: the tests ran, or there was none to run
+            "phase": "finished" if status in ("passed", "failed", "no_tests") and finished else self.phase,
             "scenario": self.scenario,
             "tests_selected": self.selected,
             **self.outcomes,
