@@ -154,9 +154,14 @@ def _changed_since_main(context: StepContext, paths: Sequence[str]) -> list[str]
     return (diff[1] + untracked[1]).split()
 
 
-# Node.js weblogs linted with the shared eslint setup of NODEJS_LINT_DIR. To lint another one, add it here.
-NODEJS_LINTED_WEBLOGS = ("express", "fastify")
-NODEJS_WEBLOGS_DIR = "utils/build/docker/nodejs"
+# Folders of the Node.js weblogs linted with the shared eslint setup of NODEJS_LINT_DIR, relative to the repository
+# root. To lint another one, add it here. express4 has no source file of its own: its image runs the express code.
+NODEJS_LINTED_WEBLOGS = (
+    "utils/build/docker/nodejs/express",
+    "utils/build/docker/nodejs/express5",
+    "utils/build/docker/nodejs/fastify",
+    "utils/build/docker/nodejs_otel/express4-otel",
+)
 NODEJS_LINT_DIR = "utils/format/nodejs"
 
 
@@ -172,7 +177,8 @@ def _mirrored_image(context: StepContext, image: str) -> str | None:
 
 
 def nodejs_lint_command(root: Path, image: str, *, fix: bool) -> list[str]:
-    """The docker command linting the weblogs, mounted in /src, with the shared setup, mounted in /lint.
+    """The docker command linting the weblogs, mounted in /src at their path in the repository, with the shared
+    setup, mounted in /lint.
 
     The eslint packages are installed in the container, in /deps, from a cache volume: on macOS, installing them
     in a bind mount is much slower. In check mode, `npm ci` fails if package-lock.json is not in sync with
@@ -197,7 +203,7 @@ def nodejs_lint_command(root: Path, image: str, *, fix: bool) -> list[str]:
     mode = "rw" if fix else "ro"
     mounts = [
         f"{root / NODEJS_LINT_DIR}:/lint:{mode}",
-        *(f"{root / NODEJS_WEBLOGS_DIR / weblog}:/src/{weblog}:{mode}" for weblog in NODEJS_LINTED_WEBLOGS),
+        *(f"{root / weblog}:/src/{weblog}:{mode}" for weblog in NODEJS_LINTED_WEBLOGS),
         "system-tests-format-npm-cache:/root/.npm",
     ]
     docker = ["docker", "run", "--rm", "-e", "NODE_NO_WARNINGS=1", *(arg for m in mounts for arg in ("-v", m))]
@@ -207,7 +213,7 @@ def nodejs_lint_command(root: Path, image: str, *, fix: bool) -> list[str]:
 def nodejs_lint(*, force: bool) -> Callable[[StepContext], bool]:
     def lint(context: StepContext) -> bool:
         # The linter only needs to run if a linted file, its setup, or this script, has changed
-        paths = ["format.sh", "utils/format/", *(f"{NODEJS_WEBLOGS_DIR}/{weblog}/" for weblog in NODEJS_LINTED_WEBLOGS)]
+        paths = ["format.sh", "utils/format/", *(f"{weblog}/" for weblog in NODEJS_LINTED_WEBLOGS)]
         changed = None if force else _changed_since_main(context, paths)
         if changed is None and not force:
             context.log("Can't list the changes since origin/main (e.g. not a git checkout, shallow clone, or no")
@@ -311,7 +317,7 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
             reads=[PYTHON],  # resolves the mirrored image with utils
             # eslint only lints *.js files. In fix mode, npm install may update the lock file
             writes=[
-                *(f"{NODEJS_WEBLOGS_DIR}/{weblog}/*.js" for weblog in NODEJS_LINTED_WEBLOGS),
+                *(f"{weblog}/*.js" for weblog in NODEJS_LINTED_WEBLOGS),
                 f"{NODEJS_LINT_DIR}/package-lock.json",
             ],
             run=nodejs_lint(force=force_nodejs_lint),
