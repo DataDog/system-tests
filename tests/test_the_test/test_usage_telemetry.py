@@ -209,6 +209,27 @@ class Test_RealRuns:
         assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
         assert result.returncode == 0
 
+    @pytest.mark.parametrize("flag", ["--help", "--markers"])
+    @pytest.mark.parametrize(
+        ("body", "expected", "crash_type"),
+        [
+            (CRASH, ("crashed", "error", "configure", 1), "RuntimeError"),
+            (EXIT, ("environment_error", "warn", "configure", 1), None),
+            ("raise KeyboardInterrupt", ("interrupted", "info", "configure", 130), None),
+        ],
+    )
+    def test_configure_failure_with_help(
+        self, tmp_path: Path, flag: str, body: str, expected: tuple, crash_type: str | None
+    ):
+        """With --help or --markers, pytest configures outside the session: a failure must not look like help output"""
+        result = self._pytest(tmp_path, "-S", "TODO", flag, plugin=_plugin("configure", body))
+        (payload,) = _payloads(result.stderr)
+        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        # a process killed by SIGINT (-2) is the exit status 130 of a shell
+        assert (128 - result.returncode if result.returncode < 0 else result.returncode) == expected[3]
+        assert (payload["crash"] or {}).get("exception_type") == crash_type
+        assert "private-host" not in json.dumps(payload)
+
     def test_wrong_test_path_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "TODO", "tests/does_not_exist.py").stderr)
         assert (payload["status"], payload["level"], payload["exit_code"]) == ("usage_error", "warn", 4)

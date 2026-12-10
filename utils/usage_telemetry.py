@@ -112,7 +112,16 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
 
         if self.self_test:
             return
-        exit_code = int(self.session.exitstatus) if self.session else 3 if self.crash else self.exit_code
+        escaping = sys.exc_info()[1]
+        if self.session is None and escaping is not None:
+            # --help, --markers...: pytest configures outside the session, so an exception escapes pytest.main(), and
+            # python exits with 1, or 130 on Ctrl-C. pytest_keyboard_interrupt and pytest_internalerror were not called
+            self.interrupted = isinstance(escaping, KeyboardInterrupt)
+            self.environment_error = isinstance(escaping, pytest.exit.Exception)
+            self.record_crash(escaping)
+            self.exit_code = 130 if self.interrupted else 1
+        exit_code = int(self.session.exitstatus) if self.session else self.exit_code
+        exit_code = 3 if exit_code is None and self.crash else exit_code
         level, finished = None, self.phase == "tests" or self.selected == 0
         if not self.session and exit_code is None:  # --help, --markers...: pytest stops before the session
             exit_code, status, level = 0, "usage_error", "info"
