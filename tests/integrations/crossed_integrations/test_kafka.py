@@ -1,6 +1,6 @@
 import json
 
-from utils import interfaces, scenarios, weblog, features, logger
+from utils import context_propagation as cp, interfaces, scenarios, weblog, features, logger, HttpResponse
 from utils.buddies import java_buddy, _Weblog as Weblog
 from utils.dd_types import DataDogLibrarySpan
 
@@ -172,3 +172,48 @@ class Test_Kafka(_BaseKafka):
 
     def test_consume_trace_equality(self):
         super().test_consume_trace_equality()
+
+
+@scenarios.crossed_tracing_libraries
+@features.kafkaspan_creationcontext_propagation_with_dd_trace
+class Test_Kafka_Context_Propagation(cp.MessagingContextPropagationCase):
+    """Verify full context propagation across HTTP -> Kafka (produce) and Kafka -> HTTP (consume)."""
+
+    PRODUCE_TOPIC = "Test_Kafka_Context_Propagation_produce"
+    CONSUME_TOPIC = "Test_Kafka_Context_Propagation_consume"
+
+    def _produce_pair(self) -> tuple[str, HttpResponse, HttpResponse]:
+        seed = "kafka-produce"
+        case = cp.make_propagation_case(seed)
+        prod_resp = weblog.get(
+            "/kafka/produce",
+            params={"topic": self.PRODUCE_TOPIC},
+            headers=case.w3c_headers(),
+            timeout=60,
+        )
+        cons_resp = weblog.get(
+            "/kafka/consume",
+            params={"topic": self.PRODUCE_TOPIC, "timeout": 60},
+            timeout=61,
+        )
+        return seed, prod_resp, cons_resp
+
+    def _consume_pair(self) -> tuple[str, HttpResponse, HttpResponse]:
+        seed = "kafka-consume"
+        wire_headers = cp.make_propagation_case(seed).w3c_headers()
+        prod_resp = weblog.get(
+            "/kafka/produce",
+            params={"topic": self.CONSUME_TOPIC, "headers": json.dumps(wire_headers)},
+            headers=wire_headers,
+            timeout=60,
+        )
+        cons_resp = weblog.get(
+            "/kafka/consume",
+            params={
+                "topic": self.CONSUME_TOPIC,
+                "timeout": 60,
+                "downstream_url": self.DOWNSTREAM_URL,
+            },
+            timeout=61,
+        )
+        return seed, prod_resp, cons_resp

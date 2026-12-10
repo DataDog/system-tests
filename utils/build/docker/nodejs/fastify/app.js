@@ -419,9 +419,10 @@ try {
 
 fastify.get('/kafka/produce', async (request, reply) => {
   const topic = request.query.topic
+  const headers = request.query.headers ? JSON.parse(request.query.headers) : undefined
 
   try {
-    await kafkaProduce(topic, 'Hello from Kafka JS')
+    await kafkaProduce(topic, 'Hello from Kafka JS', headers)
     reply.status(200)
     return '[Kafka] produce ok'
   } catch (error) {
@@ -434,11 +435,12 @@ fastify.get('/kafka/produce', async (request, reply) => {
 fastify.get('/kafka/consume', async (request, reply) => {
   const topic = request.query.topic
   const timeout = request.query.timeout ? request.query.timeout * 1000 : 60000
+  const downstreamUrl = request.query.downstream_url
 
   try {
-    await kafkaConsume(topic, timeout)
+    const result = await kafkaConsume(topic, timeout, downstreamUrl)
     reply.status(200)
-    return '[Kafka] consume ok'
+    return result
   } catch (error) {
     console.error(error)
     reply.status(500)
@@ -572,10 +574,11 @@ fastify.get('/rabbitmq/produce', async (request, reply) => {
   const queue = request.query.queue
   const exchange = request.query.exchange
   const routingKey = 'systemTestDirectRoutingKeyContextPropagation'
+  const headers = request.query.headers ? JSON.parse(request.query.headers) : undefined
   console.log('[RabbitMQ] produce')
 
   try {
-    await rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ')
+    await rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ', headers)
     reply.status(200)
     return '[RabbitMQ] produce ok'
   } catch (error) {
@@ -587,13 +590,14 @@ fastify.get('/rabbitmq/produce', async (request, reply) => {
 
 fastify.get('/rabbitmq/consume', async (request, reply) => {
   const queue = request.query.queue
-  const timeout = parseInt(request.query.timeout) ?? 5
+  const timeout = parseInt(request.query.timeout) || 5
+  const downstreamUrl = request.query.downstream_url
   console.log('[RabbitMQ] consume')
 
   try {
-    await rabbitmqConsume(queue, timeout * 1000)
+    const result = await rabbitmqConsume(queue, timeout * 1000, downstreamUrl)
     reply.status(200)
-    return '[RabbitMQ] consume ok'
+    return result
   } catch (error) {
     console.error(error)
     reply.status(500)

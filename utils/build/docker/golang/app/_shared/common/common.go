@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -155,4 +156,22 @@ func GetDatadogInformations() (DatadogInformations, error) {
 		Name: "golang",
 		Version:  string(tracerVersion),
 	}, nil
+}
+
+func FetchDownstream(ctx context.Context, url string) map[string]any {
+	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if reqErr != nil {
+		return nil
+	}
+	resp, doErr := downstreamClient().Do(req)
+	if doErr != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	var downstreamHeaders map[string]any
+	if json.Unmarshal(bodyBytes, &downstreamHeaders) == nil {
+		return downstreamHeaders
+	}
+	return nil
 }

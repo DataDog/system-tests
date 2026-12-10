@@ -843,8 +843,10 @@ def produce_kafka_message():
     The goal of this endpoint is to trigger kafka producer calls
     """
     topic = flask_request.args.get("topic", "DistributedTracing")
+    headers_raw = flask_request.args.get("headers")
+    headers = json.loads(headers_raw) if headers_raw else None
     message = b"Distributed Tracing Test from Python for Kafka!"
-    output = kafka_produce(topic, message)
+    output = kafka_produce(topic, message, headers=headers)
     if "error" in output:
         return output, 400
     else:
@@ -858,7 +860,8 @@ def consume_kafka_message():
     """
     topic = flask_request.args.get("topic", "DistributedTracing")
     timeout = int(flask_request.args.get("timeout", 60))
-    output = kafka_consume(topic, "apm_test", timeout)
+    downstream_url = flask_request.args.get("downstream_url")
+    output = kafka_consume(topic, f"apm_test_{topic}", timeout, downstream_url=downstream_url)
     if "error" in output:
         return output, 400
     else:
@@ -949,8 +952,10 @@ def produce_rabbitmq_message():
     queue = flask_request.args.get("queue", "DistributedTracingContextPropagation")
     exchange = flask_request.args.get("exchange", "DistributedTracingContextPropagation")
     routing_key = flask_request.args.get("routing_key", "DistributedTracingContextPropagationRoutingKey")
+    headers_raw = flask_request.args.get("headers")
+    headers = json.loads(headers_raw) if headers_raw else None
     message = "Hello from Python RabbitMQ Context Propagation Test"
-    output = rabbitmq_produce(queue, exchange, routing_key, message)
+    output = rabbitmq_produce(queue, exchange, routing_key, message, headers=headers)
     if "error" in output:
         return output, 400
     else:
@@ -963,7 +968,8 @@ def consume_rabbitmq_message():
     exchange = flask_request.args.get("exchange", "DistributedTracingContextPropagation")
     routing_key = flask_request.args.get("routing_key", "DistributedTracingContextPropagationRoutingKey")
     timeout = int(flask_request.args.get("timeout", 60))
-    output = rabbitmq_consume(queue, exchange, routing_key, timeout)
+    downstream_url = flask_request.args.get("downstream_url")
+    output = rabbitmq_consume(queue, exchange, routing_key, timeout, downstream_url=downstream_url)
     if "error" in output:
         return output, 400
     else:

@@ -2281,6 +2281,11 @@ manifest:
         rails72: missing_feature (ruby-kafka does not set the kafka topic on spans)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: incomplete_test_app (/kafka/produce and /kafka/consume do not support headers/downstream_url params or JSON header output)
+        rails80: missing_feature (rdkafka auto-instrumentation does not propagate context without karafka/waterdrop)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_consume_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_produce_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
@@ -2293,6 +2298,11 @@ manifest:
   : missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: incomplete_test_app (Endpoint not implemented)
+        rails80: incomplete_test_app (Endpoint not implemented)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -3368,6 +3378,8 @@ manifest:
         sinatra41: missing_feature (Missing endpoint)
         uds-rails: v2.30.0  # TODO: a lower version might be supported
         uds-sinatra: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Http: v2.23.0
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: missing_feature
