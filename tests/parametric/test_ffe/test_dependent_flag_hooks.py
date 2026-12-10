@@ -116,3 +116,149 @@ class Test_FFE_Dependent_Flag_Hooks:
                 )
                 == expected
             ), exposures
+
+
+# Cumulative exports are snapshots; delta exports contain new increments.
+MetricSeries = tuple[str, str, str, str, str]
+METRIC_ATTRIBUTES = (
+    "feature_flag.key",
+    "feature_flag.result.variant",
+    "feature_flag.result.reason",
+    "error.type",
+    "feature_flag.result.allocation_key",
+)
+METRIC_ROOT = "metric-root"
+METRIC_PARENT = "metric-parent"
+METRIC_MARKER = "metric-delivery-marker"
+METRIC_MISSING = "metric-missing"
+METRIC_RC_ID = "dependent-metrics"
+METRIC_WAIT_SECONDS = 30
+
+
+def metric_snapshots(test_agent: TestAgentAPI) -> list[Counter[MetricSeries]]:
+    snapshots: list[Counter[MetricSeries]] = []
+    totals: Counter[MetricSeries] = Counter()
+    for export in test_agent.metrics():
+        temporality: object = None
+        counts: Counter[MetricSeries] = Counter()
+        for resource in export.get("resource_metrics", []):
+            for scope in resource.get("scope_metrics", []):
+                for metric in scope.get("metrics", []):
+                    if metric["name"] != "feature_flag.evaluations":
+                        continue
+                    reported_temporality = metric["sum"]["aggregation_temporality"]
+                    assert reported_temporality in (
+                        1,
+                        2,
+                        "AGGREGATION_TEMPORALITY_DELTA",
+                        "AGGREGATION_TEMPORALITY_CUMULATIVE",
+                    ), metric
+                    assert temporality in (None, reported_temporality), metric
+                    temporality = reported_temporality
+                    for point in metric["sum"]["data_points"]:
+                        attrs = {attr["key"]: attr["value"].get("string_value", "") for attr in point["attributes"]}
+                        series = (
+                            attrs.get(METRIC_ATTRIBUTES[0], ""),
+                            attrs.get(METRIC_ATTRIBUTES[1], ""),
+                            attrs.get(METRIC_ATTRIBUTES[2], ""),
+                            attrs.get(METRIC_ATTRIBUTES[3], ""),
+                            attrs.get(METRIC_ATTRIBUTES[4], ""),
+                        )
+                        counts[series] += int(point["as_int"])
+        if counts:
+            if temporality in (1, "AGGREGATION_TEMPORALITY_DELTA"):
+                totals.update(counts)
+            else:
+                totals = counts
+            snapshots.append(totals.copy())
+    return snapshots
+
+
+def wait_for_metric_snapshot(test_agent: TestAgentAPI) -> Counter[MetricSeries]:
+    deadline = time.monotonic() + METRIC_WAIT_SECONDS
+    snapshots: list[Counter[MetricSeries]] = []
+    while time.monotonic() < deadline:
+        snapshots = metric_snapshots(test_agent)
+        delivered = [snapshot for snapshot in snapshots if any(series[0] == METRIC_MARKER for series in snapshot)]
+        if delivered:
+            # The same counter recorded this marker after both root evaluations.
+            # Include all preceding increments using the reported export temporality.
+            return delivered[-1]
+        time.sleep(0.1)
+    raise AssertionError(f"No metric export containing the post-evaluation marker: {snapshots}")
+
+
+@scenarios.parametric
+@features.feature_flags_eval_metrics
+@slow
+class Test_FFE_Dependent_Flag_Metrics:
+    @pytest.fixture(autouse=True)
+    def evaluation_metrics_endpoint(self, library_env: dict[str, str], test_agent: TestAgentAPI) -> None:
+        library_env["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"] = f"http://{test_agent.container_name}:4318/v1/metrics"
+
+    @pytest.mark.parametrize(
+        "library_env",
+        [
+            {
+                "DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED": "true",
+                "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE": "remote_config",
+                "DD_REMOTE_CONFIG_POLL_INTERVAL_SECONDS": "0.2",
+                "DD_FLAGGING_EVALUATION_COUNTS_ENABLED": counts_enabled,
+                "DD_FEATURE_FLAGS_EXPOSURES_DATADOG_LOGGING_ENABLED": "false",
+                "DD_METRICS_OTEL_ENABLED": "true",
+                "OTEL_METRIC_EXPORT_INTERVAL": "1000",
+                "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL": "http/protobuf",
+                "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "cumulative",
+                "SYSTEM_TESTS_FFE_OPENFEATURE": "true",
+            }
+            for counts_enabled in ("true", "false")
+        ],
+        ids=["evp-counts-on", "evp-counts-off"],
+    )
+    @pytest.mark.parametrize("outcome", ["success", "after-hook-error", "missing-prerequisite"])
+    def test_counts_reached_flags_and_terminal_root(
+        self, outcome: str, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        fixture = make_ufc_fixture(METRIC_ROOT, allocation_key="root-allocation")
+        for flag in (METRIC_PARENT, METRIC_MARKER):
+            fixture["flags"].update(make_ufc_fixture(flag, allocation_key=f"{flag}-allocation")["flags"])
+        dependency = METRIC_MISSING if outcome == "missing-prerequisite" else METRIC_PARENT
+        # Reaching the same prerequisite twice still counts it once per root call.
+        fixture["flags"][METRIC_ROOT]["allocations"][0]["rules"] = [
+            {
+                "conditions": [
+                    {"flagEvaluation": {"key": dependency}, "operator": "ONE_OF", "value": ["on"]} for _ in range(2)
+                ]
+            }
+        ]
+        for flag in fixture["flags"].values():
+            flag["allocations"][0]["doLog"] = False
+        test_agent.set_remote_config(path=f"datadog/2/FFE_FLAGS/{METRIC_RC_ID}/config", payload=fixture)
+        # Register before waiting: some SDKs do not request FFE_FLAGS until then.
+        test_library.ffe_start()
+        test_agent.wait_for_rc_apply_state(
+            "FFE_FLAGS", state=remote_config.ApplyState.ACKNOWLEDGED, config_id=METRIC_RC_ID, wait_loops=500
+        )
+        assert test_library.ffe_start()
+
+        for _ in range(2):
+            result = evaluate(test_library, METRIC_ROOT, fail_after=outcome == "after-hook-error")
+            assert result["value"] == ("on-value" if outcome == "success" else "fallback"), result
+            assert result["reason"] == ("TARGETING_MATCH" if outcome == "success" else "ERROR"), result
+            assert (result["errorCode"] or "") == ("" if outcome == "success" else "GENERAL"), result
+        marker = evaluate(test_library, METRIC_MARKER)
+        assert marker["value"] == "on-value", marker
+        assert not marker["errorCode"], marker
+
+        expected: Counter[MetricSeries] = Counter(
+            {(METRIC_MARKER, "on", "static", "", f"{METRIC_MARKER}-allocation"): 1}
+        )
+        if outcome == "missing-prerequisite":
+            expected[(METRIC_MISSING, "", "error", "flag_not_found", "")] = 2
+        else:
+            expected[(METRIC_PARENT, "on", "static", "", f"{METRIC_PARENT}-allocation")] = 2
+        if outcome == "success":
+            expected[(METRIC_ROOT, "on", "targeting_match", "", "root-allocation")] = 2
+        else:
+            expected[(METRIC_ROOT, "", "error", "general", "")] = 2
+        assert wait_for_metric_snapshot(test_agent) == expected
