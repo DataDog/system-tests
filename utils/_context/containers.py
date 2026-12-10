@@ -1,4 +1,5 @@
 from abc import ABC
+from functools import cache
 import os
 import platform
 import re
@@ -74,6 +75,29 @@ def create_inject_volume():
     get_docker_client().volumes.create(_VOLUME_INJECTOR_NAME)
 
 
+@cache
+def _load_image_archive(archive: Path) -> str:
+    """Load a `docker save` archive, and return the name of the image it contains"""
+
+    # never logger.stdout() here: containers are also built by utils/scripts/get-image-list.py, whose stdout is a
+    # compose document
+    logger.info(f"Loading image from {archive}")
+    # the tags of the archive, as reported by docker: unlike images.load(), it doesn't include the other tags the
+    # loaded image may already have locally
+    tags = []
+    with archive.open("rb") as f:
+        for chunk in get_docker_client().api.load_image(f):
+            if "error" in chunk:
+                pytest.exit(f"Failed to load {archive}: {chunk['error']}", 1)
+            if chunk.get("stream", "").startswith("Loaded image: "):
+                tags.append(chunk["stream"].removeprefix("Loaded image: ").strip())
+
+    if len(tags) != 1:
+        pytest.exit(f"{archive} must contain one tagged image, it contains {tags}", 1)
+
+    return tags[0]
+
+
 class TestedContainer:
     _container: Container = None
     _starting_lock: RLock
@@ -145,10 +169,16 @@ class TestedContainer:
         self.network_aliases = network_aliases or []
 
     def _get_image_name(self, binary_file_name: str | None, default_name: str) -> str:
-        # if the container provide binary_file_name, then a file named binaries/{binary_file_name}
-        # may exists and contains the name of the image to use for this container
+        # if the container provide binary_file_name, the image to use for this container is, by order of precedence:
+        # * the image in binaries/{binary_file_name}.tar, a `docker save` archive, loaded instead of pulled
+        # * the image named in binaries/{binary_file_name}
+        # * default_name
         if binary_file_name is None:
             return default_name
+
+        archive = Path(f"binaries/{binary_file_name}.tar")
+        if archive.is_file():
+            return _load_image_archive(archive)
 
         try:
             with open(f"binaries/{binary_file_name}", encoding="utf-8") as f:
@@ -722,7 +752,8 @@ class ProxyContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             name="proxy",
             environment={
-                "DD_SITE": os.environ.get("DD_SITE"),
+                # the OTLP intake port forwards to the mocked backend, like the senders of every scenario
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
@@ -817,8 +848,10 @@ class MockedBackendContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             # a valid hostname: some HTTP clients reject an underscore
             name="mocked-backend",
-            # Docker rejects aliases on the default bridge network, used on GitLab (see _NETWORK_NAME). If a tls
-            # scenario runs there, map these hostnames to this container with extra_hosts on the senders instead
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
             network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
             working_dir="/app",
             volumes={
@@ -2031,12 +2064,6 @@ class ExternalProcessingContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-service-extensions-callout-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest"
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -2056,7 +2083,8 @@ class ExternalProcessingContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest",
+            binary_file_name="golang-service-extensions-callout-image",
             name="extproc",
             volumes=volumes,
             environment=environment,
@@ -2105,12 +2133,6 @@ class StreamProcessingOffloadContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-haproxy-spoa-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest"
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -2128,7 +2150,8 @@ class StreamProcessingOffloadContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest",
+            binary_file_name="golang-haproxy-spoa-image",
             name="stream-processing-offload",
             volumes=volumes,
             environment=environment,
@@ -2186,20 +2209,6 @@ class ApimCalloutContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-apim-callout-image", encoding="utf-8") as f:
-                image = f.read().strip()
-            # never logger.stdout() from a container constructor: containers are also built by
-            # utils/scripts/get-image-list.py, whose stdout IS the compose document consumed by
-            # `docker compose` in .github/actions/pull_images. The resolved tag still reaches
-            # stdout on a real run, via GoProcessorContainer.post_start().
-            logger.info(f"apim-callout image: {image} (from binaries/golang-apim-callout-image)")
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/apim-callout:latest"
-            # the downgrade is significant: without the pointer file we test released code instead
-            # of the commit under test
-            logger.warning(f"binaries/golang-apim-callout-image not found, falling back to released image {image}")
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -2221,7 +2230,8 @@ class ApimCalloutContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/apim-callout:latest",
+            binary_file_name="golang-apim-callout-image",
             name="apim-callout",
             volumes=volumes,
             environment=environment,

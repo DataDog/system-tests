@@ -10,7 +10,7 @@
 #
 # Binaries sources:
 #
-# * Agent:         Docker hub datadog/agent-dev:master-py3
+# * Agent:         Docker hub datadog/agent-dev:master-py3 (and master-py3-full for the full agent)
 # * cpp_httpd:     Github action artifact
 # * Golang:        github.com/DataDog/dd-trace-go/v2@main
 # * .NET:          ghcr.io/datadog/dd-trace-dotnet
@@ -386,6 +386,12 @@ elif [ "$TARGET" = "agent" ]; then
     AGENT_TARGET_BRANCH="${AGENT_TARGET_BRANCH:-master-py3}"
     echo "datadog/agent-dev:$AGENT_TARGET_BRANCH" > agent-image
     echo "Using $(cat agent-image) image"
+    # Scenarios with the full agent (bundled DDOT) read agent-image-full. Only master publishes a full image on each
+    # commit: branch builds publish <slug>-full on a manual job only, so they keep datadog/agent:latest-full
+    if [ "$AGENT_TARGET_BRANCH" = "master-py3" ]; then
+        echo "datadog/agent-dev:master-py3-full" > agent-image-full
+        echo "Using $(cat agent-image-full) image for the full agent"
+    fi
 
 elif [ "$TARGET" = "nodejs" ]; then
     assert_version_is_dev

@@ -4,9 +4,7 @@
   "description": "",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "fix_lint": "eslint . --fix",
-    "check_lint": "eslint ."
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
   "license": "ISC",
@@ -37,12 +35,6 @@
     "winston": "^3.17.0"
   },
   "devDependencies": {
-    "@vercel/nft": "^1.10.2",
-    "eslint": "^8.53.0",
-    "eslint-config-standard": "^17.1.0",
-    "eslint-plugin-import": "^2.29.0",
-    "eslint-plugin-mocha": "^10.2.0",
-    "eslint-plugin-n": "^16.2.0",
-    "eslint-plugin-promise": "^6.1.1"
+    "@vercel/nft": "^1.10.2"
   }
 }
