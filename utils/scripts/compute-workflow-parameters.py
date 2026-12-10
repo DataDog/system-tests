@@ -219,22 +219,21 @@ class CiData:
             _ = all_scenarios_groups[group]
 
         for scenario in existing_scenarios.values():
-            # TODO change the variable "github_workflow" to "ci_workflow" in the scenario object
-            if not scenario.github_workflow:
+            if not scenario.ci_workflow:
                 continue
 
-            if scenario.github_workflow not in result:
-                result[scenario.github_workflow] = []
+            if scenario.ci_workflow not in result:
+                result[scenario.ci_workflow] = []
 
             if scenario.name in excluded_scenario_names:
                 continue
 
             if scenario.name in scenario_names:
-                result[scenario.github_workflow].append(scenario)
+                result[scenario.ci_workflow].append(scenario)
             else:
                 for group in scenario_group_names:
                     if all_scenarios_groups[group] in scenario.scenario_groups:
-                        result[scenario.github_workflow].append(scenario)
+                        result[scenario.ci_workflow].append(scenario)
                         break
 
         return result

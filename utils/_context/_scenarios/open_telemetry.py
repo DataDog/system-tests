@@ -39,11 +39,12 @@ class _OpenTelemetryScenario(DockerScenario):
         weblog_env: dict | None = None,
         include_agent: bool = True,
         include_collector: bool = True,
+        include_intake: bool = True,
         extra_containers: tuple[type[TestedContainer], ...] = (),
     ) -> None:
         super().__init__(
             name,
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[scenario_groups.all, scenario_groups.open_telemetry],
             weblog_categories=[WeblogCategory.open_telemetry],
             use_proxy=True,
@@ -76,10 +77,16 @@ class _OpenTelemetryScenario(DockerScenario):
         self._containers.append(self.weblog_container)
         self.include_agent = include_agent
         self.include_collector = include_collector
+        self.include_intake = include_intake
 
     def configure(self, config: pytest.Config):
         super().configure(config)
 
+        if self.include_intake:
+            # the OTLP intake proxy port forwards to the mocked backend, which does not check the key
+            self.weblog_container.environment["OTEL_SYSTEST_INCLUDE_INTAKE"] = "True"
+            self.weblog_container.environment["DD_API_KEY"] = FakeDatadogKey.DEFAULT
+            self.weblog_container.environment["DD_SITE"] = MOCKED_BACKEND_DOMAIN
         if self.include_collector:
             self.weblog_container.environment["OTEL_SYSTEST_INCLUDE_COLLECTOR"] = "True"
         if self.include_agent:
@@ -88,6 +95,7 @@ class _OpenTelemetryScenario(DockerScenario):
 
         interfaces.open_telemetry.configure(self.host_log_folder, replay=self.replay)
         interfaces.library_dotnet_managed.configure(self.host_log_folder, replay=self.replay)
+        interfaces.library_java_tracer.configure(self.host_log_folder, replay=self.replay)
 
         if not self.replay:
             self.warmups.insert(0, self._start_interface_watchdog)
@@ -168,6 +176,7 @@ class _OpenTelemetryScenario(DockerScenario):
             interfaces.mocked_backend.check_deserialization_errors()
 
         interfaces.library_dotnet_managed.load_data()
+        interfaces.library_java_tracer.load_data()
 
     def _wait_interface(self, interface: ProxyBasedInterfaceValidator, timeout: int):
         logger.terminal.write_sep("-", f"Wait for {interface} ({timeout}s)")
@@ -204,10 +213,10 @@ class OtelIntegrations(_OpenTelemetryScenario):
             "OTEL_INTEGRATIONS",
             weblog_env={
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-                "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}",
                 "OTEL_INTEGRATIONS_TEST": True,
             },
+            include_intake=False,
             include_collector=False,
             extra_containers=(
                 MsSqlServerContainer,

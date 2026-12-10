@@ -22,8 +22,8 @@ import ddtrace
 import psycopg2
 import stripe
 import xmltodict
+import yaml
 from aiohttp import web
-from ddtrace._trace.pin import Pin
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.appsec import track_user_sdk
 from ddtrace.constants import MANUAL_DROP_KEY, MANUAL_KEEP_KEY
@@ -220,7 +220,7 @@ async def read_file(request: web.Request) -> web.Response:
 async def create_extra_service(request: web.Request) -> web.Response:
     service_name = request.query.get("serviceName", "")
     if service_name:
-        Pin.override(aiohttp, service=service_name)
+        tracer.trace("extra.service", service=service_name).finish()
     return web.Response(text="OK")
 
 
@@ -1162,6 +1162,18 @@ async def iast_code_injection_secure(request: web.Request) -> web.Response:
         raise ValueError(msg)
     a, op, b = code
     _ = ops[op](float(a), float(b))
+    return web.Response(text="OK")
+
+
+@routes.get("/iast/untrusted_deserialization/test_insecure")
+async def iast_untrusted_deserialization_insecure(request: web.Request) -> web.Response:
+    _ = yaml.unsafe_load(request.query.get("name"))
+    return web.Response(text="OK")
+
+
+@routes.get("/iast/untrusted_deserialization/test_secure")
+async def iast_untrusted_deserialization_secure(request: web.Request) -> web.Response:
+    _ = yaml.unsafe_load("name: example")
     return web.Response(text="OK")
 
 

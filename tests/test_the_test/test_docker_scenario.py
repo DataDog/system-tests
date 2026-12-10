@@ -35,7 +35,7 @@ def test_main():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A", events)
             container_b = FakeContainer("B", events)
@@ -61,7 +61,7 @@ def test_main():
 def test_recursive():
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")
@@ -85,7 +85,7 @@ def test_recursive_2():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None)
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")
@@ -165,7 +165,7 @@ def test_mocked_backend_agent_sends_to_the_mocked_backend_container(monkeypatch:
 
 @scenarios.test_the_test
 def test_open_telemetry_scenario_agent_sends_to_the_mocked_backend_container() -> None:
-    scenario = _OpenTelemetryScenario("FAKE_OTEL", include_collector=False)
+    scenario = _OpenTelemetryScenario("FAKE_OTEL", include_intake=False, include_collector=False)
     agent = scenario.agent_container
     # every intake hostname is derived from it, and is an alias of the mocked backend
     assert agent.environment["DD_SITE"] == "mocked-backend.invalid"
@@ -187,11 +187,12 @@ def test_open_telemetry_collector_sends_to_the_mocked_backend_with_a_fake_key(mo
 
 
 @scenarios.test_the_test
-def test_proxy_does_not_get_the_datadog_keys_of_the_host(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("DD_API_KEY", "DD_APP_KEY", "DD_SITE"):
-        monkeypatch.setenv(name, "value_of_the_host")
+def test_proxy_forwards_the_otlp_intake_to_the_mocked_backend_whatever_the_host_site(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DD_SITE", "datad0g.com")
     proxy = ProxyContainer(rc_api_enabled=False, meta_structs_disabled=False, span_events=True, enable_ipv6=False)
-    assert not {"DD_API_KEY", "DD_APP_KEY", "DD_SITE"} & proxy.environment.keys()
+    assert proxy.environment["DD_SITE"] == "mocked-backend.invalid"
 
 
 @scenarios.test_the_test

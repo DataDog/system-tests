@@ -293,8 +293,10 @@ run_the_tests(){
         run_start=$(date +%s)
 
         # Copy binaries folder to Docker build context
-        cp -r binaries utils/build/ssi/base/binaries
-        echo -e "${CYAN}ℹ️  Copied binaries folder to build context${NC}"
+        if [[ -d binaries ]]; then
+            cp -r binaries utils/build/ssi/base/binaries
+            echo -e "${CYAN}ℹ️  Copied binaries folder to build context${NC}"
+        fi
 
         # Execute the command
         "${CMD[@]}"
@@ -357,6 +359,7 @@ configure_private_registry() {
             echo -e "${GREEN}✅ Custom registry configured and logged in successfully.${NC}"
         else
             echo -e "${RED}❌ Failed to login to custom registry.${NC}"
+            exit 1
         fi
     else
         echo -e "${RED}❌ Invalid choice. Please select 1 or 2.${NC}"
@@ -366,7 +369,7 @@ configure_private_registry() {
 
 wizard_usage_begin docker
 welcome "Docker SSI Tests"
-ask_load_requirements
+load_requirements
 configure_private_registry
 ask_for_test_language
 load_workflow_data "docker-ssi" "dockerssi_scenario_defs"
