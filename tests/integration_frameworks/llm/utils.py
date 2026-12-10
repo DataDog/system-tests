@@ -369,6 +369,30 @@ def ai_guard_mcp_servers(span: dict) -> list[dict] | None:
     return span.get("meta_struct", {}).get("ai_guard", {}).get("mcp_servers")
 
 
+def assert_recorded_mcp_evaluations(test_agent: TestAgentAPI, mcp_servers: list[dict[str, Any]]) -> dict[str, Any]:
+    """Assert the two evaluations of an MCP call recorded from the real APIs: the prompt evaluation before the
+    model call, and the response evaluation of its MCP tool calls. Each one matched its cassette, which the real
+    backend answered with an ALLOW: a tracer sending another body misses it and fails open, and its span has no
+    ai_guard.action. The response evaluation reports mcp_servers, the prompt evaluation none.
+    Returns the response evaluation span.
+    """
+    # Evaluations can land in their own traces and later flushes: let them settle, so an extra one is counted.
+    spans = wait_for_ai_guard_spans(test_agent, 2, settle_seconds=SPANS_SETTLE_SECONDS)
+    assert len(spans) == 2, f"expected 2 AI Guard evaluations, got {len(spans)} ai_guard spans"
+    for span in spans:
+        assert span["meta"].get("ai_guard.action") == "ALLOW", (
+            f"an AI Guard evaluation did not match its recorded cassette: {span['meta']}"
+        )
+    # Told apart by their order, not by ai_guard.target: a real response ends with the final assistant text after
+    # the MCP calls, so the response evaluation targets the prompt too.
+    prompt_span, response_span = sorted(spans, key=lambda span: span["start"])
+    assert ai_guard_mcp_servers(prompt_span) is None, "the prompt evaluation references no MCP server"
+    assert ai_guard_mcp_servers(response_span) == mcp_servers, (
+        "meta_struct.ai_guard.mcp_servers must report the mcp_servers sent to AI Guard"
+    )
+    return response_span
+
+
 def _wait_for(
     test_agent: TestAgentAPI, select: Callable[[list[list[dict]]], list[dict]], wait_loops: int = 30
 ) -> list[dict]:
