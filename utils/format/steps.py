@@ -245,6 +245,14 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
             fix=["python", "utils/scripts/check_agent_instructions.py", "--fix"],
         ),
         Step(
+            "End-to-end workflow",
+            reads=[".github/workflows/run-end-to-end.template"],
+            writes=[".github/workflows/run-end-to-end.yml"],
+            check=["python", "utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py", "--check"],
+            fix=["python", "utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py"],
+            hint="Run ./format.sh to regenerate it.",
+        ),
+        Step(
             "ruff format",
             writes=[PYTHON, "*.pyi"],
             check=["ruff", "format", "--check", "--diff"],

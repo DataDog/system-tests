@@ -212,6 +212,8 @@ patterns:
         scenario_groups: docker_ssi
     .github/workflows/run-end-to-end.yml:
         scenario_groups: end_to_end
+    .github/workflows/run-end-to-end.template:
+        scenario_groups: end_to_end
     .github/workflows/run-graphql.yml:
         scenario_groups: graphql
     .github/workflows/run-open-telemetry.yml:

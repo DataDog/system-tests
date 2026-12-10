@@ -107,6 +107,9 @@ CiWorkflow = Literal[
 
 
 class Scenario:
+    ci_commands_before_run: tuple[str, ...] = ()
+    """Shell commands run before ./run.sh, in the step running this scenario in the end-to-end GitHub workflow"""
+
     def __init__(
         self,
         name: str,
