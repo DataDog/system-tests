@@ -81,7 +81,7 @@ def _filter_for_platform(items: list[dict[str, Any]], platform: str) -> list[dic
     return applicable_items
 
 
-def _dependency_depth_configuration(max_dependency_depth: int | str | None) -> dict[str, Any]:
+def _dependency_depth_configuration(max_dependency_depth: object) -> dict[str, Any]:
     """Build a chain with entry points at ten and eleven dependency edges."""
     flags = {}
     for depth in range(12):
@@ -143,8 +143,15 @@ DEPENDENT_FLAGS_CASE_PARAMETERS = [
 
 DEPENDENT_FLAGS_CASE_PARAMETERS += [
     pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(256), id="invalid-depth-256"),
-    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration("10"), id="invalid-depth-string-10"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration("2"), id="invalid-depth-string-2"),
     pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(None), id="invalid-depth-null"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(-1), id="invalid-depth-negative"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(1.5), id="invalid-depth-fractional"),
+    pytest.param(
+        INVALID_DEPTH_TEST_CASE_FILE,
+        _dependency_depth_configuration(max_dependency_depth=True),
+        id="invalid-depth-bool",
+    ),
 ]
 
 
