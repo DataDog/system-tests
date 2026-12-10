@@ -91,6 +91,8 @@ class Test_FFE_Dependent_Flag_Hooks:
         assert rejected["value"] == "fallback", rejected
         assert rejected["reason"] == "ERROR", rejected
         assert rejected["errorCode"] == "GENERAL", rejected
+        # OpenFeature adapter exception handlers add errorMessage; SDK rejections do not.
+        assert "errorMessage" not in rejected, rejected
         assert evaluate(test_library, MARKERS[0])["value"] == "on-value"
         wait_for_marker(test_agent, MARKERS[0])
         assert graph_exposures(test_agent) == []

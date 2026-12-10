@@ -183,11 +183,16 @@ function ffeOpenFeatureEvaluate($flagKey, $variationType, $defaultValue, $target
         default => throw new InvalidArgumentException('Unsupported variationType: ' . $variationType),
     };
     $details = $client->$method($flagKey, $defaultValue, $context, $options);
+    $value = $details->getValue();
+    if ($variationType === 'JSON') {
+        $value = ffeJsonResponseValue($value);
+    }
     return [
-        'value' => $details->getValue(),
+        'value' => $value,
         'reason' => strtoupper($details->getReason() ?? 'DEFAULT'),
         'variant' => $details->getVariant(),
         'errorCode' => $details->getError()?->getResolutionErrorCode()->getValue(),
+        'flagMetadata' => (object) $details->getMetadata(),
     ];
 }
 
@@ -492,7 +497,7 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
         ]);
     } finally {
         // This CLI server has one PHP request lifetime for all HTTP evaluations.
-        // Hand off queued telemetry after each completed OpenFeature lifecycle.
+        // Hand off queued telemetry after each evaluation request, in both modes.
         if (function_exists('\\DDTrace\\Testing\\flush_ffe_exposures')) {
             \DDTrace\Testing\flush_ffe_exposures();
         }

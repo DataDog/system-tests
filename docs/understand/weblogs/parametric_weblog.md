@@ -1030,7 +1030,7 @@ Python and Ruby support `failAfterHook` through their OpenFeature clients. For P
 `SYSTEM_TESTS_FFE_OPENFEATURE=true` in `library_env`: `/ffe/start` registers the Datadog OpenFeature provider,
 and `/ffe/evaluate` uses the public OpenFeature client with per-call hooks for every variation type.
 The PHP default mode uses the native feature-flag client and rejects `failAfterHook` as a harness error.
-PHP and Ruby do not yet return the two customer exposure callback rows requested by `exposureHooks`;
+Only Java and Go return the two customer exposure callback rows requested by `exposureHooks`;
 tests of hook-failure suppression should inspect the captured exposure and evaluation payloads instead.
 
 #### `POST /ffe/core-provider`
