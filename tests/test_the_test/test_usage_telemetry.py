@@ -24,11 +24,15 @@ RUN_ID = "3695c5ba-b609-4d0f-a797-37b1f73b0b8b"
 PREFIX = "system-tests telemetry (not sent): "
 # re-enables telemetry in MOCK_THE_TEST runs, which are silent otherwise
 UNSILENCE = "from utils.usage_telemetry import run\ndef pytest_sessionstart(session):\n    run.self_test = False\n"
-CRASH = "def pytest_sessionstart(session):\n    raise RuntimeError('private-host.corp')\n"
-EXIT = "import pytest\ndef pytest_sessionstart(session):\n    pytest.exit('docker is not running on private-host.corp', 1)\n"
-INTERRUPT = "def pytest_sessionstart(session):\n    raise KeyboardInterrupt\n"
-# trylast: after conftest.py, which installs the telemetry plugin
-CONFIGURE = "import pytest\n@pytest.hookimpl(trylast=True)\ndef pytest_configure(config):\n    raise RuntimeError('private-host.corp')\n"
+
+
+def _plugin(hook: str, body: str) -> str:
+    """A pytest plugin running ``body`` in pytest_configure (after conftest.py, which installs telemetry) or sessionstart"""
+    return f"import pytest\n@pytest.hookimpl(trylast=True)\ndef pytest_{hook}(**kwargs):\n    {body}\n"
+
+
+CRASH = "raise RuntimeError('private-host.corp')"
+EXIT = "pytest.exit('docker is not running on private-host.corp', 1)"
 
 
 def _env(**extra: str) -> dict[str, str]:
@@ -158,25 +162,30 @@ class Test_RealRuns:
 
     def test_unknown_scenario_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "NOT_A_SCENARIO").stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["crash"]) == (
+        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == (
             "usage_error",
             "warn",
             "configure",
-            None,
+            1,
         )
+        assert payload["crash"] is None
         assert payload["run_id"] == RUN_ID
 
     @pytest.mark.parametrize(
-        ("plugin", "expected", "crash_type"),
+        ("hook", "body", "expected", "crash_type"),
         [
-            (CRASH, ("crashed", "error", "warmup", 3), "RuntimeError"),
-            (CONFIGURE, ("crashed", "error", "configure", 3), "RuntimeError"),
-            (EXIT, ("environment_error", "warn", "warmup", 1), None),
-            (INTERRUPT, ("interrupted", "info", "warmup", 2), None),
+            ("sessionstart", CRASH, ("crashed", "error", "warmup", 3), "RuntimeError"),
+            ("configure", CRASH, ("crashed", "error", "configure", 3), "RuntimeError"),
+            ("sessionstart", EXIT, ("environment_error", "warn", "warmup", 1), None),
+            ("configure", EXIT, ("environment_error", "warn", "configure", 1), None),
+            ("sessionstart", "pytest.exit('agent failed to start')", ("environment_error", "warn", "warmup", 2), None),
+            ("sessionstart", "pytest.exit('nothing to do', 0)", ("passed", "info", "warmup", 0), None),
+            ("sessionstart", "raise KeyboardInterrupt", ("interrupted", "info", "warmup", 2), None),
+            ("configure", "raise KeyboardInterrupt", ("interrupted", "info", "configure", 2), None),
         ],
     )
-    def test_crashes(self, tmp_path: Path, plugin: str, expected: tuple, crash_type: str | None):
-        result = self._pytest(tmp_path, "-S", "TODO", plugin=plugin)
+    def test_crashes(self, tmp_path: Path, hook: str, body: str, expected: tuple, crash_type: str | None):
+        result = self._pytest(tmp_path, "-S", "TODO", plugin=_plugin(hook, body))
         (payload,) = _payloads(result.stderr)
         assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
         assert result.returncode == expected[3]
@@ -185,6 +194,10 @@ class Test_RealRuns:
         else:
             assert (payload["crash"]["phase"], payload["crash"]["exception_type"]) == (expected[2], crash_type)
         assert "private-host" not in result.stderr.split(PREFIX)[1]
+
+    def test_wrong_test_path_is_a_usage_error(self, tmp_path: Path):
+        (payload,) = _payloads(self._pytest(tmp_path, "-S", "TODO", "tests/does_not_exist.py").stderr)
+        assert (payload["status"], payload["level"], payload["exit_code"]) == ("usage_error", "warn", 4)
 
     @pytest.mark.parametrize("xdist", [[], ["-n", "2"]])
     def test_outcomes(self, tmp_path: Path, xdist: list[str]):

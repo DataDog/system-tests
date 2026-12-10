@@ -221,6 +221,7 @@ def pytest_configure(config: pytest.Config) -> None:
         current_scenario.pytest_configure(config)
         context.scenario = current_scenario
     else:
+        usage_telemetry.run.usage_error = True
         pytest.exit(f"Scenario {config.option.scenario} does not exist", 1)
 
     if not config.option.replay and not config.option.collectonly:

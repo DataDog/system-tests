@@ -20,7 +20,7 @@ import pytest
 URL = "https://mosaic-telemetry-logs.us1.ddbuild.io"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+@~-]{0,63}")
-STATUSES = {0: "passed", 1: "failed", 2: "interrupted", 3: "crashed", 5: "no_tests"}
+STATUSES = {0: "passed", 1: "failed", 2: "interrupted", 3: "crashed", 4: "usage_error", 5: "no_tests"}
 
 
 def safe(value: object, pattern: re.Pattern[str] = SAFE) -> str | None:
@@ -53,7 +53,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.outcomes = dict.fromkeys(("passed", "failed", "xfailed", "xpassed", "skipped", "error"), 0)
         self.container: str | None = None
         self.crash: dict[str, Any] | None = None
-        self.environment_error = False
+        self.environment_error, self.usage_error, self.interrupted = False, False, False
+        self.exit_code: int | None = None  # when pytest_configure fails, there is no session to read it from
 
     def record_scenario(self, name: str, *, self_test: bool) -> None:  # self tests and their child runs are silent
         if self_test:
@@ -61,14 +62,21 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.scenario, self.self_test = name, self_test
 
     def record_crash(self, exc: BaseException) -> None:
-        if isinstance(exc, pytest.exit.Exception):  # a deliberate exit, e.g. docker not running: not a crash
-            self.environment_error = self.environment_error or exc.returncode not in (None, 0)
-        elif self.crash is None and not isinstance(exc, KeyboardInterrupt):
+        if self.crash is None and not isinstance(exc, (pytest.exit.Exception, KeyboardInterrupt)):
             self.crash = {
                 "phase": self.phase,
                 "exception_type": type(exc).__qualname__,
                 "stack": stack_fingerprint(exc),
             }
+
+    def pytest_keyboard_interrupt(self, excinfo: pytest.ExceptionInfo[BaseException]) -> None:
+        """On Ctrl-C and on pytest.exit(), in any phase. pytest.exit() is not a crash: e.g. docker not running"""
+        returncode = getattr(excinfo.value, "returncode", None)
+        self.exit_code = int(pytest.ExitCode.INTERRUPTED) if returncode is None else returncode
+        if isinstance(excinfo.value, KeyboardInterrupt):
+            self.interrupted = True
+        elif returncode != 0:
+            self.environment_error = True
 
     def add_tests(self, nodeids: list[str]) -> None:
         self.phase, self.selected = "setup", len(nodeids)
@@ -104,12 +112,17 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
 
         if self.self_test:
             return
-        if self.session:
-            exit_code: int | None = int(self.session.exitstatus)
-            status = "crashed" if self.crash else STATUSES.get(int(self.session.exitstatus), "unknown")
-            status = "environment_error" if self.environment_error and not self.crash else status
-        else:  # pytest_configure failed
-            exit_code, status = (3, "crashed") if self.crash else (None, "usage_error")
+        exit_code = int(self.session.exitstatus) if self.session else 3 if self.crash else self.exit_code
+        if self.crash:
+            status = "crashed"
+        elif self.interrupted:
+            status = "interrupted"
+        elif self.usage_error:
+            status = "usage_error"
+        elif self.environment_error:
+            status = "environment_error"
+        else:
+            status = STATUSES.get(exit_code if exit_code is not None else -1, "unknown")
         payload: dict[str, Any] = {
             "service": "system-tests",
             "level": {"crashed": "error", "unknown": "error", "usage_error": "warn", "environment_error": "warn"}.get(
@@ -121,7 +134,9 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             "duration_s": round(time.monotonic() - self.started, 1),
             "exit_code": exit_code,
             "status": status,
-            "phase": "finished" if status in ("passed", "failed", "no_tests") else self.phase,
+            "phase": "finished"
+            if status in ("passed", "failed", "no_tests") and self.selected is not None
+            else self.phase,
             "scenario": self.scenario,
             "tests_selected": self.selected,
             **self.outcomes,
