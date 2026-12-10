@@ -53,6 +53,8 @@ def commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]
         "SYSTEM_TESTS_WEBLOG",
         "SYSTEM_TESTS_REPORT_ENVIRONMENT",
         "SYSTEM_TESTS_JOB_SCRIPT_DEADLINE",
+        "CI_JOB_STARTED_AT",
+        "CI_JOB_TIMEOUT",
         "DD_TAGS",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -384,8 +386,8 @@ class Test_GitlabJobScripts:
     def test_run_sh_is_interrupted_before_the_job_script_deadline(
         self, commands: list[list[str]], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """With a deadline (set by run_bounded in child-pipeline.yml), run.sh gets a SIGINT 120s before it, so that
-        pytest tears down before the job script is killed, and a SIGKILL 60s later if it is still running.
+        """With a job script deadline (set by run_bounded in child-pipeline.yml), run.sh gets a SIGINT 120s before it,
+        so that pytest tears down before the job script is killed, and a SIGKILL 60s later if still running.
         """
         monkeypatch.setattr(time, "time", lambda: 1000.4)
         monkeypatch.setenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE", "1900")
@@ -405,23 +407,6 @@ class Test_GitlabJobScripts:
         monkeypatch.setenv("SYSTEM_TESTS_PARAMETRIC_WORKERS", "4")
         run_parametric.main()
         assert commands[1][-9:] == [*bounded, "./run.sh", "PARAMETRIC", "--maxprocesses=4", "--splits=6", "--group=1"]
-
-    @pytest.mark.parametrize(("deadline", "expected"), [("", None), ("soon", None), ("1000", "1s"), ("1050", "1s")])
-    def test_interruptible_without_usable_deadline(
-        self, monkeypatch: pytest.MonkeyPatch, deadline: str, expected: str | None
-    ) -> None:
-        """No deadline (e.g. a local run): unbounded. Past the deadline: interrupted after 1s ("timeout 0s" is
-        unbounded).
-        """
-        monkeypatch.setattr(time, "time", lambda: 1000.0)
-        monkeypatch.setenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE", deadline)
-
-        command = _common.interruptible(["./run.sh", "DEFAULT"])
-
-        if expected is None:
-            assert command == ["./run.sh", "DEFAULT"]
-        else:
-            assert command == ["timeout", "--signal=INT", "--kill-after=60s", expected, "./run.sh", "DEFAULT"]
 
     def test_missing_input_fails(self, commands: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("SYSTEM_TESTS_SCENARIOS", raising=False)
@@ -520,3 +505,125 @@ class Test_GitlabJobScripts:
         )
         assert result.returncode != 0
         assert "usage: run_job.py" in result.stderr
+
+
+@scenarios.test_the_test
+class Test_GitlabRunDeadlines:
+    """run.sh deadlines of run jobs, see run_interruptible() in jobs/_common.py."""
+
+    @pytest.fixture
+    def run_sh(
+        self,
+        commands: list[list[str]],  # noqa: ARG002 - for its fake system-tests clone and environment
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> list[list[str]]:
+        """Record the commands. The clock is at 1000, run.sh commands return self.returncode at self.end_time."""
+        recorded: list[list[str]] = []
+        self.returncode = 0
+        self.end_time = 1000.0
+        self.now = 1000.0
+
+        def run(command: list[str], **_: object) -> int:
+            recorded.append(command)
+            if "./run.sh" not in command:
+                return 0
+            self.now = self.end_time
+            return self.returncode
+
+        monkeypatch.setattr(_common, "run", run)
+        monkeypatch.setattr(time, "time", lambda: self.now)
+        monkeypatch.setenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE", "1900")
+        monkeypatch.setenv("TEST_LIBRARY", "python")
+        return recorded
+
+    def _run(self) -> int:
+        return _common.run_interruptible("run", ["./run.sh", "DEFAULT"], scenario="DEFAULT", check=False)
+
+    def test_no_deadline_outside_of_run_jobs(self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE")
+        monkeypatch.setenv("CI_JOB_STARTED_AT", "1970-01-01T00:00:00Z")
+        monkeypatch.setenv("CI_JOB_TIMEOUT", "1200")
+
+        assert self._run() == 0
+        assert run_sh[0][-2:] == ["./run.sh", "DEFAULT"]
+        assert "timeout" not in run_sh[0]
+
+    def test_interrupted_at_the_job_script_deadline_exits_with_124(self, run_sh: list[list[str]]) -> None:
+        self.returncode, self.end_time = 124, 1780.0
+
+        assert self._run() == 124
+        assert run_sh[0][run_sh[0].index("timeout") :][:4] == ["timeout", "--signal=INT", "--kill-after=60s", "780s"]
+
+    def test_job_deadline_first_when_the_job_started_late(
+        self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The job started 5 minutes before the job script (e.g. a slow pod start): its timeout, minus 180s for the
+        teardown, after_script and the artifacts, comes before the job script deadline, and is an infrastructure
+        failure (retried).
+        """
+        # job script started at 1000, deadline at 1900: job timeout of 1200s
+        monkeypatch.setenv("CI_JOB_STARTED_AT", "1970-01-01T00:11:40Z")  # 700
+        monkeypatch.setenv("CI_JOB_TIMEOUT", "1200")
+        self.returncode, self.end_time = 137, 1720.0
+
+        assert self._run() == 255
+        assert "720s" in run_sh[0]
+
+    def test_job_deadline_ignored_if_it_comes_later(
+        self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("CI_JOB_STARTED_AT", "1970-01-01T00:15:00Z")  # 900: a normal pod start
+        monkeypatch.setenv("CI_JOB_TIMEOUT", "1200")
+        self.returncode, self.end_time = 124, 1780.0
+
+        assert self._run() == 124
+        assert "780s" in run_sh[0]
+
+    @pytest.mark.parametrize(("started_at", "job_timeout"), [("", "1200"), ("yesterday", "1200"), ("1970-01-01", "")])
+    def test_invalid_job_start_falls_back_to_the_job_script_deadline(
+        self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch, started_at: str, job_timeout: str
+    ) -> None:
+        monkeypatch.setenv("CI_JOB_STARTED_AT", started_at)
+        monkeypatch.setenv("CI_JOB_TIMEOUT", job_timeout)
+
+        assert self._run() == 0
+        assert "780s" in run_sh[0]
+
+    def test_failure_before_the_deadline_keeps_its_exit_code(self, run_sh: list[list[str]]) -> None:
+        """e.g. run.sh OOM killed (137) well before the deadline"""
+        self.returncode, self.end_time = 137, 1100.0
+
+        assert self._run() == 137
+        assert len(run_sh) == 1
+
+    @pytest.mark.parametrize(
+        ("now", "started_at", "expected"), [(1711.0, "", 124), (1651.0, "1970-01-01T00:11:40Z", 255)]
+    )
+    def test_not_started_without_time_to_tear_down(
+        self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch, now: float, started_at: str, expected: int
+    ) -> None:
+        """e.g. a late scenario of a grouped job: run.sh would be orphaned past the deadline of the job script"""
+        monkeypatch.setenv("CI_JOB_STARTED_AT", started_at)
+        monkeypatch.setenv("CI_JOB_TIMEOUT", "1200")
+        self.now = now  # 69s left
+
+        assert self._run() == expected
+        assert run_sh == []
+
+    def test_run_scenario_exits_with_255_if_a_scenario_was_cut_short_by_the_job_deadline(
+        self, run_sh: list[list[str]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failing scenario must not hide a later one cut short by the job deadline: the job is retried."""
+        monkeypatch.setenv("CI_JOB_STARTED_AT", "1970-01-01T00:11:40Z")
+        monkeypatch.setenv("CI_JOB_TIMEOUT", "1200")
+        monkeypatch.setenv("TEST_LIBRARY", "python")
+        monkeypatch.setenv("SYSTEM_TESTS_WEBLOG", "flask")
+        monkeypatch.setenv("SYSTEM_TESTS_SCENARIOS", "DEFAULT,SAMPLING")
+        # job deadline at 1720: DEFAULT fails at 1660, leaving 60s for SAMPLING, not run
+        self.returncode, self.end_time = 1, 1660.0
+
+        with pytest.raises(SystemExit) as exit_info:
+            run_scenario.main()
+
+        assert exit_info.value.code == 255
+        assert len([command for command in run_sh if "./run.sh" in command]) == 1

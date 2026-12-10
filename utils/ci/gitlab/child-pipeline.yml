@@ -115,28 +115,37 @@ setup:
     # - The 5 minutes left cover the start of the pod and the setup of the job (~1 minute usually), with room for a
     #   slow setup step, e.g. a clone attempt killed at its 130s.
     # - Grouped run jobs have twice their expected time plus 5 minutes as job timeout, so twice their expected time
-    #   here. Parametric jobs have the default job timeout of the project.
-    # - CI_JOB_TIMEOUT is always set by GitLab. If not, or if too short to leave a usable bound, 20 minutes (the
-    #   timeout of .system_tests_run) is assumed rather than "timeout 0s" (no bound) or a negative one.
-    # - 2 minutes before, the job script interrupts run.sh (SIGINT), so that pytest tears down (container logs, JUnit
-    #   report), see interruptible() in jobs/_common.py. It is passed the deadline below.
-    # - At the deadline, "timeout" kills the job script and its children with SIGTERM: a backstop for a hang outside
-    #   of run.sh (setup, image pulls, datadog-ci...). It exits with 124 (137 if it had to SIGKILL): a script
-    #   failure, not retried.
+    #   here.
+    # - CI_JOB_TIMEOUT is always set by GitLab. Under 10 minutes, 3/4 of it is used. If missing or not a number,
+    #   20 minutes (the timeout of .system_tests_run) is assumed, rather than "timeout 0s" (no bound).
+    # - run.sh is interrupted (SIGINT) before, so that pytest tears down (container logs, JUnit report): 2 minutes
+    #   before this deadline (exit code 124), or 3 minutes before the job timeout counted from the start of the job,
+    #   if it comes first (the job started late: exit code 255, retried). See run_interruptible() in jobs/_common.py,
+    #   which reads this deadline from SYSTEM_TESTS_JOB_SCRIPT_DEADLINE.
+    # - At this deadline, "timeout" kills run_job.py with SIGTERM: a backstop for a hang outside of run.sh (setup,
+    #   image pulls, datadog-ci...). It doesn't reach run.sh, in a process group of its own, bounded by the deadlines
+    #   above. It exits with 124 (137 if it had to SIGKILL): a script failure, not retried.
     - &run_bounded |
       run_bounded() {
         local job_timeout=${CI_JOB_TIMEOUT:-} bound returncode
-        if ! [[ "$job_timeout" =~ ^[0-9]+$ ]] || [ "$job_timeout" -lt 600 ]; then
+        if ! [[ "$job_timeout" =~ ^[0-9]+$ ]] || [ "$((10#$job_timeout))" -eq 0 ]; then
           echo "WARNING: unexpected CI_JOB_TIMEOUT '$job_timeout', assuming 1200s" >&2
-          job_timeout=1200
+          bound=900
+        elif [ "$((10#$job_timeout))" -lt 600 ]; then
+          echo "WARNING: short CI_JOB_TIMEOUT ($job_timeout), bounding $1 to 3/4 of it" >&2
+          bound=$((10#$job_timeout * 3 / 4))
+        else
+          bound=$((10#$job_timeout - 300))
         fi
-        bound=$((job_timeout - 300))
         SYSTEM_TESTS_JOB_SCRIPT_DEADLINE=$(($(date +%s) + bound))
         export SYSTEM_TESTS_JOB_SCRIPT_DEADLINE
         timeout --kill-after=10s "${bound}s" python utils/ci/gitlab/run_job.py "$1" && return 0
         returncode=$?
-        if [ "$returncode" -eq 124 ] || [ "$returncode" -eq 137 ]; then
-          echo "ERROR: $1 did not finish within ${bound}s (job timeout minus 5 minutes)" >&2
+        if [ "$returncode" -eq 255 ]; then
+          echo "ERROR: $1 cut short by the job timeout, counted from the start of the job: retried" >&2
+        elif { [ "$returncode" -eq 124 ] || [ "$returncode" -eq 137 ]; } \
+          && [ "$(date +%s)" -ge "$SYSTEM_TESTS_JOB_SCRIPT_DEADLINE" ]; then
+          echo "ERROR: $1 killed at the deadline of the job script (${bound}s after its start)" >&2
         fi
         exit "$returncode"
       }
@@ -152,6 +161,9 @@ setup:
     - .kube_requests
   variables:
     KUBERNETES_MEMORY_REQUEST: 3Gi
+  # With the default 6 groups (parametric_job_count), the slowest successful jobs took ~9 minutes over 30 days, pod
+  # start included. A group takes longer with fewer groups: build_pipeline.py scales this timeout for them.
+  timeout: 30 minutes
   # like .system_tests_run
   retry: *run_job_retry
   script:

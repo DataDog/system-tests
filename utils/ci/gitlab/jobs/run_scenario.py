@@ -94,11 +94,8 @@ def main() -> None:
 
         if returncode == 0:
             with ci.section(f"scenario_run_{index}", f"Running {scenario}", collapsed=False):
-                returncode = ci.traced(
-                    f"run {library} {scenario} {weblog}",
-                    ci.interruptible(["./run.sh", scenario]),
-                    scenario=scenario,
-                    check=False,
+                returncode = ci.run_interruptible(
+                    f"run {library} {scenario} {weblog}", ["./run.sh", scenario], scenario=scenario, check=False
                 )
 
         if returncode:
@@ -109,7 +106,10 @@ def main() -> None:
     if failures:
         for scenario, returncode in failures.items():
             ci.log(f"ERROR: {scenario} failed with exit code {returncode}")
-        # exit code of the first failure: it may trigger a retry of the job (see child-pipeline.yml)
+        # exit code of the first failure, or the one of a run cut short by the job deadline: it may trigger a retry
+        # of the job (see child-pipeline.yml)
+        if ci.INFRA_EXIT_CODE in failures.values():
+            sys.exit(ci.INFRA_EXIT_CODE)
         sys.exit(next(iter(failures.values())))
 
 
