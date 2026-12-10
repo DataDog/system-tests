@@ -151,3 +151,21 @@ def test_dev_leg_golden_file_has_the_default_prod_leg() -> None:
     assert {name.removesuffix("_dev") for name in dev_jobs if name.endswith("_dev")} == {
         name for name in default if name.startswith("system_tests_")
     }
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("hidden_job", [".system_tests_run", ".system_tests_parametric"])
+def test_run_jobs_are_bounded_and_retried_on_job_timeouts(hidden_job: str) -> None:
+    """Run jobs are retried on job timeouts, unlike the other jobs, because their script is bounded under the job
+    timeout: a hang in it fails as a script failure (not retried), so a job timeout comes from the runner.
+    """
+    child = yaml.safe_load(Path("utils/ci/gitlab/child-pipeline.yml").read_text())
+    default_retry = child["default"]["retry"]
+    assert "job_execution_timeout" not in default_retry["when"]
+
+    job = child[hidden_job]
+    assert job["retry"] == {**default_retry, "when": [*default_retry["when"], "job_execution_timeout"]}
+    # the job script is run through run_bounded, defined in the first command
+    assert job["script"][0].startswith("run_bounded() {")
+    assert len(job["script"]) == 2
+    assert job["script"][1].startswith("run_bounded run_")

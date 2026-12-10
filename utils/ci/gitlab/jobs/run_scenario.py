@@ -95,7 +95,10 @@ def main() -> None:
         if returncode == 0:
             with ci.section(f"scenario_run_{index}", f"Running {scenario}", collapsed=False):
                 returncode = ci.traced(
-                    f"run {library} {scenario} {weblog}", ["./run.sh", scenario], scenario=scenario, check=False
+                    f"run {library} {scenario} {weblog}",
+                    ci.interruptible(["./run.sh", scenario]),
+                    scenario=scenario,
+                    check=False,
                 )
 
         if returncode:

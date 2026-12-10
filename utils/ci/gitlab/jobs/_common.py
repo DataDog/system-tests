@@ -62,6 +62,16 @@ RETRY_BACKOFF = 5
 # SIGKILL a command that is still running this long after the SIGTERM of its timeout
 KILL_AFTER = 10
 
+# Unix time at which the job script is killed with SIGTERM, set by run jobs (run_bounded in child-pipeline.yml).
+# Python exits at once on SIGTERM, without waiting for run.sh, so pytest would not tear down: see interruptible().
+JOB_SCRIPT_DEADLINE_VARIABLE = "SYSTEM_TESTS_JOB_SCRIPT_DEADLINE"
+# interruptible() interrupts run.sh this long before the job script deadline: up to RUN_TEARDOWN_TIMEOUT for pytest
+# to tear down, then the rest for the job script to finish (e.g. send its metrics, a few seconds)
+RUN_DEADLINE_MARGIN = 120
+# SIGKILL run.sh if it is still running this long after its SIGINT. Its teardown (stopping the containers,
+# collecting their logs, writing the JUnit report) usually takes a few seconds.
+RUN_TEARDOWN_TIMEOUT = 60
+
 
 def run(
     command: list[str],
@@ -98,6 +108,20 @@ def run(
         elif check:
             sys.exit(returncode)
     return returncode
+
+
+def interruptible(command: list[str]) -> list[str]:
+    """Bound a run.sh command to RUN_DEADLINE_MARGIN seconds before the deadline of the job script, if it has one.
+
+    At that time, coreutils timeout sends SIGINT to run.sh and its children (its process group): pytest handles it
+    like a Ctrl+C, tears the scenario down (container logs, JUnit report), and the command exits with 124 (137 if it
+    had to be killed). A command started after that time is interrupted after 1s.
+    """
+    deadline = os.environ.get(JOB_SCRIPT_DEADLINE_VARIABLE, "")
+    if not deadline.isdigit():
+        return command
+    remaining = max(int(deadline) - RUN_DEADLINE_MARGIN - int(time.time()), 1)
+    return ["timeout", "--signal=INT", f"--kill-after={RUN_TEARDOWN_TIMEOUT}s", f"{remaining}s", *command]
 
 
 def tag_job(job_type: str) -> None:

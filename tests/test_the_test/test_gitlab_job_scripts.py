@@ -52,6 +52,7 @@ def commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]
         "SYSTEM_TESTS_GENERATED_PIPELINE_START_TIME",
         "SYSTEM_TESTS_WEBLOG",
         "SYSTEM_TESTS_REPORT_ENVIRONMENT",
+        "SYSTEM_TESTS_JOB_SCRIPT_DEADLINE",
         "DD_TAGS",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -379,6 +380,48 @@ class Test_GitlabJobScripts:
                 "--group=2",
             ),
         ]
+
+    def test_run_sh_is_interrupted_before_the_job_script_deadline(
+        self, commands: list[list[str]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """With a deadline (set by run_bounded in child-pipeline.yml), run.sh gets a SIGINT 120s before it, so that
+        pytest tears down before the job script is killed, and a SIGKILL 60s later if it is still running.
+        """
+        monkeypatch.setattr(time, "time", lambda: 1000.4)
+        monkeypatch.setenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE", "1900")
+        monkeypatch.setenv("TEST_LIBRARY", "python")
+        monkeypatch.setenv("SYSTEM_TESTS_WEBLOG", "flask")
+        monkeypatch.setenv("SYSTEM_TESTS_SCENARIOS", "DEFAULT")
+
+        run_scenario.main()
+
+        bounded = ["timeout", "--signal=INT", "--kill-after=60s", "780s"]
+        tags = ["system-tests.library:python", "system-tests.weblog:flask", "system-tests.scenario:DEFAULT"]
+        assert commands[2] == _trace("run python DEFAULT flask", tags, *bounded, "./run.sh", "DEFAULT")
+
+        commands.clear()
+        monkeypatch.setenv("SYSTEM_TESTS_PARAMETRIC_GROUP", "1")
+        monkeypatch.setenv("SYSTEM_TESTS_PARAMETRIC_JOB_COUNT", "6")
+        monkeypatch.setenv("SYSTEM_TESTS_PARAMETRIC_WORKERS", "4")
+        run_parametric.main()
+        assert commands[1][-9:] == [*bounded, "./run.sh", "PARAMETRIC", "--maxprocesses=4", "--splits=6", "--group=1"]
+
+    @pytest.mark.parametrize(("deadline", "expected"), [("", None), ("soon", None), ("1000", "1s"), ("1050", "1s")])
+    def test_interruptible_without_usable_deadline(
+        self, monkeypatch: pytest.MonkeyPatch, deadline: str, expected: str | None
+    ) -> None:
+        """No deadline (e.g. a local run): unbounded. Past the deadline: interrupted after 1s ("timeout 0s" is
+        unbounded).
+        """
+        monkeypatch.setattr(time, "time", lambda: 1000.0)
+        monkeypatch.setenv("SYSTEM_TESTS_JOB_SCRIPT_DEADLINE", deadline)
+
+        command = _common.interruptible(["./run.sh", "DEFAULT"])
+
+        if expected is None:
+            assert command == ["./run.sh", "DEFAULT"]
+        else:
+            assert command == ["timeout", "--signal=INT", "--kill-after=60s", expected, "./run.sh", "DEFAULT"]
 
     def test_missing_input_fails(self, commands: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("SYSTEM_TESTS_SCENARIOS", raising=False)

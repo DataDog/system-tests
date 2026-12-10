@@ -22,7 +22,9 @@ def main() -> None:
         ci.copy_upstream_binaries()
         ci.traced(
             f"run {library} PARAMETRIC {group}",
-            ["./run.sh", "PARAMETRIC", f"--maxprocesses={workers}", f"--splits={job_count}", f"--group={group}"],
+            ci.interruptible(
+                ["./run.sh", "PARAMETRIC", f"--maxprocesses={workers}", f"--splits={job_count}", f"--group={group}"]
+            ),
             scenario="PARAMETRIC",
         )
 
