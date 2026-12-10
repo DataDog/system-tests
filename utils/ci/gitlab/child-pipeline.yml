@@ -86,11 +86,42 @@ setup:
   extends:
     - .system_tests_base
     - .kube_requests
-  # longer than the ~15m pod start timeout of the runners, so that a pod that never starts fails as a
-  # runner_system_failure, which is retried, rather than as a job timeout, which isn't
+  # The job timeout also covers the start of the pod, which takes ~40s, but up to ~10m in jobs that still succeed.
+  # On the microvm runners, a pod that never starts stays Pending until this timeout (the runner sets the pod
+  # activeDeadlineSeconds to it), so it fails as a job timeout, not as a runner_system_failure.
+  # Grouped run jobs (several scenarios) override it, see build_pipeline.py.
   timeout: 20 minutes
+  # Unlike the default retry: also on job timeouts (job_execution_timeout). Each step of the job script is bounded
+  # under the job timeout (see the script below and .system_tests_base in templates.yml), so that a hang in our
+  # code fails as a script failure, which is reported, not retried. A job timeout then means that the runner was
+  # slow or stuck (pod start, attach), which is safe to retry. If a hang in our code still reaches the job timeout
+  # (after a slow pod start), the retry reports it, unless the pod is slow again.
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - scheduler_failure
+      - stuck_or_timeout_failure
+      - unknown_failure
+      - data_integrity_failure
+      - job_execution_timeout
+    exit_codes:
+      - 255
   script:
-    - python utils/ci/gitlab/run_job.py run_scenario
+    # Bounded to the job timeout (CI_JOB_TIMEOUT, in seconds) minus 5 minutes: 15 minutes for a single scenario job.
+    # Over 30 days (Nov-Dec 2026), its slowest successful runs took ~6 minutes, ~1.5 minutes usually. The 5 minutes
+    # left cover the start of the pod and the setup of the job (~1 minute usually), with room for a slow setup
+    # step, e.g. a clone attempt killed at its 70s. Grouped run jobs have twice their expected time plus 5 minutes
+    # as job timeout, so twice their expected time here. "timeout" kills the process group (run.sh, docker
+    # clients...) and exits with 124 (137 if it had to SIGKILL): a script failure, not retried.
+    - |
+      timeout --kill-after=10s "$((CI_JOB_TIMEOUT - 300))s" python utils/ci/gitlab/run_job.py run_scenario || {
+        returncode=$?
+        if [ "$returncode" -eq 124 ] || [ "$returncode" -eq 137 ]; then
+          echo "ERROR: run_scenario did not finish within $((CI_JOB_TIMEOUT - 300))s (job timeout minus 5 minutes), killed" >&2
+        fi
+        exit "$returncode"
+      }
   artifacts:
     when: always
     paths:
