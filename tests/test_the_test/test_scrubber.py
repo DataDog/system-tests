@@ -44,6 +44,7 @@ not_secret_names = {
     "AWS_VAULT_KEYCHAIN_NAME": "a_keychain_name",  # explicitly excluded name
     "ONBOARDING_AWS_INFRA_KEY_PATH": "/path/to/key.pem",  # explicitly excluded name
     "ONBOARDING_AWS_INFRA_KEYPAIR_NAME": "a_keypair_name",  # explicitly excluded name
+    "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305",  # explicitly excluded name (python docker images)
     "SOME_PASSWORD": "datadog",  # explicitly excluded value
     "SHORT_TOKEN": "  123456  ",  # too short once stripped
     "DD_SITE": "datad0g.com",  # name does not match
@@ -64,6 +65,22 @@ def test_name_filter_is_case_insensitive():
         "Docker_Login",
         "my_api_key",
     ]
+
+
+@scenarios.test_the_test
+def test_only_the_exact_gpg_key_name_is_excluded():
+    """GPG_KEY is set by the python docker images (proxy, runner image). Other names containing it are checked"""
+    value = "7169605F62C751356D054A26A821E680E5FA6305"
+    environ = {
+        "GPG_KEY": value,
+        "MY_GPG_KEY": value,
+        "GPG_KEY_PASSPHRASE": "a_long_passphrase",
+        "gpg_key": value,
+        "SIGNING_KEY": value,
+    }
+
+    assert get_secret_env_names(environ) == ["GPG_KEY_PASSPHRASE", "MY_GPG_KEY", "SIGNING_KEY", "gpg_key"]
+    check_no_secret_in_env({"GPG_KEY": value})
 
 
 @scenarios.test_the_test
@@ -165,6 +182,17 @@ def test_strict_mode_fails_fast_in_ci():
         assert secret not in output, f"{secret} found in run.sh output"
 
     _assert_no_secret_in_logs()
+
+
+@scenarios.test_the_test
+def test_strict_mode_accepts_gpg_key():
+    """The python docker images set GPG_KEY, it must not fail the runner in CI"""
+    env = _clean_env(ci=True) | {"GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305"}
+    result = _run_mock_the_test(env, "--collect-only")
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "look like secrets" not in output, output
 
 
 @scenarios.test_the_test
@@ -272,4 +300,6 @@ def test_write_scrubber_without_secret_is_a_noop():
         """
     )
 
-    subprocess.run([sys.executable, "-c", script], env=_clean_env(ci=False) | {"PYTHONPATH": "."}, check=True)
+    # GPG_KEY alone (as in the proxy image) must not enable the redaction
+    env = _clean_env(ci=False) | {"PYTHONPATH": ".", "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305"}
+    subprocess.run([sys.executable, "-c", script], env=env, check=True)

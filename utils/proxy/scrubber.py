@@ -26,6 +26,7 @@ _not_secret_names = {
     "AWS_VAULT_KEYCHAIN_NAME",  # Name of macOS keychain to use => it's a name, not a key
     "ONBOARDING_AWS_INFRA_KEY_PATH",  # key pair local path
     "ONBOARDING_AWS_INFRA_KEYPAIR_NAME",  # key pair name
+    "GPG_KEY",  # set by the python docker images: identifier of the public key that signs the python releases
 }
 
 _not_secret_values = {"datadog"}
