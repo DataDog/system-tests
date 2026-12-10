@@ -36,8 +36,12 @@ EXIT = "pytest.exit('docker is not running on private-host.corp', 1)"
 
 
 def _env(**extra: str) -> dict[str, str]:
-    """No CI nor opt-out variables, whatever the environment of the test"""
-    return {"PATH": os.environ["PATH"], "HOME": HOME, "SYSTEM_TESTS_TELEMETRY_DEBUG": "1", **extra}
+    """No CI nor opt-out variables, whatever the environment of the test.
+
+    PYTHONPATH is kept: the nix shell installs the dependencies there, not in a venv
+    """
+    pythonpath = {"PYTHONPATH": os.environ["PYTHONPATH"]} if os.environ.get("PYTHONPATH") else {}
+    return {"PATH": os.environ["PATH"], "HOME": HOME, "SYSTEM_TESTS_TELEMETRY_DEBUG": "1", **pythonpath, **extra}
 
 
 def _payloads(stderr: str) -> list[dict[str, Any]]:
@@ -148,17 +152,44 @@ class Test_Payload:
 class Test_RealRuns:
     """Real pytest and run.sh processes, with the debug output instead of the HTTP call"""
 
-    def _pytest(self, tmp_path: Path, *args: str, plugin: str = "", **env: str) -> subprocess.CompletedProcess:
+    def _pytest(
+        self, tmp_path: Path, *args: str, plugin: str = "", python: str = sys.executable, **env: str
+    ) -> subprocess.CompletedProcess:
         (tmp_path / "telemetry_test_plugin.py").write_text(plugin)
+        pythonpath = os.pathsep.join(filter(None, [str(tmp_path), env.pop("PYTHONPATH", os.environ.get("PYTHONPATH"))]))
         return subprocess.run(
-            [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "telemetry_test_plugin", *args],
+            [python, "-m", "pytest", "-p", "no:cacheprovider", "-p", "telemetry_test_plugin", *args],
             cwd=REPO_ROOT,
-            env=_env(PYTHONPATH=str(tmp_path), SYSTEM_TESTS_RUN_ID=RUN_ID, **env),
+            env=_env(PYTHONPATH=pythonpath, SYSTEM_TESTS_RUN_ID=RUN_ID, **env),
             capture_output=True,
             text=True,
             check=False,
             timeout=300,
         )
+
+    def test_dependencies_from_pythonpath(self, tmp_path: Path):
+        """Like in the nix shell: no venv, the dependencies are found through PYTHONPATH"""
+        site_packages = os.pathsep.join(path for path in sys.path if path.endswith("site-packages"))
+        python = getattr(sys, "_base_executable", sys.executable)  # the interpreter of the venv, if any
+        result = self._pytest(tmp_path, "-S", "NOT_A_SCENARIO", python=python, PYTHONPATH=site_packages)
+        (payload,) = _payloads(result.stderr)
+        assert (payload["status"], payload["exit_code"], result.returncode) == ("usage_error", 1, 1)
+
+    def test_help_without_docker(self, tmp_path: Path):
+        """Without -S, --help configures the DEFAULT scenario, which needs docker: pytest exits before the help"""
+        (tmp_path / "docker").write_text("#!/usr/bin/env bash\nexit 1\n")  # a docker CLI with no context
+        (tmp_path / "docker").chmod(0o755)
+        path = f"{tmp_path}:{os.environ['PATH']}"
+        result = self._pytest(tmp_path, "--help", PATH=path, DOCKER_HOST=f"unix://{tmp_path}/no-docker.sock")
+        (payload,) = _payloads(result.stderr)
+        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == (
+            "environment_error",
+            "warn",
+            "configure",
+            1,
+        )
+        assert result.returncode == 1
+        assert "Connection refused to docker daemon" in result.stdout + result.stderr
 
     def test_unknown_scenario_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "NOT_A_SCENARIO").stderr)
@@ -198,7 +229,7 @@ class Test_RealRuns:
     @pytest.mark.parametrize(
         ("args", "expected"),
         [
-            (["--help"], ("usage_error", "info", "configure", 0)),
+            (["-S", "TODO", "--help"], ("usage_error", "info", "configure", 0)),
             (["-S", "TODO", "--markers"], ("usage_error", "info", "configure", 0)),
             (["-S", "TODO", "--declaration-report"], ("passed", "info", "setup", 0)),
         ],
