@@ -5,7 +5,7 @@ Covers the OpenAI Responses hosted MCP tests of
 tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py and the Anthropic MCP connector
 tests (the Test_AnthropicAiGuardMcpConnector* classes) of
 tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py (RFC "AI Guard MCP tool
-calls and extensible connection policies", Milestone 1). No real OpenAI, Anthropic or AI Guard call
+calls and extensible connection policies"). No real OpenAI, Anthropic or AI Guard call
 is needed.
 
 The dd-apm-test-agent VCR proxy (ddapm_test_agent/vcr_proxy.py, _generate_cassette_name) resolves

@@ -1,5 +1,6 @@
-"""AI Guard <-> Anthropic MCP tests (RFC "AI Guard MCP tool calls and extensible connection policies",
-Milestone 1), for both kinds of MCP servers.
+"""AI Guard <-> Anthropic MCP tests (RFC "AI Guard MCP tool calls and extensible connection policies"),
+for both kinds of MCP servers: each MCP tool call references its server with a request-local
+mcp.server_id, and the evaluate request lists the referenced servers in mcp_servers.
 
 AI Guard cassettes are addressed by a hash of the exact evaluate request body: a tracer sending any
 other body (messages, mcp.server_id or mcp_servers) misses them, the test agent answers with an HTTP
