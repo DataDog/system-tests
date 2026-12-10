@@ -49,17 +49,27 @@ if [ -e /binaries/dd-trace-rs ]; then
         fail "could not inspect datadog-opentelemetry in /binaries/dd-trace-rs."
     fi
 
-    # bump patch (right segment); — expects MAJOR.MINOR.PATCH
-    IFS=. read -r major minor patch <<<"$current_version"
-    if [[ -z "${minor:-}" || -z "${patch:-}" ]]; then
-        fail "could not read a MAJOR.MINOR.PATCH datadog-opentelemetry version from /binaries/dd-trace-rs (got '$current_version')."
+    # Derive a dev version that sorts right after the checked-out one:
+    # - release MAJOR.MINOR.PATCH        -> MAJOR.MINOR.(PATCH+1)-dev  (e.g. 0.6.0 -> 0.6.1-dev)
+    # - pre-release MAJOR.MINOR.PATCH-PRE -> MAJOR.MINOR.PATCH-PRE.dev  (e.g. 0.7.0-rc.1 -> 0.7.0-rc.1.dev)
+    # A pre-release keeps its base version, so it still sorts before the final release.
+    if [[ "$current_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9A-Za-z.-]+))?$ ]]; then
+        major="${BASH_REMATCH[1]}"
+        minor="${BASH_REMATCH[2]}"
+        patch="${BASH_REMATCH[3]}"
+        pre_release="${BASH_REMATCH[5]}"
+    else
+        fail "could not read a MAJOR.MINOR.PATCH[-PRERELEASE] datadog-opentelemetry version from /binaries/dd-trace-rs (got '$current_version')."
     fi
-    new_version="${major}.${minor}.$((patch + 1))"
+
+    if [[ -n "$pre_release" ]]; then
+        dev_version="${major}.${minor}.${patch}-${pre_release}.dev"
+    else
+        dev_version="${major}.${minor}.$((patch + 1))-dev"
+    fi
 
     if [ -e /binaries/dd-trace-rs/.git ]; then
-        dev_version="${new_version}-dev+$(git -C /binaries/dd-trace-rs rev-parse --short HEAD)"
-    else
-        dev_version="${new_version}-dev"
+        dev_version="${dev_version}+$(git -C /binaries/dd-trace-rs rev-parse --short HEAD)"
     fi
 
     echo "generating dev version $dev_version from $current_version"

@@ -10,6 +10,7 @@
 /utils/build/docker/ @DataDog/system-tests-reviewers
 /manifests/ @DataDog/system-tests-reviewers
 /tests/ @DataDog/system-tests-reviewers
+/mirror_images.lock.yaml @DataDog/system-tests-reviewers
 
 # FFE
 /.github/chainguard/self.update-ffe-fixtures.create-pr.sts.yaml @DataDog/feature-flagging-and-experimentation-sdk @DataDog/system-tests-core

@@ -299,6 +299,18 @@ def make_steps(*, force_nodejs_lint: bool) -> list[Step]:
             fix=["python", "utils/scripts/gen_aiguard_mcp_cassettes.py"],
             hint="Regenerate them with python utils/scripts/gen_aiguard_mcp_cassettes.py",
         ),
+        # The SDK MCP scenarios and their cassettes are generated together. The recorded ones are checked
+        # against their scenario, and never written.
+        Step(
+            "AI Guard SDK MCP fixtures",
+            writes=[REDACTION_CASSETTES, "tests/ai_guard/mcp_scenarios.json"],
+            check=["python", "utils/scripts/gen_aiguard_mcp_sdk_cassettes.py", "--check"],
+            fix=["python", "utils/scripts/gen_aiguard_mcp_sdk_cassettes.py"],
+            hint=(
+                "Regenerate them with python utils/scripts/gen_aiguard_mcp_sdk_cassettes.py,"
+                " and record again the recorded scenarios it reports"
+            ),
+        ),
         Step("shellcheck", reads=["*.sh", ".shellcheck", ".shellcheckrc"], run=["./utils/scripts/shellcheck.sh"]),
         Step(
             "Node.js lint",

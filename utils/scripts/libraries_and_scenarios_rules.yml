@@ -301,6 +301,9 @@ patterns:
     utils/scripts/delete_stale_branches.sh:
         scenario_groups: null
         libraries: null
+    utils/scripts/gen_aiguard_mcp_sdk_cassettes.py:
+        scenario_groups: null
+        libraries: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
