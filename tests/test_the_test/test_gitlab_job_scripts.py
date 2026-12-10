@@ -180,6 +180,9 @@ class Test_GitlabRunHelper:
             "DD_API_KEY": "0123456789abcdef0123456789abcdef",
             "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "eyJ0eXAiOiJKV1QiLCJhbGciOi",
             "ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.actions.githubusercontent.com/x",
+            "DDCI_TOKEN_REGISTRY": "sentinel-not-a-secret",
+            "DDCI_TOKEN_GITRETRIEVER": "sentinel-not-a-secret",
+            "DDCI_CONVERT_TO_TICINO_TOKENS": "sentinel-flag",
         }
 
         result = subprocess.run(
