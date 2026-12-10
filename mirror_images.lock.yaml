@@ -11,15 +11,15 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/apache/kafka:3.7.1
     tag: 3.7.1
   cassandra:latest:
-    digest: sha256:7ec032283c56c9ea7c022007b2fecdf5ca69c7a9871e0634f41ae05833dc1638
+    digest: sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31
     target: registry.ddbuild.io/system-tests/mirror/cassandra:latest
-    tag: latest
+    tag: 5.0.9
   datadog/agent:latest:
-    digest: sha256:109bb519784f413a3520ebb582010a273fb30cd4169a39ea29a949c3e566452a
+    digest: sha256:a5f6622e5414351d36e23ee42ec9ffec40903c6425425e438bfac0d4986bd94b
     target: registry.ddbuild.io/system-tests/mirror/datadog/agent:latest
-    tag: latest
+    tag: 7.86.1
   datadog/agent:latest-full:
-    digest: sha256:0d2b73ea08a6f4a0d7f9b4fe8516a31164fe8ec26116394579eaaa6cf0d0560f
+    digest: sha256:18c575b05c2cf31a1a2a3c59ec3d6ed5d77b7c181d33ac62f5f26a14dc9a80e9
     target: registry.ddbuild.io/system-tests/mirror/datadog/agent:latest-full
     tag: latest-full
   datadog/serverless-init:1.10.4:
@@ -55,11 +55,11 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/datadog/system-tests:ruby_buddy-v2
     tag: ruby_buddy-v2
   debian:bookworm-slim:
-    digest: sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+    digest: sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
     target: registry.ddbuild.io/system-tests/mirror/debian:bookworm-slim
     tag: bookworm-slim
   debian:stable-slim:
-    digest: sha256:fbfb4059d2127120aa05b6e6064523d2102552f0cf0026ddf0701c12f1f8f3e0
+    digest: sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
     target: registry.ddbuild.io/system-tests/mirror/debian:stable-slim
     tag: stable-slim
   demisto/fastapi:0.116.1.4266494:
@@ -67,11 +67,11 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/demisto/fastapi:0.116.1.4266494
     tag: 0.116.1.4266494
   eclipse-temurin:11-jre:
-    digest: sha256:7db5776af2396377c8aae2aa124712da7b72a5b6b014c17d77ae37eb5276f37b
+    digest: sha256:ea10688a7e96e8ce611d4f3078cf76e2b5344a99d1757bb0ca266bd587fbfdaa
     target: registry.ddbuild.io/system-tests/mirror/eclipse-temurin:11-jre
     tag: 11-jre
   eclipse-temurin:17-jre:
-    digest: sha256:541b08fc7f494edf14e436ff6bfb55767e4a115c87bfc547b8c5de957b58737f
+    digest: sha256:710c41adfe43db895d5cdc41b78f2b0764223c33c6042a990e4522c317097754
     target: registry.ddbuild.io/system-tests/mirror/eclipse-temurin:17-jre
     tag: 17-jre
   ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.67.0:
@@ -103,11 +103,11 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/oras-project/oras:v1.2.3
     tag: v1.2.3
   golang:1.26:
-    digest: sha256:4165ee6bf3b7811fd7b40373290405c83d0167dcb87ee5f29c427cdcef45ff8f
+    digest: sha256:65d5c09dbab15c96ac2601955ba8041a92bebc1ccba60a5a4ddb92565566ce45
     target: registry.ddbuild.io/system-tests/mirror/golang:1.26
     tag: '1.26'
   golang:1.26-alpine:
-    digest: sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+    digest: sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95
     target: registry.ddbuild.io/system-tests/mirror/golang:1.26-alpine
     tag: 1.26-alpine
   localstack/localstack:4.1:
@@ -127,13 +127,13 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/mcr.microsoft.com/dotnet/sdk:8.0
     tag: '8.0'
   mcr.microsoft.com/mssql/server:2022-latest:
-    digest: sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+    digest: sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
     target: registry.ddbuild.io/system-tests/mirror/mcr.microsoft.com/mssql/server:2022-latest
     tag: 2022-latest
   mongo:latest:
-    digest: sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
+    digest: sha256:0a914fea59146911ea5109112e93a7a2013d8f5c606aae12d86ad3c17b9df4ff
     target: registry.ddbuild.io/system-tests/mirror/mongo:latest
-    tag: latest
+    tag: 9.0.9
   mysql/mysql-server:8.0.32:
     digest: sha256:d6c8301b7834c5b9c2b733b10b7e630f441af7bc917c74dba379f24eeeb6a313
     target: registry.ddbuild.io/system-tests/mirror/mysql/mysql-server:8.0.32
@@ -147,7 +147,7 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/node:18.20.8-bookworm-slim
     tag: 18.20.8-bookworm-slim
   node:22-alpine:
-    digest: sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+    digest: sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
     target: registry.ddbuild.io/system-tests/mirror/node:22-alpine
     tag: 22-alpine
   otel/opentelemetry-collector-contrib:0.137.0:
@@ -155,11 +155,11 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/otel/opentelemetry-collector-contrib:0.137.0
     tag: 0.137.0
   postgres:alpine:
-    digest: sha256:8c4bd10dd2f341952e9de9f9420bce15535a5df0d363b5c64c80ed6d552f9a6e
+    digest: sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     target: registry.ddbuild.io/system-tests/mirror/postgres:alpine
     tag: alpine
   python:3.11-slim:
-    digest: sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+    digest: sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
     target: registry.ddbuild.io/system-tests/mirror/python:3.11-slim
     tag: 3.11-slim
   rabbitmq:3.12-management-alpine:
@@ -187,6 +187,6 @@ images:
     target: registry.ddbuild.io/system-tests/mirror/softwaremill/elasticmq-native:1.6.11
     tag: 1.6.11
   ubuntu:22.04:
-    digest: sha256:f64b2ffc2f10ab8f8505aa56b2664bd846cbb9df87c7e2532e30f7667021c0e6
+    digest: sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
     target: registry.ddbuild.io/system-tests/mirror/ubuntu:22.04
     tag: '22.04'
