@@ -7,6 +7,7 @@ But we often want to run system tests against unmerged changes. The general appr
 
 * Add a file `agent-image` in `binaries/`. The content must be a valid docker image name containing the datadog agent, like `datadog/agent` or `datadog/agent-dev:master-py3`.
 * `SECURITY_SMOKE_OTLP` uses `datadog/agent:latest-full` by default. Set `binaries/agent-image-full` to override it with a full image containing the updated `otel-agent`. Replacing only the standalone `trace-agent` binary does not change bundled DDOT conversion.
+* `./utils/scripts/load-binary.sh agent` writes both files: `datadog/agent-dev:master-py3` and `datadog/agent-dev:master-py3-full`. With another `AGENT_TARGET_BRANCH`, it writes only `agent-image`.
 
 To check a DDOT conversion fix, use the same weblog image for both runs and change only `binaries/agent-image-full`. For example, with a Java tracer that exports structured reports over OTLP, run the following against the unfixed and fixed images. `--runxfail` makes a broken carrier an ordinary failure instead of an expected failure:
 
@@ -98,6 +99,8 @@ To change Orchestrion version, create a file `orchestrion-load-from-go-get` unde
     * `github.com/DataDog/orchestrion@latest` Test the latest release
     * `github.com/DataDog/orchestrion@v1.1.0` Test the 1.1.0 release
     * `github.com/DataDog/orchestrion@<commit_hash>` Test un-merged changes
+
+The `envoy`, `haproxy` and `apim` weblogs test a processor image built by dd-trace-go. Its name is read from `golang-service-extensions-callout-image`, `golang-haproxy-spoa-image` or `golang-apim-callout-image` under `binaries` (the released `:latest` image by default), and it's pulled. To test an image that isn't in a registry, add a `docker save` archive of it next to the name file, with a `.tar` suffix (e.g. `binaries/golang-haproxy-spoa-image.tar`): it's loaded instead, and must contain the named image.
 
 ## Java library
 

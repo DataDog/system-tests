@@ -895,6 +895,28 @@ Response:
 
 _not declared by the reference server_
 
+#### `POST /metrics/otel/set_asynchronous_observations`
+
+Called by `ParametricTestClientApi.otel_set_asynchronous_observations()`.
+Replace the observations reported by the callback of an asynchronous instrument created by a `create_asynchronous_*`
+endpoint. `kind` is `counter`, `updowncounter` or `gauge`. Each observation has a `value` (integer \| number) and
+`attributes` (object).
+
+Request body:
+
+| Field | Type | Required |
+|--|--|--|
+| `meter_name` | string | yes |
+| `kind` | string | yes |
+| `name` | string | yes |
+| `unit` | string | yes |
+| `description` | string | yes |
+| `observations` | list[OtelAsynchronousObservation] | yes |
+
+Response:
+
+_not declared by the reference server_
+
 #### `POST /metrics/otel/shutdown`
 
 Called by `ParametricTestClientApi.otel_metrics_shutdown()`.
@@ -1001,7 +1023,40 @@ Request body (not declared by the reference server, which reads the raw request;
 
 Response: not declared by the reference server. It contains `value`, `reason`, `errorCode`, `providerStatus`
 (see [Feature Flag evaluation provider status](../scenarios/parametric.md#feature-flag-evaluation-provider-status)),
-and `exposureHooks` when requested.
+and `exposureHooks` when requested. Evaluation details expose `flagMetadata` as an object
+or `null`; adapters preserve the SDK metadata values and their types.
+
+#### `POST /ffe/core-provider`
+
+Called by `ParametricTestClientApi.ffe_core_provider()`. Node.js-only fresh-process
+portable-provider probe; it loads the `@datadog/openfeature-node-server/rules-based`
+bundle that `dd-trace` ships under `vendor/dist`, without importing or initializing
+the tracer. It does not require a separately installed Node provider package or
+public tracer wrapper exports.
+
+The request contains `operation` (`bootstrap`, `overlap`, `refresh`, `tracking`, `roundtrip`, or `invalid-codec`),
+portable `wire`, and an array of evaluation `contexts`. `refresh` additionally takes
+`replacementWire` and server-channel `fetchOptions`. The custom Fetch transport
+uses `SYSTEM_TESTS_FFE_RULES_BASE_URL`, as for the standalone rules helper.
+For `roundtrip`, `format: "rules"` retains the rules snapshot; any other value
+precomputes it for `contexts[0]`. Hashed (version 2) keys require a `clientFingerprint`
+advertising `assignment-encoding-flag-key-256-v1`; `format: "encoded"` alone does
+not select key encoding. The response includes serialized/restored snapshots and evaluations.
+`invalid-codec` accepts `invalidWires` and returns codec `diagnostics` values
+(strings or `null`), replacement `errorName` and `errorMessage`, and evaluations
+from the retained configuration.
+Each rejected input also reports the observed provider `status`, `errorEvents`,
+and `configurationChangedEvents`. Rejection must leave the provider ready without
+emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidStatus`
+before the final valid replacement, so later recovery cannot hide an error state.
+
+The response reports actual OpenFeature startup/final status, operation results,
+configuration-change notifications or explicit sink records, and tracer/runtime
+versions. Its top-level error/configuration-change, HTTP, and exposure-channel counts
+are read when the child process exits, so deferred activity is included.
+An unexpected failure, process timeout, or invalid child output returns HTTP 500.
+The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
+This does not test tracer hook attachment or delivery to an intake.
 
 #### `POST /ffe/fetch-rules-configuration`
 

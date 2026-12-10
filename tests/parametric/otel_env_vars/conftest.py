@@ -2,7 +2,6 @@ from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 
 from tests.parametric.conftest import APMLibrary
-from tests.parametric.otel_env_vars.utils import wait_for_otlp_export_requests
 from tests.parametric.utils import generate_default_counter_data_point
 from utils import pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI, new_test_id
@@ -104,7 +103,7 @@ def default_protocol(
         endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_http_port}"
         with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
             _export(library, signal)
-        if requests := wait_for_otlp_export_requests(test_agent, signal):
+        if requests := test_agent.wait_for_otlp_requests(f"/v1/{signal}"):
             headers = {name.lower(): value for name, value in requests[0]["headers"].items()}
             content_type = headers.get("content-type", "").split(";")[0]
             assert content_type in CONTENT_TYPE_PROTOCOLS, headers
@@ -115,7 +114,7 @@ def default_protocol(
         endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_grpc_port}"
         with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
             _export(library, signal)
-        return "grpc" if wait_for_otlp_export_requests(test_agent, signal) else None
+        return "grpc" if test_agent.wait_for_otlp_requests(f"/v1/{signal}") else None
 
     def get(signal: str) -> str:
         if signal not in _default_protocols:

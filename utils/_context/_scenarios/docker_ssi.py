@@ -64,7 +64,7 @@ class _DockerSSIScenario(Scenario):
         *,
         appsec_enabled: bool | None = None,
     ) -> None:
-        super().__init__(name, github_workflow="dockerssi", scenario_groups=scenario_groups)
+        super().__init__(name, ci_workflow="dockerssi", scenario_groups=scenario_groups)
 
         self._appsec_enabled = appsec_enabled
         self.agent_port = _get_free_port()
