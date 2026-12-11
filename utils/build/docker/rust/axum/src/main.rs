@@ -626,7 +626,11 @@ async fn trace_manual_keep_drop(Query(query): Query<ManualKeepDropQuery>) -> Res
 
 async fn make_distant_call(Query(params): Query<HashMap<String, String>>) -> Response {
     let url = params.get("url").cloned().unwrap_or_default();
-    distant_call(&url).await
+    let method = params
+        .get("method")
+        .and_then(|m| Method::from_bytes(m.as_bytes()).ok())
+        .unwrap_or(Method::GET);
+    distant_call_with_method(&url, method).await
 }
 
 /// Updates the incoming baggage through the OTel API, then makes a distant call so the
@@ -729,13 +733,17 @@ async fn add_event() -> &'static str {
 }
 
 async fn distant_call(url: &str) -> Response {
+    distant_call_with_method(url, Method::GET).await
+}
+
+async fn distant_call_with_method(url: &str, method: Method) -> Response {
     let capture_request_headers = integration::CaptureRequestHeaders::new();
     let client = ClientBuilder::new(reqwest::Client::new())
         .with(DatadogClientSpanBackend)
         .with(capture_request_headers.clone())
         .build();
 
-    let resp = client.get(url).send().await;
+    let resp = client.request(method, url).send().await;
 
     match resp {
         Ok(r) => {
