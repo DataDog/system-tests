@@ -29,6 +29,7 @@ from ddtrace.appsec import track_user_sdk
 from ddtrace.constants import MANUAL_DROP_KEY, MANUAL_KEEP_KEY
 from ddtrace.contrib.aiohttp import trace_app
 from ddtrace.contrib.trace_utils import set_user
+from ddtrace.internal import telemetry
 from ddtrace.openfeature import DataDogProvider
 from ddtrace.trace import tracer
 from iast import (
@@ -1247,6 +1248,19 @@ async def stripe_webhook(request: web.Request) -> web.Response:
         return web.json_response(event.data.object)
     except Exception as e:  # noqa: BLE001
         return web.json_response({"error": str(e)}, status=403)
+
+
+@routes.get("/flush")
+async def flush(request: web.Request) -> web.Response:
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    tracer.flush()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return web.Response(text="OK")
 
 
 def make_app() -> web.Application:
