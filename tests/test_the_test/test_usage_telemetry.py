@@ -103,6 +103,7 @@ class Test_Payload:
             _report("call", "passed"),
             _report("call", "failed"),
             _report("call", "failed", f"tests/x.py::T::t[{HOME}]"),
+            _report("setup", "failed"),
         ):
             run.pytest_runtest_logreport(report)
         run.container = f"private-host.corp{HOME}"
@@ -123,6 +124,8 @@ class Test_Payload:
         )
         assert (payload["scenario"], payload["library"], payload["weblog"]) == ("DEFAULT", "java", "spring")
         assert (payload["tests_selected"], payload["passed"], payload["failed"]) == (2, 1, 2)
+        assert payload["errors"] == 1
+        assert "error" not in payload, "error.* is reserved by Datadog logs"
         assert "test_files" not in payload
         assert "failed_tests" not in payload
         assert payload["crash"]["exception_type"] == "RuntimeError"

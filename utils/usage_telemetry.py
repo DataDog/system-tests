@@ -50,7 +50,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
         self.session: pytest.Session | None = None
         self.scenario: str | None = None
         self.selected: int | None = None
-        self.outcomes = dict.fromkeys(("passed", "failed", "xfailed", "xpassed", "skipped", "error"), 0)
+        # sent as top-level keys: "errors", as "error" is reserved by Datadog logs (error.message)
+        self.outcomes = dict.fromkeys(("passed", "failed", "xfailed", "xpassed", "skipped", "errors"), 0)
         self.container: str | None = None
         self.crash: dict[str, Any] | None = None
         self.environment_error, self.usage_error, self.interrupted = False, False, False
@@ -109,7 +110,7 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             if report.when == "call":
                 outcome = ("xfailed" if report.skipped else "xpassed") if xfail else report.outcome
             else:
-                outcome = ("xfailed" if xfail else "skipped") if report.skipped else "error" if report.failed else ""
+                outcome = ("xfailed" if xfail else "skipped") if report.skipped else "errors" if report.failed else ""
             if outcome in self.outcomes:  # others, e.g. "rerun" of pytest-rerunfailures, are not counted
                 self.outcomes[outcome] += 1
 
