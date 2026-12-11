@@ -30,6 +30,10 @@ The following text must be written to the body of the response:
 Hello world!\n
 ```
 
+### GET /add_event
+
+Add a span event to the request root span, with any name and attribute values.
+
 ### GET /headers
 
 This endpoint must set the following headers:
@@ -139,6 +143,151 @@ The response body may contain the following text:
 OK\n
 ```
 
+### GET /api_security/multi-params-in-segment/{id}.{format}
+
+This endpoint is used to test two mandatory path parameters within a single URL segment (RFC-1103, amended by RFC-1125).
+
+The route must declare both `id` and `format` as path parameters within the same URL segment, separated by a literal `.`. The tracer must keep them separate, with the `.` between them: `_dd.appsec.normalized_route` must be `/api_security/multi-params-in-segment/{id}.{format}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/optional-params/{id} and /api_security/optional-params/{id}.{format}
+
+These two routes together test optional path parameters (RFC-1125).
+
+- `/api_security/optional-params/{id}` — mandatory parameter only; `_dd.appsec.normalized_route` must be `/api_security/optional-params/{id}`.
+- `/api_security/optional-params/{id}.{format}` — both `id` and `format` in the same segment; `_dd.appsec.normalized_route` must be `/api_security/optional-params/{id}.{format}`.
+
+Frameworks with native optional-parameter support (e.g. Express `:id.:format?`, Rails `/:id(.:format)`) may declare these as a single route with an optional second sub-parameter. Frameworks without that support must declare them as two separate routes with the same handler.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/static-text/user-{id}
+
+This endpoint tests static text in a URL segment (RFC-1125). The route must declare the segment as the literal `user-` followed by the path parameter `id` (e.g. Express `user-:id`, Flask `user-<id>`, Laravel/Symfony `user-{id}`). `_dd.appsec.normalized_route` must be `/api_security/static-text/user-{id}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/optional-segment/{id} and /api_security/optional-segment/{id}/{tab}
+
+These routes test an optional path parameter in a segment of its own (RFC-1125). The route must declare `id` as mandatory and `tab` as optional (e.g. Laravel `{id}/{tab?}`, Express `:id/:tab?`, Rails `:id(/:tab)`). Frameworks without optional-parameter support must declare two routes with the same handler.
+
+- `/api_security/optional-segment/1` — `_dd.appsec.normalized_route` must be `/api_security/optional-segment/{id}`.
+- `/api_security/optional-segment/1/posts` — `_dd.appsec.normalized_route` must be `/api_security/optional-segment/{id}/{tab}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/three-params/{a}-{b}-{c}
+
+This endpoint tests three path parameters in one URL segment, separated by literal `-` (RFC-1125 test 13). For `/api_security/three-params/1-2-3`, `_dd.appsec.normalized_route` must be `/api_security/three-params/{a}-{b}-{c}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/version/v{version}/items and /api_security/files/{name}.json
+
+These endpoints test static text before and after the parameter of a segment (RFC-1125 tests 7 and 8). The literal `v` and `.json` are part of the route declaration.
+
+- `/api_security/version/v2/items` — `_dd.appsec.normalized_route` must be `/api_security/version/v{version}/items`.
+- `/api_security/files/report.json` — `_dd.appsec.normalized_route` must be `/api_security/files/{name}.json`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/search and /api_security/search.{format}
+
+These routes test an optional parameter after static text in the same segment (RFC-1125 tests 19 and 20). The route must declare `format` as optional after the literal `search.` (e.g. Laravel `search.{format?}`, Rails `search(.:format)`); frameworks without optional-parameter support must declare two routes with the same handler.
+
+- `/api_security/search` — `_dd.appsec.normalized_route` must be `/api_security/search`.
+- `/api_security/search.json` — `_dd.appsec.normalized_route` must be `/api_security/search.{format}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/optional-chain, /api_security/optional-chain/{x} and /api_security/optional-chain/{x}/{y}
+
+These routes test several optional parameters in a row (RFC-1125 tests 21-23). The route must declare `x` and `y` as optional (e.g. Laravel `{x?}/{y?}`, Express `:x?/:y?`); frameworks without optional-parameter support must declare three routes with the same handler.
+
+- `/api_security/optional-chain` — `_dd.appsec.normalized_route` must be `/api_security/optional-chain`.
+- `/api_security/optional-chain/1` — `_dd.appsec.normalized_route` must be `/api_security/optional-chain/{x}`.
+- `/api_security/optional-chain/1/2` — `_dd.appsec.normalized_route` must be `/api_security/optional-chain/{x}/{y}`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/catch-all/{path}
+
+This endpoint tests a catch-all parameter (RFC-1125). The route must take the whole remainder of the path, including `/`, as one parameter: the framework's catch-all syntax (e.g. Express `*path`, Rails `*path`, ASP.NET `{*path}`, gin `*path`), or a parameter whose requirement accepts `/` where the framework has no catch-all (e.g. Laravel `{path}` with `where('path', '.*')`, Symfony `{path}` with requirement `.+`). For `/api_security/catch-all/a/b/c.txt`, `_dd.appsec.normalized_route` must be `/api_security/catch-all/{<name>}`, with one parameter whose name the framework gives it.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/encoded/café
+
+This endpoint tests static text with a non-ASCII character in a URL segment (RFC-1125 test 9). The route must be declared as the literal path `/api_security/encoded/café` (`é` is U+00E9). The matching request URL is `/api_security/encoded/caf%C3%A9`. The tracer must percent-encode the non-ASCII byte as UTF-8 with uppercase hex: `_dd.appsec.normalized_route` must be `/api_security/encoded/caf%C3%A9`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/param-names/{user-id}/{user_id}
+
+This endpoint tests parameter-name normalization and collision resolution (RFC-1125 tests 30 and 32). The route must declare two path parameters in order: the first with a name containing a character outside `A-Z a-z 0-9 _` (e.g. the dash in `user-id`), and the second named exactly `user_id`. The tracer must substitute the out-of-range character with `_`, which collides with the declared `user_id`; the first parameter then gets the smallest free `_N` suffix. For `/api_security/param-names/1/2`, `_dd.appsec.normalized_route` must be `/api_security/param-names/{user_id_2}/{user_id}`.
+
+Frameworks whose routers reject non-word characters in parameter names (e.g. Laravel 11, Symfony 7) cannot implement this endpoint; declare the manifest entry as `incomplete_test_app` instead of `missing_feature`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
+### GET /api_security/drafts and /api_security/drafts/preview
+
+These routes test an optional part made only of static text (RFC-1125 tests 26-27). The route must declare `/preview` as an optional segment with no parameter (e.g. Rails `/drafts(/preview)`); frameworks without optional-static-segment support must declare two routes with the same handler.
+
+- `/api_security/drafts` — `_dd.appsec.normalized_route` must be `/api_security/drafts`.
+- `/api_security/drafts/preview` — `_dd.appsec.normalized_route` must be `/api_security/drafts/preview`.
+
+The response status code must be `200` and the response body must contain:
+
+```
+ok
+```
+
 ### GET /endpoint_fallback
 
 This endpoint tests RFC-1076: API Security sampling fallback behavior when
@@ -197,6 +346,20 @@ if the request to `internal_server` was a success (2xx code), it must return a j
 if the request to `internal_server` is a failure, it must return a json body with 2 keys:
 - `status` the status code of the `internal_server` response if available or a null value
 - `error` a string describing the error, for debug purposes
+
+### GET /external_request/body_limit/{failure_reason}
+### POST /external_request/body_limit/{failure_reason}
+### TRACE /external_request/body_limit/{failure_reason}
+### PUT /external_request/body_limit/{failure_reason}
+
+Same behavior as `/external_request`, but the downstream call targets `http://internal_server:8089/downstream_response/{failure_reason}`.
+
+Supported `{failure_reason}` values (defined in `internal_server`):
+- `invalid_content_type`
+- `content_length_missing`
+- `content_length_too_big`
+
+Unknown values must return HTTP 404 with a json error body.
 
 ### GET /external_request/redirect
 
@@ -383,6 +546,10 @@ This endpoint should set a cookie with empty cookie value without SameSite=Stric
 
 This endpoint should set a cookie with the name and value coming from the request body (using the cookieName and cookieValue properties), with all security flags except SameSite=Strict, to detect only the NO_SAMESITE_COOKIE vulnerability.
 
+### POST /iast/path_traversal/test_insecure
+
+The IAST smoke test sends the weblog’s existing `/var/log/system-tests` directory in the `path` form field. Each request should exercise the filesystem operation and return HTTP 200, including repeated requests for that directory.
+
 ### GET /iast/header_injection/reflected/exclusion
 
 This endpoint should set the header whose name comes in the `reflected` field of the query string, with the reflected value of another header whose name comes in the `origin` field of the query string.
@@ -390,6 +557,14 @@ This endpoint should set the header whose name comes in the `reflected` field of
 ### GET /iast/header_injection/reflected/no-exclusion
 
 Same behaviour as `/iast/header_injection/reflected/exclusion` but with separate specific cases to obtain a different vulnerability location to avoid deduplication.
+
+### GET /iast/untrusted_deserialization/test_insecure
+
+This endpoint should deserialize the value of the `name` query parameter with an unsafe deserializer, to detect the UNTRUSTED_DESERIALIZATION vulnerability. The tests send `name=example` and only check the reported vulnerability, so the endpoint may return an error status if the value can't be deserialized. Python uses `yaml.unsafe_load`, which accepts a plain string.
+
+### GET /iast/untrusted_deserialization/test_secure
+
+Parameterless endpoint. This endpoint should deserialize a constant value with the same deserializer as `/iast/untrusted_deserialization/test_insecure`, so the UNTRUSTED_DESERIALIZATION vulnerability shouldn't be detected. It must return a 200 status.
 
 ### GET /iast/sampling-by-route-method-count/:key
 
@@ -507,7 +682,13 @@ A post request using a parameter with a value that triggers a vulnerability. The
 
 ### GET /make_distant_call
 
-This endpoint accept a mandatory parameter `url`. It'll make a call to these url, and should return a JSON response :
+This endpoint accepts a mandatory `url` parameter and an optional `method` parameter. `method` must be
+uppercase and defaults to `GET` when omitted. It makes a request to `url` using that method.
+
+For example, `/make_distant_call?url=http%3A%2F%2Fweblog%3A7777%2Fusers&method=POST` makes a `POST`
+request to `http://weblog:7777/users`.
+
+It returns a JSON response:
 
 ```js
 {
@@ -517,6 +698,38 @@ This endpoint accept a mandatory parameter `url`. It'll make a call to these url
     "response_headers": {} // response headers as a dict
 }
 ```
+
+### GET /trace/manual_keep_drop
+
+This endpoint forces the sampling decision of the current trace, using the tracer's manual keep/drop
+API (the `manual.keep` / `manual.drop` tags, or the equivalent idiomatic call in the library) applied
+to the currently active span.
+
+It accepts a mandatory query parameter `decision`, whose value must be either:
+
+- `keep`: force the trace to be kept (`manual.keep`)
+- `drop`: force the trace to be dropped (`manual.drop`)
+
+Examples:
+
+- `GET /trace/manual_keep_drop?decision=keep`
+- `GET /trace/manual_keep_drop?decision=drop`
+
+Once the decision has been applied, the endpoint makes an outgoing HTTP call to `http://localhost:7777/`,
+so that tests can assert on the sampling decision propagated downstream. Unlike `/make_distant_call`
+the target is not configurable. The response mirrors `/make_distant_call`, with a `200` status code:
+
+```js
+{
+    "url": "http://localhost:7777/",  // the hardcoded downstream url
+    "status_code": 200, // status code of the downstream response
+    "request_headers": {}, // headers sent downstream, including the propagated sampling decision
+    "response_headers": {} // headers of the downstream response
+}
+```
+
+Any other value for `decision`, or a missing `decision` parameter, returns a `400` status code and
+makes no downstream call.
 
 ### GET /dbm
 
@@ -762,6 +975,16 @@ The parameters in the body are:
 - `exists`: String with "true" or "false" value
 - `metadata`: Objet with the metadata
 
+### POST /custom_event_v2
+
+This endpoint calls the v2 AppSec event tracking SDK function used for custom events with
+data from the JSON request body.
+
+The parameters in the body are:
+
+- `event_name`: Event name, defaulting to `system_tests_event`.
+- `metadata`: Optional object containing event metadata.
+
 ### GET /inferred-proxy/span-creation
 
 This endpoint is supposed to be hit with the necessary headers that are used to create inferred proxy
@@ -807,6 +1030,8 @@ metadata with caller information in the telemetry `app-dependencies-loaded` payl
 Alternate call site for the same vulnerable function targeted by `/sca/vulnerable-call`. Used to
 test first-hit-wins deduplication: when the same CVE is triggered from two different call sites, only the
 first occurrence is reported in the `reached` array.
+
+The Java Lambda weblogs also implement both SCA endpoints, using Junrar 7.5.5 kept as a separate JAR. The vulnerable class is preloaded during handler initialization.
 
 ### GET /log/library
 
@@ -888,6 +1113,27 @@ Additionally, the method supports the following query parameters to use the sdk 
 
 These endpoints are used for the `Dynamic Instrumentation` tests.
 
+#### GET /debugger/budgets/<loops>
+
+Executes the same probe line `loops` times during one request. It is used to verify per-probe and global
+Dynamic Instrumentation rate limits.
+
+#### GET /debugger/correlation
+
+Calls `Correlation`, `CorrelationMiddle`, and `CorrelationLeaf` in one request, pausing between the probed method exits. Used to check that snapshot sampling emits a whole probe chain together.
+
+#### GET /debugger/correlation/loop/<count>
+
+Runs a loop `count` times in one request, sleeping one second per iteration. The loop body and the line right
+after the loop are probed. Used to check that a probe emits at most one snapshot per trace, without starving a
+sibling probe in the same trace.
+
+#### GET /debugger/snapshot/capture-timeout
+
+Creates a collection containing `collectionSize` object chains. Each chain has a leaf wrapped by
+`nestingDepth` nested objects and is exposed through `largeCollection` at the probe line. It is used
+to test the snapshot capture time budget without exceeding tracer collection-size guardrails.
+
 ### GET /exceptionreplay/*
 
 These endpoints will be used for `Exception Replay` tests.
@@ -911,6 +1157,22 @@ It supports the following body fields:
 ### GET /flush
 
 This endpoint is OPTIONAL and not related to any test, but to the testing process. When called, it should flush any remaining data from the library to the respective outputs, usually the agent. See more in `docs/edit/flushing.md`.
+
+### GET /spawn_child
+
+Used by the telemetry session ID header tests ([Stable Service Instance Identifier RFC](https://docs.google.com/document/d/1ECKj9_NnwaKYtFqm3p3Rlpicx5d-OQcdj9kI2jvRqVU/edit)). Forks or execs a child process, waits for it, and returns a response. Validates the `DD-Session-ID`, `DD-Root-Session-ID`, and `DD-Parent-Session-ID` headers across child processes.
+
+OPTIONAL: only one weblog variant per language needs it; others are skipped via the manifests.
+
+Required query parameters:
+
+- `sleep`: seconds the child sleeps before exiting
+- `crash`: `true` to kill the child with SIGSEGV after sleeping, else `false`
+- `fork`: `true` to fork, `false` to exec. Runtimes without fork support (e.g. Java, .NET) return 400 for `fork=true`
+
+Returns 200 on success, or 400 if any parameter is missing or invalid.
+
+Note: `/fork_and_crash` exists only in lib-injection weblogs.
 
 ### \[GET,POST\] /rasp/lfi
 
@@ -1026,6 +1288,39 @@ The endpoint must accept a query string parameter `code`, which should be an int
 This endpoint is used for client-stats tests to provide a separate "resource" via the endpoint path `stats-unique` to disambiguate those tests from other
 stats generating tests.
 
+### POST /ffe
+
+This endpoint is used by the Feature Flags & Experimentation scenario. It must
+accept a JSON body with these fields:
+
+- `flag`: the feature flag key to evaluate.
+- `variationType`: the expected variation type.
+- `defaultValue`: the value to return when evaluation cannot resolve the flag.
+- `targetingKey`: the evaluation subject key.
+- `attributes`: flat scalar targeting attributes.
+
+For the high-cardinality FFE workload, the endpoint also accepts a non-empty
+`targetingKeys` array. Evaluate the same flag once per key through the public SDK
+API, using the same attributes and default value. The response includes `count`
+(the number of targeting keys in the request) and the final evaluation's `value`.
+Do not replace the loop with a direct telemetry submission or change SDK flush
+timing. When the array is absent or empty, evaluate the single `targetingKey`.
+
+The response must be JSON and include at least `value` and `reason`. Error
+responses should also include `errorCode` and `errorMessage`.
+
+### POST /ffe/provider-options
+
+This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
+`evaluationTelemetryEnabled` and `exposuresEnabled` (absent means `true`), and
+returns the same response. It evaluates through the client of an OpenFeature
+domain whose Datadog provider is built with those options in code. On the first
+request for a combination of options, create its provider and reuse it for later
+requests with the same combination. When test setup applies a Remote Config
+fixture, ensure that the configured provider can evaluate against that fixture
+before its first evaluation. Keep the default `/ffe` client
+unchanged. If the SDK lacks either option, respond with status 501.
+
 ### GET /healthcheck
 
 Returns a JSON dict, with those values :
@@ -1034,7 +1329,7 @@ Returns a JSON dict, with those values :
 {
   "status": "ok",
   "library": {
-    "name": "<library's name>", // one of cpp, cpp_nginx, cpp_httpd, dotnet, golang, java, nodejs, php, python, ruby
+    "name": "<library's name>", // one of c, cpp, cpp_nginx, cpp_httpd, dotnet, golang, java, nodejs, php, python, ruby, rust
     "version": "1.2.3" // version of the library
   }
 }
@@ -1208,7 +1503,10 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 
 **Request Format:**
 - **Content-Type:** `application/json`
-- **Body:** List of AI Guard `Message` objects to be evaluated
+- **Body:** List of AI Guard `Message` objects to be evaluated, or an object with:
+  - `messages`: that list
+  - `mcp_servers` (optional): the MCP servers that the `mcp.server_id` of the tool calls reference,
+    passed to the SDK evaluation (`mcp_servers` argument in Python, `mcpServers` option in Node.js)
 - **Header:** `X-AI-Guard-Block` (optional, default: `false`) - Controls whether blocking is enabled
 - **Header:** `X-User-Id` (optional) - If present and non-empty, sets `usr.id` on the local root span
 - **Header:** `X-Session-Id` (optional) - If present and non-empty, sets `session.id` on the local root span
@@ -1239,6 +1537,34 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 ]
 ```
 
+**Request Body Example with MCP servers:**
+```json
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_mcp_1",
+          "function": { "name": "local_search", "arguments": "{\"query\":\"APPSEC\"}" },
+          "mcp": { "server_id": "mcp_1" }
+        }
+      ]
+    }
+  ],
+  "mcp_servers": [
+    {
+      "id": "mcp_1",
+      "managed_by": "client",
+      "transport": "stdio",
+      "command": "uvx",
+      "args": ["mcp-example"],
+      "tools": { "local_search": "search" }
+    }
+  ]
+}
+```
+
 **Response Behavior:**
 - **Success (200 OK):** Returns the `Evaluation` result as JSON when evaluation succeeds
 - **Blocked (403 Forbidden):** Returns `AIGuardAbortError` when blocking is enabled and content is flagged
@@ -1254,9 +1580,36 @@ Successful evaluation:
   "tags": [],
   "tag_probs": {
     "jailbreak": 0.0
-  }
+  },
+  "sds": [],
+  "messages": [
+    {
+      "role": "user",
+      "content": "My SSN is <REDACTED>"
+    }
+  ],
+  "redaction_replacements": [
+    {
+      "path": "messages[0].content",
+      "replacement": "My SSN is <REDACTED>"
+    }
+  ]
 }
 ```
+
+The response must expose every field the SDK evaluation carries. A weblog that builds the JSON
+field by field instead of serializing the evaluation has to include, on top of `action`, `reason`,
+`tags` and `tag_probs`:
+
+- `sds`: the sensitive data detection metadata (`sds_findings`), reported whether or not anything
+  was redacted
+- `messages`: the message list the SDK hands back to the caller, which is the redacted list
+  whenever the backend asked for a redaction and the original one otherwise
+- `redaction_replacements`: the `{path, replacement}` pairs the backend returned
+
+The last two are omitted when the tracer's SDK does not expose them yet. The 403 response
+deliberately carries none of them: the abort error reports the outcome, and the messages surface
+on the span only (see `tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionOnBlock`).
 
 ### POST /stripe/create_checkout_session
 
@@ -1280,6 +1633,31 @@ This endpoint acts as a webhook receiver of events sent by the Stripe backend.
 It takes a raw (unparsed) request body, and a signature located in header `Stripe-Signature`, that must be passed directly, along the secret key `whsec_FAKE`, to the Stripe SDK method that parses webhook events (`stripe.webhooks.constructEvent()` or equivalent).
 The endpoint must return as JSON in the response body, the sub-object `event.data.object` returned by the `constructEvent()` Stripe SDK method.
 If an error happens, the endpoint must respond with a 403 error code.
+
+### GET /security/thread_context_sharing
+
+This endpoint is used by the `THREAD_CONTEXT_SHARING` scenario to check that the tracer shares the
+trace_id/span_id of the currently active span with system-probe (CWS - Cloud Workload Security), so
+that a security event triggered on the same thread can be correlated back to the request that
+caused it.
+
+It must accept a mandatory query parameter `path`, and, from the same thread that is handling the
+request (i.e. while the request's span is the active one on that thread), open `path` for writing,
+creating it if it does not already exist, write any content to it, then close it. The operation
+must use `path` as provided, without any alteration.
+
+It must return a `200` response with a JSON body:
+
+```js
+{
+    "trace_id": "1234567890123456789", // decimal string, 128 bits trace_id
+    "span_id": "1234567890123456789" // decimal string, the active span's span_id
+}
+```
+
+Example:
+
+- `GET /security/thread_context_sharing?path=/tmp/system-tests-thread-context-sharing-abc123`
 
 ### GET /llm
 
@@ -1329,7 +1707,7 @@ There are several rules shared between all the existing end-to-end weblogs.
 ### Dockerfile requirements
 
 * **Multi-stage builds**: Use when possible for optimization (build → runtime).
-* **Base images**: Use official language images or existing system-tests base images.
+* **Base images**: A new weblog must put OS packages and fixed app dependencies in `<weblog>.base.Dockerfile`. Add a target in the library `docker-bake.hcl`. The weblog Dockerfile must start with `FROM system_tests_base_`. CI builds that image once, so the main build does not call those registries on every run. The tested library version and `install_ddtrace.sh` stay in the weblog Dockerfile. Update the lock file after the GitLab publish job finishes. See [Update Docker images](../../edit/update-docker-images.md).
 * **Port**: Must expose port 7777 for consistency
 * **Tracer installation**: Always call the install_ddtrace.sh script.
 * Environment variables**: Set essential DD environment variables:

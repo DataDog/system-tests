@@ -31,7 +31,15 @@ nala update
 printf '#!/bin/sh\n\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod +x /usr/sbin/policy-rc.d
 
-nala install -y --no-install-recommends tzdata publicsuffix curl apache2 libapache2-mod-fcgid jq ca-certificates git php$PHP_VERSION-fpm php$PHP_VERSION-curl apache2 php$PHP_VERSION-mysql php$PHP_VERSION-pgsql php$PHP_VERSION-xml php$PHP_VERSION-mongodb
+MONGODB_PKG=php$PHP_VERSION-mongodb
+RDKAFKA_PKG=php$PHP_VERSION-rdkafka
+# ondrej/php has no php8.6-mongodb or php8.6-rdkafka yet (PECL builds lag new PHP minors)
+if [ "$PHP_VERSION" = "8.6" ]; then
+  MONGODB_PKG=
+  RDKAFKA_PKG=
+fi
+
+nala install -y --no-install-recommends tzdata publicsuffix curl apache2 libapache2-mod-fcgid jq ca-certificates git unzip php$PHP_VERSION-fpm php$PHP_VERSION-curl apache2 php$PHP_VERSION-mysql php$PHP_VERSION-pgsql php$PHP_VERSION-xml $MONGODB_PKG php$PHP_VERSION-mbstring $RDKAFKA_PKG
 
 rm -rf /usr/sbin/policy-rc.d
 rm -rf /var/lib/apt/lists/*
@@ -39,7 +47,7 @@ rm -rf /var/lib/apt/lists/*
 find /var/www/html -mindepth 1 -delete
 
 mkdir -p /var/www/html/rasp
-cp -rf /tmp/php/common/* /var/www/html/
+cp -rf /tmp/php/weblogs/plain/* /var/www/html/
 cp /tmp/php/php-fpm/php-fpm.conf /etc/apache2/conf-available/php$PHP_VERSION-fpm.conf
 cp /tmp/php/common/php.ini /etc/php/$PHP_VERSION/fpm/php.ini
 cp /tmp/php/php-fpm/entrypoint.sh /
@@ -92,13 +100,3 @@ fi
 chmod -R 755 /var/www/html/vendor
 find /var/www/html/vendor -type f -exec chmod 644 {} \;
 
-export TRACER_VERSION=latest
-export APPSEC_VERSION=latest
-cp /tmp/php/common/install_ddtrace.sh /
-/install_ddtrace.sh 0
-
-rm -rf /etc/php/$PHP_VERSION/fpm/conf.d/98-ddappsec.ini
-
-SYSTEM_TESTS_LIBRARY_VERSION=$(cat /binaries/SYSTEM_TESTS_LIBRARY_VERSION)
-echo "datadog.trace.request_init_hook = /opt/datadog/dd-library/$SYSTEM_TESTS_LIBRARY_VERSION/dd-trace-sources/bridge/dd_wrap_autoloader.php" >> /etc/php/$PHP_VERSION/fpm/php.ini
-echo "datadog.trace.sources_path = /opt/datadog/dd-library/$SYSTEM_TESTS_LIBRARY_VERSION/dd-trace-sources/src" >> /etc/php/$PHP_VERSION/fpm/php.ini

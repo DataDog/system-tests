@@ -12,26 +12,34 @@ from utils.docker_fixtures import (
 )
 from utils._logger import logger
 from utils._context.component_version import ComponentVersion
+from utils._context.constants import WeblogCategory
 from utils._context.docker import get_docker_client
-from ._docker_fixtures import DockerFixturesScenario
-from .core import scenario_groups as groups
+from ._core import DockerFixturesScenario, scenario_groups as groups
 
 
 class IntegrationFrameworksScenario(DockerFixturesScenario):
+    """Tests for third-party integration frameworks"""
+
     _test_client_factory: FrameworkTestClientFactory
     _required_cassette_generation_api_keys: dict[str, list[str]] = {
-        "openai": ["OPENAI_API_KEY"],
-        "anthropic": ["ANTHROPIC_API_KEY"],
+        # DD_API_KEY / DD_APP_KEY are needed by the AI Guard client, which calls the real
+        # AI Guard API while recording. Declaring them here means they are injected into the
+        # container via the scenario environment (never through ``library_env``, which is
+        # serialized into the JSON report) and that a missing key fails fast at configure()
+        # time instead of surfacing as a silent xfail during cassette generation.
+        "openai": ["OPENAI_API_KEY", "DD_API_KEY", "DD_APP_KEY"],
+        "anthropic": ["ANTHROPIC_API_KEY", "DD_API_KEY", "DD_APP_KEY"],
         "google_genai": ["GEMINI_API_KEY"],
+        "litellm": ["OPENAI_API_KEY"],
     }
 
-    def __init__(self, name: str, doc: str) -> None:
+    def __init__(self) -> None:
         super().__init__(
-            name,
-            doc=doc,
-            github_workflow="endtoend",
-            agent_image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.42.0",
+            "INTEGRATION_FRAMEWORKS",
+            ci_workflow="endtoend",
+            agent_image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.67.0",
             scenario_groups=(groups.integration_frameworks,),
+            weblog_categories=[WeblogCategory.dd_trace_frameworks],
         )
 
         self.environment: dict[str, str] = {}
@@ -135,6 +143,14 @@ class IntegrationFrameworksScenario(DockerFixturesScenario):
     @property
     def library(self):
         return self._library
+
+    def get_junit_properties(self) -> dict[str, dict[str, str] | str]:
+        result = super().get_junit_properties()
+
+        result["library"] = {"name": self.library.name, "version": str(self.library.version)}
+        result["weblog_variant"] = self.weblog_variant
+
+        return result
 
     def _check_and_set_api_keys(self, framework: str, *, generate_cassettes: bool = False) -> None:
         required_api_keys = self._required_cassette_generation_api_keys.get(framework, [])

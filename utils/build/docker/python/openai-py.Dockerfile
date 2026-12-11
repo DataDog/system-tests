@@ -1,17 +1,17 @@
+FROM system_tests_base_python_openai_py
 
-FROM python:3.11-slim
+# BuildKit's docker-container driver (used in GitLab CI) injects OTEL_TRACES_EXPORTER=otlp and a unix:// gRPC
+# endpoint into RUN steps. Tracers honoring it can fail at build time. ARG only applies at build time.
+ARG OTEL_TRACES_EXPORTER=none
+
 ARG FRAMEWORK_VERSION
-
-# install bin dependancies
-RUN apt-get update && apt-get install -y curl
 
 WORKDIR /app
 
-RUN python -m pip install fastapi==0.89.1 uvicorn==0.20.0 opentelemetry-exporter-otlp==1.36.0
 RUN if [ "$FRAMEWORK_VERSION" = "latest" ]; then \
-        python -m pip install openai; \
+        python -m pip install --retries 10 --timeout 120 openai; \
     else \
-        python -m pip install openai==$FRAMEWORK_VERSION; \
+        python -m pip install --retries 10 --timeout 120 openai==$FRAMEWORK_VERSION; \
     fi
 
 COPY utils/build/docker/python/openai_app/system_tests_library_version.sh system_tests_library_version.sh

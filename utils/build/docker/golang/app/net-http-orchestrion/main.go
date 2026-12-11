@@ -24,6 +24,7 @@ import (
 	"github.com/DataDog/dd-trace-go/v2/appsec"
 	"github.com/DataDog/dd-trace-go/v2/datastreams"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry"
+	_ "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/Shopify/sarama"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -144,6 +145,9 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 
+	mux.HandleFunc("/trace/manual_keep_drop", common.ManualKeepDrop)
+	mux.HandleFunc("/security/thread_context_sharing", common.ThreadContextSharing)
+
 	mux.HandleFunc("/make_distant_call", func(w http.ResponseWriter, r *http.Request) {
 		url := r.URL.Query().Get("url")
 		if url == "" {
@@ -152,6 +156,11 @@ func main() {
 		}
 
 		req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, url, nil)
+		// Inject the current span's context into req.Header so headers are
+		// visible after Do (the instrumented client injects into a cloned request).
+		if span, ok := tracer.SpanFromContext(r.Context()); ok {
+			tracer.Inject(span.Context(), tracer.HTTPHeadersCarrier(req.Header))
+		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			log.Fatalln("client.Do", err)
@@ -161,7 +170,7 @@ func main() {
 
 		requestHeaders := make(map[string]string, len(req.Header))
 		for key, values := range req.Header {
-			requestHeaders[key] = strings.Join(values, ",")
+			requestHeaders[strings.ToLower(key)] = strings.Join(values, ",")
 		}
 
 		responseHeaders := make(map[string]string, len(res.Header))
@@ -607,16 +616,63 @@ func main() {
 	mux.HandleFunc("/rasp/multiple", rasp.LFIMultiple)
 	mux.HandleFunc("/rasp/ssrf", rasp.SSRF)
 	mux.HandleFunc("/rasp/sqli", rasp.SQLi)
+	mux.HandleFunc("/rasp/cmdi", rasp.CMDI)
 
 	mux.HandleFunc("/external_request", rasp.ExternalRequest)
 	mux.HandleFunc("GET /external_request/redirect", rasp.ExternalRedirectRequest)
 
+	mux.HandleFunc("/add_event", func(w http.ResponseWriter, r *http.Request) {
+		span, ok := tracer.SpanFromContext(r.Context())
+		if !ok {
+			w.WriteHeader(http.StatusInternalServerError)
+			w.Write([]byte(`span not found in context`))
+			return
+		}
+		span.AddEvent("span.event", tracer.WithSpanEventAttributes(map[string]any{
+			"string": "value",
+			"int":    1,
+		}))
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`[Event added]`))
+	})
+
 	mux.HandleFunc("/ffe", common.FFeEval())
+
+	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
+	// ServeMux wildcards must be whole segments named with Go identifiers, and it has no
+	// optional parameters: optional parts are separate routes, and multi-param segments,
+	// static text around a parameter and non-identifier names are not declared.
+	for _, route := range []string{
+		"/api_security/optional-params/{id}",
+		"/api_security/optional-segment/{id}",
+		"/api_security/optional-segment/{id}/{tab}",
+		"/api_security/catch-all/{path...}",
+		"/api_security/search",
+		"/api_security/optional-chain",
+		"/api_security/optional-chain/{x}",
+		"/api_security/optional-chain/{x}/{y}",
+		"/api_security/encoded/café",
+		"/api_security/drafts",
+		"/api_security/drafts/preview",
+	} {
+		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("ok"))
+		})
+	}
 
 	var d DebuggerController
 	mux.HandleFunc("/debugger/log", d.logProbe)
 	mux.HandleFunc("/debugger/mix", d.mixProbe)
 	mux.HandleFunc("/debugger/expression", d.expression)
+	mux.HandleFunc("/debugger/budgets/{count}", func(w http.ResponseWriter, r *http.Request) {
+		loops, _ := strconv.Atoi(r.PathValue("count"))
+		d.budgets(w, r, loops)
+	})
+	mux.HandleFunc("/debugger/correlation", d.correlation)
+	mux.HandleFunc("/debugger/correlation/loop/{count}", func(w http.ResponseWriter, r *http.Request) {
+		loops, _ := strconv.Atoi(r.PathValue("count"))
+		d.correlationLoop(w, r, loops)
+	})
 
 	srv := &http.Server{
 		Addr:    ":7777",
@@ -665,7 +721,7 @@ func write(w http.ResponseWriter, _ *http.Request, d []byte) {
 func headers(w http.ResponseWriter, r *http.Request) {
 	//Data used for header content is irrelevant here, only header presence is checked
 	w.Header().Set("content-type", "text/plain")
-	w.Header().Set("content-length", "42")
+	w.Header().Set("content-length", "15")
 	w.Header().Set("content-language", "en-US")
 	w.Write([]byte("Hello, headers!"))
 }

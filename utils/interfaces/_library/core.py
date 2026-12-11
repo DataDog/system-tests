@@ -12,7 +12,7 @@ from utils.tools import get_rid_from_user_agent
 from utils._logger import logger
 from utils.dd_constants import RemoteConfigApplyState, Capabilities
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace
-from utils.interfaces._core import ProxyBasedInterfaceValidator
+from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._library.appsec import _WafAttack, _ReportedHeader
 from utils.interfaces._library.miscs import _SpanTagValidator
 from utils.interfaces._library.telemetry import (
@@ -21,6 +21,15 @@ from utils.interfaces._library.telemetry import (
 )
 from utils._weblog import HttpResponse, GrpcResponse
 from utils.interfaces._misc_validators import HeadersPresenceValidator
+
+LIFECYCLE_EVENTS = [
+    "app-started",
+    "app-closing",
+    "app-integrations-change",
+    "app-dependencies-loaded",
+    "app-client-configuration-change",
+    "app-product-change",
+]
 
 
 class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
@@ -31,6 +40,11 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
     def __init__(self, name: str):
         super().__init__(name)
         self.ready = threading.Event()
+        self._rid_store: _RidStore[DataDogLibraryTrace, DataDogLibrarySpan] = _RidStore(self._lock, self.get_traces)
+
+    def _append_data(self, data: dict):
+        super()._append_data(data)
+        self._rid_store.reset()
 
     def ingest_file(self, src_path: str):
         self.ready.set()
@@ -71,6 +85,15 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             if isinstance(request, HttpResponse) and request.status_code is None:
                 logger.warning("HTTP app failed to respond, it will very probably fail")
 
+        if rid is not None:
+            traces = self._rid_store.get_traces(rid)
+            if not traces:
+                logger.warning("No trace found")
+            for data, trace in traces:
+                logger.debug(f"Found a trace in {trace.log_filename}")
+                yield data, trace
+            return
+
         trace_found = False
         for data in self.get_data(path_filters=self.trace_paths):
             content = data["request"]["content"]
@@ -81,16 +104,8 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             if data["path"] in ("/v0.4/traces", "/v0.5/traces"):
                 for trace in content:
                     result = DataDogLibraryTrace.from_legacy(data, trace)
-                    if rid is None:
-                        trace_found = True
-                        yield data, result
-                    else:
-                        for span in result.spans:
-                            if rid == span.get_rid():
-                                logger.debug(f"Found a trace in {result.log_filename}")
-                                trace_found = True
-                                yield data, result
-                                break
+                    trace_found = True
+                    yield data, result
 
             elif data["path"] == "/v1.0/traces":
                 if not content.get("chunks"):
@@ -98,16 +113,8 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
 
                 for trace in content.get("chunks"):
                     result = DataDogLibraryTrace.from_v1(data, trace)
-                    if rid is None:
-                        trace_found = True
-                        yield data, result
-                    else:
-                        for span in result.spans:
-                            if rid == span.get_rid():
-                                logger.debug(f"Found a trace in {result.log_filename}")
-                                trace_found = True
-                                yield data, result
-                                break
+                    trace_found = True
+                    yield data, result
 
             else:
                 raise ValueError(f"Unkown trace path: {data['path']}")
@@ -124,6 +131,18 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
         request will be returned.
         """
         rid = request.get_rid() if request else None
+
+        if rid is not None and not full_trace:
+            logger.debug(f"Try to find traces related to request {rid}")
+            if isinstance(request, HttpResponse) and request.status_code is None:
+                logger.warning("HTTP app failed to respond, it will very probably fail")
+            spans = self._rid_store.get_spans(rid)
+            if not spans:
+                logger.warning("No trace found")
+            for data, trace, span in spans:
+                logger.debug(f"Found a span in {trace.log_filename}")
+                yield data, trace, span
+            return
 
         for data, trace in self.get_traces(request=request):
             for span in trace.spans:
@@ -148,7 +167,7 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
         assert request is not None, "A request object is mandatory"
         spans = [s for _, s in self.get_root_spans(request=request)]
         assert spans, "No root spans found"
-        assert len(spans) == 1, "More then one root span found"
+        assert len(spans) == 1, "More than one root span found"
         return spans[0]
 
     def get_appsec_events(self, request: HttpResponse | None = None, *, full_trace: bool = False):
@@ -216,6 +235,13 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
                         yield copied
                 else:
                     yield data
+
+    def get_lifecycle_events(self):
+        for data in self.get_telemetry_data(flatten_message_batches=True):
+            content = data["request"]["content"]
+            if content.get("request_type") not in LIFECYCLE_EVENTS:
+                continue
+            yield data
 
     def get_telemetry_configurations(self) -> list[dict]:
         """Extract and sort configuration entries from telemetry events."""
@@ -410,7 +436,7 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
         self.validate_one_appsec(request, validator=validator.validate, legacy_validator=validator.validate_legacy)
 
     def validate_all_traces(self, validator: Callable[[dict], None], *, allow_no_trace: bool = False):
-        self.validate_all(validator=validator, allow_no_data=allow_no_trace, path_filters=r"/v0\.[1-9]+/traces")
+        self.validate_all(validator=validator, allow_no_data=allow_no_trace, path_filters=self.trace_paths)
 
     def validate_one_trace(self, request: HttpResponse, validator: Callable[[DataDogLibraryTrace], bool]):
         """Will call validator() on all traces trigerred by request. validator() returns a boolean :
@@ -564,6 +590,38 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             if (int_capabilities >> capability & 1) == 1:
                 found = True
         assert found, f"Capability {capability.name} not found"
+
+    def get_rc_capabilities(self, targets_version: int | None = None) -> set[Capabilities]:
+        """Return the RC capabilities advertised by the library.
+
+        If ``targets_version`` is provided, return the capabilities reported in the most recent
+        config request that acknowledged that version (config requests are time-ordered), which
+        allows asserting how the advertised set changes across activation/deactivation. Otherwise,
+        aggregate every capability seen across all config requests.
+        """
+        result: set[Capabilities] = set()
+        found = False
+        for data in self.get_data(path_filters="/v0.7/config"):
+            client = data["request"]["content"]["client"]
+            if targets_version is not None and client["state"]["targets_version"] != targets_version:
+                continue
+            capabilities = client["capabilities"]
+            if isinstance(capabilities, list):
+                decoded_capabilities = bytes(capabilities)
+            # base64-encoded string:
+            else:
+                decoded_capabilities = base64.b64decode(capabilities)
+            int_capabilities = int.from_bytes(decoded_capabilities, byteorder="big")
+            current = {capability for capability in Capabilities if (int_capabilities >> capability & 1) == 1}
+            found = True
+            if targets_version is None:
+                result |= current
+            else:
+                # Data is sorted by log filename, so the last match is the most recent request.
+                result = current
+        if targets_version is not None:
+            assert found, f"No remote config request found for targets_version {targets_version}"
+        return result
 
     def assert_rc_targets_version_states(self, targets_version: int, config_states: list) -> None:
         """Check that for a given targets_version, the config states is the one expected

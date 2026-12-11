@@ -1,28 +1,28 @@
-from collections.abc import Generator, Iterable
 import contextlib
+from collections.abc import Generator, Iterable
 from dataclasses import asdict
 from http import HTTPStatus
 from types import TracebackType
-from typing import TypedDict, cast
+from typing import Any, TypedDict, cast
 
-from requests.exceptions import RequestException
+import pytest
 from docker.models.containers import Container
 from opentelemetry.trace import SpanKind, StatusCode
-import pytest
+from requests.exceptions import RequestException
 
-from utils.docker_fixtures._core import get_host_port, docker_run
+from utils._logger import logger
+from utils.docker_fixtures._core import extra_hosts_for_environment, get_host_port, docker_run
 from utils.docker_fixtures._test_agent import TestAgentAPI
+from utils.docker_fixtures.parametric import Link, LogLevel
 from utils.docker_fixtures.spec.llm_observability import (
-    SpanRequest,
-    LlmObsAnnotationContextRequest,
     DatasetCreateRequest,
     DatasetResponse,
+    LlmObsAnnotationContextRequest,
+    SpanRequest,
 )
 from utils.docker_fixtures.spec.otel_trace import OtelSpanContext
-from utils.docker_fixtures.parametric import LogLevel, Link
-from utils._logger import logger
 
-from ._core import TestClientFactory, TestClientApi
+from ._core import TestClientApi, TestClientFactory
 
 
 class ParametricTestClientFactory(TestClientFactory):
@@ -88,6 +88,11 @@ class ParametricTestClientFactory(TestClientFactory):
                 volumes=self.container_volumes,
                 log_file=log_file,
                 network=test_agent.network,
+                extra_hosts=extra_hosts_for_environment(env),
+                # Give ddtrace/OTLP/gRPC background threads time to drain on SIGTERM before
+                # the next test on this xdist worker reuses the same host port. SIGKILLing
+                # mid-shutdown was the most likely cause of rare container-exit flakes.
+                stop_timeout=5,
             ) as container,
         ):
             test_server_timeout = 60
@@ -142,6 +147,12 @@ class _TestSpan:
                 assert all(c in "0123456789abcdefABCDEF" for c in span_id[2:]), f"{span_id} is not hexadecimal"
             else:
                 assert span_id.isdigit(), f"{span_id} is not decimal"
+
+    def get_trace_id(self) -> int:
+        return self.trace_id
+
+    def get_span_id(self) -> int | str:
+        return self.span_id
 
     def set_resource(self, resource: str):
         self._client.span_set_resource(self.span_id, resource)
@@ -277,6 +288,13 @@ class ParametricTestClientApi(TestClientApi):
             self._session.get(self._url("/trace/crash"))
         except RequestException as e:
             logger.info(f"Expected exception when calling /trace/crash: {e}")
+
+    def terminate(self) -> None:
+        self.container.kill(signal="SIGKILL")
+        self.container.wait(timeout=10)
+
+    def get_logs(self) -> str:
+        return self.container.logs().decode("utf-8")
 
     def container_exec_run_raw(self, command: str) -> tuple[bool, str]:
         try:
@@ -478,15 +496,46 @@ class ParametricTestClientApi(TestClientApi):
         )
         return resp.json()["span_id"]
 
+    def dd_log_level_diagnostics(self) -> bool:
+        """Ask the app to trigger identifiable SDK warning and error diagnostics."""
+        response = self._session.post(self._url("/trace/diagnostics/log_level"), json={})
+        return HTTPStatus(response.status_code).is_success and response.json().get("success") is True
+
     def dd_flush(self) -> bool:
         r = self._session.post(self._url("/trace/span/flush"), json={})
 
         if not HTTPStatus(r.status_code).is_success:
             return False
 
+        return self.dd_flush_stats()
+
+    def dd_flush_stats(self) -> bool:
         r = self._session.post(self._url("/trace/stats/flush"), json={})
 
         return HTTPStatus(r.status_code).is_success
+
+    def flush_remote_config(self, timeout: float = 10.0) -> list[dict[str, str]] | None:
+        """Synchronously drain pending Remote Config and return the applied set.
+
+        Contract: docs/parametric/remote-config-apply-contract.md. Returns None on
+        tracers that haven't implemented the endpoint yet (404), as distinct from
+        [] which means the endpoint ran and applied nothing. On any other non-2xx
+        response (e.g. a 504 when the server-side drain timed out), logs a WARNING
+        and returns None instead of raising: a non-2xx response can occur even when
+        the tracer applied RC correctly, so the test should assert on actual tracer
+        state rather than be killed prematurely.
+        """
+        resp = self._session.post(
+            self._url("/trace/remote-config/apply"),
+            json={},
+            timeout=timeout,
+        )
+        if resp.status_code == HTTPStatus.NOT_FOUND:
+            return None
+        if not resp.ok:
+            logger.warning("flush_remote_config got %s: %s", resp.status_code, resp.text)
+            return None
+        return resp.json().get("applied_configs", [])
 
     def write_log(
         self,
@@ -533,7 +582,7 @@ class ParametricTestClientApi(TestClientApi):
             )
             if HTTPStatus(resp.status_code).is_success:
                 data = resp.json()
-                return data["success"], data["message"]
+                return data["success"], data.get("message", "")
             return False, f"HTTP error: {resp.status_code}"
         except Exception as e:
             return False, f"Error: {e!s}"
@@ -695,15 +744,33 @@ class ParametricTestClientApi(TestClientApi):
         data = resp.json()
         return data["value"]
 
+    def ensure_agent_info(self) -> bool:
+        r = self._session.get(self._url("/trace/agent/ensure_agent_info"))
+        if not HTTPStatus(r.status_code).is_success:
+            return False
+        return r.json().get("ready", True)
+
     def config(self) -> dict[str, str | None]:
         resp = self._session.get(self._url("/trace/config")).json()
         config_dict = resp["config"]
+        if self.lang == "nodejs":
+            config_dict.update(self.otel_effective_config())
         return {
             "dd_service": config_dict.get("dd_service", None),
             "dd_log_level": config_dict.get("dd_log_level", None),
+            "dd_trace_effective_log_level": config_dict.get("dd_trace_effective_log_level", None),
             "dd_trace_sample_rate": config_dict.get("dd_trace_sample_rate", None),
             "dd_trace_enabled": config_dict.get("dd_trace_enabled", None),
             "dd_runtime_metrics_enabled": config_dict.get("dd_runtime_metrics_enabled", None),
+            "dd_metrics_otel_interval": config_dict.get("dd_metrics_otel_interval", None),
+            "otel_metrics_initialized": config_dict.get("otel_metrics_initialized", None),
+            "otel_exporter_otlp_traces_timeout_ms": config_dict.get("otel_exporter_otlp_traces_timeout_ms", None),
+            "otel_exporter_otlp_metrics_timeout_ms": config_dict.get("otel_exporter_otlp_metrics_timeout_ms", None),
+            "otel_exporter_otlp_logs_timeout_ms": config_dict.get("otel_exporter_otlp_logs_timeout_ms", None),
+            "otel_blrp_schedule_delay_ms": config_dict.get("otel_blrp_schedule_delay_ms", None),
+            "otel_blrp_export_timeout_ms": config_dict.get("otel_blrp_export_timeout_ms", None),
+            "otel_blrp_max_queue_size": config_dict.get("otel_blrp_max_queue_size", None),
+            "otel_blrp_max_export_batch_size": config_dict.get("otel_blrp_max_export_batch_size", None),
             "dd_tags": config_dict.get("dd_tags", None),
             "dd_trace_propagation_style": config_dict.get("dd_trace_propagation_style", None),
             "dd_trace_debug": config_dict.get("dd_trace_debug", None),
@@ -720,6 +787,22 @@ class ParametricTestClientApi(TestClientApi):
             "dd_data_streams_enabled": config_dict.get("dd_data_streams_enabled", None),
         }
 
+    def otel_effective_config(self) -> dict[str, str | None]:
+        """Read resolved OTLP exporter timeouts and BLRP settings from each SDK's configuration endpoint."""
+        endpoint = "/otel/effective_config" if self.lang == "nodejs" else "/trace/config"
+        response = self._session.get(self._url(endpoint))
+        response.raise_for_status()
+        config = response.json()["config"]
+        return {
+            "otel_exporter_otlp_traces_timeout_ms": config.get("otel_exporter_otlp_traces_timeout_ms"),
+            "otel_exporter_otlp_metrics_timeout_ms": config.get("otel_exporter_otlp_metrics_timeout_ms"),
+            "otel_exporter_otlp_logs_timeout_ms": config.get("otel_exporter_otlp_logs_timeout_ms"),
+            "otel_blrp_schedule_delay_ms": config.get("otel_blrp_schedule_delay_ms"),
+            "otel_blrp_export_timeout_ms": config.get("otel_blrp_export_timeout_ms"),
+            "otel_blrp_max_queue_size": config.get("otel_blrp_max_queue_size"),
+            "otel_blrp_max_export_batch_size": config.get("otel_blrp_max_export_batch_size"),
+        }
+
     def otel_current_span(self) -> _TestOtelSpan | None:
         resp = self._session.get(self._url("/trace/otel/current_span"), json={})
         if not resp:
@@ -733,14 +816,39 @@ class ParametricTestClientApi(TestClientApi):
 
         return _TestOtelSpan(self, span_response["span_id"], span_response["trace_id"])
 
-    def ffe_start(self) -> bool:
+    def ffe_core_provider(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Exercise a locally initialized provider through OpenFeature in a fresh process."""
+        response = self._session.post(self._url("/ffe/core-provider"), json=options, timeout=15)
+        response.raise_for_status()
+        return cast("dict[str, Any]", response.json())
+
+    def ffe_fetch_rules_configuration(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Fetch and serialize portable rules in a process without tracer/provider initialization."""
+        response = self._session.post(self._url("/ffe/fetch-rules-configuration"), json=options, timeout=15)
+        response.raise_for_status()
+        return cast("dict[str, Any]", response.json())
+
+    def ffe_start(
+        self, configuration: dict | None = None, *, flag_selection: dict[str, list[str]] | None = None
+    ) -> bool:
         """Initialize the FFE (Feature Flagging & Experimentation) provider.
+
+        flag_selection is the object {tags?: string[], keyPatterns?: string[]} that the typed SDK APIs take; other
+        shapes are not part of the contract. Unless None, it is sent as is in the flag_selection field; None omits the
+        field. The test app must pass it untouched to the SDK's flag selection provider option: only the SDK
+        canonicalizes and validates it.
 
         Returns:
             bool: True if the provider was initialized successfully, False otherwise
 
         """
-        resp = self._session.post(self._url("/ffe/start"), json={})
+        payload: dict[str, object] = {}
+        if configuration is not None:
+            payload["configuration"] = configuration
+        if flag_selection is not None:
+            payload["flag_selection"] = flag_selection
+
+        resp = self._session.post(self._url("/ffe/start"), json=payload, timeout=self.timeout)
         return HTTPStatus(resp.status_code).is_success
 
     def ffe_evaluate(
@@ -749,8 +857,11 @@ class ParametricTestClientApi(TestClientApi):
         flag: str,
         variation_type: str,
         default_value: bool | str | float | dict,
-        targeting_key: str,
+        targeting_key: str | None,
         attributes: dict | None = None,
+        span_id: int | str | None = None,
+        exposure_hooks: bool = False,
+        fail_after_hook: bool = False,
     ) -> dict:
         """Evaluate a feature flag.
 
@@ -760,21 +871,40 @@ class ParametricTestClientApi(TestClientApi):
             default_value: The default value to return if evaluation fails
             targeting_key: The targeting key (usually user ID) for evaluation context
             attributes: Optional additional attributes for evaluation context
+            span_id: Optional span ID to activate during evaluation (for span enrichment)
+            exposure_hooks: Capture two exposure-aware callback observations for this evaluation
+            fail_after_hook: Reject the resolved result in an application After hook;
+                requires exposure_hooks=True
 
         Returns:
-            dict: Evaluation result containing 'value' and 'reason'
+            dict: Evaluation result containing 'value', 'reason', and 'errorCode'.
+                'providerStatus' is the OpenFeature provider status that the SDK reports for the
+                app's client (NOT_READY, READY, STALE, ERROR, or FATAL); apps that cannot read it omit it
+                or return null.
+                When exposure_hooks=True, 'exposureHooks' contains two callback rows,
+                identified by 'hook' (0 or 1), with no required callback order.
+                Each row contains flag, subject, variant, allocationKey, metadata, value, errorCode,
+                reason, features, isExposure, isCacheHit, and shouldSend from the
+                public exposure hook. Unsupported provider compositions can return
+                no rows when their SDK explicitly disables customer exposure hooks.
+                allocationKey normalizes the SDK metadata name; metadata retains the original keys.
 
         """
-        resp = self._session.post(
-            self._url("/ffe/evaluate"),
-            json={
-                "flag": flag,
-                "variationType": variation_type,
-                "defaultValue": default_value,
-                "targetingKey": targeting_key,
-                "attributes": attributes or {},
-            },
-        )
+        payload = {
+            "flag": flag,
+            "variationType": variation_type,
+            "defaultValue": default_value,
+            "targetingKey": targeting_key,
+            "attributes": attributes or {},
+        }
+        if span_id is not None:
+            payload["span_id"] = str(span_id)
+        if exposure_hooks:
+            payload["exposureHooks"] = True
+        if fail_after_hook:
+            payload["failAfterHook"] = True
+
+        resp = self._session.post(self._url("/ffe/evaluate"), json=payload, timeout=self.timeout)
         return resp.json()
 
     def otel_get_meter(
@@ -914,8 +1044,34 @@ class ParametricTestClientApi(TestClientApi):
             },
         )
 
+    def otel_set_asynchronous_observations(
+        self, meter_name: str, kind: str, name: str, unit: str, description: str, observations: list[dict]
+    ) -> None:
+        """Replace the observations reported by the callback of an asynchronous instrument.
+
+        `kind` is "counter", "updowncounter" or "gauge". The instrument is identified like in the
+        create_asynchronous_* endpoints. Each observation is a dict with a `value` and an `attributes` dict.
+        """
+        self._session.post(
+            self._url("/metrics/otel/set_asynchronous_observations"),
+            json={
+                "meter_name": meter_name,
+                "kind": kind,
+                "name": name,
+                "unit": unit,
+                "description": description,
+                "observations": observations,
+            },
+        ).raise_for_status()
+
     def otel_metrics_force_flush(self) -> bool:
         resp = self._session.post(self._url("/metrics/otel/force_flush"), json={}).json()
+        return resp["success"]
+
+    def otel_metrics_shutdown(self, seconds: int = 10) -> bool:
+        resp = self._session.post(
+            self._url("/metrics/otel/shutdown"), json={"seconds": seconds}, timeout=seconds + 1
+        ).json()
         return resp["success"]
 
     def llmobs_trace(
@@ -994,6 +1150,9 @@ class APMLibrary:
     def container_exec_run_raw(self, command: str) -> tuple[bool, str]:
         return self._client.container_exec_run_raw(command)
 
+    def get_logs(self) -> str:
+        return self._client.get_logs()
+
     @contextlib.contextmanager
     def dd_start_span(
         self,
@@ -1045,8 +1204,25 @@ class APMLibrary:
         ) as span:
             yield span
 
+    def ensure_agent_info(self) -> bool:
+        return self._client.ensure_agent_info()
+
+    def dd_log_level_diagnostics(self) -> bool:
+        return self._client.dd_log_level_diagnostics()
+
     def dd_flush(self) -> bool:
         return self._client.dd_flush()
+
+    def dd_flush_stats(self) -> bool:
+        return self._client.dd_flush_stats()
+
+    def flush_remote_config(self, timeout: float = 10.0) -> list[dict[str, str]] | None:
+        """Synchronously drain pending Remote Config and return the applied set.
+
+        Returns None on tracers that haven't implemented the endpoint yet.
+        Tests rarely call this directly; set_and_wait_rc() invokes it after the ACK.
+        """
+        return self._client.flush_remote_config(timeout=timeout)
 
     def otel_flush(self, timeout_sec: int) -> bool:
         return self._client.otel_flush(timeout_sec)
@@ -1143,8 +1319,19 @@ class APMLibrary:
     ) -> None:
         self._client.otel_create_asynchronous_gauge(meter_name, name, unit, description, value, attributes)
 
+    def otel_set_asynchronous_observations(
+        self, meter_name: str, kind: str, name: str, unit: str, description: str, observations: list[dict]
+    ) -> None:
+        self._client.otel_set_asynchronous_observations(meter_name, kind, name, unit, description, observations)
+
     def otel_metrics_force_flush(self) -> bool:
         return self._client.otel_metrics_force_flush()
+
+    def otel_metrics_shutdown(self, seconds: int = 10) -> bool:
+        return self._client.otel_metrics_shutdown(seconds)
+
+    def terminate(self) -> None:
+        self._client.terminate()
 
     def is_alive(self) -> bool:
         return self._client.is_alive()
@@ -1159,9 +1346,19 @@ class APMLibrary:
     ) -> bool:
         return self._client.write_log(logger_name, level, message, span_id=span_id)
 
-    def ffe_start(self) -> bool:
+    def ffe_fetch_rules_configuration(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Fetch and serialize portable rules without initializing a tracer or provider."""
+        return self._client.ffe_fetch_rules_configuration(options)
+
+    def ffe_core_provider(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Exercise the standalone provider without initializing the tracer."""
+        return self._client.ffe_core_provider(options)
+
+    def ffe_start(
+        self, configuration: dict | None = None, *, flag_selection: dict[str, list[str]] | None = None
+    ) -> bool:
         """Initialize the FFE (Feature Flagging & Experimentation) provider."""
-        return self._client.ffe_start()
+        return self._client.ffe_start(configuration, flag_selection=flag_selection)
 
     def ffe_evaluate(
         self,
@@ -1169,8 +1366,11 @@ class APMLibrary:
         flag: str,
         variation_type: str,
         default_value: bool | str | float | dict,
-        targeting_key: str,
+        targeting_key: str | None,
         attributes: dict | None = None,
+        span_id: int | str | None = None,
+        exposure_hooks: bool = False,
+        fail_after_hook: bool = False,
     ) -> dict:
         """Evaluate a feature flag."""
         return self._client.ffe_evaluate(
@@ -1179,6 +1379,9 @@ class APMLibrary:
             default_value=default_value,
             targeting_key=targeting_key,
             attributes=attributes,
+            span_id=span_id,
+            exposure_hooks=exposure_hooks,
+            fail_after_hook=fail_after_hook,
         )
 
     def llmobs_trace(

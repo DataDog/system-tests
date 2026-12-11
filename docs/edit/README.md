@@ -31,7 +31,6 @@ You'll commonly need to run unmerged changes to your library against system test
 10. [update-docker-images.md](./update-docker-images.md): Modify test app docker images
 12. [remote-config.md](./remote-config.md): Write remote config tests
 13. [versions.md](./versions.md): Version specification guidelines
-14. [runbook.md](./runbook.md): Operational runbook
 15. [flushing.md](./flushing.md): How data flushing works and implementing `/flush`
 
 ### Interface validation API reference
@@ -39,8 +38,7 @@ You'll commonly need to run unmerged changes to your library against system test
 These documents cover the APIs you use in test assertions:
 
 - [library-interface-validation-methods.md](./library-interface-validation-methods.md): Validating tracer-to-agent traces
-- [agent-interface-validation-methods.md](./agent-interface-validation-methods.md): Validating agent-to-backend data
-- [backend-interface-validation-methods.md](./backend-interface-validation-methods.md): Validating backend API responses
+- [mocked-backend-interface-validation-methods.md](./mocked-backend-interface-validation-methods.md): Validating what is sent to the backend
 
 ## Using `logger`
 

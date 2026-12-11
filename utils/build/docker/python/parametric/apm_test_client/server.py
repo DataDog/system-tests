@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 from multiprocessing import context
 from typing import Dict
@@ -8,7 +9,13 @@ from typing import Any
 from typing import Union
 import logging
 import os
+import re
 import enum
+import threading
+
+# Starlette's synchronous endpoints access this public submodule through anyio.
+# Recent AnyIO releases no longer populate it on importing the parent package.
+import anyio.to_thread
 from fastapi import FastAPI
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -23,6 +30,7 @@ from opentelemetry.metrics import Meter
 from opentelemetry.metrics import Observation
 from opentelemetry.metrics import Instrument
 from opentelemetry.metrics import get_meter_provider
+from opentelemetry.sdk.metrics import MeterProvider as SdkMeterProvider
 from opentelemetry.trace import set_tracer_provider
 from opentelemetry.trace.span import NonRecordingSpan as OtelNonRecordingSpan
 from opentelemetry.trace import SpanKind
@@ -67,9 +75,24 @@ from .llmobs import router as llmobs_router
 
 log = logging.getLogger(__name__)
 
-# OpenFeature client initialization
+# OpenFeature client initialization.
+#
+# The configuration-source contract requires lazy activation: no configuration
+# delivery may happen before the provider is accessed through /ffe/start. When any
+# Feature Flagging configuration variable is set, skip this eager initialization and
+# leave provider setup to /ffe/start. Tests that predate that contract keep the
+# original eager behavior.
+_FFE_CONFIGURATION_ENVVARS = (
+    "DD_FEATURE_FLAGS_ENABLED",
+    "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE",
+    "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL",
+    "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_POLL_INTERVAL_SECONDS",
+    "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_REQUEST_TIMEOUT_SECONDS",
+)
 openfeature_client = None
-if os.environ.get("DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED") == "true":
+if os.environ.get("DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED") == "true" and not any(
+    name in os.environ for name in _FFE_CONFIGURATION_ENVVARS
+):
     try:
         from openfeature import api
         from ddtrace.openfeature import DataDogProvider
@@ -84,6 +107,13 @@ ddcontexts: Dict[int, Context] = {}
 otel_spans: Dict[int, OtelSpan] = {}
 otel_meters: Dict[str, Meter] = {}
 otel_meter_instruments: Dict[str, Instrument] = {}
+# Observations reported by asynchronous instrument callbacks, keyed by instrument key
+otel_asynchronous_observations: Dict[str, List[Tuple[Union[int, float], dict]]] = {}
+# Instruments the SDK refused to create because of an invalid name, so measurements on them are rejected cleanly.
+# Keyed on the raw name: create_instrument_key normalizes it, so a rejected "foo " would shadow a valid "foo"
+otel_rejected_instruments: set = set()
+# OTel instrument name syntax: https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax
+OTEL_INSTRUMENT_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.\-/]{0,254}")
 logger_dict: Dict[str, Any] = {}
 # Store the active span for each tracer in an array to allow for easy global access
 # FastAPI resets the contextvar containing the active span after each request
@@ -171,15 +201,38 @@ class TraceConfigReturn(BaseModel):
     config: dict[str, Optional[str]]
 
 
+@app.get("/trace/agent/ensure_agent_info")
+def trace_ensure_agent_info():
+    return {"ready": True}
+
+
 @app.get("/trace/config")
 def trace_config() -> TraceConfigReturn:
     return TraceConfigReturn(
         config={
             "dd_service": config.service,
             "dd_log_level": None,
+            "dd_trace_effective_log_level": logging.getLevelName(
+                logging.getLogger("ddtrace").getEffectiveLevel()
+            ).lower(),
             "dd_trace_sample_rate": str(_global_sampling_rate()),
             "dd_trace_enabled": str(config._tracing_enabled).lower(),
             "dd_runtime_metrics_enabled": str(config._runtime_metrics_enabled).lower(),
+            "otel_metrics_initialized": str(isinstance(get_meter_provider(), SdkMeterProvider)).lower(),
+            "otel_exporter_otlp_traces_timeout_ms": otlp_trace_exporter_timeout(),
+            "otel_exporter_otlp_metrics_timeout_ms": otlp_exporter_timeout(
+                getattr(getattr(get_meter_provider(), "_sdk_config", None), "metric_readers", ())
+            ),
+            "otel_exporter_otlp_logs_timeout_ms": otlp_exporter_timeout(
+                getattr(
+                    getattr(get_logger_provider(), "_multi_log_record_processor", None), "_log_record_processors", ()
+                )
+            ),
+            **blrp_config(
+                getattr(
+                    getattr(get_logger_provider(), "_multi_log_record_processor", None), "_log_record_processors", ()
+                )
+            ),
             "dd_tags": ",".join(f"{k}:{v}" for k, v in config.tags.items()),
             "dd_trace_propagation_style": ",".join(config._propagation_style_extract),
             "dd_trace_debug": str(config._debug_mode).lower(),
@@ -196,6 +249,50 @@ def trace_config() -> TraceConfigReturn:
             "dd_data_streams_enabled": str(config._data_streams_enabled).lower(),
         }
     )
+
+
+def otlp_trace_exporter_timeout() -> Optional[str]:
+    try:
+        from ddtrace.internal.settings._opentelemetry import otel_config
+    except ImportError:
+        return None
+
+    # NativeWriter passes this resolved value to the native exporter in milliseconds.
+    # Older SDKs may have the settings module without trace exporter configuration.
+    exporter = getattr(otel_config, "exporter", None)
+    timeout = getattr(exporter, "TRACES_TIMEOUT", None)
+    return str(timeout) if isinstance(timeout, (int, float)) else None
+
+
+def otlp_exporter_timeout(processors: Any) -> Optional[str]:
+    timeouts = []
+    for processor in processors:
+        batch_processor = getattr(processor, "_batch_processor", processor)
+        exporter = getattr(batch_processor, "_exporter", None)
+        if exporter is None:
+            exporter = getattr(processor, "_exporter", None)
+        if exporter is None or not any(
+            cls.__module__.startswith("opentelemetry.exporter.otlp.") for cls in type(exporter).__mro__
+        ):
+            continue
+        timeout = getattr(exporter, "_timeout", None)
+        if isinstance(timeout, (int, float)):
+            timeouts.append(str(int(timeout * 1000)))
+    return timeouts[0] if len(timeouts) == 1 else None
+
+
+def blrp_config(processors: Any) -> Dict[str, str]:
+    batch_processors = [processor for processor in processors if type(processor).__name__ == "BatchLogRecordProcessor"]
+    if len(batch_processors) != 1:
+        return {}
+    # Newer SDKs keep the batch settings in a shared BatchProcessor.
+    batch_processor = getattr(batch_processors[0], "_batch_processor", batch_processors[0])
+    return {
+        "otel_blrp_schedule_delay_ms": str(int(batch_processor._schedule_delay_millis)),
+        "otel_blrp_export_timeout_ms": str(int(batch_processor._export_timeout_millis)),
+        "otel_blrp_max_queue_size": str(batch_processor._max_queue_size),
+        "otel_blrp_max_export_batch_size": str(batch_processor._max_export_batch_size),
+    }
 
 
 @app.post("/trace/span/finish")
@@ -423,15 +520,148 @@ class TraceStatsFlushReturn(BaseModel):
 
 @app.post("/trace/stats/flush")
 def trace_stats_flush(args: TraceStatsFlushArgs) -> TraceStatsFlushReturn:
-    stats_proc = [
-        p
-        for p in ddtrace.tracer._span_processors
-        if hasattr(ddtrace.internal.processor, "stats")
-        if isinstance(p, ddtrace.internal.processor.stats.SpanStatsProcessorV06)
-    ]
-    if len(stats_proc):
-        stats_proc[0].periodic()
+    span_aggregator = getattr(ddtrace.tracer, "_span_aggregator", None)
+    writer = getattr(span_aggregator, "writer", None)
+    if writer is None:
+        return TraceStatsFlushReturn()
+    stats_enabled = (
+        getattr(writer, "_compute_stats_enabled", False) and not getattr(writer, "_stats_opt_out", False)
+    ) or getattr(writer, "_otlp_metrics_endpoint", None)
+    if not stats_enabled:
+        return TraceStatsFlushReturn()
+    if hasattr(writer, "recreate"):
+        span_aggregator.writer = writer.recreate()
     return TraceStatsFlushReturn()
+
+
+class TraceRemoteConfigApplyArgs(BaseModel):
+    pass  # Reserved for future per-config_id semantics; see contract doc.
+
+
+class AppliedConfigEntry(BaseModel):
+    config_id: str
+    product: str
+
+
+class TraceRemoteConfigApplyReturn(BaseModel):
+    applied_configs: List[AppliedConfigEntry]
+
+
+# Serialize overlapping /trace/remote-config/apply calls (sync handlers run in a
+# threadpool). A timed-out drain keeps the lock until its worker thread exits.
+_rc_apply_lock = threading.Lock()
+
+# Currently-applied Remote Config set, keyed by config path.
+_applied_configs: Dict[str, "AppliedConfigEntry"] = {}
+
+
+@app.post("/trace/remote-config/apply")
+def trace_remote_config_apply(
+    args: TraceRemoteConfigApplyArgs,
+) -> JSONResponse:
+    """Synchronously drain pending Remote Config and return the applied set.
+
+    Contract: docs/parametric/remote-config-apply-contract.md. The drain runs in
+    a worker thread joined with a 10s deadline (504 on timeout).
+    """
+    # Imported lazily (matches /rc/start, /rc/stop) to avoid touching RC internals at module import time.
+    from ddtrace.internal.remoteconfig.worker import remoteconfig_poller
+
+    timeout_seconds = 10.0
+    client = remoteconfig_poller._client
+
+    # A prior drain timed out and still holds the lock.
+    if not _rc_apply_lock.acquire(blocking=False):
+        return JSONResponse(
+            status_code=504,
+            content={
+                "error": "previous remote-config apply still in progress",
+                "timeout_seconds": timeout_seconds,
+            },
+        )
+
+    # Detect which Remote Config client API is in use. The libdatadog rewrite
+    # replaced the pure-Python fetch/apply path (client.request() plus a
+    # Python-side client._applied_configs cache) with a native client
+    # (client.ensure_native().poll()) that owns the file set, so on the new
+    # API we reconstruct the applied set ourselves. Support both so this server
+    # works against tracer versions from before and after the rewrite.
+    uses_native_rc = hasattr(client, "ensure_native")
+
+    lock_ownership_transferred = False
+    try:
+        drain_error: List[BaseException] = []
+
+        def _drain() -> None:
+            try:
+                if uses_native_rc:
+                    native = client.ensure_native()
+                    changes = native.poll(
+                        list(client._enabled_products),
+                        list(ddtrace.config._get_extra_services()),
+                    )
+                    client._dispatch_to_products(client._build_payloads(changes))
+                    for change in changes:
+                        if change.content is None:
+                            _applied_configs.pop(change.path, None)
+                        else:
+                            _applied_configs[change.path] = AppliedConfigEntry(
+                                config_id=change.config_id, product=str(change.product)
+                            )
+                else:
+                    client.request()
+                    client._global_subscriber.periodic()
+            except BaseException as exc:  # noqa: BLE001
+                drain_error.append(exc)
+
+        worker = threading.Thread(target=_drain, name="rc-apply-drain", daemon=True)
+        worker.start()
+        worker.join(timeout=timeout_seconds)
+
+        if worker.is_alive():
+            # Drain didn't finish in time; a watcher releases the lock once the
+            # worker exits, so follow-up calls get 504 instead of overlapping it.
+            log.warning("rc-apply drain exceeded %.1fs; holding lock until worker exits", timeout_seconds)
+            lock_ownership_transferred = True
+
+            def _release_when_done(t: threading.Thread) -> None:
+                t.join()
+                _rc_apply_lock.release()
+
+            threading.Thread(
+                target=_release_when_done, args=(worker,), name="rc-apply-lock-releaser", daemon=True
+            ).start()
+            return JSONResponse(
+                status_code=504,
+                content={
+                    "error": "timeout waiting for remote config to apply",
+                    "timeout_seconds": timeout_seconds,
+                },
+            )
+
+        if drain_error:
+            # Report the failure rather than an optimistic 200 (the applied-config
+            # set alone doesn't prove the product callbacks ran).
+            log.warning("rc-apply drain raised: %r", drain_error[0])
+            return JSONResponse(
+                status_code=500,
+                content={"error": f"remote config apply failed: {drain_error[0]!r}"},
+            )
+
+        if uses_native_rc:
+            applied_configs = list(_applied_configs.values())
+        else:
+            # Old client: read the Python-side applied-config cache directly.
+            applied_configs = [
+                AppliedConfigEntry(config_id=metadata.id, product=metadata.product_name)
+                for metadata in client._applied_configs.values()
+            ]
+        success = TraceRemoteConfigApplyReturn(applied_configs=applied_configs)
+        # Pydantic v1 (fastapi==0.89.1): .dict(), not v2's .model_dump().
+        return JSONResponse(status_code=200, content=success.dict())
+    finally:
+        if not lock_ownership_transferred:
+            _rc_apply_lock.release()
 
 
 class TraceSpanErrorArgs(BaseModel):
@@ -826,9 +1056,21 @@ def otel_create_counter(args: OtelCreateCounterArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
-    counter = meter.create_counter(args.name, args.unit, args.description)
-
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    try:
+        counter = meter.create_counter(args.name, args.unit, args.description)
+    except Exception as e:
+        # The SDK raises a bare Exception for an invalid name. Only absorb it when the name really breaks the syntax,
+        # so any other failure still surfaces. Return it instead of raising: an unhandled exception makes uvicorn drop
+        # the connection
+        if OTEL_INSTRUMENT_NAME_RE.fullmatch(args.name):
+            raise
+        log.warning("create_counter rejected by the SDK for invalid name %r: %s", args.name, e)
+        otel_rejected_instruments.add(rejected_key)
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    otel_rejected_instruments.discard(rejected_key)
     otel_meter_instruments[instrument_key] = counter
     return OtelCreateCounterReturn()
 
@@ -852,6 +1094,10 @@ def otel_counter_add(args: OtelCounterAddArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    if instrument_key not in otel_meter_instruments and rejected_key in otel_rejected_instruments:
+        return JSONResponse({"error": f"Counter {args.name} was rejected at creation"}, status_code=400)
 
     if instrument_key not in otel_meter_instruments:
         raise ValueError(
@@ -1025,6 +1271,16 @@ def otel_histogram_record(args: OtelHistogramRecordArgs):
     return OtelHistogramRecordReturn()
 
 
+def stored_observations_callback(instrument_key: str):
+    """Return a callback that reports the observations currently stored for the instrument key."""
+
+    def observable_func(options: CallbackOptions):
+        for observation_value, observation_attributes in otel_asynchronous_observations.get(instrument_key, []):
+            yield Observation(observation_value, observation_attributes)
+
+    return observable_func
+
+
 class OtelCreateAsynchronousCounterArgs(BaseModel):
     meter_name: str
     name: str
@@ -1038,26 +1294,23 @@ class OtelCreateAsynchronousCounterReturn(BaseModel):
     pass
 
 
-def create_constant_observable_counter_func(value: Union[int, float], attributes: dict):
-    def observable_counter_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_counter_func
-
-
 @app.post("/metrics/otel/create_asynchronous_counter")
 def otel_create_asynchronous_counter(args: OtelCreateAsynchronousCounterArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
-    observable_counter = meter.create_observable_counter(
-        args.name, [create_constant_observable_counter_func(args.value, args.attributes)], args.unit, args.description
-    )
-
     instrument_key = create_instrument_key(
         args.meter_name, args.name, "observable_counter", args.unit, args.description
     )
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
+    observable_counter = meter.create_observable_counter(
+        args.name,
+        [stored_observations_callback(instrument_key)],
+        args.unit,
+        args.description,
+    )
+
     otel_meter_instruments[instrument_key] = observable_counter
     return OtelCreateAsynchronousCounterReturn()
 
@@ -1075,29 +1328,23 @@ class OtelCreateAsynchronousUpDownCounterReturn(BaseModel):
     pass
 
 
-def create_constant_observable_updowncounter_func(value: Union[int, float], attributes: dict):
-    def observable_updowncounter_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_updowncounter_func
-
-
 @app.post("/metrics/otel/create_asynchronous_updowncounter")
 def otel_create_asynchronous_updowncounter(args: OtelCreateAsynchronousUpDownCounterArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
+    instrument_key = create_instrument_key(
+        args.meter_name, args.name, "observable_updowncounter", args.unit, args.description
+    )
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
     observable_updowncounter = meter.create_observable_up_down_counter(
         args.name,
-        [create_constant_observable_updowncounter_func(args.value, args.attributes)],
+        [stored_observations_callback(instrument_key)],
         args.unit,
         args.description,
     )
 
-    instrument_key = create_instrument_key(
-        args.meter_name, args.name, "observable_updowncounter", args.unit, args.description
-    )
     otel_meter_instruments[instrument_key] = observable_updowncounter
     return OtelCreateAsynchronousUpDownCounterReturn()
 
@@ -1115,26 +1362,50 @@ class OtelCreateAsynchronousGaugeReturn(BaseModel):
     pass
 
 
-def create_constant_observable_gauge_func(value: Union[int, float], attributes: dict):
-    def observable_gauge_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_gauge_func
-
-
 @app.post("/metrics/otel/create_asynchronous_gauge")
 def otel_create_asynchronous_gauge(args: OtelCreateAsynchronousGaugeArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
+    instrument_key = create_instrument_key(args.meter_name, args.name, "observable_gauge", args.unit, args.description)
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
     observable_gauge = meter.create_observable_gauge(
-        args.name, [create_constant_observable_gauge_func(args.value, args.attributes)], args.unit, args.description
+        args.name,
+        [stored_observations_callback(instrument_key)],
+        args.unit,
+        args.description,
     )
 
-    instrument_key = create_instrument_key(args.meter_name, args.name, "observable_gauge", args.unit, args.description)
     otel_meter_instruments[instrument_key] = observable_gauge
     return OtelCreateAsynchronousGaugeReturn()
+
+
+class OtelAsynchronousObservation(BaseModel):
+    value: Union[int, float]
+    attributes: dict
+
+
+class OtelSetAsynchronousObservationsArgs(BaseModel):
+    meter_name: str
+    kind: str
+    name: str
+    unit: str
+    description: str
+    observations: List[OtelAsynchronousObservation]
+
+
+class OtelSetAsynchronousObservationsReturn(BaseModel):
+    pass
+
+
+@app.post("/metrics/otel/set_asynchronous_observations")
+def otel_set_asynchronous_observations(args: OtelSetAsynchronousObservationsArgs):
+    instrument_key = create_instrument_key(
+        args.meter_name, args.name, f"observable_{args.kind}", args.unit, args.description
+    )
+    otel_asynchronous_observations[instrument_key] = [(o.value, o.attributes) for o in args.observations]
+    return OtelSetAsynchronousObservationsReturn()
 
 
 class OtelMetricsForceFlushArgs(BaseModel):
@@ -1158,6 +1429,27 @@ def otel_metrics_force_flush(args: OtelMetricsForceFlushArgs):
         meter_provider.force_flush()
 
     return OtelMetricsForceFlushReturn(success=True)
+
+
+class OtelMetricsShutdownArgs(BaseModel):
+    seconds: int = 10
+
+
+class OtelMetricsShutdownReturn(BaseModel):
+    success: bool
+
+
+@app.post("/metrics/otel/shutdown")
+def otel_metrics_shutdown(args: OtelMetricsShutdownArgs):
+    meter_provider = get_meter_provider()
+    if not hasattr(meter_provider, "shutdown"):
+        return OtelMetricsShutdownReturn(success=False)
+
+    try:
+        meter_provider.shutdown(timeout_millis=args.seconds * 1000)
+        return OtelMetricsShutdownReturn(success=True)
+    except Exception:
+        return OtelMetricsShutdownReturn(success=False)
 
 
 class LogCreateLoggerArgs(BaseModel):
@@ -1281,19 +1573,45 @@ async def ffe(request: Request) -> JSONResponse:
 
 
 @app.post("/ffe/start", response_class=JSONResponse)
-async def ffe_start() -> JSONResponse:
+async def ffe_start(request: Request) -> JSONResponse:
     """Initialize OpenFeature provider."""
     global openfeature_client
     try:
         from openfeature import api
         from ddtrace.openfeature import DataDogProvider
 
-        api.set_provider(DataDogProvider())
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        provider_kwargs = {}
+        if isinstance(body, dict) and "flag_selection" in body:
+            selection = body["flag_selection"]
+            if isinstance(selection, dict):
+                selection = {("key_patterns" if k == "keyPatterns" else k): v for k, v in selection.items()}
+            provider_kwargs["flag_selection"] = selection
+
+        api.set_provider(DataDogProvider(**provider_kwargs))
         openfeature_client = api.get_client()
         return JSONResponse({}, status_code=200)
     except Exception as e:
         log.error(f"[FFE] Error starting provider: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)
+
+
+@contextlib.contextmanager
+def _active_span(span: Optional[Span]):
+    """Make span the active span while the block runs. Do nothing if span is None."""
+    if span is None:
+        yield
+        return
+    provider = ddtrace.tracer.context_provider
+    previous = provider.active()
+    provider.activate(span)
+    try:
+        yield
+    finally:
+        provider.activate(previous)
 
 
 @app.post("/ffe/evaluate", response_class=JSONResponse)
@@ -1312,28 +1630,49 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
         # Build context
         context = EvaluationContext(targeting_key=targeting_key, attributes=attributes)
 
-        # Evaluate based on variation type
+        # Evaluate based on variation type. The detailed variants are used so the
+        # provider's reason and error code reach the test, which the
+        # configuration-source contract asserts on (for example
+        # PROVIDER_NOT_READY while no configuration has been delivered yet).
         value = default_value
         reason = "DEFAULT"
+        error_code = None
 
-        try:
-            if variation_type == "BOOLEAN":
-                value = openfeature_client.get_boolean_value(flag, default_value, context)
-            elif variation_type == "STRING":
-                value = openfeature_client.get_string_value(flag, default_value, context)
-            elif variation_type == "INTEGER":
-                value = openfeature_client.get_integer_value(flag, default_value, context)
-            elif variation_type == "NUMERIC":
-                value = openfeature_client.get_float_value(flag, default_value, context)
-            elif variation_type == "JSON":
-                value = openfeature_client.get_object_value(flag, default_value, context)
-            else:
+        # The test passes the span it created, as a string. Activate it during the
+        # evaluation, so the span enrichment hook finds its root span (as the Node.js app does).
+        span_id = body.get("span_id")
+        with _active_span(spans.get(int(span_id)) if span_id is not None else None):
+            try:
+                if variation_type == "BOOLEAN":
+                    details = openfeature_client.get_boolean_details(flag, default_value, context)
+                elif variation_type == "STRING":
+                    details = openfeature_client.get_string_details(flag, default_value, context)
+                elif variation_type == "INTEGER":
+                    details = openfeature_client.get_integer_details(flag, default_value, context)
+                elif variation_type == "NUMERIC":
+                    details = openfeature_client.get_float_details(flag, default_value, context)
+                elif variation_type == "JSON":
+                    details = openfeature_client.get_object_details(flag, default_value, context)
+                else:
+                    details = None
+
+                if details is not None:
+                    value = details.value
+                    reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
+                    error_code = getattr(details.error_code, "value", details.error_code)
+            except Exception:
                 value = default_value
-        except Exception:
-            value = default_value
-            reason = "ERROR"
+                reason = "ERROR"
 
-        return JSONResponse({"value": value, "reason": reason}, status_code=200)
+        return JSONResponse(
+            {
+                "value": value,
+                "reason": reason,
+                "errorCode": error_code,
+                "providerStatus": openfeature_client.get_provider_status().value,
+            },
+            status_code=200,
+        )
     except Exception as e:
         log.error(f"[FFE] Error evaluating flag: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)

@@ -1,7 +1,10 @@
 from abc import ABC, abstractmethod
 from enum import StrEnum
 from typing import Any
+import json
+
 from ._utils import get_rid_from_span_data
+from ._datadog_span_link import DataDogSpanLink
 
 
 class AgentTraceFormat(StrEnum):
@@ -130,6 +133,35 @@ class DataDogAgentSpan(ABC):
 
         return get_rid_from_span_data(self.get_span_type(), self.meta, self.metrics)
 
+    def get_tag(self, key: str, default: Any = None) -> Any:  # noqa: ANN401
+        """Returns a span tag, normalized to the string form the legacy format guarantees.
+
+        In the efficient trace payload format, meta and metrics are merged into a single typed
+        `attributes` map. A tag that a tracer reports both as a string tag and as a numeric metric
+        (http.status_code, for instance) therefore collides, and the numeric value is the one that
+        survives. Normalize integral numbers back to their string form so tests can assert on the
+        tag value without caring which of the two the tracer happened to send.
+
+        The legacy format keeps meta and metrics separate, so values are returned untouched there:
+        a numeric value in meta remains a failure, as it should.
+        """
+
+        value = self.meta.get(key, default)
+
+        if self.trace.format != AgentTraceFormat.efficient_trace_payload_format:
+            return value
+
+        if isinstance(value, bool):
+            return value
+
+        if isinstance(value, int):
+            return str(value)
+
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+
+        return value
+
     @property
     @abstractmethod
     def metrics(self) -> dict[str, Any]:
@@ -163,8 +195,61 @@ class DataDogAgentSpan(ABC):
     def get_sampling_priority(self) -> int | None:
         pass
 
+    @abstractmethod
+    def get_metastruct(self, key: str) -> Any:  # noqa: ANN401
+        pass
+
+    def get_structured_payloads(self, key: str, json_tag: str | None = None) -> list[dict[str, Any]]:
+        """Return every decoded structured payload carrier present on an intake span."""
+        values = [self.get_metastruct(key)]
+        if json_tag is not None:
+            values.append(self.meta.get(json_tag))
+        payloads = [value for value in values if value is not None]
+        for payload in payloads:
+            assert isinstance(payload, dict), f"Expected decoded dict for {key!r}, got {type(payload).__name__}"
+        return payloads
+
+    def get_span_links(self) -> list[DataDogSpanLink]:
+        if self.get("spanLinks") is not None:
+            return [DataDogSpanLink.from_agent_span_links(data) for data in self.get("spanLinks")]
+
+        if self.trace.format == AgentTraceFormat.efficient_trace_payload_format and self.get("links") is not None:
+            return [DataDogSpanLink.from_agent_efficient_trace_payload_format(data) for data in self.get("links")]
+
+        raw = self.meta.get("_dd.span_links", [])
+        raw_deserilialized = json.loads(raw) if isinstance(raw, (str, bytes, bytearray)) else raw
+
+        return [DataDogSpanLink.from_agent_legacy_format(data) for data in raw_deserilialized]
+
+    @abstractmethod
+    def _get_native_span_events(self) -> list[dict] | None:
+        """Returns the span events carried in the span's native span events field, normalized, or None if the
+        field is absent
+        """
+
+    def get_span_events(self) -> list[dict]:
+        """Returns the span events, as a list of {"name": str, "time_unix_nano": int, "attributes": dict}.
+
+        Attribute values are plain python values (str, bool, int, float, list).
+
+        Agents carry span events either in the span's native span events field, or as a JSON string in the
+        `events` tag (OTLP-ingested span events were sent as a tag until DataDog/datadog-agent#59621).
+        """
+
+        native_events = self._get_native_span_events()
+        if native_events is not None:
+            return native_events
+
+        raw = self.meta.get("events")
+        if raw is None:
+            return []
+
+        return json.loads(raw) if isinstance(raw, (str, bytes, bytearray)) else raw
+
 
 class DataDogAgentSpanLegacy(DataDogAgentSpan):
+    trace: DataDogTraceAgentLegacy
+
     def get(self, key: str, default: Any = None):  # noqa: ANN401
         return self.raw_span.get(key, default)
 
@@ -198,7 +283,26 @@ class DataDogAgentSpanLegacy(DataDogAgentSpan):
         return self.meta["_dd.origin"]
 
     def get_sampling_priority(self) -> int | None:
-        return self.metrics["_sampling_priority_v1"]
+        priority = self.metrics.get("_sampling_priority_v1", self.trace.raw_trace.get("priority"))
+        return int(priority) if priority is not None else None
+
+    def get_metastruct(self, key: str) -> Any:  # noqa: ANN401
+        return self.raw_span.get("metaStruct", {}).get(key)
+
+    def _get_native_span_events(self) -> list[dict] | None:
+        if "spanEvents" not in self.raw_span:
+            return None
+
+        return [
+            {
+                "name": event.get("name", ""),
+                "time_unix_nano": int(event.get("timeUnixNano", 0)),
+                "attributes": {
+                    key: _parse_legacy_attribute_value(value) for key, value in event.get("attributes", {}).items()
+                },
+            }
+            for event in self.raw_span["spanEvents"]
+        ]
 
 
 class DataDogAgentSpanV10(DataDogAgentSpan):
@@ -238,3 +342,43 @@ class DataDogAgentSpanV10(DataDogAgentSpan):
 
     def get_sampling_priority(self) -> int | None:
         return self.trace.raw_trace.get("priority")
+
+    def get_metastruct(self, key: str) -> Any:  # noqa: ANN401
+        return self.raw_span["attributes"].get(key)
+
+    def _get_native_span_events(self) -> list[dict] | None:
+        # names and attributes are resolved from the strings table by the proxy (see _uncompress_agent_v1_trace)
+        if "events" not in self.raw_span:
+            return None
+
+        return [
+            {
+                "name": event.get("name", ""),
+                "time_unix_nano": int(event.get("time_unix_nano", 0)),
+                "attributes": event.get("attributes", {}),
+            }
+            for event in self.raw_span["events"]
+        ]
+
+
+def _parse_legacy_attribute_value(value: dict) -> Any:  # noqa: ANN401
+    """Converts a datadog.trace.AttributeAnyValue, as deserialized by MessageToDict, to a plain python value.
+
+    MessageToDict omits fields holding their default value: `type` is absent for STRING_VALUE, and the value
+    field is absent when it is empty/zero/false.
+    """
+
+    type_ = value.get("type", "STRING_VALUE")
+
+    if type_ == "STRING_VALUE":
+        return value.get("stringValue", "")
+    if type_ == "BOOL_VALUE":
+        return value.get("boolValue", False)
+    if type_ == "INT_VALUE":
+        return int(value.get("intValue", 0))  # int64 are serialized as strings by MessageToDict
+    if type_ == "DOUBLE_VALUE":
+        return value.get("doubleValue", 0.0)
+    if type_ == "ARRAY_VALUE":
+        return [_parse_legacy_attribute_value(v) for v in value.get("arrayValue", {}).get("values", [])]
+
+    raise ValueError(f"Unsupported span event attribute type {type_} for: {value}")

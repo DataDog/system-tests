@@ -5,7 +5,7 @@ import java.util.Base64
 
 buildscript {
     repositories {
-        mavenCentral()
+        System.getenv("MAVEN_REPOSITORY_PROXY")?.let { maven(it) } ?: mavenCentral()
     }
     dependencies {
         classpath(platform("software.amazon.awssdk:bom:2.20.121"))
@@ -15,8 +15,8 @@ buildscript {
 }
 
 plugins {
-    id("org.springframework.boot") version "2.7.2"
-    id("io.spring.dependency-management") version "1.0.11.RELEASE"
+    id("org.springframework.boot") version "2.7.18"
+    id("io.spring.dependency-management") version "1.0.15.RELEASE"
     id("java")
 }
 
@@ -32,10 +32,11 @@ dependencies {
 }
 
 repositories {
-    mavenLocal()
-    mavenCentral()
-    maven("https://repo.spring.io/milestone")
-    maven("https://repo.spring.io/snapshot")
+    System.getenv("MAVEN_REPOSITORY_PROXY")?.let { maven(it) } ?: mavenCentral()
+    // spring-fu is only published to the Spring milestone repository.
+    maven("https://repo.spring.io/milestone") {
+        content { includeGroup("org.springframework.fu") }
+    }
 }
 
 tasks.withType<Test> {

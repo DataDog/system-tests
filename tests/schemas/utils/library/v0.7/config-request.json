@@ -47,6 +47,7 @@
             },
             "language": {
               "enum": [
+                "c",
                 "cpp",
                 "dotnet",
                 "go",
@@ -54,7 +55,8 @@
                 "java",
                 "php",
                 "python",
-                "ruby"
+                "ruby",
+                "rust"
               ]
             },
             "process_tags": {

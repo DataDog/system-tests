@@ -1,9 +1,16 @@
 from threading import RLock
-import pytest
+from unittest.mock import MagicMock
 
-from utils._context._scenarios.endtoend import DockerScenario
-from utils._context.containers import TestedContainer as _TestedContainer
-from utils import scenarios
+from utils import pytest
+
+from utils import interfaces, scenarios
+from utils._context._scenarios._core import FakeDatadogKey
+from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario
+from utils._context._scenarios.aws_lambda import _LambdaScenario
+from utils._context._scenarios.open_telemetry import _OpenTelemetryScenario
+from utils._context.containers import MsSqlServerContainer, ProxyContainer, TestedContainer as _TestedContainer
+
+from .utils import extra_hosts_at_start
 
 
 class FakeContainer(_TestedContainer):
@@ -28,7 +35,7 @@ def test_main():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None, doc="")
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A", events)
             container_b = FakeContainer("B", events)
@@ -54,7 +61,7 @@ def test_main():
 def test_recursive():
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None, doc="")
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")
@@ -78,7 +85,7 @@ def test_recursive_2():
 
     class FakeScenario(DockerScenario):
         def __init__(self) -> None:
-            super().__init__(name="fake_scenario", github_workflow=None, doc="")
+            super().__init__(name="fake_scenario", ci_workflow=None)
 
             container_a = FakeContainer("A")
             container_b = FakeContainer("B")
@@ -102,3 +109,114 @@ def test_recursive_2():
     scenario.configure(None)
     with pytest.raises(RuntimeError):
         scenario.pytest_sessionstart(None)
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("include_agent", "is_empty_test_run", "flush"),
+    [(True, True, False), (True, False, True), (False, True, False), (False, False, False)],
+)
+def test_end_to_end_scenario_only_flushes_agent_backed_non_empty_test_runs(
+    monkeypatch: pytest.MonkeyPatch, *, include_agent: bool, is_empty_test_run: bool, flush: bool
+) -> None:
+    scenario = DdTraceEndToEndScenario(
+        "FAKE_END_TO_END",
+        include_agent=include_agent,
+        use_proxy_for_weblog=False,
+    )
+    scenario.replay = False
+    scenario.library_interface_timeout = 0
+    scenario.weblog_infra = MagicMock()
+    monkeypatch.setattr(scenario, "_wait_interface", MagicMock())
+
+    monkeypatch.setattr(interfaces.library, "check_deserialization_errors", MagicMock())
+    monkeypatch.setattr(scenario, "_stop_mocked_backend", MagicMock())
+    monkeypatch.setattr(interfaces.mocked_backend, "ingest_all_files", MagicMock())
+    monkeypatch.setattr(interfaces.mocked_backend, "check_deserialization_errors", MagicMock())
+
+    scenario._wait_and_stop_containers(  # noqa: SLF001 - focused lifecycle test
+        is_empty_test_run=is_empty_test_run
+    )
+
+    scenario.weblog_infra.stop.assert_called_once_with(flush=flush)
+
+
+@scenarios.test_the_test
+def test_mocked_backend_agent_sends_to_the_mocked_backend_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    scenario = DdTraceEndToEndScenario("FAKE_MOCKED_BACKEND_V2")
+    mocked_backend = scenario.mocked_backend_container
+    assert mocked_backend in scenario._containers  # noqa: SLF001
+
+    agent = scenario.agent_container
+    # every intake hostname is derived from it, and is an alias of the mocked backend
+    assert agent.environment["DD_SITE"] == "mocked-backend.invalid"
+    assert agent.dd_site == "mocked-backend.invalid"
+    assert "DD_DD_URL" not in agent.environment
+    assert "DD_PROXY_HTTPS" not in agent.environment
+    # reached by its name on the scenario network: no mapping to the docker host
+    assert extra_hosts_at_start(monkeypatch, agent) is None
+
+    weblog = MagicMock(depends_on=[])
+    scenario.weblog_infra = MagicMock(get_weblog_containers=MagicMock(return_value=[weblog]))
+    scenario._set_containers_dependancies()  # noqa: SLF001
+    assert mocked_backend in agent.depends_on
+    assert mocked_backend in weblog.depends_on
+
+
+@scenarios.test_the_test
+def test_open_telemetry_scenario_agent_sends_to_the_mocked_backend_container() -> None:
+    scenario = _OpenTelemetryScenario("FAKE_OTEL", include_intake=False, include_collector=False)
+    agent = scenario.agent_container
+    # every intake hostname is derived from it, and is an alias of the mocked backend
+    assert agent.environment["DD_SITE"] == "mocked-backend.invalid"
+    assert "DD_PROXY_HTTPS" not in agent.environment
+    assert scenario.mocked_backend_container in agent.depends_on
+    # removed in reverse order: the agent stops before the mocked backend, that receives all it sends
+    containers = scenario._containers  # noqa: SLF001
+    assert containers.index(scenario.mocked_backend_container) < containers.index(agent)
+
+
+@scenarios.test_the_test
+def test_open_telemetry_collector_sends_to_the_mocked_backend_with_a_fake_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # real keys of the host must never reach the collector
+    monkeypatch.setenv("DD_API_KEY_3", "real_api_key_of_the_host")
+    monkeypatch.setenv("DD_SITE", "datad0g.com")
+    collector = _OpenTelemetryScenario("FAKE_OTEL_COLLECTOR").collector_container
+    assert collector.environment["DD_API_KEY"] == FakeDatadogKey.OTEL_COLLECTOR
+    assert collector.environment["DD_SITE"] == "mocked-backend.invalid"
+
+
+@scenarios.test_the_test
+def test_proxy_forwards_the_otlp_intake_to_the_mocked_backend_whatever_the_host_site(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DD_SITE", "datad0g.com")
+    proxy = ProxyContainer(rc_api_enabled=False, meta_structs_disabled=False, span_events=True, enable_ipv6=False)
+    assert proxy.environment["DD_SITE"] == "mocked-backend.invalid"
+
+
+@scenarios.test_the_test
+def test_mocked_backend_does_not_make_the_weblog_databases_depend_on_it() -> None:
+    # everything else depends on MsSql, so it starts alone: MsSql depending on the mocked backend would be a cycle
+    scenario = DdTraceEndToEndScenario(
+        "FAKE_MOCKED_BACKEND_MSSQL",
+        other_weblog_containers=(MsSqlServerContainer,),
+    )
+    scenario._set_containers_dependancies()  # noqa: SLF001
+
+    (mssql,) = [c for c in scenario.weblog_infra.get_containers() if isinstance(c, MsSqlServerContainer)]
+    assert scenario.mocked_backend_container not in mssql.depends_on
+    assert scenario.mocked_backend_container in scenario.weblog_container.depends_on
+
+
+@scenarios.test_the_test
+def test_lambda_extension_sends_to_the_mocked_backend_container() -> None:
+    scenario = _LambdaScenario("FAKE_LAMBDA")
+    weblog = scenario.lambda_weblog
+    # every intake hostname is derived from it, and is an alias of the mocked backend
+    assert weblog.environment["DD_SITE"] == "mocked-backend.invalid"
+    assert "DD_PROXY_HTTPS" not in weblog.environment
+    assert scenario.mocked_backend_container in weblog.depends_on
+    # removed in reverse order: the weblog stops before the mocked backend, that receives all it sends
+    containers = scenario._containers  # noqa: SLF001
+    assert containers.index(scenario.mocked_backend_container) < containers.index(weblog)

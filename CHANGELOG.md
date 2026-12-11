@@ -2,6 +2,98 @@
 
 All notable changes to this project will be documented in this file.
 
+### 2026-11 (240 PR merged)
+
+* 2026-11-25 [Forbid utils from importing tests with import-linter](https://github.com/DataDog/system-tests/pull/8678) by @nccatoni
+* 2026-11-18 [[k8s] Run K8S_LIB_INJECTION_OPERATOR on the mocked backend with kind](https://github.com/DataDog/system-tests/pull/8551) by @nccatoni
+* 2026-11-17 [[docker ssi] Store base images in one repository, tagged by content hash](https://github.com/DataDog/system-tests/pull/8530) by @robertomonteromiguel
+* 2026-11-17 [Add Node.js 24 and 25 and Python 3.15 to Docker SSI](https://github.com/DataDog/system-tests/pull/8504) by @robertomonteromiguel
+* 2026-11-12 [Mine merged pull requests to propose review-rule changes](https://github.com/DataDog/system-tests/pull/8442) by @robertomonteromiguel
+* 2026-11-10 [Add a quick start for all SSI test suites](https://github.com/DataDog/system-tests/pull/8433) by @robertomonteromiguel
+* 2026-11-11 [Require every GitLab job in the merge gate](https://github.com/DataDog/system-tests/pull/8431) by @robertomonteromiguel
+* 2026-11-09 [[java] Use a base image for vertx3 maven dependencies](https://github.com/DataDog/system-tests/pull/8413) by @cbeauchesne
+* 2026-11-18 [Add options to the e2e gitlab pipelines to run more than one scenario per job](https://github.com/DataDog/system-tests/pull/8406) by @nccatoni
+* 2026-11-10 [Send SSI wizard usage logs to Datadog](https://github.com/DataDog/system-tests/pull/8405) by @robertomonteromiguel
+* 2026-11-09 [Use CSI injection for K8s SSI tests](https://github.com/DataDog/system-tests/pull/8397) by @robertomonteromiguel
+* 2026-11-09 [Select GitLab SSI languages from changed files](https://github.com/DataDog/system-tests/pull/8386) by @robertomonteromiguel
+* 2026-11-04 [Add .NET 9 and 10 to Docker SSI](https://github.com/DataDog/system-tests/pull/8339) by @robertomonteromiguel
+* 2026-11-04 [Add PHP 8.4 and 8.5 to Docker SSI](https://github.com/DataDog/system-tests/pull/8338) by @robertomonteromiguel
+* 2026-11-05 [Add Node.js 26 to Docker SSI](https://github.com/DataDog/system-tests/pull/8337) by @robertomonteromiguel
+* 2026-11-04 [Add Python 3.13 and 3.14 to Docker SSI](https://github.com/DataDog/system-tests/pull/8336) by @robertomonteromiguel
+* 2026-11-04 [Add Java 25, 26, and 27 to Docker SSI](https://github.com/DataDog/system-tests/pull/8335) by @robertomonteromiguel
+* 2026-11-05 [Add system-tests review skill and repository-specific lenses](https://github.com/DataDog/system-tests/pull/8278) by @robertomonteromiguel
+* 2026-11-02 [Mocked backend for SSI](https://github.com/DataDog/system-tests/pull/8071) by @nccatoni
+
+
+### 2026-10 (237 PR merged)
+
+* 2026-10-30 [Collect HotSpot hs_err logs from Java AWS SSI weblogs](https://github.com/DataDog/system-tests/pull/8249) by @robertomonteromiguel
+* 2026-10-29 [Gitlba e2e: let's the user select a list of scenarios to run for each weblogs](https://github.com/DataDog/system-tests/pull/8225) by @nccatoni
+* 2026-10-29 [Shorten K8s lib injection GitLab job names](https://github.com/DataDog/system-tests/pull/8195) by @robertomonteromiguel
+* 2026-10-26 [Install Docker SSI Node.js dependencies from Depot](https://github.com/DataDog/system-tests/pull/8181) by @robertomonteromiguel
+* 2026-10-26 [Fail Docker SSI when the installer leaves the tracer uninstalled](https://github.com/DataDog/system-tests/pull/8176) by @robertomonteromiguel
+* 2026-10-26 [Install AWS SSI Node.js dependencies from Depot](https://github.com/DataDog/system-tests/pull/8175) by @robertomonteromiguel
+* 2026-10-30 [PHP parametric base image](https://github.com/DataDog/system-tests/pull/8172) by @nccatoni
+* 2026-10-26 [Install Docker SSI Python dependencies from Depot](https://github.com/DataDog/system-tests/pull/8171) by @robertomonteromiguel
+* 2026-10-26 [Improve CI time : Each scenario is defined in its own module, so the CI stayed limited to it when modified](https://github.com/DataDog/system-tests/pull/8165) by @cbeauchesne
+* 2026-10-23 [Use the Depot Maven mirror for Docker SSI Java builds](https://github.com/DataDog/system-tests/pull/8148) by @robertomonteromiguel
+* 2026-10-22 [Unify FFE and Mocked backend](https://github.com/DataDog/system-tests/pull/8143) by @cbeauchesne
+* 2026-10-22 [AWS SSI: fix CentOS 7 Docker install](https://github.com/DataDog/system-tests/pull/8136) by @robertomonteromiguel
+* 2026-10-22 [Harden AWS SSI multicontainer startup](https://github.com/DataDog/system-tests/pull/8134) by @robertomonteromiguel
+* 2026-10-19 [AWS SSI: Validate every new cache AMI and delete stale images](https://github.com/DataDog/system-tests/pull/8073) by @robertomonteromiguel
+* 2026-10-16 [AWS SSI: Validate a new cache AMI before promoting it](https://github.com/DataDog/system-tests/pull/8065) by @robertomonteromiguel
+* 2026-10-21 [Multi arch support for base images](https://github.com/DataDog/system-tests/pull/8028) by @nccatoni
+* 2026-10-16 [Migrate SSI CI secrets from AWS SSM to Vault](https://github.com/DataDog/system-tests/pull/7993) by @robertomonteromiguel
+* 2026-10-06 [Old images from are no longer retained in the image mirroring list.](https://github.com/DataDog/system-tests/pull/7942) by @nccatoni
+* 2026-10-05 [Deprecate OTEL_COLLECTOR_E2E scenario](https://github.com/DataDog/system-tests/pull/7941) by @cbeauchesne
+* 2026-10-05 [Stop merging when targetting non main system-tests ref](https://github.com/DataDog/system-tests/pull/7874) by @nccatoni
+
+
+### 2026-09 (138 PR merged)
+
+* 2026-09-30 [Switching easy win auto merge from opt in to opt out](https://github.com/DataDog/system-tests/pull/7865) by @nccatoni
+* 2026-09-28 [Remove any calls to public.ecr.aws on critical path for python lambda](https://github.com/DataDog/system-tests/pull/7838) by @cbeauchesne
+* 2026-09-25 [Unify ffe and v2 backend](https://github.com/DataDog/system-tests/pull/7814) by @cbeauchesne
+* 2026-09-22 [Automate SSI Agent updates](https://github.com/DataDog/system-tests/pull/7719) by @nccatoni
+* 2026-09-09 [Introduce Mocked Backend V2](https://github.com/DataDog/system-tests/pull/7668) by @cbeauchesne
+* 2026-09-25 [Import restrictions on test modules](https://github.com/DataDog/system-tests/pull/7408) by @nccatoni
+* 2026-09-14 [Reliable and automated base image build process](https://github.com/DataDog/system-tests/pull/7270) by @nccatoni
+
+
+### 2026-08 (113 PR merged)
+
+* 2026-08-24 [chore: add system-tests-reviewers to CODEOWNERS](https://github.com/DataDog/system-tests/pull/7564) by @brettlangdon
+* 2026-08-12 [Ew auto merge per team lang](https://github.com/DataDog/system-tests/pull/7475) by @nccatoni
+
+
+### 2026-07 (143 PR merged)
+
+* 2026-07-01 [feat: add per-weblog metadata to control CI build requirement](https://github.com/DataDog/system-tests/pull/7130) by @rochdev
+* 2026-07-03 [Gitlab pipeline for End to End and parametric scenarios](https://github.com/DataDog/system-tests/pull/6651) by @nccatoni
+
+
+### 2026-06 (123 PR merged)
+
+* 2026-06-05 [[ruby] Add new Ruby-lang weblog `ruby_lambda`](https://github.com/DataDog/system-tests/pull/7065) by @Strech
+* 2026-06-01 [SSI GitLab Test Optimization](https://github.com/DataDog/system-tests/pull/6966) by @robertomonteromiguel
+
+
+### 2026-05 (142 PR merged)
+
+* 2026-05-20 [SSI: Pin agent version to 7.78.4](https://github.com/DataDog/system-tests/pull/6984) by @robertomonteromiguel
+* 2026-05-26 [SSI: Print the content fo the log folder to collapsible section](https://github.com/DataDog/system-tests/pull/6975) by @robertomonteromiguel
+* 2026-05-12 [Improve performances by reducing RC poll interval on all E2E scenarios on python and node.js](https://github.com/DataDog/system-tests/pull/6879) by @rochdev
+* 2026-05-07 [Add PHP apache base images](https://github.com/DataDog/system-tests/pull/6874) by @cbeauchesne
+
+
+### 2026-04 (113 PR merged)
+
+* 2026-04-23 [feat(features): resolve test owner to per-repo sub-team in CI](https://github.com/DataDog/system-tests/pull/6796) by @cbeauchesne
+* 2026-04-21 [Automatically close stale PRs](https://github.com/DataDog/system-tests/pull/6783) by @cbeauchesne
+* 2026-04-21 [Check that declared version are not ahead of tested version in dev mode](https://github.com/DataDog/system-tests/pull/6774) by @cbeauchesne
+* 2026-04-13 [Intercept HTTPS CONNECT tunnels in mocked backend mode](https://github.com/DataDog/system-tests/pull/6725) by @cbeauchesne
+
+
 ### 2026-03 (196 PR merged)
 
 * 2026-03-19 [Deprecate force_skip argument](https://github.com/DataDog/system-tests/pull/6515) by @cbeauchesne

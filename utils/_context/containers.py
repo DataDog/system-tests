@@ -1,10 +1,12 @@
+from abc import ABC
+from functools import cache
 import os
 import platform
 import re
 import stat
 import sys
 import json
-from typing import cast
+from typing import cast, Literal
 from http import HTTPStatus
 from pathlib import Path
 import time
@@ -18,9 +20,15 @@ import pytest
 import requests
 
 from utils._context.component_version import ComponentVersion, Version
-from utils._context.docker import get_docker_client
-from utils._context.ports import ContainerPorts
+from utils._context.docker import get_docker_client, log_host_diagnostics
+from utils._context._image_mirror import mirror_image
+from utils._context.constants import ContainerPorts
+from utils.base_images.base_image import base_image_aliases
+from utils._context.weblog_metadata import WeblogMetaData
+from utils.docker_fixtures._core import extra_hosts_for_environment
 from utils.proxy.tuf import get_tuf_root_json
+from utils.mocked_backend import MOCKED_BACKEND_DOMAIN, MockedBackendClient, MockedBackendServer
+from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
 from utils.proxy.ports import ProxyPorts
 from utils.proxy.mocked_response import (
     RemoveMetaStructsSupport,
@@ -28,13 +36,9 @@ from utils.proxy.mocked_response import (
     MockedBackendResponse,
     SetSpanEventFlags,
     SetClientDropP0s,
+    SetObfuscationVersion,
     AddRemoteConfigEndpoint,
     StaticJsonMockedTracerResponse,
-)
-from utils.proxy.rc_response_builder import (
-    build_rc_configurations_protobuf,
-    build_org_data_protobuf,
-    build_org_status_protobuf,
 )
 from utils._logger import logger
 from utils._weblog import weblog
@@ -43,8 +47,6 @@ from utils.k8s_lib_injection.k8s_weblog import K8sWeblog
 from utils.interfaces._library.core import LibraryInterfaceValidator
 from utils.interfaces import StdoutLogsInterface, LibraryStdoutInterface
 
-# fake key of length 32
-_FAKE_DD_API_KEY = "0123456789abcdef0123456789abcdef"
 
 _DEFAULT_NETWORK_NAME = "system-tests_default"
 _NETWORK_NAME = "bridge" if "GITLAB_CI" in os.environ else _DEFAULT_NETWORK_NAME
@@ -61,10 +63,39 @@ def create_network() -> Network:
 
 _VOLUME_INJECTOR_NAME = "volume-inject"
 
+# Creating and starting a container usually takes a few seconds. Above that, log the host state.
+_SLOW_CONTAINER_START_SECONDS = 20
+# How long to try to replace a leftover container that holds the name of a container to start
+_CONFLICT_RECOVERY_SECONDS = 60
+_CONFLICT_RETRY_DELAY = 2
+
 
 def create_inject_volume():
     logger.debug(f"Create volume {_VOLUME_INJECTOR_NAME}")
     get_docker_client().volumes.create(_VOLUME_INJECTOR_NAME)
+
+
+@cache
+def _load_image_archive(archive: Path) -> str:
+    """Load a `docker save` archive, and return the name of the image it contains"""
+
+    # never logger.stdout() here: containers are also built by utils/scripts/get-image-list.py, whose stdout is a
+    # compose document
+    logger.info(f"Loading image from {archive}")
+    # the tags of the archive, as reported by docker: unlike images.load(), it doesn't include the other tags the
+    # loaded image may already have locally
+    tags = []
+    with archive.open("rb") as f:
+        for chunk in get_docker_client().api.load_image(f):
+            if "error" in chunk:
+                pytest.exit(f"Failed to load {archive}: {chunk['error']}", 1)
+            if chunk.get("stream", "").startswith("Loaded image: "):
+                tags.append(chunk["stream"].removeprefix("Loaded image: ").strip())
+
+    if len(tags) != 1:
+        pytest.exit(f"{archive} must contain one tagged image, it contains {tags}", 1)
+
+    return tags[0]
 
 
 class TestedContainer:
@@ -83,6 +114,7 @@ class TestedContainer:
         cap_add: list[str] | None = None,
         command: str | list[str] | None = None,
         environment: dict[str, str | None] | None = None,
+        extra_hosts: dict[str, str] | None = None,
         healthcheck: dict | None = None,
         local_image_only: bool = False,
         ports: dict | None = None,
@@ -92,6 +124,9 @@ class TestedContainer:
         volumes: dict | None = None,
         working_dir: str | None = None,
         pid_mode: str | None = None,
+        cgroupns: str | None = None,
+        mounts: list[docker.types.Mount] | None = None,
+        network_aliases: list[str] | None = None,
     ) -> None:
         assert name
         assert image_name
@@ -112,6 +147,7 @@ class TestedContainer:
         self.healthy: bool | None = None
 
         self.environment = environment or {}
+        self.extra_hosts = extra_hosts
         self.volumes = volumes or {}
         self.ports = ports or {}
         self.depends_on: list[TestedContainer] = []
@@ -125,18 +161,38 @@ class TestedContainer:
         self.ulimits: list | None = None
         self.privileged = False
         self.pid_mode = pid_mode
+        self.cgroupns = cgroupns
+        # Unlike volumes, a bind mount listed here fails container creation when its source is
+        # missing, instead of being created as an empty directory by the docker daemon.
+        self.mounts = mounts
+        # other names other containers of the network can reach it with
+        self.network_aliases = network_aliases or []
 
     def _get_image_name(self, binary_file_name: str | None, default_name: str) -> str:
-        # if the container provide binary_file_name, then a file named binaries/{binary_file_name}
-        # may exists and contains the name of the image to use for this container
+        # if the container provide binary_file_name, the image to use for this container is, by order of precedence:
+        # * the image in binaries/{binary_file_name}.tar, a `docker save` archive, loaded instead of pulled
+        # * the image named in binaries/{binary_file_name}
+        # * default_name
         if binary_file_name is None:
             return default_name
+
+        archive = Path(f"binaries/{binary_file_name}.tar")
+        if archive.is_file():
+            return _load_image_archive(archive)
 
         try:
             with open(f"binaries/{binary_file_name}", encoding="utf-8") as f:
                 return f.read().strip()
         except FileNotFoundError:
             return default_name
+
+    def enable_ptrace(self) -> None:
+        """Allow processes in this container to be traced from outside, e.g. by py-spy"""
+
+        self.cap_add = self.cap_add if self.cap_add is not None else []
+
+        if "SYS_PTRACE" not in self.cap_add:
+            self.cap_add.append("SYS_PTRACE")
 
     def enable_core_dumps(self) -> None:
         """Modify container options to enable the possibility of core dumps"""
@@ -221,14 +277,71 @@ class TestedContainer:
 
         logger.info(f"Start container {self.container_name}")
 
-        self._container = get_docker_client().containers.run(
+        started_at = time.monotonic()
+        try:
+            try:
+                self._container = self._run_container(network)
+            except APIError as e:
+                # APIError is a RequestException: it must be handled first
+                if e.status_code != HTTPStatus.CONFLICT:
+                    raise
+                self._container = self._replace_conflicting_container(network, e)
+        except requests.exceptions.RequestException as e:
+            if not isinstance(e, APIError):
+                # e.g. ReadTimeout: the daemon did not answer in time (it may still create the container)
+                log_host_diagnostics(f"{self.container_name} failed after {time.monotonic() - started_at:.0f}s")
+            raise
+
+        if (duration := time.monotonic() - started_at) > _SLOW_CONTAINER_START_SECONDS:
+            log_host_diagnostics(f"{self.container_name} took {duration:.0f}s to start")
+
+        self.healthy = self.wait_for_health()
+        if self.healthy:
+            self.warmup()
+
+        self._container.reload()
+        # with open(f"{self.log_folder_path}/container.json", "w", encoding="utf-8") as f:
+        #     json.dump(self._container.attrs, f, indent=2)
+
+    def _replace_conflicting_container(self, network: Network, error: APIError) -> Container:
+        """The name is taken by a container that the previous checks didn't see: a create request that timed out
+        client-side in a previous scenario, completed by the daemon after that scenario's cleanup. Remove it, and retry.
+        """
+        logger.warning(f"{self.container_name} already exists ({error.explanation}), removing it")
+        # No attempt starts after the deadline. Each docker call is bounded by the docker client timeout.
+        deadline = time.monotonic() + _CONFLICT_RECOVERY_SECONDS
+        while True:
+            try:
+                get_docker_client().api.remove_container(self.container_name, force=True)
+            except APIError as e:
+                # 404: the daemon is still creating it. 409: its removal is already in progress.
+                if e.status_code not in (HTTPStatus.NOT_FOUND, HTTPStatus.CONFLICT):
+                    raise
+                logger.info(f"Can't remove {self.container_name} yet ({e.explanation})")
+
+            try:
+                return self._run_container(network)
+            except APIError as e:
+                if e.status_code != HTTPStatus.CONFLICT or time.monotonic() + _CONFLICT_RETRY_DELAY > deadline:
+                    raise
+
+            time.sleep(_CONFLICT_RETRY_DELAY)
+
+    def _run_container(self, network: Network) -> Container:
+        return get_docker_client().containers.run(
             image=self.image.name,
             name=self.container_name,
             hostname=self.name,
             environment=self.environment,
+            extra_hosts=self.extra_hosts,
             # auto_remove=True,
             detach=True,
             network=network.name,
+            networking_config=(
+                {network.name: get_docker_client().api.create_endpoint_config(aliases=self.network_aliases)}
+                if self.network_aliases
+                else None
+            ),
             volumes=self.volumes,
             ports=self.ports,
             working_dir=self.working_dir,
@@ -239,15 +352,9 @@ class TestedContainer:
             privileged=self.privileged,
             ulimits=self.ulimits,
             pid_mode=self.pid_mode,
+            cgroupns=self.cgroupns,
+            mounts=self.mounts,
         )
-
-        self.healthy = self.wait_for_health()
-        if self.healthy:
-            self.warmup()
-
-        self._container.reload()
-        # with open(f"{self.log_folder_path}/container.json", "w", encoding="utf-8") as f:
-        #     json.dump(self._container.attrs, f, indent=2)
 
     def async_start(self, network: Network) -> Thread:
         """Start the container and its dependencies in a thread with circular dependency detection"""
@@ -406,7 +513,14 @@ class TestedContainer:
 
         self.volumes = result
 
-    def stop(self):
+    @property
+    def runtime_container(self) -> Container:
+        """Return the live Docker object backing this configured container."""
+        if self._container is None:
+            raise RuntimeError(f"Container {self.name} has not been started")
+        return self._container
+
+    def stop(self, *, timeout: int | None = None) -> None:
         self._starting_thread = None
 
         logger.debug(f"Stopping container {self.name}")
@@ -417,7 +531,18 @@ class TestedContainer:
                 self.healthy = False
                 pytest.exit(f"Container {self.name} is not running ({self._container.status}), please check logs", 1)
 
-            self._container.stop()
+            try:
+                if timeout is None:
+                    self._container.stop()
+                else:
+                    self._container.stop(timeout=timeout)
+            except requests.exceptions.Timeout as e:
+                pytest.exit(
+                    f"Container {self.name} failed to stop: the docker client timed out waiting for a response "
+                    f"from the daemon. This may mean the container's process did not exit within the stop grace "
+                    f"period, or that the docker daemon/host is overloaded and unresponsive. ({e})",
+                    1,
+                )
 
             if not self.healthy:
                 pytest.exit(f"Container {self.name} is not healthy, please check logs", 1)
@@ -461,6 +586,10 @@ class TestedContainer:
 
         if self.stdout_interface is not None:
             self.stdout_interface.load_data()
+
+    def is_removed(self) -> bool:
+        """Check that the container has been removed."""
+        return self.get_existing_container() is None
 
     def _set_aws_auth_environment(self):
         # Set default AWS values
@@ -525,7 +654,10 @@ class ImageInfo:
 
         self.env: dict[str, str] | None = None
         self.labels: dict[str, str] = {}
-        self.name = image_name
+        # When the image mirror is enabled (USE_IMAGE_MIRROR), pull from the
+        # mirror; keep the original ref for diagnostics if the mirror pull fails.
+        self.original_name = image_name
+        self.name = mirror_image(image_name)
         self.local_image_only = local_image_only
 
     def _pull_with_retries(self, max_retries: int = 4, delay: int = 4):
@@ -554,7 +686,20 @@ class ImageInfo:
                 pytest.exit(f"Image {self.name} not found locally, please build it", 1)
 
             logger.stdout(f"Pulling {self.name}")
-            self._image = self._pull_with_retries()
+            try:
+                self._image = self._pull_with_retries()
+            except (docker.errors.APIError, requests.exceptions.ConnectionError):
+                if self.name != self.original_name:
+                    # The mirror rewrote this ref but the mirror copy could not be
+                    # pulled. Don't silently fall back to the original registry:
+                    # that would mask an incomplete mirror and could pull a
+                    # different digest than the one that was mirrored.
+                    logger.stdout(
+                        f"Could not pull mirrored image {self.name} (mirror of {self.original_name}). "
+                        "The mirror may be incomplete — regenerate it with "
+                        "utils/scripts/update_mirror_images.py and check the mirror_images CI job."
+                    )
+                raise
 
         self._init_from_attrs(self._image.attrs)
 
@@ -589,17 +734,15 @@ class ProxyContainer(TestedContainer):
         meta_structs_disabled: bool,
         span_events: bool,
         client_drop_p0s: bool | None = None,
+        obfuscation_version: int | None | Literal["MISSING"] = None,
         enable_ipv6: bool,
-        mocked_backend: bool = True,
     ) -> None:
         """Parameters:
         span_events: Whether the agent supports the native serialization of span events
-        rc_backend_enabled: Whether to act as backend for core agent (instead of mocking tracer RC)
+        rc_backend_enabled: Whether the agent gets remote config from the (mocked) backend, instead of the proxy
+            mocking the tracer remote config
 
         """
-
-        if rc_api_enabled and not mocked_backend:
-            raise ValueError("rc_backend_enabled requires mocked_backend")
 
         # Adjust healthcheck for IPv6 scenarios
         host_target = "::1" if enable_ipv6 else "localhost"
@@ -609,11 +752,11 @@ class ProxyContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             name="proxy",
             environment={
-                "DD_SITE": os.environ.get("DD_SITE"),
-                "DD_API_KEY": os.environ.get("DD_API_KEY", _FAKE_DD_API_KEY),
+                # the OTLP intake port forwards to the mocked backend, like the senders of every scenario
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
+                "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
-                "SYSTEM_TESTS_MOCKED_BACKEND": str(mocked_backend),
             },
             working_dir="/app",
             volumes={
@@ -635,6 +778,9 @@ class ProxyContainer(TestedContainer):
         if client_drop_p0s is not None:
             self.internal_mocked_tracer_responses.append(SetClientDropP0s(client_drop_p0s=client_drop_p0s))
 
+        if obfuscation_version is not None:
+            self.internal_mocked_tracer_responses.append(SetObfuscationVersion(obfuscation_version=obfuscation_version))
+
         if rc_api_enabled:
             # add the remote config endpoint on available agent endpoints
             self.internal_mocked_tracer_responses.append(AddRemoteConfigEndpoint())
@@ -645,36 +791,6 @@ class ProxyContainer(TestedContainer):
                     StaticJsonMockedTracerResponse(path="/v0.7/config", mocked_json={})
                 )
 
-        # Backend mocked responses (create responses from scratch)
-        self.internal_mocked_backend_responses: list[MockedBackendResponse] = []
-
-        if rc_backend_enabled:
-            # Set up internal backend mocks for backend endpoints
-            self.internal_mocked_backend_responses = [
-                MockedBackendResponse(
-                    path="/api/v0.1/org",
-                    content=build_org_data_protobuf(),
-                    content_type="application/x-protobuf",
-                ),
-                MockedBackendResponse(
-                    path="/api/v0.1/status",
-                    content=build_org_status_protobuf(),
-                    content_type="application/x-protobuf",
-                ),
-                MockedBackendResponse(
-                    path="/api/v0.2/echo-test",
-                    content=b"ok",
-                    content_type="text/plain",
-                ),
-                MockedBackendResponse(
-                    path="/api/v0.1/configurations",
-                    content=build_rc_configurations_protobuf(None),
-                    content_type="application/x-protobuf",
-                ),
-            ]
-
-        self.mocked_backend = mocked_backend
-
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
@@ -682,11 +798,6 @@ class ProxyContainer(TestedContainer):
         tracer_mocks_path = f"{self.log_folder_path}/{MockedTracerResponse.internal_filename}"
         with Path(tracer_mocks_path).open(encoding="utf-8", mode="w") as f:
             json.dump([resp.to_json() for resp in self.internal_mocked_tracer_responses], f, indent=2)
-
-        # Write backend mocked responses JSON
-        backend_mocks_path = f"{self.log_folder_path}/{MockedBackendResponse.internal_filename}"
-        with Path(backend_mocks_path).open(encoding="utf-8", mode="w") as f:
-            json.dump([resp.to_json() for resp in self.internal_mocked_backend_responses], f, indent=2)
 
         # in any info printed in stdout, log filename should be the same as the host.
         # In the host, they are accessible in ./logs_<scenario_name>
@@ -699,10 +810,112 @@ class ProxyContainer(TestedContainer):
 
         # mount mocked responses valid for the entire scenario
         self.volumes[tracer_mocks_path] = {"bind": f"/app/logs/{MockedTracerResponse.internal_filename}", "mode": "ro"}
-        self.volumes[backend_mocks_path] = {
-            "bind": f"/app/logs/{MockedBackendResponse.internal_filename}",
-            "mode": "ro",
-        }
+
+    def remove(self):
+        # Proxy writes flows on a background thread (see utils/proxy/_flow_writer.py). Its response hook
+        # acknowledges the tracer as soon as a flow is queued, so writes may still be in flight at teardown.
+        # TestedContainer.remove() calls docker rm --force which sends SIGKILL and skips the proxy's done
+        # hook, losing queued flows. Pre-stop so docker sends SIGTERM first and the done hook flushes.
+        if self._container:
+            try:
+                self._container.stop(timeout=30)
+            except APIError as e:
+                logger.info(f"Fail to stop container {self.name} before remove ({e})")
+        super().remove()
+
+
+class MockedBackendContainer(TestedContainer):
+    """The mocked backend (utils/mocked_backend), standing in for the Datadog backend in its own container.
+    What it receives is recorded in the logs folder, and read by interfaces.mocked_backend.
+    """
+
+    # With tls, it serves HTTPS instead of HTTP, for MockedBackendServer.tls_hostnames: for senders that only speak
+    # HTTPS to the intake hostnames derived from DD_SITE (e.g. an SDK sending exposures directly). Its certificate is
+    # signed by the mitmproxy CA: these senders must trust it
+    tls_ca_file = "utils/proxy/.mitmproxy/mitmproxy-ca-cert.pem"
+
+    def __init__(self, *, tls: bool = False) -> None:
+        self.tls = tls
+        self.scheme = "https" if tls else "http"
+        self.internal_mocked_responses: list[MockedBackendResponse] = []
+        """Responses served for the whole session (like the proxy's internal ones), unless a test sets its own"""
+        # the default HTTPS port: senders build the intake URLs from DD_SITE, without port
+        self.port = 443 if tls else 4900
+        # in the healthcheck, the certificate is checked against localhost
+        health_context = f"ssl.create_default_context(cafile='/app/{self.tls_ca_file}')" if tls else "None"
+        super().__init__(
+            # it has every dependency of utils/mocked_backend
+            image_name="datadog/system-tests:proxy-v1",
+            # a valid hostname: some HTTP clients reject an underscore
+            name="mocked-backend",
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
+            network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
+            working_dir="/app",
+            volumes={
+                # without utils/__init__.py: utils is a namespace package, and the rest of utils is not needed
+                "./utils/mocked_backend": {"bind": "/app/utils/mocked_backend", "mode": "ro"},
+                "./utils/proxy": {"bind": "/app/utils/proxy", "mode": "ro"},
+                # served as the FFE agentless configuration
+                f"./{UFC_FIXTURE_RELATIVE_PATH}": {"bind": f"/app/{UFC_FIXTURE_RELATIVE_PATH}", "mode": "ro"},
+                # served instead with client.ffe_use_suite, with the tags its flag selection matches against
+                f"./{EVALUATION_SUITES_RELATIVE_PATH}": {
+                    "bind": f"/app/{EVALUATION_SUITES_RELATIVE_PATH}",
+                    "mode": "ro",
+                },
+            },
+            # for the control endpoints, used from the host. Docker picks a free host port
+            ports={f"{self.port}/tcp": ("127.0.0.1", None)},
+            healthcheck={
+                "test": f"python -c \"import ssl, urllib.request; print(urllib.request.urlopen('{self.scheme}://localhost:{self.port}/system-tests/health', timeout=2, context={health_context}).read().decode())\"",  # noqa: E501
+                "retries": 30,
+            },
+        )
+
+    def configure(self, *, host_log_folder: str, replay: bool):
+        super().configure(host_log_folder=host_log_folder, replay=replay)
+
+        # Same relative path in the container and on the host, so recorded log filenames are the same
+        log_folder = f"{host_log_folder}/interfaces/mocked_backend"
+        self.volumes[f"./{log_folder}"] = {"bind": f"/app/{log_folder}", "mode": "rw"}
+        self.command = [
+            "python",
+            "-m",
+            "utils.mocked_backend",
+            "--port",
+            str(self.port),
+            "--log-folder",
+            log_folder,
+        ]
+        if self.tls:
+            self.command += ["--tls"]
+
+        if self.internal_mocked_responses:
+            # not in the recordings folder: interfaces.mocked_backend reads every JSON file there
+            mocks_path = f"{self.log_folder_path}/{MockedBackendResponse.internal_filename}"
+            with Path(mocks_path).open(encoding="utf-8", mode="w") as f:
+                json.dump([mock.to_json() for mock in self.internal_mocked_responses], f, indent=2)
+            container_mocks_path = f"/app/{MockedBackendResponse.internal_filename}"
+            self.volumes[mocks_path] = {"bind": container_mocks_path, "mode": "ro"}
+            self.command += ["--internal-mocked-responses-file", container_mocks_path]
+
+    @property
+    def container_url(self) -> str:
+        """The URL other containers use to reach the mocked backend"""
+        if self.tls:
+            # its domain, on the default HTTPS port
+            return f"https://{MOCKED_BACKEND_DOMAIN}"
+        return f"http://{self.name}:{self.port}"
+
+    @property
+    def client(self) -> MockedBackendClient:
+        """Client of the control endpoints, from the host"""
+        host_port = self.runtime_container.attrs["NetworkSettings"]["Ports"][f"{self.port}/tcp"][0]["HostPort"]
+        return MockedBackendClient(
+            f"{self.scheme}://127.0.0.1:{host_port}", verify=self.tls_ca_file if self.tls else True
+        )
 
 
 class LambdaProxyContainer(TestedContainer):
@@ -738,6 +951,17 @@ class LambdaProxyContainer(TestedContainer):
         logger.stdout(f"Proxied event type: {self.environment.get('LAMBDA_EVENT_TYPE')}")
 
 
+def _add_environment_extra_hosts(container: TestedContainer) -> None:
+    """Map host.docker.internal when the container's environment points to it. Done right before the
+    container starts, as scenarios may still update the environment after it is instantiated (e.g. to
+    point it to a mocked backend). On Linux docker hosts, host.docker.internal only resolves with it.
+    """
+    container.extra_hosts = {
+        **(container.extra_hosts or {}),
+        **(extra_hosts_for_environment(container.environment) or {}),
+    } or None
+
+
 class AgentContainer(TestedContainer):
     apm_receiver_port: int = 8127
     dogstatsd_port: int = 8125
@@ -746,44 +970,72 @@ class AgentContainer(TestedContainer):
     def __init__(
         self,
         *,
-        use_proxy: bool = True,
+        dd_api_key: str,
         rc_backend_enabled: bool = False,
+        mocked_backend: bool = False,
         environment: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
     ) -> None:
+        self.agent_image_variant: Literal["classic", "full"] = agent_image_variant
+        """'classic': datadog/agent:latest (core/trace agent with built-in OTLP receiver, binaries/agent-image).
+        'full': datadog/agent:latest-full (adds bundled DDOT Collector otel-agent, binaries/agent-image-full).
+        """
+
         environment = environment or {}
         environment.update(
             {
                 "DD_ENV": "system-tests",
                 "DD_HOSTNAME": "test",
-                "DD_SITE": self.dd_site,
+                # with the mocked backend, like a customer setup: every intake hostname, remote config included, is
+                # derived from it, and is an alias of the mocked backend container
+                "DD_SITE": MOCKED_BACKEND_DOMAIN if mocked_backend else os.environ.get("DD_SITE", "datad0g.com"),
                 "DD_APM_RECEIVER_PORT": str(self.apm_receiver_port),
                 "DD_DOGSTATSD_PORT": str(self.dogstatsd_port),
-                "DD_API_KEY": os.environ.get("DD_API_KEY", _FAKE_DD_API_KEY),
+                "DD_API_KEY": dd_api_key,
             }
         )
 
-        if use_proxy:
-            environment["DD_PROXY_HTTPS"] = f"http://proxy:{ProxyPorts.agent}"
-            environment["DD_PROXY_HTTP"] = f"http://proxy:{ProxyPorts.agent}"
-
-        # Configure backend mode via environment variables
-        # Agent uses HTTP_PROXY to reach backend, TUF roots validate RC responses
-        # We set RC_DD_URL to a fake hostname - HTTP_PROXY will intercept it on the agent port
+        # Remote config from the backend: the TUF roots validate the responses of the mocked backend
         if rc_backend_enabled:
             tuf_root_json = get_tuf_root_json()
             environment["DD_REMOTE_CONFIGURATION_ENABLED"] = "true"
             environment["DD_REMOTE_CONFIGURATION_REFRESH_INTERVAL"] = "5s"
-            environment["DD_REMOTE_CONFIGURATION_NO_TLS"] = "true"
             environment["DD_REMOTE_CONFIGURATION_CONFIG_ROOT"] = tuf_root_json
             environment["DD_REMOTE_CONFIGURATION_DIRECTOR_ROOT"] = tuf_root_json
 
+        image_name = "datadog/agent:latest"
+        binary_file_name = "agent-image"
+        healthcheck_test = (
+            f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info"
+        )
+
+        if agent_image_variant == "full":
+            image_name = "datadog/agent:latest-full"
+            binary_file_name = "agent-image-full"
+            # Enable DDOT's otel-agent OTLP endpoint instead of the core Agent OTLP endpoint.
+            environment.update(
+                {
+                    "DD_OTELCOLLECTOR_ENABLED": "true",
+                    "DD_OTLP_CONFIG_TRACES_ENABLED": "false",
+                    "DD_OTLP_CONFIG_METRICS_ENABLED": "false",
+                    "DD_OTLP_CONFIG_LOGS_ENABLED": "false",
+                }
+            )
+            healthcheck_test = (
+                "sh -c 'curl --fail --silent --show-error --max-time 2 --output /dev/null "
+                '--header "Content-Type: application/json" --data "{}" http://localhost:4318/v1/traces && '
+                f"{healthcheck_test}'"
+            )
+        elif agent_image_variant != "classic":
+            raise ValueError(f"Unsupported agent_image_variant: {agent_image_variant!r}")
+
         super().__init__(
             name="agent",
-            image_name="datadog/agent:latest",
-            binary_file_name="agent-image",
+            image_name=image_name,
+            binary_file_name=binary_file_name,
             environment=environment,
             healthcheck={
-                "test": f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info",
+                "test": healthcheck_test,
                 "retries": 60,
             },
             stdout_interface=interfaces.agent_stdout,
@@ -797,18 +1049,89 @@ class AgentContainer(TestedContainer):
             },
         )
 
+    def configure(self, *, host_log_folder: str, replay: bool):
+        super().configure(host_log_folder=host_log_folder, replay=replay)
+
+        # read from the image, so that the version is known before the agent starts
+        version = self.image.labels.get("org.opencontainers.image.version", "")
+        if not version:
+            pytest.exit(
+                f"The agent image {self.image.name} has no org.opencontainers.image.version label, "
+                "so its version can't be known before it starts. Add this label to the image.",
+                1,
+            )
+        self.agent_version = ComponentVersion("agent", version).version
+
     def post_start(self):
         with open(self.healthcheck_log_file, encoding="utf-8") as f:
             data = json.load(f)
 
-        self.agent_version = ComponentVersion("agent", data["version"]).version
+        reported_version = Version(data["version"])
+        # dev images labels have more build metadata than /info: compare without it
+        # e.g. 7.87.0-devel+git.810.4e18469.pipeline.153953738 vs 7.87.0-devel+git.810.4e18469
+        if reported_version.truncate("prerelease") != self.agent_version.truncate("prerelease"):
+            pytest.exit(
+                f"The agent runs {reported_version}, but its image {self.image.name} is labeled {self.agent_version}",
+                1,
+            )
 
         logger.stdout(f"Agent: {self.agent_version}")
         logger.stdout(f"Backend: {self.dd_site}")
 
+    def start(self, network: Network) -> Container:
+        _add_environment_extra_hosts(self)
+        return super().start(network)
+
     @property
-    def dd_site(self):
-        return os.environ.get("DD_SITE", "datad0g.com")
+    def dd_site(self) -> str:
+        return str(self.environment["DD_SITE"])
+
+
+class ServerlessInitContainer(TestedContainer):
+    """Run serverless-init as the local trace and Feature Flags relay."""
+
+    apm_receiver_port = 8126
+
+    def __init__(self, *, dd_api_key: str) -> None:
+        apm_receiver_port_hex = f"{self.apm_receiver_port:04X}"
+        super().__init__(
+            name="ffe-serverless-init",
+            image_name="datadog/serverless-init:1.10.4",
+            environment={
+                "DD_API_KEY": dd_api_key,
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
+                "DD_SERVICE": "ffe-system-tests-serverless-init",
+                "DD_ENV": "system-tests",
+                "DD_APM_ENABLED": "true",
+                "DD_APM_NON_LOCAL_TRAFFIC": "true",
+                # Feature Flags events go to the event platform intake derived from DD_SITE, served by the mocked
+                # backend (MockedBackendContainer(tls=True)). Send everything else to the mocked backend too
+                "DD_DD_URL": f"https://{MOCKED_BACKEND_DOMAIN}",
+                "DD_APM_DD_URL": f"https://{MOCKED_BACKEND_DOMAIN}",
+                "DD_SERVERLESS_FLUSH_STRATEGY": "periodically,100",
+                "DD_SKIP_SSL_VALIDATION": "true",
+            },
+            # This image has no HTTP client. Inspect the kernel socket table instead.
+            healthcheck={
+                "test": (
+                    "/bin/sh -c 'for table in /proc/net/tcp /proc/net/tcp6; do "
+                    "while read -r _ local_address _ state _; do "
+                    f'[ "${{local_address##*:}}" = "{apm_receiver_port_hex}" ] '
+                    '&& [ "$state" = "0A" ] && exit 0; '
+                    'done < "$table"; done; exit 1'
+                    "'"
+                ),
+                "retries": 60,
+            },
+        )
+
+    @property
+    def serverless_init_version(self) -> Version:
+        """Read the serverless-init version from the image metadata."""
+        version = self.image.labels.get("org.opencontainers.image.version")
+        if not version:
+            raise ValueError("The serverless-init image has no OCI version label")
+        return Version(version)
 
 
 class BuddyContainer(TestedContainer):
@@ -846,9 +1169,43 @@ class BuddyContainer(TestedContainer):
         return result
 
 
+def dockerfile_image_list(dockerfile: Path) -> list[str]:
+    """Return the images pulled by the FROM lines of a Dockerfile.
+
+    ARG defaults are substituted, unresolved placeholders are kept as-is. system-tests
+    base-image aliases are skipped: they are not pulled by the Dockerfile, build.sh supplies
+    them as named build contexts (see utils/base_images/base_image.py).
+    """
+    result: list[str] = []
+    args: dict[str, str] = {}
+
+    pattern = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<image_name>\S+)", re.IGNORECASE)
+    arg_pattern = re.compile(r"^ARG\s+(?P<arg_name>[^\s]+)\s*=\s*(?P<arg_value>[^\s]+)")
+    dockerfile_text = dockerfile.read_text()
+    base_aliases = base_image_aliases(dockerfile_text)
+    for line in dockerfile_text.splitlines():
+        if match := arg_pattern.match(line):
+            args[match.group("arg_name")] = match.group("arg_value")
+
+        if match := pattern.match(line):
+            image_name = match.group("image_name")
+            if image_name in base_aliases:
+                continue
+
+            for name, value in args.items():
+                image_name = image_name.replace(f"${name}", value)
+
+            result.append(image_name)
+
+    return result
+
+
 class WeblogContainer(TestedContainer):
-    appsec_rules_file: str | None
     stdout_interface: LibraryStdoutInterface
+
+    # properties set during configure()
+    weblog_variant: str
+    _library: ComponentVersion
 
     def __init__(
         self,
@@ -914,6 +1271,7 @@ class WeblogContainer(TestedContainer):
         if use_proxy:
             # set the tracer to send data to runner (it will forward them to the agent)
             base_environment["DD_AGENT_HOST"] = "proxy"
+            base_environment["DD_DOGSTATSD_HOST"] = "proxy"
             base_environment["DD_TRACE_AGENT_PORT"] = self.trace_agent_port
         else:
             base_environment["DD_AGENT_HOST"] = "agent"
@@ -946,8 +1304,9 @@ class WeblogContainer(TestedContainer):
         self.tracer_sampling_rate = tracer_sampling_rate
         self.additional_trace_header_tags = additional_trace_header_tags
 
-        self.weblog_variant = ""
-        self._library: ComponentVersion | None = None
+    def start(self, network: Network) -> Container:
+        _add_environment_extra_hosts(self)
+        return super().start(network)
 
     @property
     def trace_agent_port(self):
@@ -957,7 +1316,7 @@ class WeblogContainer(TestedContainer):
         """Returns images needed to build the weblog"""
 
         # If an image is saved as a file in binaries, we don't need any image
-        filename = f"binaries/{library}-{weblog}-weblog.tar.gz"
+        filename = f"binaries/{library}-{weblog}-weblog.tar.zst"
         if Path(filename).is_file():
             return []
 
@@ -967,30 +1326,32 @@ class WeblogContainer(TestedContainer):
         if not library or not weblog:
             return result
 
-        args = {}
+        if weblog in ("envoy", "haproxy", "apim"):
+            # Those are not based on a dockerfile. TODO : weblog abstraction
+            return result
 
-        pattern = re.compile(r"^FROM\s+(?P<image_name>[^\s]+)")
-        arg_pattern = re.compile(r"^ARG\s+(?P<arg_name>[^\s]+)\s*=\s*(?P<arg_value>[^\s]+)")
-        with open(f"utils/build/docker/{library}/{weblog}.Dockerfile", encoding="utf-8") as f:
-            for line in f:
-                if match := arg_pattern.match(line):
-                    args[match.group("arg_name")] = match.group("arg_value")
+        return dockerfile_image_list(Path(f"utils/build/docker/{library}/{weblog}.Dockerfile"))
 
-                if match := pattern.match(line):
-                    image_name = match.group("image_name")
+    def _mount_sca_cve_file(self, library: str) -> None:
+        """When the scenario sets _DD_APPSEC_SCA_CVE_FILE, mount there the synthetic SCA advisories of the library"""
+        container_path = self.environment.get("_DD_APPSEC_SCA_CVE_FILE")
+        if container_path is None:
+            return
 
-                    for name, value in args.items():
-                        image_name = image_name.replace(f"${name}", value)
+        # Lambda tracers read the same advisory format as their regular counterpart
+        host_path = Path("utils/build/docker") / library.removesuffix("_lambda") / "sca_advisories.json"
+        if not host_path.is_file():
+            raise FileNotFoundError(f"_DD_APPSEC_SCA_CVE_FILE is set, but {host_path} does not exist for {library}")
 
-                    result.append(image_name)
-
-        return result
+        self.volumes[f"./{host_path}"] = {"bind": container_path, "mode": "ro"}
 
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
         self.volumes[f"./{self.host_log_folder}/docker/weblog/logs/"] = {"bind": "/var/log/system-tests", "mode": "rw"}
 
+        library = self.image.labels["system-tests-library"]
+        self._library = ComponentVersion(library, self.image.labels["system-tests-library-version"])
         self.weblog_variant = self.image.labels["system-tests-weblog-variant"]
 
         # Some weblogs like uwsgi-poc may have known connection issues, when cpu is under heavy load.
@@ -999,8 +1360,12 @@ class WeblogContainer(TestedContainer):
             weblog.set_request_default_retry(5)
 
         self._set_aws_auth_environment()
+        self._mount_sca_cve_file(library)
 
-        library = self.image.labels["system-tests-library"]
+        metadata = next((w for w in WeblogMetaData.load(library) if w.name == self.weblog_variant), None)
+        if metadata is not None and metadata.request_timeout is not None:
+            logger.info(f"Weblog {self.weblog_variant} declares a {metadata.request_timeout}s request timeout")
+            weblog.set_default_timeout(metadata.request_timeout)
 
         header_tags = ""
         if library in ("cpp_nginx", "cpp_httpd", "dotnet", "java", "python"):
@@ -1010,6 +1375,26 @@ class WeblogContainer(TestedContainer):
         else:
             header_tags = ""
 
+        if library == "java":
+            # The tracer logs to a dedicated file, so that the other loggers of the weblog can't interleave
+            # their lines with its multi-line logs. JDK_JAVA_OPTIONS is read by the java launcher only, so it
+            # does not replace the JAVA_TOOL_OPTIONS set by the weblogs
+            log_file_option = (
+                f"-Ddatadog.slf4j.simpleLogger.logFile=/var/log/system-tests/{interfaces.JAVA_TRACER_LOG_FILENAME}"
+            )
+            existing_options = self.environment.get("JDK_JAVA_OPTIONS")
+            self.environment["JDK_JAVA_OPTIONS"] = (
+                f"{existing_options} {log_file_option}" if existing_options else log_file_option
+            )
+
+            if not replay:
+                # Created by the tracer, the file would get the umask of the app server: Liberty's server script
+                # removes all permissions for others (umask o=), so the host user could not read it
+                log_file = Path(f"{self.log_folder_path}/logs/{interfaces.JAVA_TRACER_LOG_FILENAME}")
+                log_file.unlink(missing_ok=True)
+                log_file.touch()
+                log_file.chmod(0o666)
+
         if library == "ruby" and "rails" in self.weblog_variant:
             # Ensure ruby on rails apps log to stdout
             self.environment["RAILS_LOG_TO_STDOUT"] = "true"
@@ -1018,13 +1403,6 @@ class WeblogContainer(TestedContainer):
             header_tags += f",{','.join(self.additional_trace_header_tags)}"
 
         self.environment["DD_TRACE_HEADER_TAGS"] = header_tags
-
-        if "DD_APPSEC_RULES" in self.environment:
-            self.appsec_rules_file = self.environment["DD_APPSEC_RULES"]
-        elif self.image.env is not None and "DD_APPSEC_RULES" in self.environment:
-            self.appsec_rules_file = self.image.env["DD_APPSEC_RULES"]
-        else:
-            self.appsec_rules_file = None
 
         # Workaround: Once the dd-trace-go fix is merged that avoids a go panic for
         # DD_TRACE_PROPAGATION_EXTRACT_FIRST=true when context propagation fails,
@@ -1054,6 +1432,8 @@ class WeblogContainer(TestedContainer):
                         "bind": "/volumes/dd-trace-js",
                         "mode": "rw",
                     }
+                    package = json.loads((Path(path_str) / "package.json").read_text(encoding="utf-8"))
+                    self._library = ComponentVersion(library, package["version"])
             except Exception:
                 logger.info("No local dd-trace-js found")
 
@@ -1065,11 +1445,23 @@ class WeblogContainer(TestedContainer):
                     resolved_path = Path(source).resolve()
                     self.volumes[str(resolved_path)] = {"bind": "/volumes/dd-trace-py", "mode": "ro"}
                     self.environment["PYTHONPATH"] = f"{resolved_path!s}/ddtrace/bootstrap:/volumes/dd-trace-py"
+                    # set by `pip install -e .` in the checkout, it's what ddtrace.__version__ reports
+                    pkg_info = resolved_path / "ddtrace.egg-info" / "PKG-INFO"
+                    if pkg_info.exists():
+                        for line in pkg_info.read_text(encoding="utf-8").splitlines():
+                            if line.startswith("Version: "):
+                                self._library = ComponentVersion(library, line.removeprefix("Version: ").strip())
+                                break
             except FileNotFoundError:
                 logger.info("No local dd-trace-py found, do not mount any volume or set any python path")
 
         if library in ("php", "cpp_nginx"):
             self.enable_core_dumps()
+
+        if library == "python":
+            # py-spy dumps this weblog's thread stacks when a remote config apply
+            # stalls (see utils/_remote_config.py), and needs ptrace to do so
+            self.enable_ptrace()
 
     def warmup_request(self, timeout: int = 10):
         weblog.get("/", timeout=timeout)
@@ -1110,7 +1502,13 @@ class WeblogContainer(TestedContainer):
             data = json.load(f)
             lib = data["library"]
 
-        self._library = ComponentVersion(lib["name"], lib["version"])
+        reported_library = ComponentVersion(lib["name"], lib["version"])
+        if reported_library.name != self._library.name or reported_library.version != self._library.version:
+            pytest.exit(
+                f"The weblog runs {reported_library}, but its image was built with {self._library}",
+                1,
+            )
+        self._library = reported_library
 
         logger.stdout(f"Library: {self.library}")
 
@@ -1118,9 +1516,6 @@ class WeblogContainer(TestedContainer):
             exit_code, output = self.exec_run("cat /binaries/metadata.txt")
             if exit_code == 0 and output:
                 logger.stdout(f"Library metadata:\n{output.decode('utf-8', errors='replace').strip()}")
-
-        if self.appsec_rules_file:
-            logger.stdout("Using a custom appsec rules file")
 
         if self.uds_mode:
             logger.stdout(f"UDS socket: {self.uds_socket}")
@@ -1139,12 +1534,12 @@ class WeblogContainer(TestedContainer):
         return self._library
 
     @property
-    def uds_socket(self):
+    def uds_socket(self) -> str | None:
         assert self.image.env is not None, "No env set"
         return self.image.env.get("DD_APM_RECEIVER_SOCKET", None)
 
     @property
-    def uds_mode(self):
+    def uds_mode(self) -> bool:
         return self.uds_socket is not None
 
     @property
@@ -1156,21 +1551,25 @@ class LambdaWeblogContainer(WeblogContainer):
     def __init__(
         self,
         *,
+        dd_api_key: str,
         environment: dict[str, str | None] | None = None,
         volumes: dict | None = None,
         trace_managed_services: bool = False,
     ):
         environment = (environment or {}) | {
             "DD_HOSTNAME": "test",
-            "DD_SITE": os.environ.get("DD_SITE", "datad0g.com"),
-            "DD_API_KEY": os.environ.get("DD_API_KEY", _FAKE_DD_API_KEY),
+            # like the agent: every intake hostname is derived from it, and is an alias of the mocked backend
+            "DD_SITE": MOCKED_BACKEND_DOMAIN,
+            "DD_API_KEY": dd_api_key,
             "DD_SERVERLESS_FLUSH_STRATEGY": "periodically,100",
+            # the extension only trusts its compiled-in roots: add the bundle mounted below, with the CA signing
+            # the mocked backend certificate
+            "DD_TLS_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt",
             "DD_TRACE_MANAGED_SERVICES": str(trace_managed_services).lower(),
         }
 
         volumes = volumes or {}
 
-        environment["DD_PROXY_HTTPS"] = f"http://proxy:{ProxyPorts.agent}"
         environment["DD_LOG_LEVEL"] = "debug"
         volumes.update(
             {
@@ -1332,6 +1731,17 @@ class LocalstackContainer(TestedContainer):
         )
 
 
+class LocalstackKinesisContainer(LocalstackContainer):
+    def __init__(self) -> None:
+        super().__init__()
+        # The first Kinesis call installs and starts the mock backend. Wait for it before test traffic.
+        self.healthcheck = {
+            "test": "timeout 3s env AWS_MAX_ATTEMPTS=1 awslocal kinesis list-streams --region us-east-1 --no-paginate",
+            "retries": 30,
+            "interval": 5_000_000_000,
+        }
+
+
 class MySqlContainer(SqlDbTestedContainer):
     def __init__(self) -> None:
         super().__init__(
@@ -1398,12 +1808,13 @@ class OpenTelemetryCollectorContainer(TestedContainer):
     ) -> None:
         self.config_file = config_file
 
+        # a remote docker host publishes the ports on its own address. Otherwise (no DOCKER_HOST, or a local unix
+        # socket, e.g. colima), they are on localhost
+        self._otel_host = "localhost"
         if "DOCKER_HOST" in os.environ:
             m = re.match(r"(?:ssh:|tcp:|fd:|)//(?:[^@]+@|)([^:]+)", os.environ["DOCKER_HOST"])
             if m is not None:
                 self._otel_host = m.group(1)
-        else:
-            self._otel_host = "localhost"
 
         self._otel_port = 13133
 
@@ -1456,7 +1867,7 @@ class OpenTelemetryCollectorContainer(TestedContainer):
 class APMTestAgentContainer(TestedContainer):
     def __init__(self, agent_port: int = 8126) -> None:
         super().__init__(
-            image_name="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.20.0",
+            image_name="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.31.1",
             name="ddapm-test-agent",
             environment={
                 "SNAPSHOT_CI": "0",
@@ -1489,7 +1900,7 @@ class VCRCassettesContainer(TestedContainer):
 
     def __init__(self, vcr_port: int = ContainerPorts.vcr_cassettes) -> None:
         super().__init__(
-            image_name="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.39.0",
+            image_name="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.67.0",
             name="vcr_cassettes",
             environment={
                 "PORT": str(vcr_port),
@@ -1611,7 +2022,6 @@ class InternalServerContainer(TestedContainer):
             command="uvicorn app:app --host 0.0.0.0 --port 8089",
             volumes={
                 "./utils/build/docker/internal_server/app.py": {"bind": "/app/app.py", "mode": "ro"},
-                "./utils/build/docker/internal_server/app.sh": {"bind": "/app/app.sh", "mode": "ro"},
             },
         )
 
@@ -1621,32 +2031,39 @@ class EnvoyContainer(TestedContainer):
         super().__init__(
             image_name="envoyproxy/envoy:v1.31-latest",
             name="envoy",
-            volumes={"./utils/build/docker/envoy/envoy.yaml": {"bind": "/etc/envoy/envoy.yaml", "mode": "ro"}},
+            volumes={"./utils/build/docker/golang/envoy/envoy.yaml": {"bind": "/etc/envoy/envoy.yaml", "mode": "ro"}},
             ports={"80": ("127.0.0.1", weblog.port)},
             healthcheck={
                 "test": "/bin/bash -c \"\
                     exec 3<>/dev/tcp/127.0.0.1/80 || exit 1;\
-                    echo -e 'GET / HTTP/1.1\nHost: system-tests\r\n\r\n' >&3;\
+                    echo -e 'GET / HTTP/1.1\r\nHost: system-tests\r\nUser-Agent: systemtests-healthcheck\r\n\r\n' >&3;\
                     cat <&3 | grep -q '200'\"",
                 "retries": 10,
             },
         )
 
 
-class ExternalProcessingContainer(TestedContainer):
+class GoProcessorContainer(TestedContainer, ABC):
     library: ComponentVersion
 
+    def post_start(self):
+        with open(self.healthcheck_log_file, encoding="utf-8") as f:
+            data = json.load(f)
+            lib = data["library"]
+
+        assert lib["language"] == "golang"
+        self.library = ComponentVersion("golang", lib["version"])
+
+        logger.stdout(f"Library: {self.library}")
+        logger.stdout(f"Processor image: {self.image.name}")
+
+
+class ExternalProcessingContainer(GoProcessorContainer):
     def __init__(
         self,
-        env: dict[str, str | None] | None,
-        volumes: dict[str, dict[str, str]] | None,
+        env: dict[str, str | None] | None = None,
+        volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-service-extensions-callout-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest"
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -1654,6 +2071,9 @@ class ExternalProcessingContainer(TestedContainer):
             "DD_AGENT_HOST": "proxy",
             "DD_TRACE_AGENT_PORT": str(ProxyPorts.weblog),
             "DD_APPSEC_WAF_TIMEOUT": "1s",
+            # The callout defaults APM tracing to false, which rate-limits ordinary traces
+            # and makes APM assertions nondeterministic.
+            "DD_APM_TRACING_ENABLED": "true",
         }
 
         if env:
@@ -1663,7 +2083,8 @@ class ExternalProcessingContainer(TestedContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest",
+            binary_file_name="golang-service-extensions-callout-image",
             name="extproc",
             volumes=volumes,
             environment=environment,
@@ -1673,16 +2094,6 @@ class ExternalProcessingContainer(TestedContainer):
             },
         )
 
-    def post_start(self):
-        with open(self.healthcheck_log_file, encoding="utf-8") as f:
-            data = json.load(f)
-            lib = data["library"]
-
-        assert lib["language"] == "golang"
-        self.library = ComponentVersion("envoy", lib["version"])
-        logger.stdout(f"Library: {self.library}")
-        logger.stdout(f"Image: {self.image.name}")
-
 
 class HAProxyContainer(TestedContainer):
     def __init__(self) -> None:
@@ -1690,12 +2101,15 @@ class HAProxyContainer(TestedContainer):
             image_name="haproxy:3.2",
             name="haproxy",
             volumes={
-                "./utils/build/docker/haproxy/haproxy.cfg": {
+                "./utils/build/docker/golang/haproxy/haproxy.cfg": {
                     "bind": "/usr/local/etc/haproxy/haproxy.cfg",
                     "mode": "ro",
                 },
-                "./utils/build/docker/haproxy/spoe.cfg": {"bind": "/usr/local/etc/haproxy/spoe.cfg", "mode": "ro"},
-                "./utils/build/docker/haproxy/datadog_aap_blocking_response.lua": {
+                "./utils/build/docker/golang/haproxy/spoe.cfg": {
+                    "bind": "/usr/local/etc/haproxy/spoe.cfg",
+                    "mode": "ro",
+                },
+                "./utils/build/docker/golang/haproxy/datadog_aap_blocking_response.lua": {
                     "bind": "/etc/haproxy/lua/datadog_aap_blocking_response.lua",
                     "mode": "ro",
                 },
@@ -1704,32 +2118,29 @@ class HAProxyContainer(TestedContainer):
             healthcheck={
                 "test": "/bin/bash -c \"\
                     exec 3<>/dev/tcp/127.0.0.1/80 || exit 1;\
-                    echo -e 'GET / HTTP/1.1\nHost: system-tests\r\n\r\n' >&3;\
+                    echo -e 'GET / HTTP/1.1\r\nHost: system-tests\r\nUser-Agent: systemtests-healthcheck\r\n\r\n' >&3;\
                     cat <&3 | grep -q '200'\"",
                 "retries": 10,
             },
         )
 
 
-class StreamProcessingOffloadContainer(TestedContainer):
+class StreamProcessingOffloadContainer(GoProcessorContainer):
     library: ComponentVersion
 
     def __init__(
         self,
-        env: dict[str, str | None] | None,
-        volumes: dict[str, dict[str, str]] | None,
+        env: dict[str, str | None] | None = None,
+        volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-haproxy-spoa-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest"
-
         environment: dict[str, str | None] = {
+            "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
             "DD_ENV": "system-tests",
             "DD_AGENT_HOST": "proxy",
             "DD_TRACE_AGENT_PORT": str(ProxyPorts.weblog),
+            "DD_APPSEC_WAF_TIMEOUT": "1s",
+            "DD_APM_TRACING_ENABLED": "true",
         }
 
         if env:
@@ -1739,7 +2150,8 @@ class StreamProcessingOffloadContainer(TestedContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest",
+            binary_file_name="golang-haproxy-spoa-image",
             name="stream-processing-offload",
             volumes=volumes,
             environment=environment,
@@ -1749,13 +2161,82 @@ class StreamProcessingOffloadContainer(TestedContainer):
             },
         )
 
-    def post_start(self):
-        with open(self.healthcheck_log_file, encoding="utf-8") as f:
-            data = json.load(f)
-            lib = data["library"]
 
-        assert lib["language"] == "golang"
-        self.library = ComponentVersion("haproxy", lib["version"])
+class ApimGatewayContainer(TestedContainer):
+    """Stand-in for the Azure APIM gateway: a stdlib-only Go shim compiled at container start"""
 
-        logger.stdout(f"Library: {self.library}")
-        logger.stdout(f"Image: {self.image.name}")
+    def __init__(self) -> None:
+        super().__init__(
+            # already mirrored: mirror_images.lock.yaml:325, curated at mirror_images.yaml:90
+            image_name="golang:1.26-alpine",
+            name="apim-gateway",
+            working_dir="/app",
+            # there is no dockerfile for this weblog (build_mode: none), the shim sources are
+            # mounted and compiled on start
+            command="go run .",
+            # GOTOOLCHAIN is deliberately not set: it is already `local` in this image
+            environment={"CGO_ENABLED": "0"},
+            volumes={
+                "./utils/build/docker/golang/apim/main.go": {"bind": "/app/main.go", "mode": "ro"},
+                "./utils/build/docker/golang/apim/go.mod": {"bind": "/app/go.mod", "mode": "ro"},
+            },
+            ports={"80": ("127.0.0.1", weblog.port)},
+            healthcheck={
+                # golang:1.26-alpine ships busybox but no bash, so the /bin/bash + /dev/tcp
+                # healthcheck used by EnvoyContainer and HAProxyContainer is not usable here
+                "test": "wget -qO- http://localhost:80/",
+                # `go run .` compiles the shim on every container start, and since Go 1.20 ships
+                # no prebuilt std it rebuilds net/http and crypto/tls from source into an empty
+                # GOCACHE. That measured ~12s wall locally but ~13s of CPU, so a contended
+                # 2-vCPU runner can take substantially longer.
+                #
+                # execute_command retries until the first success and stops, so a high retry
+                # count costs nothing on a fast start but keeps a slow runner from failing the
+                # whole scenario. start_period is an unconditional sleep here, not a Docker
+                # grace period, so it is omitted: probing immediately detects a fast start
+                # sooner than any blind wait would.
+                "retries": 60,
+                "interval": 1_000_000_000,
+            },
+        )
+
+
+class ApimCalloutContainer(GoProcessorContainer):
+    """dd-trace-go apim-callout processor, driven by the apim-gateway shim"""
+
+    def __init__(
+        self,
+        env: dict[str, str | None] | None = None,
+        volumes: dict[str, dict[str, str]] | None = None,
+    ) -> None:
+        environment: dict[str, str | None] = {
+            "DD_APPSEC_ENABLED": "true",
+            "DD_SERVICE": "service_test",
+            "DD_ENV": "system-tests",
+            "DD_AGENT_HOST": "proxy",
+            "DD_TRACE_AGENT_PORT": str(ProxyPorts.weblog),
+            # not inherited: this lives in ExternalProcessingContainer, not in GoProcessorContainer
+            "DD_APPSEC_WAF_TIMEOUT": "1s",
+            # required, do not remove: the callout's own getDefaultEnvVars() defaults this to
+            # "false" whenever the variable is empty, which rate-limits ordinary traces to one per
+            # minute and makes APM assertions nondeterministic
+            "DD_APM_TRACING_ENABLED": "true",
+        }
+
+        if env:
+            environment.update(env)
+
+        if volumes is None:
+            volumes = {}
+
+        super().__init__(
+            image_name="ghcr.io/datadog/dd-trace-go/apim-callout:latest",
+            binary_file_name="golang-apim-callout-image",
+            name="apim-callout",
+            volumes=volumes,
+            environment=environment,
+            healthcheck={
+                "test": "wget -qO- http://localhost:8081/",
+                "retries": 10,
+            },
+        )

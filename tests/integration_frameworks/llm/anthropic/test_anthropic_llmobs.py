@@ -2,28 +2,11 @@ from tests.integration_frameworks.llm.utils import assert_llmobs_span_event
 from utils import features, scenarios
 from utils.docker_fixtures import FrameworkTestClientApi, TestAgentAPI
 
-from .utils import BaseAnthropicTest
+from .utils import TOOLS, BaseAnthropicTest
 
-import pytest
+from utils import pytest
 from unittest import mock
 import json
-
-TOOLS = [
-    {
-        "name": "get_weather",
-        "description": "Get the current weather in a given location",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "location": {
-                    "type": "string",
-                    "description": "The city and state, e.g. San Francisco, CA",
-                }
-            },
-            "required": ["location"],
-        },
-    }
-]
 
 
 @pytest.fixture
@@ -638,7 +621,7 @@ class TestAnthropicLlmObsMessages(BaseAnthropicTest):
                 ),
             )
 
-        span_events = test_agent.wait_for_llmobs_requests(num=1)
+        span_events = test_agent.wait_for_llmobs_span_events(num=2)
         assert len(span_events) == 2
 
         write_span_event, read_span_event = span_events

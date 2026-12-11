@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"systemtests.weblog/_shared/common"
+	"systemtests.weblog/_shared/dbm"
 	"systemtests.weblog/_shared/grpc"
 	"systemtests.weblog/_shared/rasp"
 
@@ -26,6 +27,7 @@ import (
 	httptrace "github.com/DataDog/dd-trace-go/contrib/net/http/v2"
 	dd_logrus "github.com/DataDog/dd-trace-go/contrib/sirupsen/logrus/v2"
 	"github.com/DataDog/dd-trace-go/v2/appsec"
+	_ "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/DataDog/dd-trace-go/v2/profiler"
 )
@@ -54,6 +56,10 @@ func main() {
 	}
 	defer profiler.Stop()
 
+	// Chi rejects non-standard HTTP methods before route middleware runs.
+	// Register PROPFIND because it is the method used by semantic-convention coverage;
+	// global tracing middleware is not an alternative because it breaks AppSec.
+	chi.RegisterMethod("PROPFIND")
 	mux := chi.NewRouter().With(chitrace.Middleware())
 
 	mux.HandleFunc("/stats-unique", func(w http.ResponseWriter, r *http.Request) {
@@ -149,6 +155,9 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 
+	mux.HandleFunc("/trace/manual_keep_drop", common.ManualKeepDrop)
+	mux.HandleFunc("/security/thread_context_sharing", common.ThreadContextSharing)
+
 	mux.HandleFunc("/make_distant_call", func(w http.ResponseWriter, r *http.Request) {
 		url := r.URL.Query().Get("url")
 		if url == "" {
@@ -158,6 +167,11 @@ func main() {
 
 		client := httptrace.WrapClient(http.DefaultClient)
 		req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, url, nil)
+		// Inject the current span's context into req.Header so headers are
+		// visible after client.Do (the wrapped client injects into a cloned request).
+		if span, ok := tracer.SpanFromContext(r.Context()); ok {
+			tracer.Inject(span.Context(), tracer.HTTPHeadersCarrier(req.Header))
+		}
 		res, err := client.Do(req)
 		if err != nil {
 			logrus.Fatalln("client.Do", err)
@@ -167,7 +181,7 @@ func main() {
 
 		requestHeaders := make(map[string]string, len(req.Header))
 		for key, values := range req.Header {
-			requestHeaders[key] = strings.Join(values, ",")
+			requestHeaders[strings.ToLower(key)] = strings.Join(values, ",")
 		}
 
 		responseHeaders := make(map[string]string, len(res.Header))
@@ -361,9 +375,11 @@ func main() {
 	mux.HandleFunc("/rasp/multiple", rasp.LFIMultiple)
 	mux.HandleFunc("/rasp/ssrf", rasp.SSRF)
 	mux.HandleFunc("/rasp/sqli", rasp.SQLi)
+	mux.HandleFunc("/rasp/cmdi", rasp.CMDI)
 
 	mux.HandleFunc("/external_request", rasp.ExternalRequest)
 	mux.HandleFunc("GET /external_request/redirect", rasp.ExternalRedirectRequest)
+	mux.HandleFunc("/stub_dbm", dbm.StubDbmHandler)
 
 	mux.HandleFunc("/*", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -404,10 +420,47 @@ func main() {
 		w.Write([]byte("ok"))
 	})
 
+	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
+	// chi has no optional parameters, so optional parts are declared as separate routes.
+	for _, route := range []string{
+		"/api_security/multi-params-in-segment/{id}.{format}",
+		"/api_security/three-params/{a}-{b}-{c}",
+		"/api_security/optional-params/{id}",
+		"/api_security/optional-params/{id}.{format}",
+		"/api_security/static-text/user-{id}",
+		"/api_security/version/v{version}/items",
+		"/api_security/files/{name}.json",
+		"/api_security/optional-segment/{id}",
+		"/api_security/optional-segment/{id}/{tab}",
+		"/api_security/catch-all/*",
+		"/api_security/search",
+		"/api_security/search.{format}",
+		"/api_security/optional-chain",
+		"/api_security/optional-chain/{x}",
+		"/api_security/optional-chain/{x}/{y}",
+		"/api_security/encoded/café",
+		"/api_security/param-names/{user-id}/{user_id}",
+		"/api_security/drafts",
+		"/api_security/drafts/preview",
+	} {
+		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("ok"))
+		})
+	}
+
 	var d DebuggerController
 	mux.HandleFunc("/debugger/log", d.logProbe)
 	mux.HandleFunc("/debugger/mix", d.mixProbe)
 	mux.HandleFunc("/debugger/expression", d.expression)
+	mux.HandleFunc("/debugger/budgets/{count}", func(w http.ResponseWriter, r *http.Request) {
+		loops, _ := strconv.Atoi(chi.RouteContext(r.Context()).URLParam("count"))
+		d.budgets(w, r, loops)
+	})
+	mux.HandleFunc("/debugger/correlation", d.correlation)
+	mux.HandleFunc("/debugger/correlation/loop/{count}", func(w http.ResponseWriter, r *http.Request) {
+		loops, _ := strconv.Atoi(chi.RouteContext(r.Context()).URLParam("count"))
+		d.correlationLoop(w, r, loops)
+	})
 
 	srv := &http.Server{
 		Addr:    ":7777",
@@ -436,7 +489,7 @@ func main() {
 func headers(w http.ResponseWriter, r *http.Request) {
 	//Data used for header content is irrelevant here, only header presence is checked
 	w.Header().Set("Content-Type", "text/plain")
-	w.Header().Set("Content-Length", "42")
+	w.Header().Set("Content-Length", "15")
 	w.Header().Set("Content-Language", "en-US")
 	w.Write([]byte("Hello, headers!"))
 }

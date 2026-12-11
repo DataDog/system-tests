@@ -37,9 +37,13 @@ public class FeatureFlagEvaluatorController {
         @Bean
         public Client client() {
             final OpenFeatureAPI api = OpenFeatureAPI.getInstance();
-            final String envProperty = System.getenv("DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED");
+            final boolean featureFlaggingConfigured =
+                    System.getenv("DD_FEATURE_FLAGS_ENABLED") != null
+                            || System.getenv("DD_FEATURE_FLAGS_CONFIGURATION_SOURCE") != null
+                            || System.getenv("DD_FEATURE_FLAGS_CONFIGURATION_SOURCE_AGENTLESS_BASE_URL") != null
+                            || Boolean.parseBoolean(System.getenv("DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED"));
             final FeatureProvider provider;
-            if (Boolean.parseBoolean(envProperty)) {
+            if (featureFlaggingConfigured) {
                 provider = new Provider();
             } else {
                 provider = new NoOpProvider() {
@@ -60,36 +64,92 @@ public class FeatureFlagEvaluatorController {
     @Lazy
     private Client client;
 
+    // One client per combination of provider options, each in its own OpenFeature domain.
+    private final Map<String, Client> optionClients = new HashMap<>();
+
     @PostMapping(value = "/ffe", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> evaluate(@RequestBody final EvaluateRequest request) {
+        return ResponseEntity.ok(evaluate(client, request));
+    }
+
+    /**
+     * Evaluates like /ffe, through the client of an OpenFeature domain whose Datadog provider is built with the
+     * requested evaluationTelemetryEnabled and exposuresEnabled options. The options are looked up by reflection so
+     * the weblog still builds against SDK versions without them; those versions answer 501.
+     */
+    @PostMapping(value = "/ffe/provider-options", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> evaluateWithProviderOptions(@RequestBody final EvaluateRequest request) {
+        final boolean evaluationTelemetry = !Boolean.FALSE.equals(request.getEvaluationTelemetryEnabled());
+        final boolean exposures = !Boolean.FALSE.equals(request.getExposuresEnabled());
+        final Client optionClient;
+        try {
+            optionClient = optionClient(evaluationTelemetry, exposures);
+        } catch (final NoSuchMethodException e) {
+            final Map<String, Object> result = new HashMap<>();
+            result.put("errorCode", "UNSUPPORTED");
+            result.put("errorMessage", "Provider.Options does not support " + e.getMessage());
+            return ResponseEntity.status(501).body(result);
+        } catch (final Exception e) {
+            LOGGER.error("Error creating the provider", e);
+            final Map<String, Object> result = new HashMap<>();
+            result.put("errorCode", "GENERAL");
+            result.put("errorMessage", String.valueOf(e));
+            return ResponseEntity.status(500).body(result);
+        }
+        return ResponseEntity.ok(evaluate(optionClient, request));
+    }
+
+    private synchronized Client optionClient(final boolean evaluationTelemetry, final boolean exposures)
+            throws Exception {
+        final String domain = "telemetry-" + evaluationTelemetry + "-exposures-" + exposures;
+        Client optionClient = optionClients.get(domain);
+        if (optionClient == null) {
+            final Provider.Options options = new Provider.Options();
+            options.getClass().getMethod("evaluationTelemetryEnabled", boolean.class).invoke(options, evaluationTelemetry);
+            options.getClass().getMethod("exposuresEnabled", boolean.class).invoke(options, exposures);
+            final OpenFeatureAPI api = OpenFeatureAPI.getInstance();
+            api.setProviderAndWait(domain, new Provider(options));
+            optionClient = api.getClient(domain);
+            optionClients.put(domain, optionClient);
+        }
+        return optionClient;
+    }
+
+    private static Map<String, Object> evaluate(final Client client, final EvaluateRequest request) {
         Object value;
         String reason;
-        final EvaluationContext context = context(request);
+        final List<String> targetingKeys = request.getTargetingKeys() == null || request.getTargetingKeys().isEmpty()
+                ? List.of(request.getTargetingKey())
+                : request.getTargetingKeys();
         try {
-            switch (request.getVariationType()) {
-                case "BOOLEAN":
-                    value = client.getBooleanValue(request.getFlag(), (Boolean) request.getDefaultValue(), context);
-                    break;
-                case "STRING":
-                    value = client.getStringValue(request.getFlag(), (String) request.getDefaultValue(), context);
-                    break;
-                case "INTEGER":
-                    value = client.getIntegerValue(request.getFlag(), (Integer) request.getDefaultValue(), context);
-                    break;
-                case "NUMERIC":
-                    final Number number = (Number) request.getDefaultValue();
-                    if (number instanceof Double) {
-                        value = client.getDoubleValue(request.getFlag(), number.doubleValue(), context);
-                    } else {
-                        value = client.getIntegerValue(request.getFlag(), number.intValue(), context);
-                    }
-                    break;
-                case "JSON":
-                    final Value objectValue = client.getObjectValue(request.getFlag(), Value.objectToValue(request.getDefaultValue()), context);
-                    value = context.convertValue(objectValue);
-                    break;
-                default:
-                    value = request.getDefaultValue();
+            value = request.getDefaultValue();
+            for (final String targetingKey : targetingKeys) {
+                final EvaluationContext context = context(request, targetingKey);
+                switch (request.getVariationType()) {
+                    case "BOOLEAN":
+                        value = client.getBooleanValue(request.getFlag(), (Boolean) request.getDefaultValue(), context);
+                        break;
+                    case "STRING":
+                        value = client.getStringValue(request.getFlag(), (String) request.getDefaultValue(), context);
+                        break;
+                    case "INTEGER":
+                        value = client.getIntegerValue(request.getFlag(), (Integer) request.getDefaultValue(), context);
+                        break;
+                    case "NUMERIC":
+                        final Number number = (Number) request.getDefaultValue();
+                        if (number instanceof Double) {
+                            value = client.getDoubleValue(request.getFlag(), number.doubleValue(), context);
+                        } else {
+                            value = client.getIntegerValue(request.getFlag(), number.intValue(), context);
+                        }
+                        break;
+                    case "JSON":
+                        final Value objectValue = client.getObjectValue(request.getFlag(), Value.objectToValue(request.getDefaultValue()), context);
+                        value = context.convertValue(objectValue);
+                        break;
+                    default:
+                        value = request.getDefaultValue();
+                }
             }
 
             reason = "DEFAULT";
@@ -101,19 +161,21 @@ public class FeatureFlagEvaluatorController {
         final Map<String, Object> result = new HashMap<>();
         result.put("reason", reason);
         result.put("value", value);
-        return ResponseEntity.ok(result);
+        result.put("count", targetingKeys.size());
+        return result;
     }
 
-    private static EvaluationContext context(final EvaluateRequest request) {
+    private static EvaluationContext context(final EvaluateRequest request, final String targetingKey) {
         final MutableContext context = new MutableContext();
-        context.setTargetingKey(request.getTargetingKey());
+        context.setTargetingKey(targetingKey);
         request.attributes.forEach((key, value) -> {
             if (value instanceof Boolean) {
                 context.add(key, (Boolean) value);
             } else if (value instanceof Integer) {
                 context.add(key, (Integer) value);
-            } else if (value instanceof Double) {
-                context.add(key, (Double) value);
+            } else if (value instanceof Number) {
+                // Jackson uses Long for JSON integers outside the Integer range.
+                context.add(key, ((Number) value).doubleValue());
             } else if (value instanceof String) {
                 context.add(key, (String) value);
             } else if (value instanceof Map) {
@@ -132,7 +194,26 @@ public class FeatureFlagEvaluatorController {
         private String variationType;
         private Object defaultValue;
         private String targetingKey;
+        private List<String> targetingKeys;
         private Map<String, Object> attributes;
+        private Boolean evaluationTelemetryEnabled;
+        private Boolean exposuresEnabled;
+
+        public Boolean getEvaluationTelemetryEnabled() {
+            return evaluationTelemetryEnabled;
+        }
+
+        public void setEvaluationTelemetryEnabled(Boolean evaluationTelemetryEnabled) {
+            this.evaluationTelemetryEnabled = evaluationTelemetryEnabled;
+        }
+
+        public Boolean getExposuresEnabled() {
+            return exposuresEnabled;
+        }
+
+        public void setExposuresEnabled(Boolean exposuresEnabled) {
+            this.exposuresEnabled = exposuresEnabled;
+        }
 
         public Map<String, Object> getAttributes() {
             return attributes;
@@ -164,6 +245,14 @@ public class FeatureFlagEvaluatorController {
 
         public void setTargetingKey(String targetingKey) {
             this.targetingKey = targetingKey;
+        }
+
+        public List<String> getTargetingKeys() {
+            return targetingKeys;
+        }
+
+        public void setTargetingKeys(List<String> targetingKeys) {
+            this.targetingKeys = targetingKeys;
         }
 
         public String getVariationType() {

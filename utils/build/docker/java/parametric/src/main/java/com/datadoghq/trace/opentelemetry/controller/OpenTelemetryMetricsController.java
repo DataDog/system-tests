@@ -2,11 +2,16 @@ package com.datadoghq.trace.opentelemetry.controller;
 
 import static com.datadoghq.ApmTestClient.LOGGER;
 
+import com.datadoghq.trace.metrics.controller.MetricsController;
 import com.datadoghq.trace.opentelemetry.dto.*;
+import datadog.trace.api.GlobalTracer;
+import datadog.trace.api.internal.InternalTracer;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.metrics.*;
+import java.io.Closeable;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,6 +31,10 @@ public class OpenTelemetryMetricsController {
 
   /** Previously created instruments of various types. */
   private final Map<String, Object> instruments = new ConcurrentHashMap<>();
+
+  /** Observations reported by asynchronous instrument callbacks, keyed by instrument key. */
+  private final Map<String, List<SetAsynchronousObservationsArgs.Observation>>
+      asynchronousObservations = new ConcurrentHashMap<>();
 
   @PostMapping("get_meter")
   public void getMeter(@RequestBody GetMeterArgs args) {
@@ -131,8 +140,12 @@ public class OpenTelemetryMetricsController {
     String instrumentKey =
         instrumentKey(
             meterName, args.name(), "observable_counter", args.unit(), args.description());
+    setObservations(instrumentKey, args.value(), args.attributes());
     Consumer<ObservableLongMeasurement> observeCallback =
-        measurement -> measurement.record(args.value().longValue(), fromMap(args.attributes()));
+        measurement ->
+            asynchronousObservations
+                .getOrDefault(instrumentKey, List.of())
+                .forEach(o -> measurement.record(o.value().longValue(), fromMap(o.attributes())));
     ObservableLongCounter observableCounter =
         meter
             .counterBuilder(args.name())
@@ -151,8 +164,12 @@ public class OpenTelemetryMetricsController {
     String instrumentKey =
         instrumentKey(
             meterName, args.name(), "observable_updowncounter", args.unit(), args.description());
+    setObservations(instrumentKey, args.value(), args.attributes());
     Consumer<ObservableLongMeasurement> observeCallback =
-        measurement -> measurement.record(args.value().longValue(), fromMap(args.attributes()));
+        measurement ->
+            asynchronousObservations
+                .getOrDefault(instrumentKey, List.of())
+                .forEach(o -> measurement.record(o.value().longValue(), fromMap(o.attributes())));
     ObservableLongUpDownCounter observableUpDownCounter =
         meter
             .upDownCounterBuilder(args.name())
@@ -169,8 +186,13 @@ public class OpenTelemetryMetricsController {
     Meter meter = lookupMeter(meterName);
     String instrumentKey =
         instrumentKey(meterName, args.name(), "observable_gauge", args.unit(), args.description());
+    setObservations(instrumentKey, args.value(), args.attributes());
     Consumer<ObservableDoubleMeasurement> observeCallback =
-        measurement -> measurement.record(args.value().doubleValue(), fromMap(args.attributes()));
+        measurement ->
+            asynchronousObservations
+                .getOrDefault(instrumentKey, List.of())
+                .forEach(
+                    o -> measurement.record(o.value().doubleValue(), fromMap(o.attributes())));
     ObservableDoubleGauge observableGauge =
         meter
             .gaugeBuilder(args.name())
@@ -178,6 +200,25 @@ public class OpenTelemetryMetricsController {
             .setDescription(args.description())
             .buildWithCallback(observeCallback);
     instruments.put(instrumentKey, observableGauge);
+  }
+
+  @PostMapping("set_asynchronous_observations")
+  public void setAsynchronousObservations(@RequestBody SetAsynchronousObservationsArgs args) {
+    LOGGER.info("Setting OTel asynchronous instrument observations: {}", args);
+    String instrumentKey =
+        instrumentKey(
+            args.meterName(),
+            args.name(),
+            "observable_" + args.kind(),
+            args.unit(),
+            args.description());
+    asynchronousObservations.put(instrumentKey, List.copyOf(args.observations()));
+  }
+
+  private void setObservations(
+      String instrumentKey, Number value, Map<String, String> attributes) {
+    asynchronousObservations.put(
+        instrumentKey, List.of(new SetAsynchronousObservationsArgs.Observation(value, attributes)));
   }
 
   @PostMapping("create_histogram")
@@ -211,10 +252,32 @@ public class OpenTelemetryMetricsController {
   public FlushResult forceFlush(@RequestBody FlushArgs args) {
     LOGGER.info("Flushing OTel metrics: {}", args);
     try {
-      // TODO: call internal hook to flush metrics
+      if (GlobalTracer.get() instanceof InternalTracer internalTracer) {
+        internalTracer.flushMetrics();
+        // skip the next general metrics flush, as it's covered by the same call
+        // (this avoids an issue where OTel metrics tests end up flushing twice:
+        // one explicit flush call and another when 'with test_library' exits,
+        // which disrupts certain assertions that assume only one flush event)
+        MetricsController.skipNextFlush();
+      }
       return new FlushResult(true);
     } catch (Exception e) {
       LOGGER.warn("Failed to flush OTel metrics", e);
+      return new FlushResult(false);
+    }
+  }
+
+  @PostMapping("shutdown")
+  public FlushResult shutdown(@RequestBody FlushArgs args) {
+    LOGGER.info("Shutting down OTel metrics: {}", args);
+    try {
+      if (!(meterProvider instanceof Closeable)) {
+        return new FlushResult(false);
+      }
+      ((Closeable) meterProvider).close();
+      return new FlushResult(true);
+    } catch (Exception e) {
+      LOGGER.warn("Failed to shut down OTel metrics", e);
       return new FlushResult(false);
     }
   }

@@ -14,12 +14,15 @@ import http.client
 import json
 import logging
 import os
+import signal
+import time
 import random
 import shlex
 import subprocess
 import sys
 import threading
 import urllib.request
+from pathlib import Path
 
 import boto3
 import flask
@@ -27,6 +30,7 @@ from moto import mock_aws
 import mock
 import urllib3
 import xmltodict
+import yaml
 import graphene
 
 
@@ -58,6 +62,7 @@ from iast import weak_hash
 from iast import weak_hash_duplicates
 from iast import weak_hash_multiple
 from iast import weak_hash_secure_algorithm
+import openai
 import requests
 import stripe
 import opentelemetry.baggage
@@ -97,6 +102,8 @@ if os.environ.get("CONFIG_CHAINING_TEST", "").lower() == "true":
     config._logs_injection = True
 
 from ddtrace.appsec import trace_utils as appsec_trace_utils
+from ddtrace.constants import MANUAL_DROP_KEY
+from ddtrace.constants import MANUAL_KEEP_KEY
 from ddtrace.internal.datastreams import data_streams_processor
 from ddtrace.internal.datastreams.processor import DsmPathwayCodec
 from ddtrace.data_streams import set_consume_checkpoint
@@ -113,15 +120,9 @@ openfeature_client = api.get_client()
 
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
 
 # Patch kombu and urllib3 since they are not patched automatically
 ddtrace.patch_all(kombu=True, urllib3=True)
@@ -322,6 +323,43 @@ def healthcheck():
     }
 
 
+@app.route("/spawn_child")
+def spawn_child():
+    """Spawn child via fork or exec. Params: sleep, crash, fork. Used for telemetry session ID header tests."""
+    sleep_arg = request.args.get("sleep", type=int)
+    crash_arg = request.args.get("crash", "").lower()
+    fork_arg = (request.args.get("fork") or "").lower()
+    if sleep_arg is None:
+        return "sleep required", 400
+    if crash_arg not in ("true", "false"):
+        return "crash required (boolean)", 400
+    if fork_arg not in ("true", "false"):
+        return "fork required (boolean)", 400
+    crash = crash_arg == "true"
+    use_fork = fork_arg == "true"
+
+    if use_fork:
+        pid = os.fork()
+        if pid > 0:
+            _, status = os.waitpid(pid, 0)
+            return f"Child process {pid} exited with status {status}"
+        time.sleep(sleep_arg)
+        if crash:
+            os.kill(os.getpid(), signal.SIGSEGV)
+        sys.exit(0)
+
+    # exec path: spawn subprocess
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            f"import time, sys, os, signal; time.sleep({sleep_arg}); os.kill(os.getpid(), signal.SIGSEGV) if {crash} else sys.exit(0)",
+        ],
+        timeout=sleep_arg + 5,
+    )
+    return f"Child process exited with status {proc.returncode}"
+
+
 @app.route("/sample_rate_route/<i>")
 def sample_rate(i):
     return "OK"
@@ -330,6 +368,17 @@ def sample_rate(i):
 @app.route("/api_security_sampling/<i>")
 def api_security_sampling(i):
     return "OK"
+
+
+@app.route("/api_security/multi-params-in-segment/<string:id>.<string:format>")
+def api_security_multi_params_in_segment(id: str, format: str) -> str:  # noqa: A002
+    return "ok"
+
+
+@app.route("/api_security/optional-params/<string:id>")
+@app.route("/api_security/optional-params/<string:id>.<string:format>")
+def api_security_optional_params(id: str, format: str = "") -> str:  # noqa: A002
+    return "ok"
 
 
 @app.route(
@@ -558,10 +607,56 @@ def stats_unique():
     return Response("OK, probably", status=code)
 
 
+@app.route("/trace/manual_keep_drop")
+def trace_manual_keep_drop():
+    decision = flask_request.args.get("decision")
+    if decision not in ("keep", "drop"):
+        return Response("decision must be keep or drop", status=400)
+
+    span = tracer.current_span()
+    span.set_tag(MANUAL_KEEP_KEY if decision == "keep" else MANUAL_DROP_KEY)
+
+    # Call downstream so that tests can assert on the sampling decision that gets propagated
+    url = "http://localhost:7777/"
+    response = requests.get(url)
+
+    return {
+        "url": url,
+        "status_code": response.status_code,
+        "request_headers": dict(response.request.headers),
+        "response_headers": dict(response.headers),
+    }
+
+
+@app.route("/security/thread_context_sharing")
+def thread_context_sharing():
+    path = flask_request.args["path"]
+
+    # Exercise a greenlet switch in flask-poc. uds-flask remains the synchronous
+    # baseline, while uwsgi-poc handles the request on one of its native threads.
+    if os.environ.get("UWSGI_ENABLED", "false") == "false" and os.environ.get("UDS_WEBLOG", "0") != "1":
+        gevent.sleep(0)
+
+    span = tracer.current_span()
+    if span is None:
+        return Response(status=500)
+
+    with Path(path).open("w") as f:
+        f.write("system-tests thread context sharing")
+
+    return {
+        "trace_id": str(span.trace_id),
+        "span_id": str(span.span_id),
+    }
+
+
 @app.route("/make_distant_call")
 def make_distant_call():
     url = flask_request.args["url"]
-    response = requests.get(url)
+    # The method is configurable so semantic-convention tests can drive a non-standard verb
+    # through the client instrumentation. Matches the nodejs express weblog.
+    method = flask_request.args.get("method", "GET")
+    response = requests.request(method, url)
 
     result = {
         "url": url,
@@ -1412,6 +1507,19 @@ def view_iast_code_injection_secure():
     return resp
 
 
+@app.route("/iast/untrusted_deserialization/test_insecure", methods=["GET"])
+def view_iast_untrusted_deserialization_insecure():
+    name = flask_request.args.get("name")
+    _ = yaml.unsafe_load(name)
+    return Response("OK")
+
+
+@app.route("/iast/untrusted_deserialization/test_secure", methods=["GET"])
+def view_iast_untrusted_deserialization_secure():
+    _ = yaml.unsafe_load("name: example")
+    return Response("OK")
+
+
 @app.route("/iast/xss/test_insecure", methods=["POST"])
 def view_iast_xss_insecure():
     param = flask_request.form["param"]
@@ -1743,7 +1851,7 @@ def db():
 def create_extra_service():
     new_service_name = request.args.get("serviceName", default="", type=str)
     if new_service_name:
-        Pin.override(Flask, service=new_service_name)
+        tracer.trace("extra.service", service=new_service_name).finish()
     return Response("OK")
 
 
@@ -2105,23 +2213,27 @@ def ffe():
     variation_type = body.get("variationType")
     default_value = body.get("defaultValue")
     targeting_key = body.get("targetingKey")
+    targeting_keys = body.get("targetingKeys")
     attributes = body.get("attributes", {})
 
-    # Build context
-    context = EvaluationContext(targeting_key=targeting_key, attributes=attributes)
-    # Evaluate based on variation type
-    if variation_type == "BOOLEAN":
-        value = openfeature_client.get_boolean_value(flag, default_value, context)
-    elif variation_type == "STRING":
-        value = openfeature_client.get_string_value(flag, default_value, context)
-    elif variation_type in ["INTEGER", "NUMERIC"]:
-        value = openfeature_client.get_integer_value(flag, default_value, context)
-    elif variation_type == "JSON":
-        value = openfeature_client.get_object_value(flag, default_value, context)
-    else:
-        return JSONResponse({"error": f"Unknown variation type: {variation_type}"}, status_code=400)
+    if not isinstance(targeting_keys, list) or not targeting_keys:
+        targeting_keys = [targeting_key]
 
-    return jsonify({"value": value}), 200
+    value = None
+    for key in targeting_keys:
+        context = EvaluationContext(targeting_key=key, attributes=attributes)
+        if variation_type == "BOOLEAN":
+            value = openfeature_client.get_boolean_value(flag, default_value, context)
+        elif variation_type == "STRING":
+            value = openfeature_client.get_string_value(flag, default_value, context)
+        elif variation_type in ["INTEGER", "NUMERIC"]:
+            value = openfeature_client.get_integer_value(flag, default_value, context)
+        elif variation_type == "JSON":
+            value = openfeature_client.get_object_value(flag, default_value, context)
+        else:
+            return JSONResponse({"error": f"Unknown variation type: {variation_type}"}, status_code=400)
+
+    return jsonify({"value": value, "count": len(targeting_keys)}), 200
 
 
 @app.route("/external_request", methods=["GET", "TRACE", "POST", "PUT"])
@@ -2176,44 +2288,54 @@ def external_request_redirect():
 @app.route("/ai_guard/evaluate", methods=["POST"])
 def ai_guard_evaluate():
     """AI Guard evaluation endpoint."""
-    from ddtrace.internal.settings.asm import ai_guard_config
+    # AI Guard was moved from `ddtrace.appsec.ai_guard` to the top-level `ddtrace.aiguard`
+    # package (dd-trace-py#18754, #19110). Import the new location first and fall back to
+    # the old one to stay compatible with every tracer version under test.
+    try:
+        from ddtrace.internal.settings.aiguard import aiguard_config
+    except ImportError:
+        from ddtrace.internal.settings.asm import ai_guard_config as aiguard_config
 
-    if not ai_guard_config._ai_guard_enabled:
+    if not aiguard_config._ai_guard_enabled:
         return jsonify({"action": "ALLOW", "reason": "AI Guard not enabled"}), 200
 
     try:
-        from ddtrace.appsec.ai_guard import new_ai_guard_client, Options, AIGuardAbortError
+        try:
+            from ddtrace.aiguard import new_ai_guard_client, Options, AIGuardAbortError
+        except ImportError:
+            from ddtrace.appsec.ai_guard import new_ai_guard_client, Options, AIGuardAbortError
+        from ddtrace.appsec.track_user_sdk import track_user_id
 
         should_block = flask_request.headers.get("X-AI-Guard-Block", "false").lower() == "true"
-        messages = flask_request.get_json()
+        # The body is a list of messages, or an object with the messages and the MCP servers they reference.
+        body = flask_request.get_json()
+        messages = body.get("messages") if isinstance(body, dict) else body
+        mcp_servers = body.get("mcp_servers") if isinstance(body, dict) else None
 
         user_id = flask_request.headers.get("X-User-Id")
         session_id = flask_request.headers.get("X-Session-Id")
-        root_span = tracer.current_root_span()
-        if root_span:
-            if user_id:
-                root_span.set_tag("usr.id", user_id)
-            if session_id:
-                root_span.set_tag("session.id", session_id)
+        if user_id and session_id:
+            track_user_id(user_id, session_id=session_id)
 
         client = new_ai_guard_client(endpoint=os.environ.get("DD_AI_GUARD_ENDPOINT"))
-        evaluation = client.evaluate(messages, Options(block=should_block))
+        # mcp_servers is only passed when sent, so tracers without the argument keep working.
+        kwargs = {"mcp_servers": mcp_servers} if mcp_servers is not None else {}
+        evaluation = client.evaluate(messages, Options(block=should_block), **kwargs)
         return jsonify(evaluation), 200
 
+    except AIGuardAbortError as e:
+        error_response = {
+            "action": getattr(e, "action", ""),
+            "reason": getattr(e, "reason", ""),
+            "tags": getattr(e, "tags", []),
+            "sds": getattr(e, "sds", []),
+        }
+        tag_probs = getattr(e, "tag_probs", None)
+        if tag_probs is not None:
+            error_response["tag_probs"] = tag_probs
+        return jsonify(error_response), 403
     except Exception as e:
-        if isinstance(e, AIGuardAbortError):
-            error_response = {
-                "action": getattr(e, "action", ""),
-                "reason": getattr(e, "reason", ""),
-                "tags": getattr(e, "tags", []),
-                "sds": getattr(e, "sds", []),
-            }
-            tag_probs = getattr(e, "tag_probs", None)
-            if tag_probs is not None:
-                error_response["tag_probs"] = tag_probs
-            return jsonify(error_response), 403
-        else:
-            return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
+        return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
 
 
 @app.route("/stripe/create_checkout_session", methods=["POST"])
@@ -2245,9 +2367,39 @@ def stripe_webhook():
         return jsonify({"error": str(e)}), 403
 
 
+@app.route("/llm")
+async def llm():
+    model = request.args.get("model", "")
+    operation = request.args.get("operation", "")
+    if not model or not operation:
+        return jsonify({"error": "Missing or empty query parameters: model, operation"}), 400
+    try:
+        if operation == "openai-latest-responses.create":
+            openai.OpenAI(api_key="sk-fake").responses.create(model=model, input="Hello")
+        elif operation == "openai-latest-chat.completions.create":
+            openai.OpenAI(api_key="sk-fake").chat.completions.create(
+                model=model, messages=[{"role": "user", "content": "Hello"}]
+            )
+        elif operation == "openai-latest-completions.create":
+            openai.OpenAI(api_key="sk-fake").completions.create(model=model, prompt="Hello")
+        elif operation == "openai-async-responses.create":
+            await openai.AsyncOpenAI(api_key="sk-fake").responses.create(model=model, input="Hello")
+        elif operation == "openai-async-chat.completions.create":
+            await openai.AsyncOpenAI(api_key="sk-fake").chat.completions.create(
+                model=model, messages=[{"role": "user", "content": "Hello"}]
+            )
+        elif operation == "openai-async-completions.create":
+            await openai.AsyncOpenAI(api_key="sk-fake").completions.create(model=model, prompt="Hello")
+        else:
+            return jsonify({"error": f"unknown operation: {operation}"}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    return jsonify({"model": model, "operation": operation})
+
+
 @app.route("/sca/vulnerable-call")
 def sca_requests_vulnerable_call():
-    """Trigger a call to requests.sessions.Session.send (CVE-2024-35195 target)."""
+    """Trigger the synthetic advisory's requests.sessions.Session.send target."""
     session = requests.Session()
     try:
         session.get("http://localhost:1")
@@ -2258,7 +2410,7 @@ def sca_requests_vulnerable_call():
 
 @app.route("/sca/vulnerable-call-alt")
 def sca_requests_vulnerable_call_alt():
-    """Alternate call site for same CVE-2024-35195 target (first-hit-wins test)."""
+    """Alternate call site for the same synthetic advisory (first-hit-wins test)."""
     session = requests.Session()
     try:
         session.post("http://localhost:1", data="x")

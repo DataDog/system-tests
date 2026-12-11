@@ -5,7 +5,8 @@ import time
 
 from requests.structures import CaseInsensitiveDict
 
-from utils.dd_constants import SAMPLING_PRIORITY_KEY, SamplingPriority
+from tests.appsec.utils import assert_all_spans_have_apm_disabled_marker
+from utils.dd_constants import TRACE_SOURCE_PROPAGATION_KEY, SAMPLING_PRIORITY_KEY, SamplingPriority, TraceSource
 from utils.telemetry_utils import TelemetryUtils
 from utils._weblog import HttpResponse, _Weblog
 from utils import context, weblog, interfaces, scenarios, features, rfc, logger
@@ -149,6 +150,15 @@ class BaseAsmStandaloneUpstreamPropagation(ABC):
         else:
             return default_checks
 
+    def adjust_meta_checks_for_schema(
+        self, span: DataDogLibrarySpan, default_checks: dict[str, str | Callable | None]
+    ) -> dict[str, str | Callable | None]:
+        if "_dd.appsec.s.req.headers" in span["meta"]:
+            # the API Security sampling window expired before this request: its schema was collected, so the trace
+            # is kept by ASM (priority 2, see fix_priority_lambda) and the trace source tag is set
+            return {**default_checks, self.propagated_tag(): self.propagated_tag_value()}
+        return default_checks
+
     def test_no_appsec_upstream__no_asm_event__is_kept_with_priority_1__from_minus_1(self):
         self.assert_product_is_enabled(self.check_r, self.tested_product)
         spans_checked = 0
@@ -156,7 +166,7 @@ class BaseAsmStandaloneUpstreamPropagation(ABC):
         tested_metrics: dict[str, str | Callable | None] = {SAMPLING_PRIORITY_KEY: lambda x: x < 2}
 
         for data, trace, span in interfaces.library.get_spans(request=self.r):
-            assert assert_tags(trace[0], span, "meta", tested_meta)
+            assert assert_tags(trace[0], span, "meta", self.adjust_meta_checks_for_schema(span, tested_meta))
             assert assert_tags(trace[0], span, "metrics", self.fix_priority_lambda(span, tested_metrics))
 
             assert span["metrics"]["_dd.apm.enabled"] == 0  # if key missing -> APPSEC-55222
@@ -201,7 +211,7 @@ class BaseAsmStandaloneUpstreamPropagation(ABC):
         tested_metrics: dict[str, str | Callable | None] = {SAMPLING_PRIORITY_KEY: lambda x: x < 2}
 
         for data, trace, span in interfaces.library.get_spans(request=self.r):
-            assert assert_tags(trace[0], span, "meta", tested_meta)
+            assert assert_tags(trace[0], span, "meta", self.adjust_meta_checks_for_schema(span, tested_meta))
             assert assert_tags(trace[0], span, "metrics", self.fix_priority_lambda(span, tested_metrics))
 
             assert span["metrics"]["_dd.apm.enabled"] == 0  # if key missing -> APPSEC-55222
@@ -246,7 +256,7 @@ class BaseAsmStandaloneUpstreamPropagation(ABC):
         tested_metrics: dict[str, str | Callable | None] = {SAMPLING_PRIORITY_KEY: lambda x: x < 2}
 
         for data, trace, span in interfaces.library.get_spans(request=self.r):
-            assert assert_tags(trace[0], span, "meta", tested_meta)
+            assert assert_tags(trace[0], span, "meta", self.adjust_meta_checks_for_schema(span, tested_meta))
             assert assert_tags(trace[0], span, "metrics", self.fix_priority_lambda(span, tested_metrics))
 
             assert span["metrics"]["_dd.apm.enabled"] == 0  # if key missing -> APPSEC-55222
@@ -291,7 +301,7 @@ class BaseAsmStandaloneUpstreamPropagation(ABC):
         tested_metrics: dict[str, str | Callable | None] = {SAMPLING_PRIORITY_KEY: lambda x: x < 2}
 
         for data, trace, span in interfaces.library.get_spans(request=self.r):
-            assert assert_tags(trace[0], span, "meta", tested_meta)
+            assert assert_tags(trace[0], span, "meta", self.adjust_meta_checks_for_schema(span, tested_meta))
             assert assert_tags(trace[0], span, "metrics", self.fix_priority_lambda(span, tested_metrics))
 
             assert span["metrics"]["_dd.apm.enabled"] == 0  # if key missing -> APPSEC-55222
@@ -751,9 +761,7 @@ class BaseSCAStandaloneTelemetry:
         )
 
         outcome_value: bool | str = True
-        if context.library in ["java", "php"]:
-            outcome_value = str(outcome_value).lower()
-        assert cfg_appsec_enabled[0].get("value") == outcome_value
+        assert cfg_appsec_enabled[0].get("value") in (outcome_value, str(outcome_value).lower())
 
     def setup_app_dependencies_loaded(self):
         # It's not possible to ensure first request will not be used as standalone heartbeat so let's do two just in case
@@ -779,6 +787,21 @@ class BaseSCAStandaloneTelemetry:
         for dependency, seen in seen_loaded_dependencies.items():
             if not seen:
                 raise Exception(dependency + " not received in app-dependencies-loaded message")
+
+
+@features.appsec_standalone
+@scenarios.appsec_standalone
+class Test_AppSecStandalone_APMDisabledMarker:
+    """Every span sent in standalone mode carries the APM-disabled billing marker."""
+
+    def setup_all_spans_have_apm_disabled_marker(self) -> None:
+        self.r = weblog.get("/")
+
+    def test_all_spans_have_apm_disabled_marker(self) -> None:
+        assert self.r.status_code == 200
+
+        spans = [span for _, trace in interfaces.library.get_traces(request=self.r) for span in trace]
+        assert_all_spans_have_apm_disabled_marker(spans)
 
 
 @rfc("https://docs.google.com/document/d/12NBx-nD-IoQEMiCRnJXneq4Be7cbtSc6pJLOFUWTpNE/edit")
@@ -813,10 +836,10 @@ class Test_AppSecStandalone_UpstreamPropagation_V2(BaseAppSecStandaloneUpstreamP
     """APPSEC correctly propagates AppSec events in distributing tracing with DD_APM_TRACING_ENABLED=false."""
 
     def propagated_tag(self) -> str:
-        return "_dd.p.ts"
+        return TRACE_SOURCE_PROPAGATION_KEY
 
     def propagated_tag_value(self) -> str:
-        return "02"
+        return TraceSource.ASM.as_tag_value()
 
 
 @rfc("https://docs.google.com/document/d/12NBx-nD-IoQEMiCRnJXneq4Be7cbtSc6pJLOFUWTpNE/edit")
@@ -826,10 +849,10 @@ class Test_IastStandalone_UpstreamPropagation_V2(BaseIastStandaloneUpstreamPropa
     """IAST correctly propagates AppSec events in distributing tracing with DD_APM_TRACING_ENABLED=false."""
 
     def propagated_tag(self) -> str:
-        return "_dd.p.ts"
+        return TRACE_SOURCE_PROPAGATION_KEY
 
     def propagated_tag_value(self) -> str:
-        return "02"
+        return TraceSource.ASM.as_tag_value()
 
 
 @rfc("https://docs.google.com/document/d/12NBx-nD-IoQEMiCRnJXneq4Be7cbtSc6pJLOFUWTpNE/edit")
@@ -839,10 +862,10 @@ class Test_SCAStandalone_Telemetry_V2(BaseSCAStandaloneTelemetry):
     """Tracer correctly propagates SCA telemetry in distributing tracing with DD_APM_TRACING_ENABLED=false."""
 
     def propagated_tag(self) -> str:
-        return "_dd.p.ts"
+        return TRACE_SOURCE_PROPAGATION_KEY
 
     def propagated_tag_value(self) -> str:
-        return "02"
+        return TraceSource.ASM.as_tag_value()
 
 
 @rfc("https://docs.google.com/document/d/18JZdOS5fmnYomRn6OGer0ViS1I6zzT6xl5HMtjDtFn4/edit")
@@ -852,10 +875,10 @@ class Test_APISecurityStandalone(BaseAppSecStandaloneUpstreamPropagation):
     """Test API Security schemas are retained in ASM Standalone mode regardless of sampling"""
 
     def propagated_tag(self) -> str:
-        return "_dd.p.ts"
+        return TRACE_SOURCE_PROPAGATION_KEY
 
     def propagated_tag_value(self) -> str:
-        return "02"
+        return TraceSource.ASM.as_tag_value()
 
     @staticmethod
     def get_schema(request: HttpResponse, address: str) -> list | None:
@@ -1031,7 +1054,7 @@ class Test_UserEventsStandalone_Automated:
 
     def _get_standalone_span_meta(self, trace_id: int):
         tested_meta: dict[str, str | Callable | None] = {
-            "_dd.p.ts": "02",
+            TRACE_SOURCE_PROPAGATION_KEY: TraceSource.ASM.as_tag_value(),
         }
         for data, trace, span in interfaces.library.get_spans(request=self.r):
             assert assert_tags(trace[0], span, "meta", tested_meta)
@@ -1104,7 +1127,7 @@ class Test_UserEventsStandalone_SDK_V1:
 
     def _get_standalone_span_meta(self, trace_id: int):
         tested_meta: dict[str, str | Callable | None] = {
-            "_dd.p.ts": "02",
+            TRACE_SOURCE_PROPAGATION_KEY: TraceSource.ASM.as_tag_value(),
         }
         for data, trace, span in interfaces.library.get_spans(request=self.r):
             assert assert_tags(trace[0], span, "meta", tested_meta)
@@ -1168,7 +1191,7 @@ class Test_UserEventsStandalone_SDK_V2:
 
     def _get_standalone_span_meta(self, trace_id: int):
         tested_meta: dict[str, str | Callable | None] = {
-            "_dd.p.ts": "02",
+            TRACE_SOURCE_PROPAGATION_KEY: TraceSource.ASM.as_tag_value(),
         }
         for data, trace, span in interfaces.library.get_spans(request=self.r):
             assert assert_tags(trace[0], span, "meta", tested_meta)

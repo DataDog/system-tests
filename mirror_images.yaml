@@ -1,0 +1,57 @@
+---
+# Docker images mirrored into registry.ddbuild.io/system-tests/mirror.
+#
+# This file is generated: it lists every image required by the CI scenarios.
+# Regenerate after changing scenarios or weblog Dockerfiles with:
+#
+#   python utils/scripts/update_mirror_images.py
+#
+# (also refreshes mirror_images.lock.yaml; commit both). The
+# `mirror_images_check` CI job fails if this file is out of date.
+- "alpine:3.22"
+- "apache/kafka:3.7.1"
+- "cassandra:latest"
+- "datadog/agent:latest"
+- "datadog/agent:latest-full"
+- "datadog/serverless-init:1.10.4"
+- "datadog/system-tests:golang_buddy-v2"
+- "datadog/system-tests:java_buddy-v1"
+- "datadog/system-tests:lambda-proxy-v1"
+- "datadog/system-tests:nodejs_buddy-v1"
+- "datadog/system-tests:proxy-v1"
+- "datadog/system-tests:python_buddy-v2"
+- "datadog/system-tests:ruby_buddy-v2"
+- "debian:bookworm-slim"
+- "debian:stable-slim"
+- "demisto/fastapi:0.116.1.4266494"
+- "eclipse-temurin:11-jre"
+- "eclipse-temurin:17-jre"
+- "ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.67.0"
+- "ghcr.io/datadog/images-rb/engines/ruby:2.5-gnu-gcc"
+- "ghcr.io/datadog/images-rb/engines/ruby:2.7-gnu-gcc"
+- "ghcr.io/datadog/images-rb/engines/ruby:3.0-gnu-gcc"
+- "ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc"
+- "ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc"
+- "ghcr.io/oras-project/oras:v1.2.3"
+- "golang:1.26"
+- "golang:1.26-alpine"
+- "localstack/localstack:4.1"
+- "maven:3.9.14-eclipse-temurin-17"
+- "mcr.microsoft.com/dotnet/aspnet:8.0"
+- "mcr.microsoft.com/dotnet/sdk:8.0"
+- "mcr.microsoft.com/mssql/server:2022-latest"
+- "mongo:latest"
+- "mysql/mysql-server:8.0.32"
+- "node:18-alpine"
+- "node:18.20.8-bookworm-slim"
+- "node:22-alpine"
+- "otel/opentelemetry-collector-contrib:0.137.0"
+- "postgres:alpine"
+- "python:3.11-slim"
+- "rabbitmq:3.12-management-alpine"
+- "rockylinux:9"
+- "ruby:3.2.1-bullseye"
+- "rust:1.91.1-slim-bookworm"
+- "rust:1.94.1-slim-bookworm"
+- "softwaremill/elasticmq-native:1.6.11"
+- "ubuntu:22.04"

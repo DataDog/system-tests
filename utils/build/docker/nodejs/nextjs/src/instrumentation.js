@@ -4,11 +4,17 @@
 // the process to exit. The handlers are fire-and-forget (no Promise, no
 // awaitable signal) and initiate asynchronous HTTP exports for telemetry,
 // traces, remote config, AppSec metrics, dogstatsd, etc., so we need a grace
-// window for those in-flight requests to drain. Same as docker stop's default
-// 10s SIGKILL timeout.
-const SHUTDOWN_GRACE_MS = 10000
+// window for those in-flight requests to drain. Must stay well below docker
+// stop's default 10s SIGKILL timeout so the process exits cleanly with code 0
+// instead of racing SIGKILL (exit code 137).
+const SHUTDOWN_GRACE_MS = 5000
+
+let shuttingDown = false
 
 function shutdown () {
+  if (shuttingDown) return
+  shuttingDown = true
+
   const ddTrace = globalThis[Symbol.for('dd-trace')]
 
   if (ddTrace?.beforeExitHandlers) {

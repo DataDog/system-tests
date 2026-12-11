@@ -18,13 +18,47 @@ import requests
 from retry import retry
 
 from utils._logger import logger
+from utils._context._image_mirror import mirror_image
 from utils.dd_constants import RemoteConfigApplyState, Capabilities
 from .spec import remoteconfig
 from .spec.trace import V06StatsPayload
 from .spec.trace import decode_v06_stats
 from .spec.trace import Trace
 
-from ._core import get_host_port, get_docker_client, docker_run
+from ._core import HOST_GATEWAY_EXTRA_HOSTS, get_host_port, get_docker_client, docker_run
+
+# Default container-internal OTLP ports for the test-agent. The pooled parametric agent
+# (DockerFixturesScenario.get_agent_pool) is created with these, and the poolable check
+# in tests/parametric/conftest.py only pools tests that use them — a test that
+# parametrizes a custom OTLP port needs a fresh agent listening on that port. Single
+# source of truth so the pool creator and the poolable check cannot drift apart.
+DEFAULT_OTLP_HTTP_PORT = 4318
+DEFAULT_OTLP_GRPC_PORT = 4317
+
+# The pinned test agent only registers FFE exposures on EVP v2. Opt-in tests use
+# its supported app factory to register the remaining FFE intake routes with the
+# existing recording/200-response handler; no requests are sent to Datadog.
+_FFE_INTAKE_COMMAND = """
+from aiohttp import web
+from ddapm_test_agent.agent import main, make_app
+
+
+def make_ffe_app(**kwargs):
+    kwargs["agent_url"] = ""
+    app = make_app(**kwargs)
+    agent = app["agent"]
+    paths = (
+        "/evp_proxy/v2/api/v2/flagevaluation",
+        "/evp_proxy/v4/api/v2/exposures",
+        "/evp_proxy/v4/api/v2/flagevaluation",
+    )
+    agent._forward_endpoints.extend(paths)
+    app.add_routes([web.post(path, agent.handle_evp_proxy_v2_api_v2_exposures) for path in paths])
+    return app
+
+
+main(app_factory=make_ffe_app)
+"""
 
 
 def _request_token(request: pytest.FixtureRequest) -> str:
@@ -33,6 +67,11 @@ def _request_token(request: pytest.FixtureRequest) -> str:
     token += f".{request.cls.__name__}" if request.cls else ""
     token += f".{request.node.name}"
     return token
+
+
+def _agent_log_path(host_log_folder: str, request: "pytest.FixtureRequest") -> str:
+    cls_name = request.cls.__name__ if request.cls else "NoClass"
+    return f"{host_log_folder}/outputs/{cls_name}/{request.node.name}/agent_log.log"
 
 
 class AgentRequest(TypedDict):
@@ -54,7 +93,8 @@ class TestAgentFactory:
     """
 
     def __init__(self, image: str):
-        self.image = image
+        # Pull/run from the mirror when USE_IMAGE_MIRROR is enabled (no-op otherwise).
+        self.image = mirror_image(image)
         self.host_log_folder = ""
 
     def configure(self, host_log_folder: str):
@@ -70,6 +110,104 @@ class TestAgentFactory:
             get_docker_client().images.pull(self.image)
 
     @contextlib.contextmanager
+    def start_agent(
+        self,
+        *,
+        request: pytest.FixtureRequest,
+        worker_id: str,
+        container_name: str,
+        docker_network: str,
+        agent_env: dict[str, str],
+        container_otlp_http_port: int,
+        container_otlp_grpc_port: int,
+        agent_port_base: int = 4600,
+        otlp_http_port_base: int = 4701,
+        otlp_grpc_port_base: int = 4802,
+    ) -> Generator["TestAgentAPI", None, None]:
+        """Start a test-agent container and yield its API, tearing it down on exit.
+
+        A context manager so the container + log file are released cleanly on any error
+        during setup or teardown. The fresh-per-test path uses it directly with `with`;
+        the pooled path (WorkerAgentPool) keeps it open across tests via an ExitStack and
+        closes it at pool shutdown.
+        """
+        env = {
+            "ENABLED_CHECKS": "trace_count_header",
+            "OTLP_HTTP_PORT": str(container_otlp_http_port),
+            "OTLP_GRPC_PORT": str(container_otlp_grpc_port),
+            # Register the AI Guard REST API as a VCR upstream so the AI Guard/OpenAI integration
+            # can be replayed. Additive: extends the image's built-in providers (openai, anthropic,
+            # ...) without overriding them (see dd-apm-test-agent vcr_proxy.PROVIDER_BASE_URLS).
+            "VCR_PROVIDER_MAP": "aiguard=https://app.datadoghq.com/api/v2/ai-guard",
+            "VCR_CASSETTES_DIRECTORY": "/vcr-cassettes",
+        }
+        if os.getenv("DEV_MODE") is not None:
+            env["SNAPSHOT_CI"] = "0"
+        env |= agent_env
+
+        host_port = get_host_port(worker_id, agent_port_base)
+        otlp_http_host_port = get_host_port(worker_id, otlp_http_port_base)
+        otlp_grpc_host_port = get_host_port(worker_id, otlp_grpc_port_base)
+
+        log_path = _agent_log_path(self.host_log_folder, request)
+        Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+        logger.stdout(f"REUSE-POC agent container created: {container_name}")
+
+        with (
+            open(log_path, "w+", encoding="utf-8") as log_file,
+            docker_run(
+                image=self.image,
+                command=["python", "-c", _FFE_INTAKE_COMMAND]
+                if agent_env.get("SYSTEM_TESTS_FFE_INTAKE") == "true"
+                else None,
+                name=container_name,
+                env=env,
+                volumes={
+                    "./snapshots": "/snapshots",
+                    "./tests/integration_frameworks/utils/vcr-cassettes": "/vcr-cassettes",
+                },
+                ports={
+                    "8126/tcp": host_port,
+                    f"{container_otlp_http_port}/tcp": otlp_http_host_port,
+                    f"{container_otlp_grpc_port}/tcp": otlp_grpc_host_port,
+                },
+                log_file=log_file,
+                network=docker_network,
+                extra_hosts=dict(HOST_GATEWAY_EXTRA_HOSTS),
+            ),
+        ):
+            client = TestAgentAPI(
+                container_name,
+                8126,
+                self.host_log_folder,
+                pytest_request=request,
+                otlp_http_host_port=otlp_http_host_port,
+                host_port=host_port,
+                network=docker_network,
+            )
+            time.sleep(0.2)  # the trace agent takes ~200ms to start
+            expected_version = agent_env.get("TEST_AGENT_VERSION", "test")
+            logger.debug("Wait for the test agent to be ready...")
+            for _ in range(100):
+                try:
+                    resp = client.info()
+                except Exception:
+                    # no log here, as it's noisy
+                    time.sleep(0.1)
+                else:
+                    if resp["version"] != expected_version:
+                        pytest.fail(
+                            f"Agent version {resp['version']} is running instead of the test agent.",
+                            pytrace=False,
+                        )
+                    logger.info("Test agent is ready")
+                    break
+            else:
+                pytest.fail(f"Could not connect to test agent, check the log file {log_file.name}.", pytrace=False)
+
+            yield client
+
+    @contextlib.contextmanager
     def get_test_agent_api(
         self,
         request: pytest.FixtureRequest,
@@ -80,89 +218,31 @@ class TestAgentFactory:
         container_otlp_http_port: int,
         container_otlp_grpc_port: int,
     ) -> Generator["TestAgentAPI", None, None]:
-        # (meta_tracer_version_header) Not all clients (go for example) submit the tracer version
-        # (trace_content_length) go client doesn't submit content length header
-        env = {
-            "ENABLED_CHECKS": "trace_count_header",
-            "OTLP_HTTP_PORT": str(container_otlp_http_port),
-            "OTLP_GRPC_PORT": str(container_otlp_grpc_port),
-            "VCR_CASSETTES_DIRECTORY": "/vcr-cassettes",  # TODO comment
-        }
-        if os.getenv("DEV_MODE") is not None:
-            env["SNAPSHOT_CI"] = "0"
-
-        env |= agent_env
-
-        host_port = get_host_port(worker_id, 4600)
-        container_port = 8126
-        otlp_http_host_port = get_host_port(worker_id, 4701)
-        otlp_grpc_host_port = get_host_port(worker_id, 4802)
-
-        log_path = f"{self.host_log_folder}/outputs/{request.cls.__name__}/{request.node.name}/agent_log.log"
-        Path(log_path).parent.mkdir(parents=True, exist_ok=True)
-
-        with (
-            open(log_path, "w+", encoding="utf-8") as log_file,
-            docker_run(
-                image=self.image,
-                name=container_name,
-                env=env,
-                volumes={
-                    "./snapshots": "/snapshots",
-                    "./tests/integration_frameworks/utils/vcr-cassettes": "/vcr-cassettes",
-                },
-                ports={
-                    f"{container_port}/tcp": host_port,
-                    f"{container_otlp_http_port}/tcp": otlp_http_host_port,
-                    f"{container_otlp_grpc_port}/tcp": otlp_grpc_host_port,
-                },
-                log_file=log_file,
-                network=docker_network,
-            ),
-        ):
-            client = TestAgentAPI(
-                container_name,
-                container_port,
-                self.host_log_folder,
-                pytest_request=request,
-                otlp_http_host_port=otlp_http_host_port,
-                host_port=host_port,
-                network=docker_network,
-            )
-            time.sleep(0.2)  # initial wait time, the trace agent takes 200ms to start
-            expected_version = agent_env.get("TEST_AGENT_VERSION", "test")
-            for _ in range(100):
-                try:
-                    resp = client.info()
-                except Exception as e:
-                    logger.debug(f"Wait for 0.1s for the test agent to be ready {e}")
-                    time.sleep(0.1)
+        try:
+            with self.start_agent(
+                request=request,
+                worker_id=worker_id,
+                container_name=container_name,
+                docker_network=docker_network,
+                agent_env=agent_env,
+                container_otlp_http_port=container_otlp_http_port,
+                container_otlp_grpc_port=container_otlp_grpc_port,
+            ) as client:
+                # If the snapshot mark is on the test case then do a snapshot test
+                marks = list(request.node.iter_markers(name="snapshot"))
+                assert len(marks) <= 1, "Multiple snapshot marks detected"
+                if marks:
+                    snap = marks[0]
+                    assert len(snap.args) == 0, "only keyword arguments are supported by the snapshot decorator"
+                    if "token" not in snap.kwargs:
+                        snap.kwargs["token"] = _request_token(request).replace(" ", "_").replace(os.path.sep, "_")
+                    with client.snapshot_context(**snap.kwargs):
+                        yield client
                 else:
-                    if resp["version"] != expected_version:
-                        message = f"""Agent version {resp["version"]} is running instead of the test agent.
-                        Stop the agent on port {container_port} and try again."""
-                        pytest.fail(message, pytrace=False)
-
-                    logger.info("Test agent is ready")
-                    break
-            else:
-                logger.error("Could not connect to test agent")
-                pytest.fail(f"Could not connect to test agent, check the log file {log_file.name}.", pytrace=False)
-
-            # If the snapshot mark is on the test case then do a snapshot test
-            marks = list(request.node.iter_markers(name="snapshot"))
-            assert len(marks) <= 1, "Multiple snapshot marks detected"
-            if marks:
-                snap = marks[0]
-                assert len(snap.args) == 0, "only keyword arguments are supported by the snapshot decorator"
-                if "token" not in snap.kwargs:
-                    snap.kwargs["token"] = _request_token(request).replace(" ", "_").replace(os.path.sep, "_")
-                with client.snapshot_context(**snap.kwargs):
                     yield client
-            else:
-                yield client
-
-        request.node.add_report_section("teardown", "Test Agent Output", f"Log file:\n./{log_path}")
+        finally:
+            log_path = _agent_log_path(self.host_log_folder, request)
+            request.node.add_report_section("teardown", "Test Agent Output", f"Log file:\n./{log_path}")
 
 
 class TestAgentAPI:
@@ -183,6 +263,7 @@ class TestAgentAPI:
         self.container_name = container_name
         self.container_port = container_port
         self.network = network
+        self._host_log_folder = host_log_folder
 
         self.host = "localhost"
         self.host_port = host_port
@@ -190,9 +271,15 @@ class TestAgentAPI:
 
         self._session = requests.Session()
         self._pytest_request = pytest_request
-        self.log_path = (
-            f"{host_log_folder}/outputs/{pytest_request.cls.__name__}/{pytest_request.node.name}/agent_api.log"
-        )
+        cls_name = pytest_request.cls.__name__ if pytest_request.cls else "NoClass"
+        self.log_path = f"{host_log_folder}/outputs/{cls_name}/{pytest_request.node.name}/agent_api.log"
+        Path(self.log_path).parent.mkdir(parents=True, exist_ok=True)
+
+    def rebind_request(self, pytest_request: "pytest.FixtureRequest") -> None:
+        """Re-point per-test API logging at the current test (used on reuse)."""
+        self._pytest_request = pytest_request
+        cls_name = pytest_request.cls.__name__ if pytest_request.cls else "NoClass"
+        self.log_path = f"{self._host_log_folder}/outputs/{cls_name}/{pytest_request.node.name}/agent_api.log"
         Path(self.log_path).parent.mkdir(parents=True, exist_ok=True)
 
     def _url(self, path: str) -> str:
@@ -214,6 +301,12 @@ class TestAgentAPI:
         self._write_log("traces", resp_json)
         return resp_json
 
+    def otlp_requests(self) -> list[AgentRequest]:
+        """Read the shared request history through the agent's OTLP HTTP port."""
+        resp = self._session.get(self._otlp_url("/test/session/requests"))
+        resp.raise_for_status()
+        return resp.json()
+
     def metrics(self, *, clear: bool = False, **kwargs: Any) -> list[Any]:  # noqa: ANN401
         resp = self._session.get(self._otlp_url("/test/session/metrics"), **kwargs)
         if clear:
@@ -222,8 +315,14 @@ class TestAgentAPI:
         self._write_log("metrics", resp_json)
         return cast("list[Any]", resp_json)
 
-    def set_remote_config(self, path: str, payload: dict):
-        resp = self._session.post(self._url("/test/session/responses/config/path"), json={"path": path, "msg": payload})
+    def set_remote_config(self, path: str, payload: dict, *, version: int | None = None) -> None:
+        if version is None:
+            resp = self._session.post(
+                self._url("/test/session/responses/config/path"), json={"path": path, "msg": payload}
+            )
+        else:
+            response = self._build_config_path_response([{"path": path, "msg": payload}], version=version)
+            resp = self._session.post(self._url("/test/session/responses/config"), data=response)
         assert resp.status_code == HTTPStatus.ACCEPTED
 
     def get_remote_config(self):
@@ -246,7 +345,7 @@ class TestAgentAPI:
         assert resp.status_code == HTTPStatus.ACCEPTED
 
     @staticmethod
-    def _build_config_path_response(config: list) -> str:
+    def _build_config_path_response(config: list, *, version: int = 0) -> str:
         expires_date = datetime.datetime.strftime(
             datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(days=1), "%Y-%m-%dT%H:%M:%SZ"
         )
@@ -287,7 +386,7 @@ class TestAgentAPI:
             }
             target_files.append(tf)
             targets_tmp[item["path"]] = {
-                "custom": {"c": [""], "v": 0},
+                "custom": {"c": [""], "v": version},
                 "hashes": {"sha256": hashlib.sha256(item["msg_enc"]).hexdigest()},
                 "length": len(item["msg_enc"]),
             }
@@ -300,8 +399,8 @@ class TestAgentAPI:
                 "expires": expires_date,
                 "spec_version": "1.0.0",
                 "targets": targets_tmp,
+                "version": version,
             },
-            "version": 0,
         }
         targets = str(base64.b64encode(bytes(json.dumps(data), encoding="utf-8")), encoding="utf-8")
         remote_config_payload = {
@@ -344,6 +443,16 @@ class TestAgentAPI:
         self._write_log("requests", resp_json)
         return resp_json
 
+    def uses_v1_trace_payloads(self) -> bool:
+        """Whether every captured trace request uses the V1 intake protocol.
+
+        The normalized spans do not retain their original encoding. Keep legacy
+        requirements when requests are absent or include a legacy trace payload.
+        """
+        paths = [urllib.parse.urlsplit(request["url"]).path for request in self.requests()]
+        trace_paths = [path for path in paths if path.endswith("/traces")]
+        return bool(trace_paths) and all(path == "/v1.0/traces" for path in trace_paths)
+
     def rc_requests(self, *, post_only: bool = False):
         reqs = self.requests()
         rc_reqs = [r for r in reqs if r["url"].endswith("/v0.7/config") and (not post_only or r["method"] == "POST")]
@@ -372,9 +481,45 @@ class TestAgentAPI:
             )
         return agent_requests
 
+    def wait_for_num_v06_stats(self, num: int, *, wait_loops: int = 200) -> list[AgentRequestV06Stats]:
+        """Wait for at least `num` /v0.6/stats requests to be received by the test agent.
+
+        Native client-side stats are flushed on the concentrator's bucket boundary rather than
+        synchronously on flush, so callers asserting their presence must poll.
+        """
+        requests: list[AgentRequestV06Stats] = []
+        for _ in range(wait_loops):
+            requests = self.get_v06_stats_requests()
+            if len(requests) >= num:
+                return requests
+            time.sleep(0.1)
+        raise ValueError(f"Number ({num}) of /v0.6/stats requests not received, got {len(requests)}")
+
     def clear(self) -> None:
-        self._session.get(self._url("/test/session/clear"))
+        # Drops recorded requests (traces, telemetry, integrations) only. Also used
+        # mid-test by the clear=True helpers, so it must NOT touch the remote-config the
+        # agent serves -- wiping a test's active RC mid-test would change tracer behavior
+        # before the test asserts it. The pooled-reuse RC reset lives in
+        # reset_remote_config(), called only between tests. Safety-critical for reuse (a
+        # silent failure leaves the next test on dirty state), so surface a bad status.
+        self._session.get(self._url("/test/session/clear")).raise_for_status()
+        # The OTLP test-agent's clear is best-effort and can return non-2xx (e.g. 400);
+        # don't fail the reset on it (matches the original fire-and-forget behavior).
         self._session.get(self._otlp_url("/test/session/clear"))
+
+    def reset_remote_config(self) -> None:
+        """Restore the served remote-config to the empty `{}` state a fresh agent has.
+
+        Kept out of `clear()` on purpose: `clear()` is also invoked mid-test by the
+        `clear=True` helpers, where wiping the active config would flip what the tracer
+        polls before the test asserts on it. Only the pooled-reuse path (between tests)
+        calls this, so a pooled non-snapshot test starts from a clean RC baseline --
+        e.g. the dynamic-config sampling tests assert the default rate before applying
+        their own RC. `/test/session/clear` does not reset RC (RemoteConfigServer
+        keeps `_responses` keyed by token), and non-snapshot tests share the default
+        token, so a prior test's RC would otherwise leak in.
+        """
+        self._session.post(self._url("/test/session/responses/config"), json={}).raise_for_status()
 
     def info(self):
         resp = self._session.get(self._url("/info"))
@@ -520,6 +665,43 @@ class TestAgentAPI:
             f"Number ({num}) of traces not available from test agent, got {num_received}:\n{llmobs_requests}"
         )
 
+    def wait_for_llmobs_span_events(self, num: int, *, wait_loops: int = 30, settle_loops: int = 5) -> list[Any]:
+        """Wait for `num` LLMObs span events, counted across all LLMObs requests.
+
+        Use it instead of wait_for_llmobs_requests when a test expects several span events: the tracer can send
+        them in one request or in several ones.
+
+        When `num` span events are received, the test agent is polled `settle_loops` more times, and all received
+        span events are returned, sorted by start time. So an extra span event is returned too, and the caller must
+        assert the exact count.
+        Raises if fewer than `num` span events are received after `wait_loops` polls.
+        """
+
+        def get_span_events() -> list[Any] | None:
+            try:
+                llmobs_requests = self.llmobs_requests()
+            except requests.exceptions.RequestException:
+                return None
+            return [span for request in llmobs_requests for event in request for span in event["spans"]]
+
+        span_events: list[Any] = []
+        for _ in range(wait_loops):
+            span_events = get_span_events() or span_events
+            if len(span_events) >= num:
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError(
+                f"Number ({num}) of LLMObs span events not available from test agent, "
+                f"got {len(span_events)}:\n{span_events}"
+            )
+
+        for _ in range(settle_loops):
+            time.sleep(0.1)
+            span_events = get_span_events() or span_events
+
+        return sorted(span_events, key=lambda span: span["start_ns"])
+
     def wait_for_llmobs_evaluations_requests(self, num: int, *, wait_loops: int = 30) -> list[Any]:
         """Wait for `num` LLMobs evaluations requests to be received from the test agent."""
         num_received = None
@@ -573,7 +755,7 @@ class TestAgentAPI:
             time.sleep(0.1)
         raise ValueError(f"Number ({num}) of spans not available from test agent, got {num_received}")
 
-    def wait_for_num_otlp_metrics(self, num: int, *, wait_loops: int = 30) -> list[Any]:
+    def wait_for_num_otlp_metrics(self, num: int, *, wait_loops: int = 80) -> list[Any]:
         """Wait for `num` metrics to be received from the test agent."""
         metrics = []
         for _ in range(wait_loops):
@@ -586,6 +768,51 @@ class TestAgentAPI:
                     return metrics
             time.sleep(0.1)
         raise ValueError(f"Number ({num}) of metrics not available from test agent, got {len(metrics)}")
+
+    @staticmethod
+    def _otlp_metrics_fingerprint(metrics_payload: dict) -> str:
+        return json.dumps(metrics_payload, sort_keys=True)
+
+    def otlp_metrics_fingerprints(self) -> set[str]:
+        """Return a fingerprint of every OTLP metrics payload received so far.
+
+        Pass the result to `wait_for_new_otlp_metric` to ignore these payloads, because the test agent
+        does not guarantee the order in which it returns them.
+        """
+        return {self._otlp_metrics_fingerprint(payload) for payload in self.metrics()}
+
+    def wait_for_new_otlp_metric(self, name: str, ignored: set[str], *, wait_loops: int = 80) -> list[dict]:
+        """Wait for an OTLP metrics payload containing the metric `name` that is not in `ignored`.
+
+        Returns every received payload whose fingerprint is not in `ignored`.
+        """
+        for _ in range(wait_loops):
+            try:
+                payloads = [p for p in self.metrics() if self._otlp_metrics_fingerprint(p) not in ignored]
+            except requests.exceptions.RequestException:
+                pass
+            else:
+                if any(
+                    metric["name"] == name
+                    for payload in payloads
+                    for resource_metrics in payload["resource_metrics"]
+                    for scope_metrics in resource_metrics["scope_metrics"]
+                    for metric in scope_metrics["metrics"]
+                ):
+                    return payloads
+            time.sleep(0.1)
+        raise ValueError(f"No new OTLP metrics payload containing {name} received from test agent")
+
+    def wait_for_otlp_requests(self, path: str, *, timeout: float = 5) -> list[AgentRequest]:
+        """Return requests to `path`, or an empty list when the polling window expires."""
+        deadline = time.monotonic() + timeout
+        while True:
+            matching = [
+                request for request in self.otlp_requests() if urllib.parse.urlsplit(request["url"]).path == path
+            ]
+            if matching or time.monotonic() >= deadline:
+                return matching
+            time.sleep(0.1)
 
     def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 200):
         """Wait for and return the given telemetry event from the test agent."""
@@ -605,52 +832,67 @@ class TestAgentAPI:
         raise AssertionError(f"Telemetry event {event_name} not found")
 
     def wait_for_telemetry_configurations(
-        self, *, service: str | None = None, clear: bool = False
-    ) -> dict[str, list[dict]]:
+        self,
+        *,
+        service: str | None = None,
+        runtime_id: str | None = None,
+        clear: bool = False,
+        wait_loops: int = 100,
+    ) -> dict[str, list[dict[str, Any]]]:
         """Waits for and returns configurations captured in telemetry events.
 
         Telemetry events can be found in `app-started` or `app-client-configuration-change` events.
-        The function ensures that at least one telemetry event is captured before processing.
         Returns a dictionary where keys are configuration names and values are lists of
         configuration dictionaries, allowing for multiple entries per configuration name
         with different origins.
         """
-        events = []
-        configurations: dict[str, list[dict]] = {}
-        # Allow time for telemetry events to be captured
-        time.sleep(1)
-        # Attempt to retrieve telemetry events, suppressing request-related exceptions
-        with contextlib.suppress(requests.exceptions.RequestException):
-            events = self.telemetry(clear=False)
-        if not events:
+        events: list[dict[str, Any]] = []
+        configurations: dict[str, list[dict[str, Any]]] = {}
+        for _ in range(wait_loops):
+            with contextlib.suppress(requests.exceptions.RequestException):
+                events = self.telemetry(clear=False)
+            if events:
+                break
+            time.sleep(0.05)
+        else:
             raise AssertionError("No telemetry events were found. Ensure the application is sending telemetry events.")
 
-        # Sort events by tracer_time to ensure configurations are processed in order
-        events.sort(key=lambda r: r["tracer_time"])
-
-        # Extract configuration data from relevant telemetry events
+        events.sort(key=lambda event: event["tracer_time"])
         for event in events:
+            if runtime_id is not None and event.get("runtime_id") != runtime_id:
+                continue
             if service is not None and event["application"]["service_name"] != service:
                 continue
             for event_type in ["app-started", "app-client-configuration-change"]:
                 telemetry_event = self._get_telemetry_event(event, event_type)
                 if telemetry_event:
                     for config in telemetry_event.get("payload", {}).get("configuration", []):
-                        # Store all configurations, allowing multiple entries per name with different origins
-                        config_name = config["name"]
-                        if config_name not in configurations:
-                            configurations[config_name] = []
-                        configurations[config_name].append(config)
-        if configurations:
-            # Checking if we need to sort due to multiple sources being sent for the same config
-            sample_key = next(iter(configurations))
-            if "seq_id" in configurations[sample_key][0] and configurations[sample_key][0]["seq_id"] is not None:
-                # Sort seq_id for each config from highest to lowest
-                for payload in configurations.values():
-                    payload.sort(key=lambda item: item["seq_id"], reverse=True)
+                        configurations.setdefault(config["name"], []).append(config)
+        for payload in configurations.values():
+            payload.sort(key=lambda item: item.get("seq_id") or 0, reverse=True)
         if clear:
             self.clear()
         return configurations
+
+    def wait_for_telemetry_runtime_id(self, *, exclude: str | None = None, wait_loops: int = 400) -> str:
+        observed_runtime_ids: set[str] = set()
+        for _ in range(wait_loops):
+            events: list[dict[str, Any]] = []
+            with contextlib.suppress(requests.exceptions.RequestException):
+                events = self.telemetry(clear=False)
+            events.sort(key=lambda event: event["tracer_time"], reverse=True)
+            for event in events:
+                telemetry_event = self._get_telemetry_event(event, "app-started")
+                if telemetry_event is None:
+                    continue
+                runtime_id = telemetry_event.get("runtime_id") or event.get("runtime_id")
+                if runtime_id is None:
+                    continue
+                observed_runtime_ids.add(runtime_id)
+                if runtime_id != exclude:
+                    return runtime_id
+            time.sleep(0.01)
+        raise AssertionError(f"No telemetry runtime ID found excluding {exclude}. Observed: {observed_runtime_ids}")
 
     def get_telemetry_config_by_origin(
         self,

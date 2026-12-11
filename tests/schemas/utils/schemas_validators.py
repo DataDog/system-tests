@@ -28,6 +28,10 @@ class SchemaBug:
     condition: bool
     ticket: str
 
+    def __post_init__(self):
+        if not re.fullmatch(r"[A-Z]+-\d+", self.ticket):
+            raise ValueError(f"SchemaBug ticket must match Jira format 'PROJECT-123', got: {self.ticket!r}")
+
 
 def _is_bytes_or_string(_checker: Any, instance: Any):  # noqa: ANN401
     return Draft7Validator.TYPE_CHECKER.is_type(instance, "string") or isinstance(instance, bytes)
@@ -40,9 +44,8 @@ _ApiObjectValidator = extend(Draft7Validator, type_checker=_type_checker)
 def _get_schemas_filenames():
     for schema_dir in (
         "tests/schemas/utils/library/",
-        "tests/schemas/utils/agent/",
+        "tests/schemas/utils/mocked_backend/",
         "tests/schemas/utils/miscs/",
-        "tests/schemas/utils/otel_collector/",
     ):
         for root, _, files in os.walk(schema_dir):
             for f in files:
@@ -164,7 +167,7 @@ class SchemaValidator:
             return result
 
         # For agent debugger endpoint, handle multipart structure
-        if self.interface == "agent" and path == "/api/v2/debugger":
+        if self.interface == "mocked_backend" and path == "/api/v2/debugger":
             # Extract the actual debugger data from multipart structure
             result = []
             content = data["request"].get("content", [])
@@ -192,11 +195,11 @@ class SchemaValidator:
 
 
 def _main():
-    for interface in ("agent", "library"):
+    for interface in ("mocked_backend", "library"):
         validator = SchemaValidator(interface)
         folders = [folder for folder in Path().iterdir() if folder.is_dir() and str(folder).startswith("logs")]
         for folder in folders:
-            path = folder / f"/interfaces/{interface}"
+            path = folder / f"interfaces/{interface}"
 
             if not Path(path).exists():
                 continue

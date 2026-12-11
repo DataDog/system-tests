@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"systemtests.weblog/_shared/common"
+	"systemtests.weblog/_shared/dbm"
 	"systemtests.weblog/_shared/grpc"
 	"systemtests.weblog/_shared/rasp"
 
@@ -25,6 +26,7 @@ import (
 	httptrace "github.com/DataDog/dd-trace-go/contrib/net/http/v2"
 	dd_logrus "github.com/DataDog/dd-trace-go/contrib/sirupsen/logrus/v2"
 	"github.com/DataDog/dd-trace-go/v2/appsec"
+	_ "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/DataDog/dd-trace-go/v2/profiler"
 )
@@ -165,6 +167,9 @@ func main() {
 		return c.String(rCode, "OK")
 	})
 
+	r.Any("/trace/manual_keep_drop", echoHandleFunc(common.ManualKeepDrop))
+	r.Any("/security/thread_context_sharing", echoHandleFunc(common.ThreadContextSharing))
+
 	r.Any("/make_distant_call", func(c echo.Context) error {
 		url := c.Request().URL.Query().Get("url")
 		if url == "" {
@@ -173,6 +178,11 @@ func main() {
 
 		client := httptrace.WrapClient(http.DefaultClient)
 		req, _ := http.NewRequestWithContext(c.Request().Context(), http.MethodGet, url, nil)
+		// Inject the current span's context into req.Header so headers are
+		// visible after client.Do (the wrapped client injects into a cloned request).
+		if span, ok := tracer.SpanFromContext(c.Request().Context()); ok {
+			tracer.Inject(span.Context(), tracer.HTTPHeadersCarrier(req.Header))
+		}
 		res, err := client.Do(req)
 		if err != nil {
 			logrus.Fatalln(err)
@@ -182,7 +192,7 @@ func main() {
 
 		requestHeaders := make(map[string]string, len(req.Header))
 		for key, values := range req.Header {
-			requestHeaders[key] = strings.Join(values, ",")
+			requestHeaders[strings.ToLower(key)] = strings.Join(values, ",")
 		}
 
 		responseHeaders := make(map[string]string, len(res.Header))
@@ -370,18 +380,57 @@ func main() {
 	r.Any("/rasp/multiple", echoHandleFunc(rasp.LFIMultiple))
 	r.Any("/rasp/ssrf", echoHandleFunc(rasp.SSRF))
 	r.Any("/rasp/sqli", echoHandleFunc(rasp.SQLi))
+	r.Any("/rasp/cmdi", echoHandleFunc(rasp.CMDI))
 
 	r.Any("/external_request", echoHandleFunc(rasp.ExternalRequest))
 	r.GET("/external_request/redirect", echoHandleFunc(rasp.ExternalRedirectRequest))
+	r.Any("/stub_dbm", echoHandleFunc(dbm.StubDbmHandler))
 
 	r.Any("/requestdownstream", echoHandleFunc(common.Requestdownstream))
 	r.Any("/returnheaders", echoHandleFunc(common.Returnheaders))
 	r.Any("/ffe", echoHandleFunc(common.FFeEval()))
 
+	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
+	// echo names a parameter up to the next "/" and has no optional parameters: optional
+	// parts are separate routes, and multi-param segments and static text after a
+	// parameter are not declared.
+	for _, route := range []string{
+		"/api_security/optional-params/:id",
+		"/api_security/static-text/user-:id",
+		"/api_security/version/v:version/items",
+		"/api_security/optional-segment/:id",
+		"/api_security/optional-segment/:id/:tab",
+		"/api_security/catch-all/*",
+		"/api_security/search",
+		"/api_security/search.:format",
+		"/api_security/optional-chain",
+		"/api_security/optional-chain/:x",
+		"/api_security/optional-chain/:x/:y",
+		"/api_security/encoded/café",
+		"/api_security/param-names/:user-id/:user_id",
+		"/api_security/drafts",
+		"/api_security/drafts/preview",
+	} {
+		r.Any(route, func(c echo.Context) error {
+			return c.String(http.StatusOK, "ok")
+		})
+	}
+
 	var d DebuggerController
 	r.Any("/debugger/log", echoHandleFunc(d.logProbe))
 	r.Any("/debugger/mix", echoHandleFunc(d.mixProbe))
 	r.Any("/debugger/expression", echoHandleFunc(d.expression))
+	r.Any("/debugger/budgets/:count", func(c echo.Context) error {
+		loops, _ := strconv.Atoi(c.Param("count"))
+		d.budgets(c.Response().Writer, c.Request(), loops)
+		return nil
+	})
+	r.Any("/debugger/correlation", echoHandleFunc(d.correlation))
+	r.Any("/debugger/correlation/loop/:count", func(c echo.Context) error {
+		loops, _ := strconv.Atoi(c.Param("count"))
+		d.correlationLoop(c.Response().Writer, c.Request(), loops)
+		return nil
+	})
 
 	common.InitDatadog()
 	go grpc.ListenAndServe()
@@ -413,7 +462,7 @@ func echoHandleFunc(handlerFunc http.HandlerFunc) echo.HandlerFunc {
 func headers(c echo.Context) error {
 	//Data used for header content is irrelevant here, only header presence is checked
 	c.Response().Writer.Header().Set("content-type", "text/plain")
-	c.Response().Writer.Header().Set("content-length", "42")
+	c.Response().Writer.Header().Set("content-length", "15")
 	c.Response().Writer.Header().Set("content-language", "en-US")
 
 	return c.String(http.StatusOK, "Hello, headers!")

@@ -3,7 +3,7 @@
 # Copyright 2021 Datadog, Inc.
 
 
-from utils import features, weblog, interfaces, scenarios, rfc, context
+from utils import features, weblog, interfaces, scenarios, rfc
 from utils import remote_config as rc
 from utils.dd_constants import Capabilities
 from tests.appsec.rasp.utils import (
@@ -162,7 +162,9 @@ class Test_Lfi_Telemetry_Multiple_Exploits:
         assert self.r.status_code == 200
         series_eval = find_series("appsec", "rasp.rule.match", is_metrics=True)
         assert series_eval
-        assert series_eval[0]["points"][0][1] == 3.0
+        assert any(validate_metric("rasp.rule.match", "lfi", s) and s["points"][0][1] == 3.0 for s in series_eval), [
+            s.get("tags") for s in series_eval
+        ]
 
 
 @rfc("https://docs.google.com/document/d/1vmMqpl8STDk7rJnd3YBsa6O9hCls_XHHdsodD61zr_4/edit#heading=h.enmf90juqidf")
@@ -226,11 +228,9 @@ class Test_Lfi_Telemetry_V2:
 
         series_match = find_series("appsec", "rasp.rule.match", is_metrics=True)
         assert series_match
-        block_action = "block:irrelevant" if context.weblog_variant == "nextjs" else "block:success"
-
-        assert any(validate_metric_v2("rasp.rule.match", "lfi", s, block_action=block_action) for s in series_match), [
-            s.get("tags") for s in series_match
-        ]
+        assert any(
+            validate_metric_v2("rasp.rule.match", "lfi", s, block_action="block:success") for s in series_match
+        ), [s.get("tags") for s in series_match]
 
 
 @rfc("https://docs.google.com/document/d/1vmMqpl8STDk7rJnd3YBsa6O9hCls_XHHdsodD61zr_4/edit#heading=h.3nydvvu7sn93")
