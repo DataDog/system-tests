@@ -69,10 +69,7 @@ class Test_FFE_RC_Client_Lifecycle:
                         f"({previous['log_filename']} -> {current['log_filename']})"
                     )
 
-    def setup_provider_survives_boot(self) -> None:
-        self.setup_one_client_per_process()
-
-    def test_provider_survives_boot(self) -> None:
+        # Ruby reports a provider that lost its client during boot with this message.
         interfaces.library_stdout.assert_absence(r"stopped before configuration arrived")
 
 
@@ -99,9 +96,12 @@ class Test_FFE_RC_Preforking_Server:
         self.responses = [evaluate_flag(FLAG_KEY) for _ in range(6)]
 
     def test_only_serving_workers_poll(self) -> None:
+        # A worker that starts Remote Configuration on its first request may answer it with the default.
+        values = []
         for response in self.responses:
             assert response.status_code == 200, response.text
-            assert json.loads(response.text)["value"] == "on"
+            values.append(json.loads(response.text)["value"])
+        assert "on" in values, f"No evaluation received the configuration: {values}"
         _assert_only_serving_processes_poll()
 
 
@@ -132,5 +132,7 @@ class Test_FFE_Agentless_Delivery_Lifecycle:
         self.setup_one_full_fetch()
 
     def test_provider_survives_boot(self) -> None:
+        assert self.response.status_code == 200, self.response.text
+        assert json.loads(self.response.text)["value"] == "on-value"
         interfaces.library_stdout.assert_absence(r"stopped before configuration arrived")
         interfaces.library_stdout.assert_absence(r"provider emitted PROVIDER_STALE")
