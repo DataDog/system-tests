@@ -41,7 +41,7 @@ class my_test_class:
 * If the user wants to create a new end-to-end scenario or you are going to plan a new end-to-scenario creation, you MUST first search for existing scenarios in [scenario modules](../../utils/_context/_scenarios) with similar configurations (same or similar weblog_env, agent_env, or app_env variables). If an existing scenario matches the user's wanted configurations, ALWAYS suggest using it first.
 * A new scenario is a class defined in a file of [scenario modules](../../utils/_context/_scenarios), instantiated without arguments in the `_Scenarios` class of [scenarios](../../utils/_context/_scenarios/__init__.py). After adding it, verify that the scenario has been properly registered.
 * After adding a new end to end scenario ask to the user if needs help to include the scenario in the CI GitHub Workflow.
-* Use [github end to end ci](../../.github/workflows/run-end-to-end.yml) and [workflow datada](../../utils/scripts/ci_orchestrators/workflow_data.py) to register a new end to end scenario on Github CI.
+* A new end to end scenario gets its step in [github end to end ci](../../.github/workflows/run-end-to-end.yml) when you run `./format.sh`: this file is generated from `.github/workflows/run-end-to-end.template`, never edit it by hand. Use [workflow datada](../../utils/scripts/ci_orchestrators/workflow_data.py) to check where the new scenario runs on Github CI.
 
 ### Debugging/Troubleshooting end-to-end tests/scenarios
 

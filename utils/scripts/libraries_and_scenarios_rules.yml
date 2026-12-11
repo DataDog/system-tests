@@ -212,6 +212,8 @@ patterns:
         scenario_groups: docker_ssi
     .github/workflows/run-end-to-end.yml:
         scenario_groups: end_to_end
+    .github/workflows/run-end-to-end.template:
+        scenario_groups: end_to_end
     .github/workflows/run-graphql.yml:
         scenario_groups: graphql
     .github/workflows/run-open-telemetry.yml:
@@ -287,6 +289,9 @@ patterns:
     utils/scripts/ci_orchestrators/k8s_ssi.json:
         scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py:
         scenario_groups: null
         libraries: null
     utils/scripts/ci_orchestrators/compute-time-stats.py:
