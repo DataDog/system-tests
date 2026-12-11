@@ -38,6 +38,7 @@ pidfile ENV.fetch("PIDFILE") { "tmp/pids/server.pid" }
 # process behavior so workers use less memory.
 #
 # preload_app!
+preload_app! if ENV["SYSTEM_TESTS_PUMA_PRELOAD"] == "true"
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart

@@ -360,6 +360,9 @@ jobs:
     - name: Run FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS"')
       run: ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS
+    - name: Run FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD"')
+      run: ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD
     - name: Run FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT"')
       run: ./run.sh FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT
