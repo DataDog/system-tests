@@ -14,6 +14,10 @@ images:
     digest: sha256:1d18946ead0b0d22ed0371bd7384d86f540465c489f2935e88df35e755073f6b
     target: registry.ddbuild.io/system-tests/mirror/cassandra:latest
     tag: 5.0.9
+  datadog/agent-data-plane-dev:v158583361-7eae5c1d:
+    digest: sha256:d52a9a36d1d9eafb1ccbe50a90f02eb49f216073899c256c877b42ff34ef07b0
+    target: registry.ddbuild.io/system-tests/mirror/datadog/agent-data-plane-dev:v158583361-7eae5c1d
+    tag: v158583361-7eae5c1d
   datadog/agent:latest:
     digest: sha256:161a43ad2b290f7527a70e70c8880c1b3d65b39411552a8cb41398049546daf5
     target: registry.ddbuild.io/system-tests/mirror/datadog/agent:latest
