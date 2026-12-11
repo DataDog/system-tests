@@ -64,3 +64,17 @@
 - ✅ The docstring links `?feature=544` and the code passes `feature_id=544`.
 - ❌ The docstring links `?feature=544` and the code passes `feature_id=NOT_REPORTED_ID`.
 - Ref: [Create a feature](../../../docs/edit/features.md#hello-world-test)
+
+### META-010: Model a capability change on every release line that ships it.
+- Severity: P0
+- Flag: Version ranges in `tests/parametric/capabilities.yml` must cover each release line that ships a tracer change.
+- Detect: A PR models a capability change for one release line, and the same change ships on another active release line.
+- ✅ `'<5.128.0 || >=5.131.0 <6.0.0-0 || >=6.0.0-0 <6.17.0 || >=6.20.0 <7.0.0-0 || >=7.0.0'`.
+- ❌ Model the change from `6.20.0` only while `5.131.0` ships the same change.
+
+### META-011: Mark a test class that implements an RFC.
+- Severity: P1
+- Flag: A test class that implements an RFC must have the `@rfc(...)` decorator.
+- Detect: A new test class implements an RFC and has no `@rfc(...)` decorator.
+- ✅ Add `@rfc(...)` next to `@features.debugger_snapshot_correlation` on the class.
+- ❌ Declare only `@features`, `@scenarios`, and `@slow` on a class that implements an RFC.
