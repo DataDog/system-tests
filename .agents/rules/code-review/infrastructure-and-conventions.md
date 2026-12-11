@@ -5,7 +5,7 @@
 
 ### INFRA-002: Use Existing Utilities
 - Severity: P1
-- Flag: Do not redefine constants, enums, or helpers that already exist in `utils/`. In particular, check `utils/dd_constants.py` and `utils/_features.py` for constants and enums, and use `from utils import logger`.
+- Flag: Do not redefine constants, enums, or helpers that already exist in `utils/`. In particular, check `utils/dd_constants.py` and `utils/_features.py` for constants and enums, and use `from utils import logger`. If `utils/mocked_backend/` already has a backend for the feature, such as `_backend_ffe.py`, extend it. Do not add a separate backend server module.
 - Ref: [Datadog constants](../../../utils/dd_constants.py), [Features](../../../utils/_features.py), [Using logger](../../../docs/edit/README.md#using-logger)
 
 ### INFRA-003: Unique Weblog Names
@@ -107,3 +107,25 @@
 - Not when: Framework code under `utils/` uses the helper, or many test areas use it.
 - ✅ Add `assert_all_spans_have_apm_disabled_marker` to `tests/appsec/utils.py`, and import it in the tests with `from tests.appsec.utils import ...`.
 - ❌ Add `utils/_context_propagation.py` for helpers that only a few tests under `tests/integrations/` use.
+
+### INFRA-016: Remove temporary debug settings from shared scenarios.
+- Severity: P1
+- Flag: A shared scenario must not keep a temporary debug env var from the investigation of one failure. A shared scenario applies it to every library and weblog.
+- Detect: A scenario `weblog_env` or `agent_env` sets a debug or verbose logging variable, such as `DD_TRACE_DEBUG`. A comment ties it to one investigation.
+- Not when: The scenario tests the debug behavior itself.
+- ✅ `weblog_env={"DD_REMOTE_CONFIGURATION_ENABLED": "true"},`
+- ❌ Keep `"DD_TRACE_DEBUG": "true"` in a shared scenario to debug connection failures in one tracer.
+
+### INFRA-019: Keep `tests/test_the_test/` for framework internals.
+- Severity: P1
+- Flag: `tests/test_the_test/` holds unit tests for system-tests internals and fragile framework logic. Do not add unit tests there for ordinary test classes or their contracts. CI already runs these classes heavily.
+- Detect: The diff adds a file under `tests/test_the_test/` that tests a test class or a test contract, such as `tests/test_the_test/test_ffe_tests.py`.
+- Not when: The test class has particular logic that is easy to break, and the PR says why.
+- ✅ Add a test in `tests/test_the_test/` for framework code, such as `test_compute_libraries_and_scenarios.py`.
+- ❌ Build a test contract with `MagicMock` responses in `tests/test_the_test/` to check a test class.
+
+### INFRA-023: Put a step that every GitLab job needs in the shared templates.
+- Severity: P1
+- Flag: Put a step that every GitLab job needs, such as the job tag, in `utils/ci/gitlab/templates.yml`. Do not repeat it in the script of each job. The template runs before the clone, and every job inherits it.
+- Detect: The diff adds the same step, such as `datadog-ci tag --level job`, to the scripts of several jobs. Or it adds that step to a macro in `utils/ci/gitlab/system-tests.yml.j2`.
+- ❌ Add a `job_tag` macro that each job script calls to run `datadog-ci tag --level job`.
