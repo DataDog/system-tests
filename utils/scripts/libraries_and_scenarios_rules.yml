@@ -291,6 +291,9 @@ patterns:
     utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh:
         scenario_groups: null
         libraries: null
+    utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py:
+        scenario_groups: null
+        libraries: null
     utils/scripts/ci_orchestrators/compute-time-stats.py:
         scenario_groups: null
         libraries: null
