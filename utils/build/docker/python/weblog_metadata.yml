@@ -31,9 +31,6 @@ python3.12:
 uwsgi-poc:
   categories: [dd_trace]
   request_timeout: 10
-uds-flask:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]
 flask-poc:
   categories: [dd_trace]
 fastapi:

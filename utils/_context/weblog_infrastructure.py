@@ -71,6 +71,7 @@ class EndToEndWeblogInfra(WeblogInfra):
         runtime_metrics_enabled: bool = False,
         additional_trace_header_tags: tuple[str, ...] = (),
         use_proxy: bool = True,
+        use_uds: bool = False,
         volumes: dict | None = None,
         other_containers: tuple[type[TestedContainer], ...] = (),
     ) -> None:
@@ -85,6 +86,7 @@ class EndToEndWeblogInfra(WeblogInfra):
             runtime_metrics_enabled=runtime_metrics_enabled,
             additional_trace_header_tags=additional_trace_header_tags,
             use_proxy=use_proxy,
+            use_uds=use_uds,
             volumes=volumes,
         )
         self._other_containers = [container() for container in other_containers]

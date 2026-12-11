@@ -90,10 +90,6 @@ images:
     digest: sha256:9501a95807a5a53d704e043adca705dd1e604b44c2887b35024e655b32e1c01d
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.0-gnu-gcc
     tag: 3.0-gnu-gcc
-  ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc:
-    digest: sha256:01370848d4587e3ffb36ccce6030900868e8022d3d77a4507b5b50d41e113a1d
-    target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc
-    tag: 3.1-gnu-gcc
   ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc:
     digest: sha256:4739546bda4addb0a8a7d2236e598310457a45cd315d508094bee72a00ef3e19
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc

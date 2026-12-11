@@ -185,12 +185,12 @@ class Test_StandardTagsRoute:
             if "net-http" in context.weblog_variant:
                 # net/http doesn't support parametrized routes but a path catches anything down the tree.
                 tags["http.route"] = "/sample_rate_route/"
-            if context.weblog_variant in ("gin", "echo", "uds-echo", "fiber-v2-orchestrion"):
+            if context.weblog_variant in ("gin", "echo", "fiber-v2-orchestrion"):
                 tags["http.route"] = "/sample_rate_route/:i"
         if context.library == "dotnet":
             tags["http.route"] = "/sample_rate_route/{i:int}"
         if context.library == "python":
-            if context.weblog_variant in ("flask-poc", "uwsgi-poc", "uds-flask"):
+            if context.weblog_variant in ("flask-poc", "uwsgi-poc"):
                 tags["http.route"] = "/sample_rate_route/<i>"
             elif context.weblog_variant in ("django-poc", "python3.12", "django-py3.13"):
                 tags["http.route"] = "sample_rate_route/<int:i>"

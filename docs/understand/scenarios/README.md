@@ -78,6 +78,10 @@ Please note that it requires the docker daemon to support IPv6. It should be ok 
 
 A user has seen his network function altered after running it on a linux laptop (to be investigated). If it happen, `docker network prune` may solve the issue.
 
+### UDS scenario
+
+The `UDS` scenario enables `use_uds=True` on an end-to-end scenario to verify agent/library communication over Unix Domain Sockets (`/var/run/datadog/apm.socket` for APM traces/telemetry and `/var/run/datadog/dsd.socket` for DogStatsD metrics). The proxy owns both sockets in a shared volume and forwards traffic through its standard HTTP/UDP pipelines so all validation interfaces work just like in TCP scenarios.
+
 ### Go proxies (Envoy, HAProxy, and APIM) scenario
 
 ```mermaid

@@ -30,9 +30,6 @@ spring-boot-undertow:
   categories: [dd_trace]
 spring-boot-wildfly:
   categories: [dd_trace]
-uds-spring-boot:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]
 vertx3:
   categories: [dd_trace]
 vertx4:

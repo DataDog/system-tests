@@ -4,10 +4,6 @@ echo "--- PIP FREEZE ---"
 python -m pip freeze
 echo "------------------"
 
-if [[ ${UDS_WEBLOG:-} = "1" ]]; then
-    ./set-uds-transport.sh
-fi
-
 gunicorn_args=()
 if [[ ${SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED:-} = "true" ]]; then
     export DD_FFE_INTAKE_HEARTBEAT_INTERVAL=5

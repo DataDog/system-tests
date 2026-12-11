@@ -4,13 +4,12 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardEvent_Tag:  # TODO: a lower version might be supported
     - declaration: missing_feature (APPSEC-62218)
       component_version: <2.33.0
-      weblog: [rails61, uds-rails, rails80, rails72, rails52]
+      weblog: [rails61, rails80, rails72, rails52]
     - declaration: missing_feature (APPSEC-62218)
-      excluded_weblog: [rails61, uds-rails, rails80, rails72, rails52]
+      excluded_weblog: [rails61, rails80, rails72, rails52]
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardStandalone:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-rails: '>=2.36.0'
         rails72: '>=2.36.0'
         rails80: '>=2.36.0'
         rails61: '>=2.36.0'
@@ -24,19 +23,16 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardStandalone_APMDisabledMarker:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         rails52: '>=2.40.0'
-        uds-rails: '>=2.40.0'
         rails72: '>=2.40.0'
         rails61: '>=2.40.0'
         rails80: '>=2.40.0'
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardTelemetryRedacted:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -52,7 +48,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_ClientIPTagsCollected:
     - weblog_declaration:
         "*": missing_feature (APPSEC-62200)
@@ -62,9 +57,7 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
         rails61: v2.33.0  # TODO: a lower version might be supported
-        uds-rails: v2.33.0  # TODO: a lower version might be supported
         rails80: v2.33.0  # TODO: a lower version might be supported
         rails72: v2.33.0  # TODO: a lower version might be supported
         rails52: v2.33.0  # TODO: a lower version might be supported
@@ -77,7 +70,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_Evaluation:
     - weblog_declaration:
         "*": v2.25.0-dev
@@ -87,7 +79,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags:
@@ -99,12 +90,10 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature (AI Guard SDK has no MCP servers option)
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -112,7 +101,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactedMessagesInSDKResponse:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -120,7 +108,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_Redaction:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -128,7 +115,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionDisabled:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-rails: '>=2.41.0'
         rails52: '>=2.41.0'
         rails72: '>=2.41.0'
         rails80: '>=2.41.0'
@@ -137,13 +123,11 @@ manifest:
     - weblog_declaration:
         rails80: v2.44.0-dev
         rails61: v2.44.0-dev
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionDisabledTelemetry:
     - weblog_declaration:
         '*': missing_feature
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -151,7 +135,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionFailSafe:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -159,7 +142,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionInSDKResponse:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -167,7 +149,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionMultiTurnContext:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -175,7 +156,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionOnBlock:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -183,7 +163,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionSkipsStructuralFields:
     - weblog_declaration:
         '*': irrelevant
-        uds-rails: v2.44.0-dev
         rails52: v2.44.0-dev
         rails72: v2.44.0-dev
         rails80: v2.44.0-dev
@@ -197,7 +176,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_SDK_Disabled:
     - weblog_declaration:
         "*": v2.25.0-dev
@@ -207,7 +185,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_SDS_Findings_In_SDK_Response:
     - weblog_declaration:
         "*": v2.31.0-dev
@@ -217,7 +194,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_SensitiveDataScanning:
     - weblog_declaration:
         "*": v2.31.0-dev
@@ -227,7 +203,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/ai_guard/test_ai_guard_sdk.py::Test_Tag_Probabilities:
     - weblog_declaration:
         "*": v2.31.0-dev
@@ -237,20 +212,17 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span: missing_feature (missing /e2e_otel_span endpoint on weblog)
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         rails42: '>=2.34.0'
-        uds-sinatra: '>=2.34.0'
         rails80: '>=2.34.0'
         sinatra32: '>=2.34.0'
         sinatra41: '>=2.34.0'
         rack: '>=2.34.0'
         sinatra14: '>=2.34.0'
-        uds-rails: '>=2.34.0'
         rails72: '>=2.34.0'
         sinatra22: '>=2.34.0'
         rails61: '>=2.34.0'
@@ -259,13 +231,11 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         rails42: '>=2.34.0'
-        uds-sinatra: '>=2.34.0'
         rails80: '>=2.34.0'
         sinatra32: '>=2.34.0'
         sinatra41: '>=2.34.0'
         rack: '>=2.34.0'
         sinatra14: '>=2.34.0'
-        uds-rails: '>=2.34.0'
         rails72: '>=2.34.0'
         sinatra22: '>=2.34.0'
         rails61: '>=2.34.0'
@@ -274,13 +244,11 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         rails42: '>=2.34.0'
-        uds-sinatra: '>=2.34.0'
         rails80: '>=2.34.0'
         sinatra32: '>=2.34.0'
         sinatra41: '>=2.34.0'
         rack: '>=2.34.0'
         sinatra14: '>=2.34.0'
-        uds-rails: '>=2.34.0'
         rails72: '>=2.34.0'
         sinatra22: '>=2.34.0'
         rails61: '>=2.34.0'
@@ -308,9 +276,9 @@ manifest:
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery:
     - declaration: bug (APPSEC-60637)
       component_version: <=2.26.0
-      weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
     - declaration: missing_feature
-      weblog: [sinatra14, sinatra22, sinatra32, sinatra41, uds-sinatra]
+      weblog: [sinatra14, sinatra22, sinatra32, sinatra41]
     - declaration: irrelevant
       weblog: [rack, rails42]
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_authentication: irrelevant (Not supported)
@@ -356,10 +324,8 @@ manifest:
         rails61: '>=2.48.0'
         sinatra32: '>=2.48.0'
         sinatra22: '>=2.48.0'
-        uds-rails: '>=2.48.0'
         rack: '>=2.48.0'
         rails52: '>=2.48.0'
-        uds-sinatra: '>=2.48.0'
         sinatra41: '>=2.48.0'
         rails72: '>=2.48.0'
   tests/appsec/api_security_testing/test_headers_collection.py::Test_SecurityTestingHeaders:  # TODO: a lower version might be supported
@@ -369,8 +335,6 @@ manifest:
         rails42: '>=2.35.0'
         rails52: '>=2.35.0'
         rails80: '>=2.35.0'
-        uds-rails: '>=2.35.0'
-        uds-sinatra: '>=2.35.0'
         sinatra22: '>=2.35.0'
         rails72: '>=2.35.0'
         sinatra14: '>=2.35.0'
@@ -380,10 +344,8 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-rails: '>=2.37.0'
         sinatra41: '>=2.37.0'
         rails80: '>=2.37.0'
-        uds-sinatra: '>=2.37.0'
         rails42: '>=2.37.0'
         rails52: '>=2.37.0'
         sinatra22: '>=2.37.0'
@@ -400,19 +362,17 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:  # TODO: a lower version might be supported
     - declaration: missing_feature (RFC-1125 not implemented yet)
       component_version: <2.49.0
-      weblog: [sinatra22, rails61, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, uds-sinatra, rails80, uds-rails]
+      weblog: [sinatra22, rails61, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, rails80]
     - declaration: missing_feature (RFC-1125 not implemented yet)
-      excluded_weblog: [sinatra22, rails61, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, uds-sinatra, rails80, uds-rails]
+      excluded_weblog: [sinatra22, rails61, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, rails80]
   ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_optional_routes_are_distinct
   : - weblog_declaration:
         rails80: missing_feature (RFC-1125 not implemented yet)
         rails61: missing_feature (RFC-1125 not implemented yet)
         sinatra22: missing_feature (RFC-1125 not implemented yet)
-        uds-rails: missing_feature (RFC-1125 not implemented yet)
         rails72: missing_feature (RFC-1125 not implemented yet)
         rails52: missing_feature (RFC-1125 not implemented yet)
         rails42: missing_feature (RFC-1125 not implemented yet)
-        uds-sinatra: missing_feature (RFC-1125 not implemented yet)
         sinatra41: missing_feature (RFC-1125 not implemented yet)
         sinatra32: missing_feature (RFC-1125 not implemented yet)
         sinatra14: missing_feature (RFC-1125 not implemented yet)
@@ -421,11 +381,9 @@ manifest:
         rails80: missing_feature (RFC-1125 not implemented yet)
         rails61: missing_feature (RFC-1125 not implemented yet)
         sinatra22: missing_feature (RFC-1125 not implemented yet)
-        uds-rails: missing_feature (RFC-1125 not implemented yet)
         rails72: missing_feature (RFC-1125 not implemented yet)
         rails52: missing_feature (RFC-1125 not implemented yet)
         rails42: missing_feature (RFC-1125 not implemented yet)
-        uds-sinatra: missing_feature (RFC-1125 not implemented yet)
         sinatra41: missing_feature (RFC-1125 not implemented yet)
         sinatra32: missing_feature (RFC-1125 not implemented yet)
         sinatra14: missing_feature (RFC-1125 not implemented yet)
@@ -435,9 +393,9 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:  # TODO: a lower version might be supported
     - declaration: missing_feature (RFC-1125 not implemented yet)
       component_version: <2.49.0
-      weblog: [sinatra22, rails61, rack, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, uds-sinatra, rails80, uds-rails]
+      weblog: [sinatra22, rails61, rack, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, rails80]
     - declaration: missing_feature (RFC-1125 not implemented yet)
-      excluded_weblog: [sinatra22, rails61, rack, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, uds-sinatra, rails80, uds-rails]
+      excluded_weblog: [sinatra22, rails61, rack, rails52, rails72, sinatra32, sinatra14, sinatra41, rails42, rails80]
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: incomplete_test_app (/api_security/encoded not implemented in Ruby weblogs)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: incomplete_test_app (/api_security/static-text, /version, /files not implemented in Ruby weblogs)
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
@@ -621,10 +579,8 @@ manifest:
         rails61: '>=2.33.0'
         sinatra41: '>=2.33.0'
         sinatra22: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         sinatra32: '>=2.33.0'
         rails80: '>=2.33.0'
-        uds-sinatra: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_BodyJson:
@@ -632,7 +588,6 @@ manifest:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -640,13 +595,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_BodyUrlEncoded:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -654,13 +607,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_BodyXml:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -668,13 +619,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Capability:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -682,13 +631,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Mandatory_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -696,13 +643,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Optional_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -710,13 +655,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -724,13 +667,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -738,13 +679,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_V2:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -752,13 +691,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_Variant_Tag:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -766,13 +703,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_UrlQuery:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -780,7 +715,6 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
@@ -790,10 +724,8 @@ manifest:
         rails61: '>=2.33.0'
         sinatra41: '>=2.33.0'
         sinatra22: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         sinatra32: '>=2.33.0'
         rails80: '>=2.33.0'
-        uds-sinatra: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
   tests/appsec/rasp/test_lfi.py::Test_Lfi_BodyJson:
@@ -801,7 +733,6 @@ manifest:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -809,13 +740,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_BodyUrlEncoded:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -823,13 +752,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_BodyXml:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -837,13 +764,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Capability:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -851,13 +776,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Mandatory_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -865,13 +788,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Optional_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -879,13 +800,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_RC_CustomAction:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -893,13 +812,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -907,13 +824,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -921,13 +836,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_Multiple_Exploits:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -935,13 +848,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_V2:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -949,13 +860,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_UrlQuery:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         sinatra41: missing_feature
@@ -963,7 +872,6 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
@@ -973,10 +881,8 @@ manifest:
         rails61: '>=2.33.0'
         sinatra41: '>=2.33.0'
         sinatra22: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         sinatra32: '>=2.33.0'
         rails80: '>=2.33.0'
-        uds-sinatra: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
   tests/appsec/rasp/test_shi.py::Test_Shi_BodyJson:
@@ -984,7 +890,6 @@ manifest:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -992,13 +897,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_BodyUrlEncoded:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1006,13 +909,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_BodyXml:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1020,13 +921,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Capability:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1034,13 +933,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Mandatory_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1048,13 +945,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Optional_SpanTags:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1062,13 +957,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1076,13 +969,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1090,13 +981,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_V2:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1104,13 +993,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_Variant_Tag:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1118,13 +1005,11 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_shi.py::Test_Shi_UrlQuery:
     - weblog_declaration:
         rails52: missing_feature
         rails42: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         sinatra41: missing_feature
         rails61: missing_feature
@@ -1132,7 +1017,6 @@ manifest:
         sinatra14: missing_feature
         rack: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/rasp/test_sqli.py::Test_Sqli_BodyJson:
     - weblog_declaration:
         "*": v2.12.3
@@ -1141,7 +1025,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_BodyUrlEncoded:
     - weblog_declaration:
         "*": v2.14.0
@@ -1150,7 +1033,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_BodyXml: irrelevant (XML not natively supported)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Capability:
     - weblog_declaration:
@@ -1160,7 +1042,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Mandatory_SpanTags:
     - weblog_declaration:
         "*": v2.14.0
@@ -1169,7 +1050,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Optional_SpanTags:
     - weblog_declaration:
         "*": v2.14.0
@@ -1178,7 +1058,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Rules_Version:
     - weblog_declaration:
         "*": v2.29.0
@@ -1191,7 +1070,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry:
     - weblog_declaration:
         "*": v2.14.0
@@ -1200,13 +1078,11 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry_V2:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         rails42: '>=2.33.0'
         rails61: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         rails80: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
@@ -1218,7 +1094,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Waf_Version:
     - weblog_declaration:
         "*": v2.29.0
@@ -1244,10 +1119,8 @@ manifest:
         rails61: '>=2.33.0'
         sinatra41: '>=2.33.0'
         sinatra22: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         sinatra32: '>=2.33.0'
         rails80: '>=2.33.0'
-        uds-sinatra: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery: v2.14.0
@@ -1266,7 +1139,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecAPMStandalone_RemoteConfig::test_rasp_blocking_smoke: missing_feature
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecAPMStandalone_UserEvents:
     - weblog_declaration:
@@ -1276,7 +1148,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_Rasp::test_lfi_smoke: missing_feature
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_Rasp::test_shi_smoke: missing_feature
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_Rasp::test_sqli_smoke:
@@ -1287,7 +1158,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_RemoteConfig::test_rasp_blocking_smoke: missing_feature
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_UserEvents:
     - weblog_declaration:
@@ -1297,17 +1167,16 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
     - weblog_declaration:
         "*": v2.40.0-dev
-        rails42, rack, sinatra14, sinatra22, sinatra32, sinatra41, uds-sinatra: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        rails42, rack, sinatra14, sinatra22, sinatra32, sinatra41: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py: v2.30.0
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
     - weblog_declaration:
         "*": v2.33.0
-        rails42, rack, sinatra14, sinatra22, sinatra32, sinatra41, uds-sinatra: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        rails42, rack, sinatra14, sinatra22, sinatra32, sinatra41: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp::test_lfi_smoke: missing_feature
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp::test_shi_smoke: missing_feature
@@ -1319,7 +1188,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_RemoteConfig::test_rasp_blocking_smoke: missing_feature
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_UserEvents:
     - weblog_declaration:
@@ -1329,7 +1197,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v2.40.0-dev
   tests/appsec/test_asm_standalone.py::Test_APISecurityStandalone: v2.18.0
@@ -1340,13 +1207,11 @@ manifest:
         rails52: v2.40.0  # TODO: a lower version might be supported
         rails42: v2.40.0  # TODO: a lower version might be supported
         sinatra14: v2.40.0  # TODO: a lower version might be supported
-        uds-rails: v2.40.0  # TODO: a lower version might be supported
         rails72: v2.40.0  # TODO: a lower version might be supported
         sinatra32: v2.40.0  # TODO: a lower version might be supported
         rails61: v2.40.0  # TODO: a lower version might be supported
         sinatra22: v2.40.0  # TODO: a lower version might be supported
         sinatra41: v2.40.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.40.0  # TODO: a lower version might be supported
         rails80: v2.40.0  # TODO: a lower version might be supported
   tests/appsec/test_asm_standalone.py::Test_AppSecStandalone_NotEnabled: v2.13.0
   tests/appsec/test_asm_standalone.py::Test_AppSecStandalone_UpstreamPropagation_V2: v2.13.0
@@ -1360,7 +1225,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_asm_standalone.py::Test_UserEventsStandalone_SDK_V1: v2.20.0-dev
   tests/appsec/test_asm_standalone.py::Test_UserEventsStandalone_SDK_V2: v2.20.0-dev
   tests/appsec/test_automated_login_events.py::Test_Login_Events: irrelevant
@@ -1379,7 +1243,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_automated_login_events.py::Test_V3_Login_Events_Anon:
     - weblog_declaration:
         "*": v2.13.0
@@ -1388,7 +1251,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_automated_login_events.py::Test_V3_Login_Events_Blocking:
     - weblog_declaration:
         "*": v2.13.0
@@ -1397,7 +1259,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_automated_login_events.py::Test_V3_Login_Events_RC: irrelevant
   tests/appsec/test_automated_payment_events.py: missing_feature
   tests/appsec/test_automated_user_and_session_tracking.py::Test_Automated_Session_Blocking:
@@ -1408,7 +1269,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_automated_user_and_session_tracking.py::Test_Automated_User_Blocking:
     - weblog_declaration:
         "*": v2.13.0
@@ -1417,7 +1277,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_automated_user_and_session_tracking.py::Test_Automated_User_Tracking:
     - weblog_declaration:
         "*": v2.13.0
@@ -1426,7 +1285,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_blocking_addresses.py::Test_BlockingGraphqlResolvers: v2.4.0
   tests/appsec/test_blocking_addresses.py::Test_BlockingGraphqlResolvers::test_request_block_attack:
     - declaration: bug (APPSEC-56464)
@@ -1464,9 +1322,9 @@ manifest:
   tests/appsec/test_conf.py::Test_ConfigurationVariables:  # Modified by easy win activation script
     - declaration: missing_feature (unknown version)
       component_version: <2.24.0
-      weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
     - declaration: missing_feature (unknown version)
-      excluded_weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      excluded_weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
   tests/appsec/test_conf.py::Test_ConfigurationVariables::test_disabled:
     - weblog_declaration:
         graphql23: irrelevant (graphql weblog does not support this endpoint)
@@ -1547,9 +1405,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -1560,7 +1416,6 @@ manifest:
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestBodyCollection::test_extended_request_body_collection:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails72: missing_feature
         rails61: missing_feature
@@ -1570,12 +1425,10 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestBodyCollection::test_extended_request_body_collection_truncated
   :  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails72: missing_feature
         rails61: missing_feature
@@ -1585,13 +1438,11 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection:  # Modified by easy win activation script
     - weblog_declaration:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
         rails72: '>=2.24.0'
         rails42: '>=2.24.0'
@@ -1600,12 +1451,10 @@ manifest:
         sinatra41: v2.33.0  # TODO: a lower version might be supported
         sinatra22: v2.33.0  # TODO: a lower version might be supported
         sinatra32: v2.33.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.33.0  # TODO: a lower version might be supported
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
         rails52: missing_feature
-        uds-rails: missing_feature
         rails61: missing_feature
         rails80: missing_feature
         rails72: missing_feature
@@ -1615,13 +1464,11 @@ manifest:
         sinatra32: missing_feature
         sinatra14: missing_feature
         rack: missing_feature
-        uds-sinatra: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_and_authentication_headers
   :  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
         rails52: missing_feature
-        uds-rails: missing_feature
         rails61: missing_feature
         rails80: missing_feature
         rails72: missing_feature
@@ -1631,13 +1478,11 @@ manifest:
         sinatra32: missing_feature
         sinatra14: missing_feature
         rack: missing_feature
-        uds-sinatra: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_header_limit
   :  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
         rails52: missing_feature
-        uds-rails: missing_feature
         rails61: missing_feature
         rails80: missing_feature
         rails72: missing_feature
@@ -1647,7 +1492,6 @@ manifest:
         sinatra32: missing_feature
         sinatra14: missing_feature
         rack: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/test_extended_data_collection.py::Test_ExtendedResponseHeadersDataCollection: missing_feature
   tests/appsec/test_extended_header_collection.py::Test_ExtendedHeaderCollection: missing_feature
   tests/appsec/test_extended_request_body_collection.py::Test_ExtendedRequestBodyCollection: missing_feature
@@ -1666,7 +1510,6 @@ manifest:
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-        uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_fingerprinting.py::Test_Fingerprinting_Session_Capability: v2.23.1-dev  # auto activation: might not be the earliest working version
   tests/appsec/test_fingerprinting.py::Test_Fingerprinting_Session_Preprocessor:
     - weblog_declaration:
@@ -1676,7 +1519,6 @@ manifest:
         sinatra22: v2.24.0  # Modified by easy win activation script
         sinatra32: v2.24.0  # Modified by easy win activation script
         sinatra41: v2.24.0  # Modified by easy win activation script
-        uds-sinatra: v2.24.0  # Modified by easy win activation script
   tests/appsec/test_fingerprinting.py::Test_Fingerprinting_Session_Preprocessor::test_session_non_blocking:  # Created by easy win activation script
     - weblog_declaration:
         sinatra32: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
@@ -1684,8 +1526,6 @@ manifest:
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra14: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         sinatra22: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
-    - weblog_declaration:
-        uds-sinatra: missing_feature (no instrument of authentication frameworks that work with sinatra or rack)
   tests/appsec/test_identify.py::Test_Basic: v1.0.0
   tests/appsec/test_inferred_spans.py::Test_Proxy_Inferred_Span_Tags:  # TODO: a lower version might be supported
     - weblog_declaration:
@@ -1696,10 +1536,8 @@ manifest:
         rails61: '>=2.33.0'
         sinatra41: '>=2.33.0'
         sinatra22: '>=2.33.0'
-        uds-rails: '>=2.33.0'
         sinatra32: '>=2.33.0'
         rails80: '>=2.33.0'
-        uds-sinatra: '>=2.33.0'
         rails72: '>=2.33.0'
         rails52: '>=2.33.0'
   tests/appsec/test_ip_blocking_full_denylist.py::Test_AppSecIPBlockingFullDenylist: v2.9.0
@@ -1718,9 +1556,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -1731,7 +1567,6 @@ manifest:
   tests/appsec/test_remote_config_rule_changes.py::Test_AsmDdMultiConfiguration::test_asm_dd_multiconfig_capability:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -1741,7 +1576,6 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/test_remote_config_rule_changes.py::Test_BlockingActionChangesWithRemoteConfig: missing_feature (the test relies on remote AppSec activation)
   tests/appsec/test_remote_config_rule_changes.py::Test_Empty_Config: missing_feature (the test relies on remote AppSec activation)
   tests/appsec/test_remote_config_rule_changes.py::Test_Invalid_Config: missing_feature (the test relies on remote AppSec activation)
@@ -1786,9 +1620,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -1813,7 +1645,6 @@ manifest:
         sinatra14: irrelevant (unsupported by framework)
         sinatra20: irrelevant (unsupported by framework)
         sinatra21: irrelevant (unsupported by framework)
-        uds-sinatra: irrelevant (unsupported by framework)
   tests/appsec/waf/test_addresses.py::Test_BodyUrlEncoded: v1.8.0
   tests/appsec/waf/test_addresses.py::Test_BodyXml: irrelevant (unsupported by framework)
   tests/appsec/waf/test_addresses.py::Test_FullGrpc: missing_feature
@@ -1826,7 +1657,6 @@ manifest:
         sinatra22: v2.24.0  # Modified by easy win activation script
         sinatra32: v2.24.0  # Modified by easy win activation script
         sinatra41: v2.24.0  # Modified by easy win activation script
-        uds-sinatra: v2.24.0  # Modified by easy win activation script
   tests/appsec/waf/test_addresses.py::Test_Headers::test_specific_key2: irrelevant (Rack transforms underscores into dashes)
   tests/appsec/waf/test_addresses.py::Test_IoFsFileWrite: "irrelevant (Java-only address: server.io.fs.file_write)"
   tests/appsec/waf/test_addresses.py::Test_PathParams:
@@ -1844,9 +1674,9 @@ manifest:
   tests/appsec/waf/test_blocking.py::Test_Blocking::test_accept_full_html:  # TODO: a lower version might be supported
     - declaration: missing_feature (Support for quality not implemented)
       component_version: <2.42.0
-      weblog: [rails42, rails52, rails61, uds-rails, rails80, sinatra32, sinatra14, sinatra41, rack, uds-sinatra, sinatra22, rails72]
+      weblog: [rails42, rails52, rails61, rails80, sinatra32, sinatra14, sinatra41, rack, sinatra22, rails72]
     - declaration: missing_feature (Support for quality not implemented)
-      excluded_weblog: [rails42, rails52, rails61, uds-rails, rails80, sinatra32, sinatra14, sinatra41, rack, uds-sinatra, sinatra22, rails72]
+      excluded_weblog: [rails42, rails52, rails61, rails80, sinatra32, sinatra14, sinatra41, rack, sinatra22, rails72]
   tests/appsec/waf/test_blocking.py::Test_Blocking::test_accept_full_json:
     - declaration: bug (APMRP-360)
       component_version: <1.12.1
@@ -1860,13 +1690,11 @@ manifest:
         rails42: '>=2.42.0'
         rails52: '>=2.42.0'
         rails61: '>=2.42.0'
-        uds-rails: '>=2.42.0'
         rails80: '>=2.42.0'
         sinatra32: '>=2.42.0'
         sinatra14: '>=2.42.0'
         sinatra41: '>=2.42.0'
         rack: '>=2.42.0'
-        uds-sinatra: '>=2.42.0'
         sinatra22: '>=2.42.0'
         rails72: '>=2.42.0'
   tests/appsec/waf/test_blocking.py::Test_Blocking::test_json_template_v1:  # Modified by easy win activation script
@@ -1874,13 +1702,11 @@ manifest:
         '*': missing_feature
         rails80: '>=2.27.0'
         sinatra14: '>=2.27.0'
-        uds-sinatra: '>=2.27.0'
         sinatra32: '>=2.27.0'
         rack: '>=2.27.0'
         rails52: '>=2.27.0'
         rails72: '>=2.27.0'
         sinatra41: '>=2.27.0'
-        uds-rails: '>=2.27.0'
         rails61: '>=2.27.0'
         sinatra22: '>=2.27.0'
         rails42: '>=2.27.0'
@@ -1901,7 +1727,6 @@ manifest:
         sinatra22: v2.21.0  # auto activation: might not be the earliest working version
         sinatra32: v2.21.0  # auto activation: might not be the earliest working version
         sinatra41: v2.21.0  # auto activation: might not be the earliest working version
-        uds-sinatra: v2.21.0  # auto activation: might not be the earliest working version
   tests/appsec/waf/test_exclusions.py::Test_Exclusions::test_input_exclusion_negative_test:
     - declaration: bug (APMRP-360)
       component_version: <=1.12.1
@@ -1921,9 +1746,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -1934,7 +1757,6 @@ manifest:
   tests/appsec/waf/test_telemetry.py::Test_TelemetryMetrics::test_headers_are_correct:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -1944,11 +1766,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/waf/test_telemetry.py::Test_TelemetryMetrics::test_metric_waf_init:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -1958,7 +1778,6 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/appsec/waf/test_truncation.py::Test_Truncation: missing_feature
   tests/auto_inject/test_auto_inject_install.py::TestContainerAutoInjectInstallScript::test_install: 'missing_feature (Missing TCP cgroup2 support.\n        See: https://datadoghq.atlassian.net/wiki/spaces/TS/pages/3189670032/Traces+missing+container+tags+with+cgroup+V2#Tracer-Side\n        )'
   tests/auto_inject/test_auto_inject_install.py::TestContainerAutoInjectInstallScriptAppsec: v2.19.0
@@ -1968,13 +1787,11 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (missing /security/thread_context_sharing endpoint)
         rails80: v2.47.0
-        uds-rails: v2.49.0  # TODO: a lower version might be supported
   tests/debugger/test_debugger_capture_expressions.py::Test_Debugger_Line_Capture_Expressions:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.38.0
         rails80: v2.38.0
-        uds-rails: v2.38.0
   tests/debugger/test_debugger_capture_expressions.py::Test_Debugger_Method_Capture_Expressions::test_complex_capture_expressions: missing_feature (Local variable capture not implemented for method probes)
   ? tests/debugger/test_debugger_capture_expressions.py::Test_Debugger_Method_Capture_Expressions::test_method_local_capture_expressions
   : missing_feature (Local variable capture not implemented for method probes)
@@ -1983,41 +1800,36 @@ manifest:
         "*": irrelevant
         rails72: v2.38.0
         rails80: v2.38.0
-        uds-rails: v2.38.0
   tests/debugger/test_debugger_capture_expressions_errors.py::Test_Debugger_Filter_Rejected_Capture_Expression_Error:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.38.0
         rails80: v2.38.0
-        uds-rails: v2.38.0
   tests/debugger/test_debugger_code_origins.py::Test_Debugger_Code_Origins:
     - weblog_declaration:
         "*": irrelevant
         rails72: missing_feature (feature not implemented)
         rails80: missing_feature (feature not implemented)
-        uds-rails: missing_feature (feature not implemented)
   tests/debugger/test_debugger_code_origins.py::Test_Debugger_Code_Origins::test_code_origin_entry_present: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.22.0
         rails80: v2.22.0
-        uds-rails: v2.22.0
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.22.0
         rails80: v2.22.0
-        uds-rails: v2.22.0
   ? tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error::test_runtime_condition_error_emits_error_only_snapshot
   : bug (DEBUG-5702)
   ? tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error::test_runtime_condition_error_rate_limited
   :  # TODO: a lower version might be supported
     - declaration: bug (DEBUG-5707)
       component_version: <2.40.0
-      weblog: [rails72, rails80, uds-rails]
+      weblog: [rails72, rails80]
     - declaration: bug (DEBUG-5707)
-      excluded_weblog: [rails72, rails80, uds-rails]
+      excluded_weblog: [rails72, rails80]
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay: missing_feature (feature not implemented)
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_firsthit: missing_feature (Implemented only for dotnet)
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay::test_exception_replay_outofmemory: missing_feature (Implemented only for dotnet)
@@ -2029,7 +1841,6 @@ manifest:
         "*": irrelevant
         rails72: v2.20.0
         rails80: v2.20.0
-        uds-rails: v2.20.0
   tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language::test_expression_language_hash_operations:
     - declaration: missing_feature (Hash length not implemented)
       component_version: <=2.22.0
@@ -2044,32 +1855,28 @@ manifest:
         "*": missing_feature
         rails72: v2.39.0-dev
         rails80: v2.39.0-dev
-        uds-rails: v2.39.0-dev
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay: missing_feature
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Multiconfig_Partial_Update:
     - weblog_declaration:
         "*": missing_feature
         rails72: v2.42.0
         rails80: v2.42.0
-        uds-rails: v2.42.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Probe_Removal: missing_feature (span and span decoration probes are not implemented)
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.8.0
         rails80: v2.8.0
-        uds-rails: v2.12.0
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction::test_pii_redaction_method_full: missing_feature (Local variable capture not implemented for method probes)
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers:  # Modified by easy win activation script
     - weblog_declaration:
         '*': missing_feature
         rails72: '>=2.28.0'
-        uds-rails: '>=2.28.0'
         rails80: '>=2.28.0'
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_excluded_identifiers:  # Modified by easy win activation script
     - declaration: bug (DEBUG-3747)
       component_version: <2.28.0
-      weblog: [rails72, uds-rails, rails80]
+      weblog: [rails72, rails80]
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_computed_key: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_identifiers: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_map_key: missing_feature (Not yet implemented)
@@ -2082,7 +1889,6 @@ manifest:
         "*": irrelevant
         rails72: v2.49.0
         rails80: v2.49.0
-        uds-rails: v2.49.0
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_budgets: incomplete_test_app (weblog has no /debugger/budgets endpoint)
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_capture_expression_budgets: incomplete_test_app (weblog has no /debugger/budgets endpoint)
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_span_probe_expression_budgets: incomplete_test_app (weblog has no /debugger/budgets endpoint)
@@ -2091,18 +1897,17 @@ manifest:
         "*": irrelevant
         rails72: v2.8.0
         rails80: v2.8.0
-        uds-rails: v2.12.0
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_default_max_reference_depth:
     - declaration: bug (DEBUG-4675)
       component_version: '<2.34.0-dev'
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_log_line_snapshot_debug_track:
     - declaration: missing_feature (DEBUG-4343)
       component_version: <2.24.0
-      weblog: [rails80, rails72, uds-rails]
+      weblog: [rails80, rails72]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_log_line_snapshot_new_destination:
     - declaration: missing_feature (DEBUG-4343)
       component_version: <2.24.0
-      weblog: [rails80, rails72, uds-rails]
+      weblog: [rails80, rails72]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_process_tags_snapshot_svc: missing_feature
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_span_decoration_line_snapshot: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots_With_SCM:
@@ -2110,14 +1915,12 @@ manifest:
         "*": irrelevant
         rails72: v2.17.1
         rails80: v2.17.1
-        uds-rails: v2.17.1
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots_With_SCM::test_span_decoration_line_snapshot: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.8.0
         rails80: v2.8.0
-        uds-rails: v2.12.0
     - declaration: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots::test_metric_method_expression: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots_With_SCM:
@@ -2125,14 +1928,12 @@ manifest:
         "*": irrelevant
         rails72: v2.17.1
         rails80: v2.17.1
-        uds-rails: v2.17.1
     - declaration: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.8.0
         rails80: v2.8.0
-        uds-rails: v2.12.0
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_metric_line_status: missing_feature (Not yet implemented)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
   : irrelevant (Go-specific source-file matching)
@@ -2150,22 +1951,19 @@ manifest:
         "*": irrelevant
         rails72: v2.8.0
         rails80: v2.8.0
-        uds-rails: v2.12.0
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_metric_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_span_decoration_method_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_span_method_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe:
     - weblog_declaration:
-        "*": irrelevant (RC subscription behavior is weblog-independent; covered on the rails72/rails80/uds-rails variants)
+        "*": irrelevant (RC subscription behavior is weblog-independent; covered on the rails72/rails80 variants)
         rails72: v2.47.0-dev
         rails80: v2.47.0-dev
-        uds-rails: v2.47.0-dev
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.49.0
         rails80: v2.49.0
-        uds-rails: v2.49.0
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
   tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6453)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
@@ -2173,13 +1971,11 @@ manifest:
         "*": irrelevant
         rails72: v2.34.0-dev
         rails80: v2.34.0-dev
-        uds-rails: v2.34.0-dev
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.16.0
         rails80: v2.16.0
-        uds-rails: v2.16.0
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry::test_telemetry_co: missing_feature (feature not implemented)
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry::test_telemetry_er: missing_feature (feature not implemented)
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry::test_telemetry_symdb: missing_feature (feature not implemented)
@@ -2188,7 +1984,6 @@ manifest:
         "*": irrelevant
         rails72: v2.46.0
         rails80: v2.46.0
-        uds-rails: v2.46.0
   tests/docker_ssi/test_docker_ssi.py:
     - weblog_declaration:
         "*": v2.19.0
@@ -2419,10 +2214,8 @@ manifest:
         rails61: v2.33.0  # TODO: a lower version might be supported
         sinatra41: v2.33.0  # TODO: a lower version might be supported
         sinatra22: v2.33.0  # TODO: a lower version might be supported
-        uds-rails: v2.33.0  # TODO: a lower version might be supported
         sinatra32: v2.33.0  # TODO: a lower version might be supported
         rails80: v2.33.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.33.0  # TODO: a lower version might be supported
         rails72: v2.33.0  # TODO: a lower version might be supported
         rails52: v2.33.0  # TODO: a lower version might be supported
   tests/integrations/test_mongo.py::Test_Mongo: missing_feature (Endpoint is not implemented on weblog)
@@ -2436,7 +2229,6 @@ manifest:
         sinatra22: irrelevant (endpoint not available)
         sinatra32: irrelevant (endpoint not available)
         sinatra41: irrelevant (endpoint not available)
-        uds-sinatra: irrelevant (endpoint not available)
   tests/integrations/test_sql.py::Test_Sql: missing_feature (Endpoint is not implemented on weblog)
   tests/k8s_lib_injection/test_k8s_lib_injection_appsec.py::TestK8sLibInjectionAppsecClusterEnabled: v2.0.0
   tests/k8s_lib_injection/test_k8s_lib_injection_appsec.py::TestK8sLibInjectionAppsecDisabledByDefault: v2.0.0
@@ -2459,14 +2251,12 @@ manifest:
         rails52: '>=2.40.0'
         rails42: '>=2.40.0'
         sinatra14: '>=2.40.0'
-        uds-rails: '>=2.40.0'
         rails72: '>=2.40.0'
         sinatra32: '>=2.40.0'
         sinatra22: '>=2.40.0'
         rails61: '>=2.40.0'
         sinatra41: '>=2.40.0'
         rack: '>=2.40.0'
-        uds-sinatra: '>=2.40.0'
         rails80: '>=2.40.0'
   tests/otel/test_tracing_otlp.py::Test_Otel_Tracing_OTLP::test_128bit_trace_id_consistent_across_spans:
     - weblog_declaration:
@@ -2474,12 +2264,10 @@ manifest:
         rails61: missing_feature
         rails72: missing_feature
         sinatra32: missing_feature
-        uds-sinatra: missing_feature
         rails52: missing_feature
         sinatra14: missing_feature
         sinatra41: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         rack: missing_feature
         rails42: missing_feature
   tests/otel/test_tracing_otlp.py::Test_Otel_Tracing_OTLP::test_git_span_attributes: missing_feature (OTLP trace export not supported, OTEL_TRACES_EXPORTER=otlp falls back to Datadog protocol)
@@ -2489,12 +2277,10 @@ manifest:
         rails61: missing_feature
         rails72: missing_feature
         sinatra32: missing_feature
-        uds-sinatra: missing_feature
         rails52: missing_feature
         sinatra14: missing_feature
         sinatra41: missing_feature
         rails80: missing_feature
-        uds-rails: missing_feature
         rack: missing_feature
         rails42: missing_feature
   tests/otel/test_tracing_otlp.py::Test_Otlp_Carries_Ot: missing_feature (APMAPI-2172)
@@ -3169,23 +2955,19 @@ manifest:
         '*': missing_feature
         rails80: '>=2.27.0'
         sinatra14: '>=2.27.0'
-        uds-sinatra: '>=2.27.0'
         sinatra32: '>=2.27.0'
         rack: '>=2.27.0'
         rails52: '>=2.27.0'
         rails72: '>=2.27.0'
         sinatra41: '>=2.27.0'
-        uds-rails: '>=2.27.0'
         rails61: '>=2.27.0'
         sinatra22: '>=2.27.0'
         rails42: '>=2.27.0'
   tests/stats/test_stats.py::Test_Client_Stats::test_client_stats:  # Created by easy win activation script
     - weblog_declaration:
         rails80: missing_feature
-        uds-rails: missing_feature
         rails42: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         rack: missing_feature
         rails61: missing_feature
@@ -3197,10 +2979,8 @@ manifest:
   tests/stats/test_stats.py::Test_Client_Stats::test_is_trace_root:  # Created by easy win activation script
     - weblog_declaration:
         rails80: missing_feature
-        uds-rails: missing_feature
         rails42: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         rack: missing_feature
         rails61: missing_feature
@@ -3213,7 +2993,6 @@ manifest:
         rack: missing_feature
         sinatra32: missing_feature
         sinatra14: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         sinatra22: missing_feature
   tests/stats/test_stats.py::Test_Client_Stats::test_top_level_service: missing_feature (Ruby does not set top-level Service field in stats payload)
@@ -3226,10 +3005,8 @@ manifest:
   tests/stats/test_stats.py::Test_Time_Bucketing::test_client_side_stats:  # Created by easy win activation script
     - weblog_declaration:
         rails80: missing_feature
-        uds-rails: missing_feature
         rails42: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         rack: missing_feature
         rails61: missing_feature
@@ -3240,10 +3017,8 @@ manifest:
   tests/stats/test_stats.py::Test_Time_Bucketing::test_client_side_stats_bucket_alignment:  # Created by easy win activation script
     - weblog_declaration:
         rails80: missing_feature
-        uds-rails: missing_feature
         rails42: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         rack: missing_feature
         rails61: missing_feature
@@ -3254,10 +3029,8 @@ manifest:
   tests/stats/test_stats.py::Test_Transport_Headers:  # Created by easy win activation script
     - weblog_declaration:
         rails80: missing_feature
-        uds-rails: missing_feature
         rails42: missing_feature
         rails72: missing_feature
-        uds-sinatra: missing_feature
         sinatra41: missing_feature
         rack: missing_feature
         rails61: missing_feature
@@ -3287,13 +3060,12 @@ manifest:
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default:  # Modified by easy win activation script
     - declaration: bug (APMAPI-1702)
       component_version: <2.24.0
-      weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
     - declaration: bug (APMAPI-1702)
-      excluded_weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      excluded_weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_500:  # Created by easy win activation script
     - weblog_declaration:
         rails42: bug (APMAPI-1702)
-        uds-rails: bug (APMAPI-1702)
         sinatra22: bug (APMAPI-1702)
         rails72: bug (APMAPI-1702)
         rails61: bug (APMAPI-1702)
@@ -3303,7 +3075,6 @@ manifest:
         sinatra41: bug (APMAPI-1702)
         sinatra14: bug (APMAPI-1702)
         rails80: bug (APMAPI-1702)
-        uds-sinatra: bug (APMAPI-1702)
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_FeatureFlagCustom: v2.23.0-dev
   tests/test_config_consistency.py::Test_Config_HttpServerErrorStatuses_Default: v2.0.0
   tests/test_config_consistency.py::Test_Config_HttpServerErrorStatuses_FeatureFlagCustom: v2.23.0-dev
@@ -3350,9 +3121,9 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:  # Modified by easy win activation script
     - declaration: missing_feature (not implemented yet)
       component_version: <2.27.0
-      weblog: [rails80, sinatra14, uds-sinatra, sinatra32, rack, rails52, rails72, sinatra41, uds-rails, rails61, sinatra22, rails42]
+      weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
     - declaration: missing_feature (not implemented yet)
-      excluded_weblog: [rails80, sinatra14, uds-sinatra, sinatra32, rack, rails52, rails72, sinatra41, uds-rails, rails61, sinatra22, rails42]
+      excluded_weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         graphql23: missing_feature (Missing endpoint)
@@ -3366,8 +3137,6 @@ manifest:
         sinatra22: missing_feature (Missing endpoint)
         sinatra32: missing_feature (Missing endpoint)
         sinatra41: missing_feature (Missing endpoint)
-        uds-rails: v2.30.0  # TODO: a lower version might be supported
-        uds-sinatra: missing_feature (Missing endpoint)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: missing_feature
@@ -3389,9 +3158,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -3402,7 +3169,6 @@ manifest:
   tests/test_identify.py::Test_Propagate::test_identify_tags_outgoing:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3412,15 +3178,12 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_identify.py::Test_Propagate_Legacy:  # Modified by easy win activation script
     - weblog_declaration:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -3431,7 +3194,6 @@ manifest:
   tests/test_identify.py::Test_Propagate_Legacy::test_identify_tags_outgoing:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails72: missing_feature
         rails61: missing_feature
@@ -3441,18 +3203,16 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_ipv6.py: missing_feature (APMAPI-869)
   tests/test_library_conf.py::Test_ExtractBehavior_Default:  # Modified by easy win activation script
     - declaration: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
       component_version: <2.24.0
-      weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
     - declaration: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
-      excluded_weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      excluded_weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
   tests/test_library_conf.py::Test_ExtractBehavior_Default::test_multiple_tracecontexts:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
-        uds-rails: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
         sinatra22: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
         rails72: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
         rails61: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
@@ -3462,7 +3222,6 @@ manifest:
         sinatra41: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
         sinatra14: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
         rails80: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
-        uds-sinatra: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
   tests/test_library_conf.py::Test_ExtractBehavior_Ignore: v2.36.0-dev
   tests/test_library_conf.py::Test_ExtractBehavior_Restart: v2.36.0-dev
   tests/test_library_conf.py::Test_ExtractBehavior_Restart_Otel:
@@ -3508,13 +3267,12 @@ manifest:
   tests/test_profiling.py::Test_Profile:  # Modified by easy win activation script
     - declaration: missing_feature (temporary fix, scenario not working on dd-trace-rb CI)
       component_version: <2.24.0
-      weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
     - declaration: missing_feature (temporary fix, scenario not working on dd-trace-rb CI)
-      excluded_weblog: [rails52, rails80, uds-rails, rails61, uds-sinatra, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
+      excluded_weblog: [rails52, rails80, rails61, rails72, sinatra41, sinatra14, rack, sinatra32, sinatra22, rails42]
   tests/test_profiling.py::Test_Profile::test_process_tags:  # Created by easy win activation script
     - weblog_declaration:
         rails42: v2.27.0  # Modified by easy win activation script
-        uds-rails: v2.27.0  # Modified by easy win activation script
         sinatra22: v2.27.0  # Modified by easy win activation script
         rails61: v2.27.0  # Modified by easy win activation script
         rails72: v2.27.0  # Modified by easy win activation script
@@ -3524,18 +3282,15 @@ manifest:
         sinatra41: v2.27.0  # Modified by easy win activation script
         sinatra14: v2.27.0  # Modified by easy win activation script
         rails80: v2.27.0  # Modified by easy win activation script
-        uds-sinatra: v2.27.0  # Modified by easy win activation script
   tests/test_profiling.py::Test_Profile::test_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         rails42: '>=2.34.0'
-        uds-sinatra: '>=2.34.0'
         rails80: '>=2.34.0'
         sinatra32: '>=2.34.0'
         sinatra41: '>=2.34.0'
         rack: '>=2.34.0'
         sinatra14: '>=2.34.0'
-        uds-rails: '>=2.34.0'
         rails72: '>=2.34.0'
         sinatra22: '>=2.34.0'
         rails61: '>=2.34.0'
@@ -3547,7 +3302,6 @@ manifest:
         sinatra22: irrelevant
         sinatra32: irrelevant
         sinatra41: irrelevant
-        uds-sinatra: irrelevant
   tests/test_resource_renaming.py::Test_Resource_Renaming_Stats_Aggregation_Keys: missing_feature
   tests/test_rum_injection.py: irrelevant (RUM injection only supported for Java)
   tests/test_sampling_manual.py::Test_Manual_Sampling: v1.0.0  # trace-level keep!/reject! are not available before 1.0
@@ -3587,9 +3341,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -3600,7 +3352,6 @@ manifest:
   tests/test_standard_tags.py::Test_StandardTagsUrl::test_multiple_matching_substring:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3610,11 +3361,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsUrl::test_multiple_matching_substring_legacy:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3624,11 +3373,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsUrl::test_url_with_query_string:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3638,11 +3385,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsUrl::test_url_with_sensitive_query_string:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3652,11 +3397,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsUrl::test_url_with_sensitive_query_string_legacy:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3666,7 +3409,6 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsUserAgent: v1.8.0
   tests/test_telemetry.py::Test_DependencyEnable: v1.4.0
   tests/test_telemetry.py::Test_ExtendedHeartbeat: ">2.30.0"
@@ -3675,9 +3417,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -3688,7 +3428,6 @@ manifest:
   tests/test_telemetry.py::Test_Log_Generation::test_log_generation_enabled:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails72: missing_feature
         rails61: missing_feature
@@ -3698,7 +3437,6 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_MessageBatch: v2.2.0
   tests/test_telemetry.py::Test_Metric_Generation_Disabled: v1.4.0
   tests/test_telemetry.py::Test_Metric_Generation_Enabled:  # Modified by easy win activation script
@@ -3706,9 +3444,7 @@ manifest:
         '*': missing_feature
         rails52: '>=2.24.0'
         rails80: '>=2.24.0'
-        uds-rails: '>=2.24.0'
         rails61: '>=2.24.0'
-        uds-sinatra: '>=2.24.0'
         rails72: '>=2.24.0'
         sinatra41: '>=2.24.0'
         sinatra14: '>=2.24.0'
@@ -3719,7 +3455,6 @@ manifest:
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_general_logs_created:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3729,11 +3464,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_telemetry_api_requests:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3743,11 +3476,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_telemetry_api_responses:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3757,11 +3488,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_spans_created:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3771,11 +3500,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_spans_enqueued_for_serialization:  # Created by easy win activation script
     - weblog_declaration:
         rails42: v2.46.0  # TODO: a lower version might be supported
-        uds-rails: v2.46.0  # TODO: a lower version might be supported
         sinatra22: v2.46.0  # TODO: a lower version might be supported
         rails61: v2.46.0  # TODO: a lower version might be supported
         rails72: v2.46.0  # TODO: a lower version might be supported
@@ -3785,11 +3512,9 @@ manifest:
         sinatra41: v2.46.0  # TODO: a lower version might be supported
         sinatra14: v2.46.0  # TODO: a lower version might be supported
         rails80: v2.46.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.46.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_spans_finished:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3799,11 +3524,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_api_requests:  # Created by easy win activation script
     - weblog_declaration:
         rails42: v2.46.0  # TODO: a lower version might be supported
-        uds-rails: v2.46.0  # TODO: a lower version might be supported
         sinatra22: v2.46.0  # TODO: a lower version might be supported
         rails61: v2.46.0  # TODO: a lower version might be supported
         rails72: v2.46.0  # TODO: a lower version might be supported
@@ -3813,11 +3536,9 @@ manifest:
         sinatra41: v2.46.0  # TODO: a lower version might be supported
         sinatra14: v2.46.0  # TODO: a lower version might be supported
         rails80: v2.46.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.46.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_api_responses:  # Created by easy win activation script
     - weblog_declaration:
         rails42: v2.46.0  # TODO: a lower version might be supported
-        uds-rails: v2.46.0  # TODO: a lower version might be supported
         sinatra22: v2.46.0  # TODO: a lower version might be supported
         rails61: v2.46.0  # TODO: a lower version might be supported
         rails72: v2.46.0  # TODO: a lower version might be supported
@@ -3827,11 +3548,9 @@ manifest:
         sinatra41: v2.46.0  # TODO: a lower version might be supported
         sinatra14: v2.46.0  # TODO: a lower version might be supported
         rails80: v2.46.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.46.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_chunks_enqueued_for_serialization:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3841,11 +3560,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_chunks_sent:  # Created by easy win activation script
     - weblog_declaration:
         rails42: v2.46.0  # TODO: a lower version might be supported
-        uds-rails: v2.46.0  # TODO: a lower version might be supported
         sinatra22: v2.46.0  # TODO: a lower version might be supported
         rails61: v2.46.0  # TODO: a lower version might be supported
         rails72: v2.46.0  # TODO: a lower version might be supported
@@ -3855,11 +3572,9 @@ manifest:
         sinatra41: v2.46.0  # TODO: a lower version might be supported
         sinatra14: v2.46.0  # TODO: a lower version might be supported
         rails80: v2.46.0  # TODO: a lower version might be supported
-        uds-sinatra: v2.46.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_segments_closed:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3869,11 +3584,9 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_segments_created:  # Created by easy win activation script
     - weblog_declaration:
         rails42: missing_feature
-        uds-rails: missing_feature
         sinatra22: missing_feature
         rails61: missing_feature
         rails72: missing_feature
@@ -3883,7 +3596,6 @@ manifest:
         sinatra41: missing_feature
         sinatra14: missing_feature
         rails80: missing_feature
-        uds-sinatra: missing_feature
   tests/test_telemetry.py::Test_ProductsDisabled: v1.22.0
   tests/test_telemetry.py::Test_ProductsDisabled::test_debugger_products_disabled: missing_feature (feature not implemented)
   tests/test_telemetry.py::Test_Telemetry: v1.4.0
@@ -3914,28 +3626,27 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryEnhancedConfigReporting:  # TODO: a lower version might be supported
     - declaration: missing_feature (Temporarily disabled, will be re-enabled once dd-trace-rb#5483 is merged)
       component_version: <2.40.0
-      weblog: [rails52, rails42, sinatra14, uds-rails, rails72, sinatra32, sinatra22, rails61, sinatra41, rack, uds-sinatra, rails80]
+      weblog: [rails52, rails42, sinatra14, rails72, sinatra32, sinatra22, rails61, sinatra41, rack, rails80]
     - declaration: missing_feature (Temporarily disabled, will be re-enabled once dd-trace-rb#5483 is merged)
-      excluded_weblog: [rails52, rails42, sinatra14, uds-rails, rails72, sinatra32, sinatra22, rails61, sinatra41, rack, uds-sinatra, rails80]
+      excluded_weblog: [rails52, rails42, sinatra14, rails72, sinatra32, sinatra22, rails61, sinatra41, rack, rails80]
   tests/test_telemetry.py::Test_TelemetrySCAEnvVar:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         rails52: '>=2.40.0'
         rails42: '>=2.40.0'
         sinatra14: '>=2.40.0'
-        uds-rails: '>=2.40.0'
         rails72: '>=2.40.0'
         sinatra32: '>=2.40.0'
         sinatra22: '>=2.40.0'
         rails61: '>=2.40.0'
         sinatra41: '>=2.40.0'
         rack: '>=2.40.0'
-        uds-sinatra: '>=2.40.0'
         rails80: '>=2.40.0'
   tests/test_telemetry.py::Test_TelemetryV2: v1.11
   tests/test_telemetry.py::Test_TelemetryV2::test_telemetry_v2_required_headers:
     - declaration: missing_feature (dd-client-library-version missing)
       component_version: <1.22.0
+  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics client does not support UDS)
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
       component_version: <2.43.0

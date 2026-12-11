@@ -632,9 +632,8 @@ def trace_manual_keep_drop():
 def thread_context_sharing():
     path = flask_request.args["path"]
 
-    # Exercise a greenlet switch in flask-poc. uds-flask remains the synchronous
-    # baseline, while uwsgi-poc handles the request on one of its native threads.
-    if os.environ.get("UWSGI_ENABLED", "false") == "false" and os.environ.get("UDS_WEBLOG", "0") != "1":
+    # Exercise a greenlet switch in flask-poc. uwsgi-poc handles the request on one of its native threads.
+    if os.environ.get("UWSGI_ENABLED", "false") == "false":
         gevent.sleep(0)
 
     span = tracer.current_span()
