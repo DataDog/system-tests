@@ -7,6 +7,7 @@ import (
 	"crypto/rc4"
 	"crypto/sha1"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,9 +17,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -32,6 +35,7 @@ import (
 	_ "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/Shopify/sarama"
+	_ "github.com/mattn/go-sqlite3"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -148,6 +152,56 @@ func main() {
 		ciphertext := make([]byte, aes.BlockSize)
 		block.Encrypt(ciphertext, []byte("secure plaintext"))
 		fmt.Fprintf(w, "%x", ciphertext)
+	})
+
+	mux.HandleFunc("POST /iast/sqli/test_insecure", func(w http.ResponseWriter, r *http.Request) {
+		db, err := iastUsersDB()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		query := "SELECT * FROM users WHERE username = '" + r.FormValue("username") + "' AND password = '" + r.FormValue("password") + "'"
+		// The request values can make the query invalid: the query error is not a weblog failure.
+		if rows, err := db.QueryContext(r.Context(), query); err == nil {
+			rows.Close()
+		}
+		w.Write([]byte("OK"))
+	})
+
+	mux.HandleFunc("POST /iast/sqli/test_secure", func(w http.ResponseWriter, r *http.Request) {
+		db, err := iastUsersDB()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		rows, err := db.QueryContext(r.Context(), "SELECT * FROM users WHERE username = ? AND password = ?", r.FormValue("username"), r.FormValue("password"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		rows.Close()
+		w.Write([]byte("OK"))
+	})
+
+	mux.HandleFunc("POST /iast/cmdi/test_insecure", func(w http.ResponseWriter, r *http.Request) {
+		// The request value can be an invalid command: the command error is not a weblog failure.
+		_ = exec.CommandContext(r.Context(), "sh", "-c", r.FormValue("cmd")+" -la /").Run()
+		w.Write([]byte("OK"))
+	})
+
+	mux.HandleFunc("POST /iast/cmdi/test_secure", func(w http.ResponseWriter, r *http.Request) {
+		// The request value only selects a command from a fixed list: it is never a part of the command.
+		switch r.FormValue("cmd") {
+		case "ls":
+			if err := exec.CommandContext(r.Context(), "ls", "-la", "/").Run(); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		default:
+			http.Error(w, "command not allowed", http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte("OK"))
 	})
 
 	mux.HandleFunc("/users", func(w http.ResponseWriter, r *http.Request) {
@@ -722,6 +776,20 @@ func main() {
 		log.Fatalf("HTTP shutdown error: %v", err)
 	}
 }
+
+var iastUsersDB = sync.OnceValues(func() (*sql.DB, error) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		return nil, err
+	}
+	// Each connection to ":memory:" opens a different, empty database.
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec("CREATE TABLE users (username TEXT, password TEXT)"); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+})
 
 type carrier map[string]string
 

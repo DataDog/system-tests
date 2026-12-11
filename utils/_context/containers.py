@@ -1010,6 +1010,8 @@ class WeblogContainer(TestedContainer):
             base_environment["DD_IAST_DEDUPLICATION_ENABLED"] = "false"
             base_environment["DD_IAST_VULNERABILITIES_PER_REQUEST"] = "10"
             base_environment["DD_IAST_MAX_CONTEXT_OPERATIONS"] = "10"
+            # dd-iast-go has taint tracking off by default
+            base_environment["DD_IAST_TAINT_TRACKING_ENABLED"] = "true"
 
         if tracer_sampling_rate:
             base_environment["DD_TRACE_SAMPLE_RATE"] = str(tracer_sampling_rate)
