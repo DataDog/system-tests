@@ -764,14 +764,6 @@ manifest:
   tests/test_library_logs.py::Test_NoExceptions::test_java_logs: irrelevant (only for Java)
   tests/test_library_logs.py::Test_NoExceptions::test_java_telemetry_logs: irrelevant (only for Java)
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration: '>=0.7.1-dev+681def2'
-  ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_client_error_statuses_config_excludes_500
-  : missing_feature (with rust@0.6.1-dev+b561956 no HTTP CLIENT span to weblog:7777 is exported and server spans lack an integer http.response.status_code)
-  ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_client_error_statuses_config_overrides
-  : missing_feature (with rust@0.6.1-dev+b561956 no HTTP CLIENT span to weblog:7777 is exported and server spans lack an integer http.response.status_code)
-  ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_server_error_statuses_config_excludes_500
-  : missing_feature (with rust@0.6.1-dev+b561956 no HTTP CLIENT span to weblog:7777 is exported and server spans lack an integer http.response.status_code)
-  ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_server_error_statuses_config_overrides
-  : missing_feature (with rust@0.6.1-dev+b561956 no HTTP CLIENT span to weblog:7777 is exported and server spans lack an integer http.response.status_code)
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics: '>=0.7.1-dev+681def2'
   tests/test_otel_http_semantics.py::Test_OtelSemantics_SamplingRules: '>=0.7.1-dev+681def2'
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client: '>=0.7.1-dev+681def2'
