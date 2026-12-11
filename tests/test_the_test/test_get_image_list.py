@@ -83,6 +83,37 @@ class Test_GetImageList:
         )
         assert isinstance(document["services"], dict), f"services must be a mapping:\n{stdout}"
 
+    @pytest.mark.parametrize(
+        ("archive", "pointer", "expected"),
+        [
+            (True, True, "from-archive"),
+            (True, False, "from-archive"),
+            (False, True, "from-pointer"),
+            (False, False, "default"),
+        ],
+    )
+    def test_image_name_precedence(
+        self,
+        archive: bool,  # noqa: FBT001
+        pointer: bool,  # noqa: FBT001
+        expected: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """binaries/<file>.tar wins over binaries/<file>, which wins over the default image."""
+        from utils._context import containers  # noqa: PLC0415
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(containers, "_load_image_archive", lambda _: "from-archive")
+        (tmp_path / "binaries").mkdir()
+        if archive:
+            (tmp_path / "binaries/some-image.tar").write_bytes(b"")
+        if pointer:
+            (tmp_path / "binaries/some-image").write_text("from-pointer\n", encoding="utf-8")
+
+        container = containers.DummyServerContainer()
+        assert container._get_image_name("some-image", default_name="default") == expected  # noqa: SLF001
+
     @staticmethod
     def _flask_poc_images(tmp_path: Path, *, mirror: bool) -> list[str]:
         output = tmp_path / "compose.yaml"

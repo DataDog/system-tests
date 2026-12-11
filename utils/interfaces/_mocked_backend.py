@@ -16,7 +16,7 @@ from typing import Any
 from utils._logger import logger
 from utils._weblog import HttpResponse
 from utils.dd_types import DataDogAgentSpan, DataDogAgentTrace
-from utils.interfaces._core import ProxyBasedInterfaceValidator
+from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._misc_validators import HeadersPresenceValidator
 from utils.mocked_backend import MockedBackendServer
 
@@ -26,6 +26,11 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
         super().__init__("mocked_backend")
         self._mock_server: MockedBackendServer | None = None
         self.ready = threading.Event()
+        self._rid_store: _RidStore[DataDogAgentTrace, DataDogAgentSpan] = _RidStore(self._lock, self.get_traces)
+
+    def _append_data(self, data: dict):
+        super()._append_data(data)
+        self._rid_store.reset()
 
     def ingest_file(self, src_path: str):
         self.ready.set()
@@ -74,11 +79,12 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
     def _on_message(self, data: dict) -> None:
         # The mock server runs in this same process: data is appended as it is received, without the watchdog
         with self._lock:
+            need_sort = bool(self._data_list) and data["log_filename"] < self._data_list[-1]["log_filename"]
             self._append_data(data)
-            self._data_list.sort(key=lambda data: data["log_filename"])
+            if need_sort:
+                self._data_list.sort(key=lambda item: item["log_filename"])
 
-        if self._wait_for_function and self._wait_for_function(data):
-            self._wait_for_event.set()
+        self._notify_waiter(data)
 
     @staticmethod
     def get_api_key(data: dict) -> str | None:
@@ -101,6 +107,13 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
         """
 
         rid = request.get_rid() if request else None
+        if rid is not None and with_api_key is None:
+            logger.debug(f"Will try to find mocked_backend spans related to request {rid}")
+            for data, trace in self._rid_store.get_traces(rid):
+                logger.debug(f"Found a span in {trace.log_filename}")
+                yield data, trace
+            return
+
         if rid:
             logger.debug(f"Will try to find mocked_backend spans related to request {rid}")
 
@@ -126,7 +139,7 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
 
             for payload in content:
                 for chunk in payload.get("chunks", []):
-                    trace = builder(data, raw_trace=chunk)
+                    trace = builder(data, chunk)
                     if rid is None:
                         yield data, trace
                     else:
@@ -148,6 +161,12 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
         """
 
         rid = request.get_rid() if request else None
+        if rid is not None and with_api_key is None:
+            logger.debug(f"Will try to find mocked_backend spans related to request {rid}")
+            for data, _, span in self._rid_store.get_spans(rid):
+                yield data, span
+            return
+
         if rid:
             logger.debug(f"Will try to find mocked_backend spans related to request {rid}")
 

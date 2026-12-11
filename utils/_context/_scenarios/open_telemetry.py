@@ -46,7 +46,7 @@ class _OpenTelemetryScenario(DockerScenario):
     ) -> None:
         super().__init__(
             name,
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             scenario_groups=[scenario_groups.all, scenario_groups.open_telemetry],
             weblog_categories=[WeblogCategory.open_telemetry],
             use_proxy=True,
@@ -81,7 +81,6 @@ class _OpenTelemetryScenario(DockerScenario):
 
     def configure(self, config: pytest.Config):
         super().configure(config)
-        self._check_env_vars()
 
         dd_site = MOCKED_BACKEND_DOMAIN
         if self.include_intake:
@@ -98,6 +97,7 @@ class _OpenTelemetryScenario(DockerScenario):
 
         interfaces.open_telemetry.configure(self.host_log_folder, replay=self.replay)
         interfaces.library_dotnet_managed.configure(self.host_log_folder, replay=self.replay)
+        interfaces.library_java_tracer.configure(self.host_log_folder, replay=self.replay)
 
         if not self.replay:
             self.warmups.insert(0, self._start_interface_watchdog)
@@ -178,22 +178,13 @@ class _OpenTelemetryScenario(DockerScenario):
             interfaces.mocked_backend.check_deserialization_errors()
 
         interfaces.library_dotnet_managed.load_data()
+        interfaces.library_java_tracer.load_data()
 
     def _wait_interface(self, interface: ProxyBasedInterfaceValidator, timeout: int):
         logger.terminal.write_sep("-", f"Wait for {interface} ({timeout}s)")
         logger.terminal.flush()
 
         interface.wait(timeout)
-
-    def _check_env_vars(self):
-        if self.include_intake:
-            assert all(key in os.environ for key in ("DD_API_KEY_2", "DD_APP_KEY_2")), (
-                "OTel E2E test requires DD_API_KEY_2 and DD_APP_KEY_2"
-            )
-        if self.include_collector:
-            assert all(key in os.environ for key in ("DD_API_KEY_3", "DD_APP_KEY_3")), (
-                "OTel E2E test requires DD_API_KEY_3 and DD_APP_KEY_3"
-            )
 
     @property
     def library(self):
@@ -224,8 +215,7 @@ class OtelIntegrations(_OpenTelemetryScenario):
             "OTEL_INTEGRATIONS",
             weblog_env={
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-                "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}",
                 "OTEL_INTEGRATIONS_TEST": True,
             },
             include_intake=False,

@@ -301,8 +301,8 @@ class TestAgentAPI:
         self._write_log("traces", resp_json)
         return resp_json
 
-    def otlp_requests(self) -> list[dict]:
-        """Raw requests intercepted by the OTLP HTTP port (e.g. /v1/traces, /v1/metrics)."""
+    def otlp_requests(self) -> list[AgentRequest]:
+        """Read the shared request history through the agent's OTLP HTTP port."""
         resp = self._session.get(self._otlp_url("/test/session/requests"))
         resp.raise_for_status()
         return resp.json()
@@ -665,6 +665,43 @@ class TestAgentAPI:
             f"Number ({num}) of traces not available from test agent, got {num_received}:\n{llmobs_requests}"
         )
 
+    def wait_for_llmobs_span_events(self, num: int, *, wait_loops: int = 30, settle_loops: int = 5) -> list[Any]:
+        """Wait for `num` LLMObs span events, counted across all LLMObs requests.
+
+        Use it instead of wait_for_llmobs_requests when a test expects several span events: the tracer can send
+        them in one request or in several ones.
+
+        When `num` span events are received, the test agent is polled `settle_loops` more times, and all received
+        span events are returned, sorted by start time. So an extra span event is returned too, and the caller must
+        assert the exact count.
+        Raises if fewer than `num` span events are received after `wait_loops` polls.
+        """
+
+        def get_span_events() -> list[Any] | None:
+            try:
+                llmobs_requests = self.llmobs_requests()
+            except requests.exceptions.RequestException:
+                return None
+            return [span for request in llmobs_requests for event in request for span in event["spans"]]
+
+        span_events: list[Any] = []
+        for _ in range(wait_loops):
+            span_events = get_span_events() or span_events
+            if len(span_events) >= num:
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError(
+                f"Number ({num}) of LLMObs span events not available from test agent, "
+                f"got {len(span_events)}:\n{span_events}"
+            )
+
+        for _ in range(settle_loops):
+            time.sleep(0.1)
+            span_events = get_span_events() or span_events
+
+        return sorted(span_events, key=lambda span: span["start_ns"])
+
     def wait_for_llmobs_evaluations_requests(self, num: int, *, wait_loops: int = 30) -> list[Any]:
         """Wait for `num` LLMobs evaluations requests to be received from the test agent."""
         num_received = None
@@ -732,19 +769,50 @@ class TestAgentAPI:
             time.sleep(0.1)
         raise ValueError(f"Number ({num}) of metrics not available from test agent, got {len(metrics)}")
 
-    def wait_for_num_otlp_requests(self, num: int, *, wait_loops: int = 30) -> list[dict]:
-        """Wait for `num` OTLP requests to be received from the test agent."""
-        otlp_requests = []
+    @staticmethod
+    def _otlp_metrics_fingerprint(metrics_payload: dict) -> str:
+        return json.dumps(metrics_payload, sort_keys=True)
+
+    def otlp_metrics_fingerprints(self) -> set[str]:
+        """Return a fingerprint of every OTLP metrics payload received so far.
+
+        Pass the result to `wait_for_new_otlp_metric` to ignore these payloads, because the test agent
+        does not guarantee the order in which it returns them.
+        """
+        return {self._otlp_metrics_fingerprint(payload) for payload in self.metrics()}
+
+    def wait_for_new_otlp_metric(self, name: str, ignored: set[str], *, wait_loops: int = 80) -> list[dict]:
+        """Wait for an OTLP metrics payload containing the metric `name` that is not in `ignored`.
+
+        Returns every received payload whose fingerprint is not in `ignored`.
+        """
         for _ in range(wait_loops):
             try:
-                otlp_requests = self.otlp_requests()
+                payloads = [p for p in self.metrics() if self._otlp_metrics_fingerprint(p) not in ignored]
             except requests.exceptions.RequestException:
                 pass
             else:
-                if len(otlp_requests) >= num:
-                    return otlp_requests
+                if any(
+                    metric["name"] == name
+                    for payload in payloads
+                    for resource_metrics in payload["resource_metrics"]
+                    for scope_metrics in resource_metrics["scope_metrics"]
+                    for metric in scope_metrics["metrics"]
+                ):
+                    return payloads
             time.sleep(0.1)
-        raise ValueError(f"Number ({num}) of OTLP requests not available from test agent, got {len(otlp_requests)}")
+        raise ValueError(f"No new OTLP metrics payload containing {name} received from test agent")
+
+    def wait_for_otlp_requests(self, path: str, *, timeout: float = 5) -> list[AgentRequest]:
+        """Return requests to `path`, or an empty list when the polling window expires."""
+        deadline = time.monotonic() + timeout
+        while True:
+            matching = [
+                request for request in self.otlp_requests() if urllib.parse.urlsplit(request["url"]).path == path
+            ]
+            if matching or time.monotonic() >= deadline:
+                return matching
+            time.sleep(0.1)
 
     def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 200):
         """Wait for and return the given telemetry event from the test agent."""
