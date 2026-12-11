@@ -413,8 +413,8 @@ manifest:
         play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute::test_static_route:
     - weblog_declaration:
-        vertx3: irrelevant (the weblog declares /waf as a regex route, which has no normalized route)
-        vertx4: irrelevant (the weblog declares /waf as a regex route, which has no normalized route)
+        vertx3: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
+        vertx4: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -434,7 +434,7 @@ manifest:
         play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
     - weblog_declaration:
-        resteasy-netty3: irrelevant (RESTEasy returns 404 for a path with '//')
+        resteasy-netty3: incomplete_test_app (RESTEasy returns 404 for a path with '//')
         spring-boot: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
         spring-boot-jetty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
         spring-boot-openliberty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
@@ -445,8 +445,8 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
-        ratpack: irrelevant (Ratpack path tokens take a whole segment)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-jetty: v1.70.0-SNAPSHOT
@@ -463,7 +463,7 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
         ratpack: v1.70.0-SNAPSHOT
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -481,8 +481,8 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
-        ratpack: irrelevant (Ratpack path tokens take a whole segment)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-jetty: v1.70.0-SNAPSHOT
@@ -499,8 +499,8 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
-        ratpack: irrelevant (Ratpack path tokens take a whole segment)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-jetty: v1.70.0-SNAPSHOT
@@ -517,7 +517,7 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
         ratpack: v1.70.0-SNAPSHOT
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -552,9 +552,9 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
-        play: irrelevant (parameter names cannot contain '-')
-        ratpack: irrelevant (parameter names cannot contain '-')
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        play: incomplete_test_app (parameter names cannot contain '-')
+        ratpack: incomplete_test_app (parameter names cannot contain '-')
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-jetty: v1.70.0-SNAPSHOT
@@ -563,8 +563,8 @@ manifest:
         spring-boot-undertow: v1.70.0-SNAPSHOT
         spring-boot-wildfly: v1.70.0-SNAPSHOT
         uds-spring-boot: v1.70.0-SNAPSHOT
-        vertx3: irrelevant (parameter names cannot contain '-')
-        vertx4: irrelevant (parameter names cannot contain '-')
+        vertx3: incomplete_test_app (parameter names cannot contain '-')
+        vertx4: incomplete_test_app (parameter names cannot contain '-')
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:
@@ -605,8 +605,8 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
-        akka-http: irrelevant (akka-http path matchers do not name the values they extract)
-        ratpack: irrelevant (Ratpack path tokens take a whole segment)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-jetty: v1.70.0-SNAPSHOT
