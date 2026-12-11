@@ -44,8 +44,14 @@ Datadog.configure do |c|
   c.logger.instance = Logger.new(STDOUT, level: c.logger.level)
 end
 
-remote = Datadog::Core::Remote.active_remote
-remote&.start unless remote&.started?
+if Datadog::Core::Remote.active_remote
+  # TODO: Remove this whole `if` condition if remote configuration is started by default.
+  if Datadog::Core::Remote.active_remote.started?
+    raise 'Remote Configuration worker already started! Remove this check and `Datadog::Core::Remote.active_remote.start` below.'
+  end
+
+  Datadog::Core::Remote.active_remote.start
+end
 
 def otel_tracer
   OpenTelemetry.tracer_provider.tracer('otel-tracer')
