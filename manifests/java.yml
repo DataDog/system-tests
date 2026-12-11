@@ -410,6 +410,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute::test_static_route:
     - weblog_declaration:
         vertx3: irrelevant (the weblog declares /waf as a regex route, which has no normalized route)
@@ -430,6 +431,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
     - weblog_declaration:
         resteasy-netty3: irrelevant (RESTEasy returns 404 for a path with '//')
@@ -457,6 +459,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -474,6 +477,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -491,6 +495,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -508,6 +513,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -525,6 +531,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -541,6 +548,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -563,7 +571,7 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         akka-http: '>=1.69.1'
-        play: '>=1.69.1'
+        play: v1.70.0-SNAPSHOT
         ratpack: v1.70.0-SNAPSHOT
         spring-boot: v1.70.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -593,6 +601,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
     - weblog_declaration:
         '*': missing_feature (only Spring MVC sets the normalized route)
@@ -610,6 +619,7 @@ manifest:
         vertx4: v1.70.0-SNAPSHOT
         jersey-grizzly2: v1.70.0-SNAPSHOT
         resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection:
     - weblog_declaration:
         "*": v1.66.0-SNAPSHOT
