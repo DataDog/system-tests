@@ -110,7 +110,7 @@
 
 ### INFRA-016: Remove temporary debug settings from shared scenarios.
 - Severity: P1
-- Flag: A shared scenario must not keep a temporary debug env var from the investigation of one failure. A shared scenario applies it to every library and weblog.
+- Flag: A shared scenario must not keep a temporary debug env var, because it applies to every library and weblog.
 - Detect: A scenario `weblog_env` or `agent_env` sets a debug or verbose logging variable, such as `DD_TRACE_DEBUG`. A comment ties it to one investigation.
 - Not when: The scenario tests the debug behavior itself.
 - ✅ `weblog_env={"DD_REMOTE_CONFIGURATION_ENABLED": "true"},`
