@@ -15,13 +15,14 @@ from utils.base_images.base_image import base_image_contexts
 def main(scenarios: list[str], library: str, weblog: str, output: str | None = None) -> None:
     images = set("")
 
-    existing_tags = []
-    for image in get_docker_client().images.list():
-        existing_tags.extend(image.tags)
-
     for scenario in get_all_scenarios():
         if scenario.name in scenarios and isinstance(scenario, DockerScenario):
             images.update(scenario.get_image_list(library, weblog))
+
+    # after get_image_list(): it loads the images of binaries/*.tar archives
+    existing_tags = []
+    for image in get_docker_client().images.list():
+        existing_tags.extend(image.tags)
 
     # remove images that will be built locally
     images = {image for image in images if not image.startswith("system_tests/")}
