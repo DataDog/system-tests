@@ -71,12 +71,13 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
 
     def pytest_keyboard_interrupt(self, excinfo: pytest.ExceptionInfo[BaseException]) -> None:
         """On Ctrl-C and on pytest.exit(), in any phase. pytest.exit() is not a crash: e.g. docker not running"""
-        returncode = getattr(excinfo.value, "returncode", None)
-        self.exit_code = int(pytest.ExitCode.INTERRUPTED) if returncode is None else returncode
-        if isinstance(excinfo.value, KeyboardInterrupt):
-            self.interrupted = True
-        elif returncode != 0:
-            self.environment_error = True
+        with suppress(Exception):
+            returncode = getattr(excinfo.value, "returncode", None)
+            self.exit_code = int(pytest.ExitCode.INTERRUPTED) if returncode is None else returncode
+            if isinstance(excinfo.value, KeyboardInterrupt):
+                self.interrupted = True
+            elif returncode != 0:
+                self.environment_error = True
 
     def add_tests(self, nodeids: list[str]) -> None:
         self.phase, self.selected = "setup", len(nodeids)
@@ -85,29 +86,38 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
     def pytest_sessionstart(self, session: pytest.Session) -> Generator[None, Any, None]:
         self.session, self.phase = session, "warmup"
         outcome = yield
-        if outcome.excinfo:
-            self.record_crash(outcome.excinfo[1])
+        with suppress(Exception):
+            if outcome.excinfo:
+                self.record_crash(outcome.excinfo[1])
 
     def pytest_internalerror(self, excinfo: pytest.ExceptionInfo[BaseException]) -> None:
-        self.record_crash(excinfo.value)
+        with suppress(Exception):
+            self.record_crash(excinfo.value)
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
-        self.add_tests([item.nodeid for item in session.items])
+        with suppress(Exception):
+            self.add_tests([item.nodeid for item in session.items])
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_xdist_node_collection_finished(self, ids: list[str]) -> None:  # with xdist, workers collect
-        self.add_tests(ids)
+        with suppress(Exception):
+            self.add_tests(ids)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        self.phase, xfail = "tests", hasattr(report, "wasxfail")
-        if report.when == "call":
-            outcome = ("xfailed" if report.skipped else "xpassed") if xfail else report.outcome
-        else:
-            outcome = ("xfailed" if xfail else "skipped") if report.skipped else "error" if report.failed else ""
-        if outcome:
-            self.outcomes[outcome] += 1
+        with suppress(Exception):
+            self.phase, xfail = "tests", hasattr(report, "wasxfail")
+            if report.when == "call":
+                outcome = ("xfailed" if report.skipped else "xpassed") if xfail else report.outcome
+            else:
+                outcome = ("xfailed" if xfail else "skipped") if report.skipped else "error" if report.failed else ""
+            if outcome in self.outcomes:  # others, e.g. "rerun" of pytest-rerunfailures, are not counted
+                self.outcomes[outcome] += 1
 
     def pytest_unconfigure(self, config: pytest.Config) -> None:
+        with suppress(Exception):
+            self.report(config)
+
+    def report(self, config: pytest.Config) -> None:
         from utils import context  # noqa: PLC0415 (import cycle)
 
         if self.self_test:

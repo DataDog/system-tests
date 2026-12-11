@@ -146,6 +146,22 @@ class Test_Payload:
         assert (request.full_url, request.get_method()) == ("https://mosaic-telemetry-logs.us1.ddbuild.io", "POST")
         assert (request.headers, urlopen.call_args[1]) == ({"Content-type": "application/json"}, {"timeout": 0.5})
 
+    def test_hooks_never_fail_the_run(self, monkeypatch: pytest.MonkeyPatch):
+        """A bug in telemetry is swallowed, e.g. the "rerun" outcome of pytest-rerunfailures, but not pytest.exit()"""
+        run = Run()
+        run.pytest_runtest_logreport(_report("call", "rerun"))
+        run.pytest_collection_finish(None)  # type: ignore[arg-type]
+        run.pytest_unconfigure(None)  # type: ignore[arg-type]
+        monkeypatch.setattr(run, "record_crash", MagicMock(side_effect=RuntimeError))
+        run.pytest_internalerror(MagicMock())
+        hook = run.pytest_sessionstart(MagicMock())
+        next(hook)
+        with pytest.raises(StopIteration):
+            hook.send(MagicMock(excinfo=(RuntimeError, RuntimeError(), None)))
+        monkeypatch.setattr(run, "record_crash", MagicMock(side_effect=KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            run.pytest_internalerror(MagicMock())
+
 
 @scenarios.test_the_test
 @features.not_reported
