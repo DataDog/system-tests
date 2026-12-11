@@ -7,6 +7,7 @@ This directory contains system tests for the Feature Flags & Experimentation (FF
 | File | Description |
 |------|-------------|
 | `test_dynamic_evaluation.py` | Dynamic flag evaluation via Remote Config |
+| `test_delivery_lifecycle.py` | One Remote Configuration client per serving process across boot, fork, and preloading servers |
 | `test_exposure_egress.py` | Shared exposure cache and payload contract across Agent, sidecar, and direct egress |
 | `test_exposures_datadog_agent.py` | Flag exposure tracking and reporting through the Datadog Agent |
 | `test_flag_eval_metrics.py` | Evaluation metrics (OTel counter) |
@@ -115,6 +116,19 @@ The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `ope
 
 ```bash
 ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION --library <language>
+```
+
+## Delivery across boot and fork
+
+`test_delivery_lifecycle.py` checks that each process that serves requests polls
+Remote Configuration with one client, that forked or preloading parent processes
+do not poll, and that the provider keeps the configuration it receives during
+boot. `Test_FFE_RC_Preforking_Server` runs in
+`FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD`, where the Ruby `rails72` weblog
+starts Puma with `preload_app!` and two workers:
+
+```bash
+./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD --library ruby
 ```
 
 ## SDK identity through the Agent
