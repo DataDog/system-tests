@@ -112,6 +112,7 @@ class DockerScenario(Scenario):
 
         for container in reversed(self._containers):
             container.configure(host_log_folder=self.host_log_folder, replay=self.replay)
+            self.components.update(container.components)
 
         for container in self._containers:
             self.warmups.append(container.post_start)

@@ -132,6 +132,8 @@ class TestedContainer:
         assert image_name
 
         self.name = name
+        self.components: dict[str, Version] = {}
+        """Component versions discovered while configuring this container."""
         self.host_project_dir = os.environ.get("SYSTEM_TESTS_HOST_PROJECT_DIR", str(Path.cwd()))
         self.allow_old_container = allow_old_container
 
@@ -1462,6 +1464,9 @@ class WeblogContainer(TestedContainer):
             # py-spy dumps this weblog's thread stacks when a remote config apply
             # stalls (see utils/_remote_config.py), and needs ptrace to do so
             self.enable_ptrace()
+
+        self.components["library"] = self.library.version
+        self.components[self.library.name] = self.library.version
 
     def warmup_request(self, timeout: int = 10):
         weblog.get("/", timeout=timeout)
