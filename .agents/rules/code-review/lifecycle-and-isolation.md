@@ -39,3 +39,10 @@
 - Detect: A test asserts one stats bucket or reads only bucket [0]. A test compares a scenario-wide metric count with a request count. A wait for an exact count returns as soon as that count appears.
 - ✅ Merge the v0.6 stats entries across all requests and buckets by aggregation key, then check the sums.
 - ❌ assert len(buckets) == 1
+
+### LIFE-006: Replace one Remote Config path when a test changes a config.
+- Severity: P0
+- Flag: A test that changes a Remote Config during setup must reuse the same config path. The new config then replaces the old one. Each SDK can apply several active config files in a different order. The results then become nondeterministic.
+- Detect: A test applies a second config of the same product under a new path. The first path stays active.
+- ✅ Reuse one `config_path` so that the second config replaces the first.
+- ❌ Add a second UFC file under a new path while the first file stays active.
