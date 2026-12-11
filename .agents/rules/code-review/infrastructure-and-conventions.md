@@ -97,5 +97,5 @@
 - Flag: `utils/__init__.py` exports only the tools that tests use everywhere, such as `weblog`, `interfaces`, `scenarios`, `features`, the decorators, and `logger`. A helper that serves one feature, one integration, or a few test files stays in its own module. Tests import it from that module.
 - Detect: The diff adds an import or an `__all__` entry to `utils/__init__.py` for a helper that only a few test files, or the tests of one feature, use.
 - Not when: The helper is a new framework tool meant for most tests, and the PR says why.
-- ✅ Add `utils/_context_propagation.py`, and import it in the tests with `from utils._context_propagation import ...`.
+- ✅ Add `utils/context_propagation.py`, and import it in the tests with `from utils.context_propagation import ...`.
 - ❌ Add `context_propagation` to `utils/__init__.py` and its `__all__`, so that two test files can write `from utils import context_propagation`.
