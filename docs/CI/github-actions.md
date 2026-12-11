@@ -96,6 +96,9 @@ The following permissions are always required:
 
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: If both are set, all docker pull are authenticated, which offer higher rate limit
 
+In CI, secrets never reach the test runner: it fails if it finds one in its environment (see
+[troubleshooting](../execute/troubleshooting.md#environment-variables-look-like-secrets)).
+
 
 You can sends them ,either by using `secrets: inherit` ([doc](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idsecretsinherit)), or [use explicit secret ids](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idsecretssecret_id)
 
