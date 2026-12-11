@@ -6,6 +6,7 @@ The HTTP call is mocked, or replaced by the debug output: the real endpoint is n
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -331,6 +332,21 @@ class Test_RealRuns:
             assert result.returncode == expected["exit_code"]
             assert payloads[-1].items() >= {"source": "run.sh", **expected}.items()
             assert len({payload["run_id"] for payload in payloads}) == 1, "pytest reuses the run id of run.sh"
+
+    def test_run_sh_without_uuidgen(self, tmp_path: Path):
+        """The kernel generates the run id when uuidgen is missing, and a missing run id never fails the run"""
+        (tmp_path / "uuidgen").write_text("#!/usr/bin/env bash\nexit 127\n")
+        (tmp_path / "uuidgen").chmod(0o755)
+        env = _env(PATH=f"{tmp_path}:{os.environ['PATH']}")
+        result = subprocess.run(
+            ["./run.sh", "+nope"], cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False
+        )
+        assert result.returncode == 64
+        run_id = _payloads(result.stderr)[-1]["run_id"]
+        if Path("/proc/sys/kernel/random/uuid").exists():
+            assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", run_id), run_id
+        else:
+            assert run_id == ""
 
     def test_run_sh_docker_mode_forwards_telemetry_variables(self, tmp_path: Path):
         (tmp_path / "docker").write_text("#!/usr/bin/env bash\n")  # a docker that does nothing

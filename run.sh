@@ -10,7 +10,8 @@ set -o pipefail
 
 # best-effort telemetry of local runs, see docs/execute/telemetry.md
 phase=args st_scenarios=""
-SYSTEM_TESTS_RUN_ID="${SYSTEM_TESTS_RUN_ID:-$(uuidgen 2>/dev/null | tr 'A-F' 'a-f' || true)}"
+uuid() { uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null; }  # no uuidgen on some linux hosts
+SYSTEM_TESTS_RUN_ID="${SYSTEM_TESTS_RUN_ID:-$(uuid | tr 'A-F' 'a-f' || true)}"
 export SYSTEM_TESTS_RUN_ID
 
 function send_telemetry() {
