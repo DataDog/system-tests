@@ -368,9 +368,7 @@ class BaseDebuggerTest:
                             source_file = "debugger/index.js"
                     elif language == "golang":
                         variant = context.weblog_variant or "net-http"
-                        # Some variants share a build directory (e.g. uds-echo builds from echo/)
-                        go_build_dir = {"uds-echo": "echo"}.get(variant, variant)
-                        source_file = f"{go_build_dir}/debugger.go"
+                        source_file = f"{variant}/debugger.go"
                     elif language == "php":
                         # The weblog is served from /var/www/html. PHP matches sourceFile as a path suffix,
                         # so a leading directory the runtime path lacks does not match.

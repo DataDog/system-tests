@@ -2,7 +2,7 @@
 ---
 refs:
   - &django "django-poc, django-py3.13, python3.12"
-  - &flask "flask-poc, uwsgi-poc, uds-flask"
+  - &flask "flask-poc, uwsgi-poc"
 manifest:
   tests/:  # Easy win for tornado and version 4.3.1
     - weblog_declaration:
@@ -13,9 +13,9 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardEvent_Tag:  # TODO: a lower version might be supported
     - declaration: missing_feature (APPSEC-62216)
       component_version: <4.9.0
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: missing_feature (APPSEC-62216)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardStandalone:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -24,26 +24,25 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         flask-poc: '>=4.15.3'
-        uds-flask: '>=4.15.3'
         uwsgi-poc: '>=4.15.3'
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardTelemetryRedacted:  # TODO: a lower version might be supported
     - declaration: bug (APPSEC-69627)
       component_version: <4.15.3
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: bug (APPSEC-69627)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardTelemetryRequests:  # TODO: a lower version might be supported
     - declaration: bug (APPSEC-69627)
       component_version: <4.15.3
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: bug (APPSEC-69627)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardTelemetryTruncated:  # TODO: a lower version might be supported
     - declaration: bug (APPSEC-69627)
       component_version: <4.15.3
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: bug (APPSEC-69627)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/ai_guard/test_ai_guard_sdk.py::Test_AnomalyDetectionTags:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -95,9 +94,9 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionDisabledTelemetry:  # TODO: a lower version might be supported
     - declaration: bug (APPSEC-69627)
       component_version: <4.15.3
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: bug (APPSEC-69627)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionFailSafe:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -137,9 +136,9 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_Tag_Probabilities:  # TODO: a lower version might be supported
     - declaration: missing_feature (APPSEC-61898)
       component_version: <4.9.0
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: missing_feature (APPSEC-61898)
-      excluded_weblog: [flask-poc, uds-flask, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/apm_tracing_e2e:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
@@ -152,7 +151,6 @@ manifest:
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-flask: '>=4.12.2'
         fastapi: '>=4.12.2'
         flask-poc: '>=4.12.2'
         tornado: '>=4.12.2'
@@ -164,7 +162,6 @@ manifest:
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_telemetry_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-flask: '>=4.12.2'
         fastapi: '>=4.12.2'
         flask-poc: '>=4.12.2'
         tornado: '>=4.12.2'
@@ -176,7 +173,6 @@ manifest:
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_tracing_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-flask: '>=4.12.2'
         fastapi: '>=4.12.2'
         flask-poc: '>=4.12.2'
         tornado: '>=4.12.2'
@@ -348,16 +344,15 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:  # TODO: a lower version might be supported
     - declaration: missing_feature (RFC-1125 not implemented yet)
       component_version: <4.17.2
-      weblog: [tornado, fastapi, uwsgi-poc, django-poc, uds-flask, django-py3.13, python3.12, flask-poc]
+      weblog: [tornado, fastapi, uwsgi-poc, django-poc, django-py3.13, python3.12, flask-poc]
     - declaration: missing_feature (RFC-1125 not implemented yet)
-      excluded_weblog: [tornado, fastapi, uwsgi-poc, django-poc, uds-flask, django-py3.13, python3.12, flask-poc]
+      excluded_weblog: [tornado, fastapi, uwsgi-poc, django-poc, django-py3.13, python3.12, flask-poc]
   ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_optional_routes_are_distinct
   : - weblog_declaration:
         django-poc: missing_feature (RFC-1125 not implemented yet)
         django-py3.13: missing_feature (RFC-1125 not implemented yet)
         python3.12: missing_feature (RFC-1125 not implemented yet)
         tornado: missing_feature (RFC-1125 not implemented yet)
-        uds-flask: missing_feature (RFC-1125 not implemented yet)
         fastapi: missing_feature (RFC-1125 not implemented yet)
         uwsgi-poc: missing_feature (RFC-1125 not implemented yet)
         flask-poc: missing_feature (RFC-1125 not implemented yet)
@@ -367,7 +362,6 @@ manifest:
         django-py3.13: missing_feature (RFC-1125 not implemented yet)
         python3.12: missing_feature (RFC-1125 not implemented yet)
         tornado: missing_feature (RFC-1125 not implemented yet)
-        uds-flask: missing_feature (RFC-1125 not implemented yet)
         fastapi: missing_feature (RFC-1125 not implemented yet)
         uwsgi-poc: missing_feature (RFC-1125 not implemented yet)
         flask-poc: missing_feature (RFC-1125 not implemented yet)
@@ -377,9 +371,9 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:  # TODO: a lower version might be supported
     - declaration: missing_feature (RFC-1125 not implemented yet)
       component_version: <4.17.2
-      weblog: [tornado, fastapi, uwsgi-poc, django-poc, uds-flask, django-py3.13, python3.12, flask-poc]
+      weblog: [tornado, fastapi, uwsgi-poc, django-poc, django-py3.13, python3.12, flask-poc]
     - declaration: missing_feature (RFC-1125 not implemented yet)
-      excluded_weblog: [tornado, fastapi, uwsgi-poc, django-poc, uds-flask, django-py3.13, python3.12, flask-poc]
+      excluded_weblog: [tornado, fastapi, uwsgi-poc, django-poc, django-py3.13, python3.12, flask-poc]
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: incomplete_test_app (/api_security/encoded not implemented in Python weblogs)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: incomplete_test_app (/api_security/static-text, /version, /files not implemented in Python weblogs)
   tests/appsec/iast:
@@ -654,7 +648,7 @@ manifest:
         fastapi: v2.15.0
   tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection::test_telemetry_metric_instrumented_sink:
     - declaration: missing_feature (Not implemented yet)
-      weblog: [fastapi, flask-poc, uwsgi-poc, uds-flask]
+      weblog: [fastapi, flask-poc, uwsgi-poc]
   tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_ExtendedLocation: v3.1.0.dev
   tests/appsec/iast/sink/test_sql_injection.py::TestSqlInjection_StackTrace: v3.9.0.dev
   tests/appsec/iast/sink/test_ssrf.py:
@@ -1267,7 +1261,6 @@ manifest:
     - weblog_declaration:
         "*": v3.2.0.dev
         flask-poc: v4.7.0-rc1 (is v3.2.0.dev but weblog was flaky before fix)
-        uds-flask: v4.7.0-rc1 (is v3.2.0.dev but weblog was flaky before fix)
         tornado: v4.6.4  # TODO: a lower version might be supported
   ? tests/appsec/test_asm_standalone.py::Test_IastStandalone_UpstreamPropagation_V2::test_no_appsec_upstream__no_asm_event__is_kept_with_priority_1__from_0
   : - weblog_declaration:
@@ -1842,7 +1835,6 @@ manifest:
         *django : v1.1.0
         fastapi: v2.4.0
         flask-poc: v1.4.0-rc1
-        uds-flask: v1.4.0-rc1
         uwsgi-poc: v1.16.1
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
@@ -1878,7 +1870,6 @@ manifest:
         *django : v1.1.0
         fastapi: v2.4.0
         flask-poc: v1.4.0-rc1
-        uds-flask: v1.4.0-rc1
         uwsgi-poc: v1.5.2
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
@@ -2008,7 +1999,6 @@ manifest:
     - weblog_declaration:
         "*": v2.4.0
         flask-poc: v1.5.2
-        uds-flask: v1.5.2
         uwsgi-poc: v2.9.0
   tests/appsec/waf/test_rules.py::Test_NoSqli:
     - weblog_declaration:
@@ -2094,9 +2084,9 @@ manifest:
   tests/debugger/test_debugger_capture_expressions_errors.py::Test_Debugger_Filter_Rejected_Capture_Expression_Error:  # TODO: a lower version might be supported
     - declaration: missing_feature (Not yet implemented)
       component_version: <4.14.0
-      weblog: [uds-flask, flask-poc, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
     - declaration: missing_feature (Not yet implemented)
-      excluded_weblog: [uds-flask, flask-poc, uwsgi-poc]
+      excluded_weblog: [flask-poc, uwsgi-poc]
   tests/debugger/test_debugger_code_origins.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -2209,7 +2199,7 @@ manifest:
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_excluded_identifiers:  # Modified by easy win activation script
     - declaration: bug (DEBUG-3746)
       component_version: <4.3.1
-      weblog: [uds-flask, uwsgi-poc, flask-poc]
+      weblog: [uwsgi-poc, flask-poc]
   ? tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_sensitive_type
   : - declaration: bug (DEBUG-5959)
       component_version: '<4.14.0-rc1'
@@ -2276,9 +2266,9 @@ manifest:
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_windows_path:  # TODO: a lower version might be supported
     - declaration: bug (DEBUG-5110)
       component_version: <4.13.0
-      weblog: [uds-flask, uwsgi-poc, flask-poc]
+      weblog: [uwsgi-poc, flask-poc]
     - declaration: bug (DEBUG-5110)
-      excluded_weblog: [uds-flask, uwsgi-poc, flask-poc]
+      excluded_weblog: [uwsgi-poc, flask-poc]
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses:
     - weblog_declaration:
         "*": missing_feature
@@ -2297,7 +2287,7 @@ manifest:
     # The dev build reports 4.18.0-rc1 and has the fix, the released 4.18.0rc1 does not: drop this once 4.18.0 ships
     - declaration: bug (DEBUG-6535)
       component_version: '>=4.17.0 <4.18.0-rc1'
-      weblog: [flask-poc, uds-flask, uwsgi-poc]
+      weblog: [flask-poc, uwsgi-poc]
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
     - weblog_declaration:
         "*": missing_feature
@@ -2306,9 +2296,9 @@ manifest:
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_event_metadata:  # TODO: a lower version might be supported
     - declaration: missing_feature (extended event schema not yet shipped)
       component_version: <4.13.0
-      weblog: [uds-flask, django-py3.13, python3.12, uwsgi-poc, tornado, django-poc, flask-poc, fastapi]
+      weblog: [django-py3.13, python3.12, uwsgi-poc, tornado, django-poc, flask-poc, fastapi]
     - declaration: missing_feature (extended event schema not yet shipped)
-      excluded_weblog: [uds-flask, django-py3.13, python3.12, uwsgi-poc, tornado, django-poc, flask-poc, fastapi]
+      excluded_weblog: [django-py3.13, python3.12, uwsgi-poc, tornado, django-poc, flask-poc, fastapi]
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_symdb_upload:
     - weblog_declaration:
         python3.12: missing_feature
@@ -2395,30 +2385,30 @@ manifest:
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3413)
       component_version: <4.16.0
-      weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
     - declaration: missing_feature (EX-3413)
-      excluded_weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      excluded_weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3413)
       component_version: <4.16.0
-      weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
     - declaration: missing_feature (EX-3413)
-      excluded_weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      excluded_weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3413)
       component_version: <4.16.0
-      weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
     - declaration: missing_feature (EX-3413)
-      excluded_weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      excluded_weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_DoLog_False::test_ffe_exposure_dolog_false:
     - declaration: flaky (FFL-3293)
       component_version: 4.14.1
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3413)
       component_version: <4.16.0
-      weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
     - declaration: missing_feature (EX-3413)
-      excluded_weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      excluded_weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
   tests/ffe/test_flag_eval_evp.py: v4.16.0-dev
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Basic:
     - declaration: missing_feature (FFL-2446)
@@ -2447,9 +2437,9 @@ manifest:
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Datadog_Agent:  # TODO: a lower version might be supported
     - declaration: missing_feature (FFL-2446)
       component_version: <4.16.0
-      weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
     - declaration: missing_feature (FFL-2446)
-      excluded_weblog: [django-poc, uwsgi-poc, uds-flask, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
+      excluded_weblog: [django-poc, uwsgi-poc, python3.12, django-py3.13, aiohttp, flask-poc, fastapi, tornado]
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
     - declaration: missing_feature (FFL-2446)
     - weblog_declaration:
@@ -2570,81 +2560,51 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         flask-poc: v1.18.3
-        uds-flask: v4.3.1  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_instance:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_jdbc_drive_classname:  # Created by easy win activation script
     - declaration: missing_feature (Apply only java)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_mssql_instance_name:
     - declaration: missing_feature (Not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_name:
     - declaration: 'irrelevant ("Java is using the correct span: db.instance")'
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_operation:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_system:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_type: "irrelevant (\"Python is using the correct span: db.system\")"
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_user:
     - declaration: bug (APMAPI-741)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_runtime_id:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_sql_success:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_db_integrations_sql.py::Test_MySql:
     - weblog_declaration:
         "*": missing_feature
         flask-poc: v1.18.3
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_instance:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_jdbc_drive_classname:  # Created by easy win activation script
     - declaration: missing_feature (Apply only java)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_name:
     - declaration: bug (APMRP-360)
       component_version: <2.12.2
@@ -2652,22 +2612,18 @@ manifest:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_type: "irrelevant (\"Python is using the correct span: db.system\")"
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_user:
     - declaration: bug (APMRP-360)
@@ -2676,54 +2632,44 @@ manifest:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres:
     - weblog_declaration:
         "*": missing_feature
         flask-poc: v1.18.3
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_instance:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_jdbc_drive_classname:  # Created by easy win activation script
     - declaration: missing_feature (Apply only java)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_operation:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_type: "irrelevant (\"Python is using the correct span: db.system\")"
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_runtime_id:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         uwsgi-poc: missing_feature
-        uds-flask: missing_feature
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_connection_string: missing_feature (not implemented yet)
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_instance: missing_feature (not implemented yet)
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_jdbc_drive_classname: missing_feature (Apply only java)
@@ -2740,12 +2686,10 @@ manifest:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
         flask-poc: v0.1
-        uds-flask: v2.9.0
         uwsgi-poc: v2.9.0
   tests/integrations/test_dbm.py::Test_Dbm::test_trace_payload_full:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Aiomysql:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2753,7 +2697,6 @@ manifest:
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Aiomysql::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_MysqlConnector:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2761,7 +2704,6 @@ manifest:
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_MysqlConnector::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Mysqldb:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2770,18 +2712,15 @@ manifest:
     - declaration: flaky (APMAPI-724)
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Psycopg:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
         flask-poc: v2.8.0
-        uds-flask: v2.9.0
         uwsgi-poc: v2.9.0
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Psycopg::test_dbm_comment:
     - declaration: flaky (APMAPI-724)
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Batch_Python_Pymysql:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2790,7 +2729,6 @@ manifest:
     - declaration: flaky (APMAPI-724)
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Mysql: irrelevant (covered by language-specific mysql tests)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_NodeJS_mysql2: irrelevant (These are nodejs only tests.)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_NodeJS_pg: irrelevant (These are nodejs only tests.)
@@ -2802,7 +2740,6 @@ manifest:
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Aiomysql::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Asyncpg:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2810,7 +2747,6 @@ manifest:
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Asyncpg::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_MysqlConnector:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2818,7 +2754,6 @@ manifest:
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_MysqlConnector::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Mysqldb:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2827,17 +2762,14 @@ manifest:
     - declaration: flaky (APMAPI-724)
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Psycopg:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
         flask-poc: v2.8.0
-        uds-flask: v2.9.0
         uwsgi-poc: v2.9.0
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Psycopg::test_dbm_comment:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: v4.15.3  # TODO: a lower version might be supported
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Pymysql:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
@@ -2846,17 +2778,14 @@ manifest:
     - declaration: flaky (APMAPI-724)
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dbm.py::Test_Dbm_DynamicService_Postgres:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         flask-poc: '>=4.15.3'
-        uds-flask: '>=4.15.3'
         uwsgi-poc: '>=4.15.3'
   tests/integrations/test_dbm.py::_BaseDbmComment::test_dbm_comment:
     - weblog_declaration:
         flask-poc: bug (APMAPI-1058)
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dsm.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -2876,7 +2805,6 @@ manifest:
   tests/integrations/test_dsm.py::Test_DsmKafka::test_dsm_kafka:
     - weblog_declaration:
         flask-poc: v4.15.3  # TODO: a lower version might be supported
-        uds-flask: bug (APMAPI-1058)
   tests/integrations/test_dsm.py::Test_DsmKafka::test_dsm_kafka_without_cluster_id: irrelevant
   tests/integrations/test_dsm.py::Test_DsmKinesis:
     - weblog_declaration:
@@ -2932,7 +2860,6 @@ manifest:
         "*": irrelevant
         flask-poc: v4.2.0
         uwsgi-poc: v4.2.0
-        uds-flask: v4.2.0
   tests/integrations/test_mongo.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -2973,7 +2900,6 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (endpoint not implemented)
         flask-poc: v2.19.0
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/otel/test_tracing_otlp.py::Test_Otel_Tracing_OTLP: v4.8.0
   tests/otel/test_tracing_otlp.py::Test_Otel_Tracing_OTLP::test_128bit_trace_id_consistent_across_spans: v4.12.0rc1
@@ -3644,7 +3570,6 @@ manifest:
         flask-poc: v2.15.0
         python3.12: v2.15.0
         django-py3.13: v4.3.1  # Modified by easy win activation script
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/serverless/span_pointers/aws/test_s3_span_pointers.py::Test_MultipartUpload:
     - weblog_declaration:
@@ -3653,7 +3578,6 @@ manifest:
         flask-poc: v2.15.0
         python3.12: v2.15.0
         django-py3.13: v4.3.1  # Modified by easy win activation script
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/serverless/span_pointers/aws/test_s3_span_pointers.py::Test_PutObject:
     - weblog_declaration:
@@ -3662,7 +3586,6 @@ manifest:
         flask-poc: v2.14.0
         python3.12: v2.14.0
         django-py3.13: v4.3.1  # Modified by easy win activation script
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/stats:
     - weblog_declaration:
@@ -3684,9 +3607,9 @@ manifest:
   tests/stats/test_stats.py::Test_Client_Stats::test_top_level_service:  # TODO: a lower version might be supported
     - declaration: missing_feature (Python does not set top-level Service field in stats payload)
       component_version: <4.12.2
-      weblog: [uds-flask, fastapi, flask-poc, tornado, django-py3.13, django-poc, python3.12, uwsgi-poc]
+      weblog: [fastapi, flask-poc, tornado, django-py3.13, django-poc, python3.12, uwsgi-poc]
     - declaration: missing_feature (Python does not set top-level Service field in stats payload)
-      excluded_weblog: [uds-flask, fastapi, flask-poc, tornado, django-py3.13, django-poc, python3.12, uwsgi-poc]
+      excluded_weblog: [fastapi, flask-poc, tornado, django-py3.13, django-poc, python3.12, uwsgi-poc]
   tests/stats/test_stats.py::Test_Client_Stats_Future_Obfuscation_Version: '>=4.11.0'
   tests/stats/test_stats.py::Test_Client_Stats_Missing_Obfuscation_Version: '>=4.11.0'
   tests/stats/test_stats.py::Test_Client_Stats_Obfuscation_Version_Zero: '>=4.11.0'
@@ -3704,7 +3627,6 @@ manifest:
         flask-poc: '>=4.3.1'
         django-poc: '>=4.3.1'
         python3.12: '>=4.3.1'
-        uds-flask: '>=4.3.1'
         uwsgi-poc: '>=4.3.1'
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_baggage.py:
@@ -3715,13 +3637,11 @@ manifest:
         "*": incomplete_test_app (endpoint not implemented)
         flask-poc: v2.16.0
         uwsgi-poc: v4.6.4  # TODO: a lower version might be supported
-        uds-flask: v4.6.4  # TODO: a lower version might be supported
   tests/test_baggage.py::Test_Baggage_Headers_Api_OTel:
     - weblog_declaration:
         "*": incomplete_test_app (endpoint not implemented)
         flask-poc: v4.6.4  # TODO: a lower version might be supported
         uwsgi-poc: v4.6.4  # TODO: a lower version might be supported
-        uds-flask: v4.6.4  # TODO: a lower version might be supported
   tests/test_baggage.py::Test_Baggage_Headers_Basic:
     - weblog_declaration:
         "*": irrelevant
@@ -3836,7 +3756,6 @@ manifest:
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
         django-poc: v4.3.1  # Modified by easy win activation script
         python3.12: v4.3.1  # Modified by easy win activation script
-        uds-flask: v4.3.1  # Modified by easy win activation script
         fastapi: v4.3.1  # Modified by easy win activation script
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts:
@@ -3933,16 +3852,16 @@ manifest:
   :  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_HTTP_CLIENT_ERROR_STATUSES support is outside the current Python OTel semantics implementation scope)
       component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
     - declaration: missing_feature (DD_TRACE_HTTP_CLIENT_ERROR_STATUSES support is outside the current Python OTel semantics implementation scope)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
   ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_client_error_statuses_config_overrides
   :  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_HTTP_CLIENT_ERROR_STATUSES support is outside the current Python OTel semantics implementation scope)
       component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
     - declaration: missing_feature (DD_TRACE_HTTP_CLIENT_ERROR_STATUSES support is outside the current Python OTel semantics implementation scope)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics:  # Easy win for aiohttp, django-poc, django-py3.13, fastapi, flask-poc, python3.12, tornado, uds-flask, uwsgi-poc and version 4.17.0
     - weblog_declaration:
         '*': 4.15.0-dev
@@ -3952,15 +3871,15 @@ manifest:
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics::test_trace_metric_agrees_with_client_success:  # TODO: a lower version might be supported
     - declaration: missing_feature (libdatadog status.code fix is not merged)
       component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
     - declaration: missing_feature (libdatadog status.code fix is not merged)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics::test_trace_metric_agrees_with_server_success:  # TODO: a lower version might be supported
     - declaration: missing_feature (libdatadog status.code fix is not merged)
       component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
     - declaration: missing_feature (libdatadog status.code fix is not merged)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_SamplingRules:  # Easy win for fastapi, flask-poc, uds-flask, uwsgi-poc and version 4.16.3
     - weblog_declaration:
         '*': 4.15.0-dev
@@ -4062,7 +3981,6 @@ manifest:
   tests/test_profiling.py::Test_Profile::test_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-flask: '>=4.12.2'
         fastapi: '>=4.12.2'
         flask-poc: '>=4.12.2'
         tornado: '>=4.12.2'
@@ -4105,9 +4023,9 @@ manifest:
   tests/test_sampling_rules_agent_rate.py::Test_SamplingRulesAgentRate::test_agent_rate_applies_to_rule_miss:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2508)
       component_version: <4.17.0
-      weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
     - declaration: bug (APMAPI-2508)
-      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, uds-flask, tornado, django-poc, python3.12, aiohttp, fastapi]
+      excluded_weblog: [django-py3.13, uwsgi-poc, flask-poc, tornado, django-poc, python3.12, aiohttp, fastapi]
   tests/test_scrubbing.py:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
@@ -4139,7 +4057,6 @@ manifest:
     - weblog_declaration:
         "*": missing_feature (endpoint not implemented)
         flask-poc: v3.0.0
-        uds-flask: v4.3.1  # Modified by easy win activation script
         uwsgi-poc: v4.3.1  # Modified by easy win activation script
   tests/test_standard_tags.py:
     - weblog_declaration:
@@ -4198,14 +4115,12 @@ manifest:
         flask-poc: '>=4.3.1'
         django-poc: '>=4.3.1'
         python3.12: '>=4.3.1'
-        uds-flask: '>=4.3.1'
         uwsgi-poc: '>=4.3.1'
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Log_Generation::test_log_generation_enabled:  # Created by easy win activation script
     - weblog_declaration:
         tornado: v4.15.2  # TODO: a lower version might be supported
         python3.12: v4.15.2  # TODO: a lower version might be supported
-        uds-flask: v4.15.2  # TODO: a lower version might be supported
         uwsgi-poc: v4.15.2  # TODO: a lower version might be supported
         django-poc: v4.15.2  # TODO: a lower version might be supported
         flask-poc: v4.15.2  # TODO: a lower version might be supported
@@ -4220,7 +4135,6 @@ manifest:
         flask-poc: '>=4.3.1'
         django-poc: '>=4.3.1'
         python3.12: '>=4.3.1'
-        uds-flask: '>=4.3.1'
         uwsgi-poc: '>=4.3.1'
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Disabled:
@@ -4236,14 +4150,12 @@ manifest:
         flask-poc: '>=4.3.1'
         django-poc: '>=4.3.1'
         python3.12: '>=4.3.1'
-        uds-flask: '>=4.3.1'
         uwsgi-poc: '>=4.3.1'
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_general_logs_created:  # Created by easy win activation script
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4257,7 +4169,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4271,7 +4182,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4285,7 +4195,6 @@ manifest:
     - weblog_declaration:
         tornado: v4.6.4  # TODO: a lower version might be supported
         python3.12: v4.6.4  # TODO: a lower version might be supported
-        uds-flask: v4.6.4  # TODO: a lower version might be supported
         uwsgi-poc: v4.6.4  # TODO: a lower version might be supported
         django-poc: v4.6.4  # TODO: a lower version might be supported
         flask-poc: v4.6.4  # TODO: a lower version might be supported
@@ -4295,7 +4204,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4308,7 +4216,6 @@ manifest:
         aiohttp: v4.17.0  # TODO: a lower version might be supported
         python3.12: v4.17.3  # TODO: a lower version might be supported
         flask-poc: v4.17.3  # TODO: a lower version might be supported
-        uds-flask: v4.17.3  # TODO: a lower version might be supported
         uwsgi-poc: v4.17.3  # TODO: a lower version might be supported
         django-py3.13: v4.17.3  # TODO: a lower version might be supported
         django-poc: v4.17.3  # TODO: a lower version might be supported
@@ -4318,7 +4225,6 @@ manifest:
     - weblog_declaration:
         tornado: v4.6.4  # TODO: a lower version might be supported
         python3.12: v4.6.4  # TODO: a lower version might be supported
-        uds-flask: v4.6.4  # TODO: a lower version might be supported
         uwsgi-poc: v4.6.4  # TODO: a lower version might be supported
         django-poc: v4.6.4  # TODO: a lower version might be supported
         flask-poc: v4.6.4  # TODO: a lower version might be supported
@@ -4328,7 +4234,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4342,7 +4247,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4356,7 +4260,6 @@ manifest:
     - weblog_declaration:
         tornado: missing_feature
         python3.12: missing_feature
-        uds-flask: missing_feature
         uwsgi-poc: missing_feature
         django-poc: missing_feature
         flask-poc: missing_feature
@@ -4401,7 +4304,6 @@ manifest:
     - weblog_declaration:
         "*": missing_feature (not implemented yet)
         flask-poc: '>=4.8.0'
-        uds-flask: v4.10.6  # TODO: a lower version might be supported
         uwsgi-poc: v4.10.6  # TODO: a lower version might be supported
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -4409,7 +4311,6 @@ manifest:
     - weblog_declaration:
         "*": missing_feature (spawn_child endpoint not implemented)
         flask-poc: v4.10.6  # TODO: a lower version might be supported
-        uds-flask: v4.10.6  # TODO: a lower version might be supported
         uwsgi-poc: v4.10.6  # TODO: a lower version might be supported
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
@@ -4431,9 +4332,9 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info:  # Modified by easy win activation script
     - declaration: missing_feature (Product started missing in app-started payload)
       component_version: <4.3.1
-      weblog: [tornado, django-py3.13, fastapi, flask-poc, django-poc, python3.12, uds-flask, uwsgi-poc]
+      weblog: [tornado, django-py3.13, fastapi, flask-poc, django-poc, python3.12, uwsgi-poc]
     - declaration: missing_feature (Product started missing in app-started payload)
-      excluded_weblog: [tornado, django-py3.13, fastapi, flask-poc, django-poc, python3.12, uds-flask, uwsgi-poc]
+      excluded_weblog: [tornado, django-py3.13, fastapi, flask-poc, django-poc, python3.12, uwsgi-poc]
   tests/test_telemetry_heartbeat_utils.py:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)

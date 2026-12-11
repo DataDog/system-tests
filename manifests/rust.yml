@@ -849,6 +849,7 @@ manifest:
     - declaration: missing_feature (DD_APPSEC_SCA_ENABLED telemetry reporting is not implemented)
       excluded_weblog: [axum]
   tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info: missing_feature (Product information missing in app-started telemetry payload)
+  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics are not implemented)
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature

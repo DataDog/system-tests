@@ -117,23 +117,6 @@ VARIANT_COMPONENT_MAP = {
         "sinatra.request": "sinatra",
     },
     "ratpack": {"ratpack.handler": "ratpack", "netty.request": "netty"},
-    "uds-echo": "labstack/echo.v4",
-    "uds-express4": "express",
-    "uds-flask": {"flask.request": "flask"},
-    "uds-rails": {
-        "rails.action_controller": "action_pack",
-        "rails.render_template": "action_view",
-        "rack.request": "rack",
-        "sinatra.request": "sinatra",
-    },
-    "uds-sinatra": {"rack.request": "rack", "sinatra.route": "sinatra", "sinatra.request": "sinatra"},
-    "uds-spring-boot": {
-        "servlet.request": "tomcat-server",
-        "hsqldb.query": "java-jdbc-statement",
-        "spring.handler": "spring-web-controller",
-        "servlet.forward": "java-web-servlet-dispatcher",
-        "response.render": "spring-webmvc",
-    },
     "vertx3": {"netty.request": "netty", "vertx.route-handler": "vertx"},
     "vertx4": {"netty.request": "netty", "vertx.route-handler": "vertx"},
 }
@@ -161,14 +144,7 @@ def get_component_name(span_name: str):
     return expected_component
 
 
-# those tests are linked to unix_domain_sockets_support_for_traces only for UDS weblogs
-optional_uds_feature = (
-    features.unix_domain_sockets_support_for_traces if "uds" not in context.weblog_variant else features.not_reported
-)
-
-
 @features.runtime_id_in_span_metadata_for_service_entry_spans
-@optional_uds_feature
 @scenarios.default
 class Test_Meta:
     """meta object in spans respect all conventions"""

@@ -538,4 +538,5 @@ manifest:
     - declaration: missing_feature (Product started missing in app-started payload)
       component_version: <1.26.0
   tests/test_telemetry.py::Test_TelemetryV2::test_telemetry_v2_required_headers: missing_feature
+  tests/test_uds.py::Test_UDS_Metrics: missing_feature
   tests/test_v1_payloads.py: missing_feature

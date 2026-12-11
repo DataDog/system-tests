@@ -1,16 +1,10 @@
 # Unless explicitly stated otherwise all files in this repository are licensed under the the Apache License Version 2.0.
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
-from utils import context, weblog, interfaces, features, logger, scenarios
+from utils import weblog, interfaces, features, logger, scenarios
 
 
-# those tests are linked to unix_domain_sockets_support_for_traces only for UDS weblogs
-optional_uds_feature = (
-    features.unix_domain_sockets_support_for_traces if "uds" not in context.weblog_variant else features.not_reported
-)
-
-
-@optional_uds_feature
+@features.not_reported
 class Test_Backend:
     """Misc test around agent/backend communication"""
 
@@ -62,7 +56,7 @@ class Test_Backend:
             logger.info(f"{data['log_filename']} host: {host}")
 
 
-@optional_uds_feature
+@features.not_reported
 class Test_Library:
     """Misc test around library/agent communication"""
 
