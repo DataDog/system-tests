@@ -17,7 +17,7 @@
           {
             "id": "call_124",
             "function": {
-              "name": "local_search",
+              "name": "local-docs_search",
               "arguments": "{\"query\":\"APPSEC\"}"
             },
             "mcp": {
@@ -48,14 +48,54 @@
           "mcp-example"
         ],
         "tools": {
-          "local_search": "search"
+          "local-docs_search": "search"
         }
       }
     ],
     "action": "ALLOW",
     "tags": [],
     "reason": "No rule match.",
-    "cassette": "aiguard_evaluate_post_03369a26.json"
+    "cassette": "aiguard_evaluate_post_ebe89103.json"
+  },
+  "TOOL_NAME_NOT_IN_TOOLS": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Find the open APPSEC issues."
+      },
+      {
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "id": "call_125",
+            "function": {
+              "name": "atlassian_search_issues",
+              "arguments": "{\"query\":\"APPSEC\"}"
+            },
+            "mcp": {
+              "server_id": "mcp_1"
+            }
+          }
+        ]
+      }
+    ],
+    "mcp_servers": [
+      {
+        "id": "mcp_1",
+        "managed_by": "client",
+        "name": "atlassian",
+        "url": "https://mcp.example.com/mcp",
+        "transport": "streamable_http",
+        "tools": {
+          "search_issues": "search_issues"
+        }
+      }
+    ],
+    "status": 400,
+    "missing_from_tools": [
+      "atlassian_search_issues"
+    ],
+    "cassette": "aiguard_evaluate_post_3889ae14.json"
   },
   "PROVIDER_MANAGED": {
     "messages": [

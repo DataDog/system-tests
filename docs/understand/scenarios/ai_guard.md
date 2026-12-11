@@ -59,7 +59,12 @@ This will:
 
 After recording, some cassettes may need manual adjustments. The real API responses may not match the exact values expected by the tests — in particular, the `action` and `is_blocking_enabled` fields in the response body may need to be edited to match the test expectations.
 
-The cassettes of the MCP scenarios in `tests/ai_guard/mcp_scenarios.json` are handled by `utils/scripts/gen_aiguard_mcp_sdk_cassettes.py`, which `./format.sh` runs. It writes the cassettes of the generated scenarios, and checks those of the recorded ones (its `RECORDED_SCENARIOS`) against their scenario. After a recording, run it to restore the generated cassettes.
+The cassettes of the MCP scenarios in `tests/ai_guard/mcp_scenarios.json` are handled by `utils/scripts/gen_aiguard_mcp_sdk_cassettes.py`, which `./format.sh` runs. It writes the cassettes of the generated scenarios, and checks those of the recorded ones (its `RECORDED_SCENARIOS`) against their scenario: an HTTP 200 with the expected action, or the expected rejection. It never writes nor deletes a recorded cassette. To add or change a recorded scenario:
+
+1. Run the script: it writes the new request to `mcp_scenarios.json`, which the tests send, and names the cassettes to record and the previous recordings
+2. Record the named cassettes with `./utils/scripts/generate-ai-guard-cassettes.sh`
+3. Run the script again: it checks the new recordings and restores the generated cassettes
+4. Delete the previous recordings it named
 
 After recording, verify the new cassettes work in replay mode:
 

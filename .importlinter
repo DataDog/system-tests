@@ -195,6 +195,7 @@ ignore_imports =
     tests.integration_frameworks.llm.openai.test_openai_ai_guard_mcp -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_apm -> utils.docker_fixtures
     tests.integration_frameworks.llm.openai.test_openai_llmobs -> utils.docker_fixtures
+    tests.integration_frameworks.llm.openai_agents.test_openai_agents_ai_guard_mcp -> utils.docker_fixtures
     tests.integration_frameworks.llm.utils -> utils.docker_fixtures
     tests.integrations.crossed_integrations.test_kafka -> utils.buddies
     tests.integrations.crossed_integrations.test_kafka -> utils.dd_types

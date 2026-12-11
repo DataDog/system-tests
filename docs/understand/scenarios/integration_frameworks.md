@@ -40,3 +40,19 @@ Request body:
 The echo server is always started as `python -m integration_frameworks.mcp_echo_server --token <secret>` with a secret in its environment, so tests can check that neither reaches AI Guard.
 
 Response: `{"response": <messages.create response>, "tool_results": [{"tool_use_id": ..., "content": ...}]}`. The endpoint returns HTTP 501 when the Anthropic SDK has no MCP helpers (`anthropic<0.84.0`), and HTTP 500 when `command_path` is set but no absolute path to `python` is found.
+
+## openai-agents weblog: `POST /mcp/run`
+
+Used by the AI Guard MCP tests (`tests/integration_frameworks/llm/openai_agents/test_openai_agents_ai_guard_mcp.py`). The weblog starts a stdio MCP server named `atlassian`, with one tool, `search_issues`, then runs `Runner.run` with an agent whose tools are the tools of that server.
+
+Request body:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `model` | string | required | Model of the agent. |
+| `input` | string | required | Input of `Runner.run`. |
+| `include_server_in_tool_names` | boolean | `false` | When `true`, the agent includes the server name in the tool names, so the model calls `mcp_atlassian__search_issues` instead of `search_issues`. |
+
+The server is started as `python -m integration_frameworks.mcp_issues_server`.
+
+Response: `{"final_output": ..., "tool_calls": [{"call_id": ..., "name": ..., "arguments": ...}], "tool_outputs": [{"call_id": ..., "output": ...}]}`: the tool calls of the run, with the name the model called, and the outputs of the tools.

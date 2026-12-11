@@ -16,6 +16,10 @@ litellm-py:
   build_mode: none
   framework_versions: ["1.78.5"]
   categories: [dd_trace_frameworks]
+openai_agents-py:
+  build_mode: none
+  framework_versions: ["0.24.0"]
+  categories: [dd_trace_frameworks]
 tornado:
   categories: [dd_trace]
 aiohttp:

@@ -2215,6 +2215,7 @@ manifest:
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiPromptTracking: *ref_5_81_0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses: *ref_5_81_0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses::test_responses_create_tool_call: missing_feature (Node.js LLM Observability OpenAI integration does not submit tool definitions)
+  tests/integration_frameworks/llm/openai_agents/test_openai_agents_ai_guard_mcp.py: missing_feature (AI Guard MCP tool calls not implemented)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka:
     - weblog_declaration:
         "*": irrelevant

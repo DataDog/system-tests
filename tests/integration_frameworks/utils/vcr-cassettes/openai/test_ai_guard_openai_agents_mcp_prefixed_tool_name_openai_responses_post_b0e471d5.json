@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.openai.com/v1/responses",
+    "headers": {
+      "Accept-Encoding": "gzip, deflate",
+      "Connection": "keep-alive",
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": "Agents/Python 0.24.0",
+      "x-stainless-lang": "python",
+      "x-stainless-package-version": "3.45.0",
+      "x-stainless-os": "Linux",
+      "x-stainless-arch": "x64",
+      "x-stainless-runtime": "CPython",
+      "x-stainless-runtime-version": "3.11.16",
+      "x-stainless-async": "async:asyncio",
+      "x-stainless-retry-count": "0",
+      "x-stainless-read-timeout": "600",
+      "Content-Length": "937",
+      "x-datadog-trace-id": "11429773022447825382",
+      "x-datadog-parent-id": "15939735556352460569",
+      "x-datadog-sampling-priority": "2",
+      "x-datadog-tags": "_dd.p.dm=-4,_dd.p.ts=20,_dd.p.tid=6b1bfa8900000000",
+      "traceparent": "00-6b1bfa89000000009e9eb601a25871e6-dd355109420d4719-01",
+      "tracestate": "dd=p:dd355109420d4719;s:2;t.dm:-4;t.ts:20;t.tid:6b1bfa8900000000"
+    },
+    "body": "{\"model\":\"gpt-4.1\",\"include\":[],\"input\":[{\"content\":\"Call the search issues tool once to find the open APPSEC issues, then summarize them in one sentence.\",\"role\":\"user\"},{\"arguments\":\"{\\\"query\\\":\\\"project = APPSEC AND status = Open\\\"}\",\"call_id\":\"call_arxiBhsg9h28rS40wb4hUzFT\",\"name\":\"mcp_atlassian__search_issues\",\"type\":\"function_call\",\"id\":\"fc_0427e3c2ae63a67a016b1bfa88f0d887d28756cc6650e89458\",\"status\":\"completed\"},{\"call_id\":\"call_arxiBhsg9h28rS40wb4hUzFT\",\"output\":[{\"type\":\"input_text\",\"text\":\"search_issues found 1 open issue for project = APPSEC AND status = Open: APPSEC-101, rotate the staging API keys.\"}],\"type\":\"function_call_output\"}],\"temperature\":0.0,\"tools\":[{\"name\":\"mcp_atlassian__search_issues\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"title\":\"Query\",\"type\":\"string\"}},\"required\":[\"query\"],\"title\":\"search_issuesArguments\"},\"strict\":false,\"type\":\"function\",\"description\":\"Search the Jira issues.\"}]}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "Date": "Fri, 11 Dec 2026 13:28:43 GMT",
+      "Content-Type": "application/json",
+      "Transfer-Encoding": "chunked",
+      "Connection": "keep-alive",
+      "CF-Ray": "a684d5834b107a8e-MAD",
+      "CF-Cache-Status": "DYNAMIC",
+      "Server": "cloudflare",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      "X-Content-Type-Options": "nosniff",
+      "access-control-expose-headers": "X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason, CF-Ray, CF-Ray",
+      "openai-processing-ms": "674",
+      "openai-project": "proj_gt6TQZPRbZfoY2J9AQlEJMpd",
+      "openai-version": "2020-10-01",
+      "x-ratelimit-limit-requests": "10000",
+      "x-ratelimit-limit-tokens": "30000000",
+      "x-ratelimit-remaining-requests": "9999",
+      "x-ratelimit-remaining-tokens": "30000000",
+      "x-ratelimit-reset-requests": "6ms",
+      "x-ratelimit-reset-tokens": "0s",
+      "x-request-id": "req_933f2cef84ab462f875e6144409f31a0",
+      "set-cookie": "__cf_bm=UHlgzQiDHQ2hf7nUykKKuAilc_CaIFk1r8E0Gnt3C9s-1796995722.7616606-1.0.1.1-33D5l3F4QrTw4XOrEIf91ruhQCa7LPAyAfqHxLAK9jDo5OxdMGXPrJU6Rm2Kaq0LfJjhj_tWR8bD7QeBMZroE8UfFNQQ73zJTVFIwEpr42S3Rc2w.hlCiplSFJvdIWMa; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.openai.com; Expires=Fri, 11 Dec 2026 13:58:43 GMT",
+      "Content-Encoding": "gzip",
+      "alt-svc": "h3=\":443\"; ma=86400"
+    },
+    "body": "{\n  \"id\": \"resp_0427e3c2ae63a67a016b1bfa8ad45c87d2b53eea14e7983f4e\",\n  \"object\": \"response\",\n  \"created_at\": 1796995722,\n  \"status\": \"completed\",\n  \"access_programs\": null,\n  \"background\": false,\n  \"billing\": {\n    \"payer\": \"developer\"\n  },\n  \"completed_at\": 1796995723,\n  \"error\": null,\n  \"frequency_penalty\": 0.0,\n  \"image\": {\n    \"context_compression\": \"disabled\"\n  },\n  \"incomplete_details\": null,\n  \"input_transformations\": [],\n  \"instructions\": null,\n  \"max_output_tokens\": null,\n  \"max_tool_calls\": null,\n  \"model\": \"gpt-4.1-2025-04-14\",\n  \"moderation\": null,\n  \"output\": [\n    {\n      \"id\": \"msg_0427e3c2ae63a67a016b1bfa8b4e3487d296eb7c48ddbce3d3\",\n      \"type\": \"message\",\n      \"status\": \"completed\",\n      \"content\": [\n        {\n          \"type\": \"output_text\",\n          \"annotations\": [],\n          \"logprobs\": [],\n          \"text\": \"There is one open APPSEC issue: APPSEC-101, which is to rotate the staging API keys.\"\n        }\n      ],\n      \"role\": \"assistant\"\n    }\n  ],\n  \"parallel_tool_calls\": true,\n  \"presence_penalty\": 0.0,\n  \"previous_response_id\": null,\n  \"prompt_cache_key\": null,\n  \"prompt_cache_retention\": \"in_memory\",\n  \"reasoning\": {\n    \"context\": null,\n    \"effort\": null,\n    \"summary\": null\n  },\n  \"safety_identifier\": null,\n  \"service_tier\": \"default\",\n  \"store\": false,\n  \"temperature\": 0.0,\n  \"text\": {\n    \"format\": {\n      \"type\": \"text\"\n    },\n    \"verbosity\": \"medium\"\n  },\n  \"tool_choice\": \"auto\",\n  \"tool_usage\": {\n    \"image_gen\": {\n      \"input_tokens\": 0,\n      \"input_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"output_tokens\": 0,\n      \"output_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"total_tokens\": 0\n    },\n    \"web_search\": {\n      \"num_requests\": 0\n    }\n  },\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"description\": \"Search the Jira issues.\",\n      \"name\": \"mcp_atlassian__search_issues\",\n      \"output_schema\": null,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"title\": \"Query\",\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ],\n        \"title\": \"search_issuesArguments\"\n      },\n      \"strict\": false\n    }\n  ],\n  \"top_logprobs\": 0,\n  \"top_p\": 1.0,\n  \"truncation\": \"disabled\",\n  \"usage\": {\n    \"input_tokens\": 146,\n    \"input_tokens_details\": {\n      \"cache_write_tokens\": 0,\n      \"cache_write_tokens_details\": {\n        \"ttl_12h_tokens\": 0,\n        \"ttl_30m_tokens\": 0\n      },\n      \"cached_tokens\": 0\n    },\n    \"output_tokens\": 24,\n    \"output_tokens_details\": {\n      \"reasoning_tokens\": 0\n    },\n    \"total_tokens\": 170\n  },\n  \"user\": null,\n  \"metadata\": {}\n}"
+  }
+}
