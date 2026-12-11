@@ -6,6 +6,7 @@ import pytest
 from utils._context.containers import (
     ElasticMQContainer,
     LocalstackContainer,
+    LocalstackKinesisContainer,
     KafkaContainer,
     RabbitMqContainer,
     PostgresContainer,
@@ -16,8 +17,7 @@ from utils._context.containers import (
 )
 from utils._context.constants import WeblogCategory
 
-from .core import scenario_groups
-from .endtoend import EndToEndScenario
+from ._core import EndToEndScenario, scenario_groups
 
 
 def _get_unique_id(host_log_folder: str, *, replay: bool) -> str:
@@ -38,11 +38,14 @@ def _get_unique_id(host_log_folder: str, *, replay: bool) -> str:
     return unique_id
 
 
-class IntegrationsScenario(EndToEndScenario):
+class Integrations(EndToEndScenario):
+    """Spawns tracer, agent, and a full set of database. Test the integrations of those databases with tracers"""
+
     def __init__(self) -> None:
         super().__init__(
             "INTEGRATIONS",
             weblog_env={
+                "DD_DATA_STREAMS_ENABLED": "true",
                 "DD_DBM_PROPAGATION_MODE": "full",
                 "DD_EXPERIMENTAL_PROPAGATE_PROCESS_TAGS_ENABLED": "false",
                 "AWS_ACCESS_KEY_ID": "my-access-key",
@@ -64,10 +67,6 @@ class IntegrationsScenario(EndToEndScenario):
                 MsSqlServerContainer,
                 MySqlContainer,
             ),
-            doc=(
-                "Spawns tracer, agent, and a full set of database. "
-                "Test the integrations of those databases with tracers"
-            ),
             scenario_groups=[scenario_groups.integrations, scenario_groups.appsec, scenario_groups.essentials],
             weblog_categories=[WeblogCategory.dd_trace],
         )
@@ -78,6 +77,10 @@ class IntegrationsScenario(EndToEndScenario):
 
 
 class DbmDynamicServiceScenario(EndToEndScenario):
+    """Verifies DD_DBM_PROPAGATION_MODE=dynamic_service injects ddsh into SQL comments and sets _dd.propagated_hash
+    on SQL spans with the same value.
+    """
+
     def __init__(self) -> None:
         super().__init__(
             "DBM_DYNAMIC_SERVICE",
@@ -85,26 +88,19 @@ class DbmDynamicServiceScenario(EndToEndScenario):
                 "DD_DBM_PROPAGATION_MODE": "dynamic_service",
             },
             other_weblog_containers=(PostgresContainer,),
-            doc=(
-                "Verifies DD_DBM_PROPAGATION_MODE=dynamic_service injects ddsh into SQL comments "
-                "and sets _dd.propagated_hash on SQL spans with the same value."
-            ),
             scenario_groups=[scenario_groups.integrations],
             weblog_categories=[WeblogCategory.dd_trace],
         )
 
 
 class AWSIntegrationsScenario(EndToEndScenario):
+    """Spawns tracer, and agent. Test AWS integrations."""
+
     unique_id: str = ""
 
-    def __init__(
-        self,
-        name: str,
-        *,
-        doc: str = "Spawns tracer, and agent. Test AWS integrations.",
-    ) -> None:
+    def __init__(self) -> None:
         super().__init__(
-            name,
+            "INTEGRATIONS_AWS",
             weblog_env={
                 "DD_TRACE_API_VERSION": "v0.4",
                 "AWS_ACCESS_KEY_ID": "my-access-key",
@@ -112,8 +108,7 @@ class AWSIntegrationsScenario(EndToEndScenario):
                 "SYSTEM_TESTS_AWS_URL": "http://localstack-main:4566",
                 "DD_EXPERIMENTAL_PROPAGATE_PROCESS_TAGS_ENABLED": "false",
             },
-            doc=doc,
-            other_weblog_containers=(ElasticMQContainer, LocalstackContainer),
+            other_weblog_containers=(ElasticMQContainer, LocalstackKinesisContainer),
             scenario_groups=[scenario_groups.integrations, scenario_groups.essentials],
             weblog_categories=[WeblogCategory.dd_trace],
         )
@@ -124,20 +119,21 @@ class AWSIntegrationsScenario(EndToEndScenario):
 
 
 class CrossedTracingLibraryScenario(EndToEndScenario):
+    """Spawns a buddy for each supported language of APM, requires AWS authentication."""
+
     unique_id: str = ""
 
     def __init__(self) -> None:
         super().__init__(
             "CROSSED_TRACING_LIBRARIES",
             include_buddies=True,
-            doc="Spawns a buddy for each supported language of APM, requires AWS authentication.",
             weblog_env={
                 "SYSTEM_TESTS_AWS_URL": "http://localstack-main:4566",
                 "SYSTEM_TESTS_AWS_SQS_URL": "http://elasticmq:9324",
             },
             other_weblog_containers=(
                 ElasticMQContainer,
-                LocalstackContainer,
+                LocalstackKinesisContainer,
                 RabbitMqContainer,
                 KafkaContainer,
             ),

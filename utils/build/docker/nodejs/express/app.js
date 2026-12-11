@@ -55,11 +55,14 @@ const jsonLogger = winston.createLogger({
 
 iast.initData().catch(() => {})
 
-app.use(require('body-parser').json({
+const jsonBodyOptions = {
   verify: (req, res, buf) => {
     req.rawBody = buf
   }
-}))
+}
+// The shared degradation contract sends 12,000 targeting keys in one /ffe request.
+app.use('/ffe', require('body-parser').json({ ...jsonBodyOptions, limit: '1mb' }))
+app.use(require('body-parser').json(jsonBodyOptions))
 app.use(require('body-parser').urlencoded({ extended: true }))
 app.use(require('express-xml-bodyparser')())
 app.use(require('cookie-parser')())
@@ -157,6 +160,29 @@ app.get('/api_security/optional-params/:id', (req, res) => {
   res.send('ok')
 })
 
+// RFC-1125 routes, using path-to-regexp v8 syntax (Express 5)
+if (!unnamedWildcard) {
+  const rfc1125Routes = [
+    '/api_security/three-params/:a-:b-:c',
+    '/api_security/static-text/user-:id',
+    '/api_security/version/v:version/items',
+    '/api_security/files/:name.json',
+    '/api_security/optional-segment/:id{/:tab}',
+    '/api_security/search{.:format}',
+    '/api_security/optional-chain{/:x}{/:y}',
+    '/api_security/catch-all/*path',
+    // Express matches the raw request path, so the non-ASCII literal is declared percent-encoded
+    '/api_security/encoded/caf%C3%A9',
+    '/api_security/param-names/:"user-id"/:user_id',
+    '/api_security/drafts{/preview}'
+  ]
+  for (const route of rfc1125Routes) {
+    app.get(route, (req, res) => {
+      res.send('ok')
+    })
+  }
+}
+
 app.get('/params/:value', (req, res) => {
   res.send('OK')
 })
@@ -240,8 +266,9 @@ app.get('/trace/manual_keep_drop', (req, res) => {
   tracer.scope().active().setTag(decision === 'keep' ? MANUAL_KEEP : MANUAL_DROP, true)
 
   // Call downstream so that tests can assert on the sampling decision that gets propagated
-  const url = 'http://localhost:7777/'
-  const request = http.request({ hostname: 'localhost', port: 7777, path: '/', method: 'GET' }, (response) => {
+  // The weblog listens on IPv4; localhost may resolve to IPv6 instead.
+  const url = 'http://127.0.0.1:7777/'
+  const request = http.request({ hostname: '127.0.0.1', port: 7777, path: '/', method: 'GET' }, (response) => {
     response.on('data', () => {})
 
     response.on('end', () => {
@@ -298,6 +325,23 @@ app.get('/make_distant_call', (req, res) => {
   })
 
   request.end()
+})
+
+app.get('/security/thread_context_sharing', (req, res) => {
+  const path = req.query.path
+  if (typeof path !== 'string' || path === '') {
+    return res.status(400).send('missing path query parameter')
+  }
+
+  // Synchronous on purpose: async fs opens the file on a libuv worker thread, which does not carry
+  // the request's thread context that the security agent reads.
+  fs.writeFileSync(path, 'thread context sharing')
+
+  const context = tracer.scope().active().context()
+  res.json({
+    trace_id: BigInt(`0x${context.toTraceId(true)}`).toString(),
+    span_id: context.toSpanId()
+  })
 })
 
 app.get('/user_login_success_event', (req, res) => {
@@ -867,14 +911,16 @@ app.post('/ai_guard/evaluate', async (req, res) => {
     redaction_replacements
   })
   const block = req.headers['x-ai-guard-block'] === 'true'
-  const messages = req.body
+  // The body is a list of messages, or an object with the messages and the MCP servers they reference.
+  const messages = Array.isArray(req.body) ? req.body : req.body.messages
+  const mcpServers = Array.isArray(req.body) ? undefined : req.body.mcp_servers
   const userId = req.headers['x-user-id']
   const sessionId = req.headers['x-session-id']
   if (userId && sessionId) {
     tracer.setUser({ id: userId, session_id: sessionId })
   }
   try {
-    const evaluation = await tracer.aiguard.evaluate(messages, { block })
+    const evaluation = await tracer.aiguard.evaluate(messages, mcpServers ? { block, mcpServers } : { block })
     res.status(200).json(renameAttrs(evaluation))
   } catch (e) {
     if (e.name === 'AIGuardAbortError') {
@@ -973,6 +1019,25 @@ const startServer = () => {
         app(req, res)
       }
     })
+
+    // Direct-EVP shutdown coverage needs Docker's SIGTERM to reach the ordinary Node
+    // process and let dd-trace's beforeExit hooks flush. Keep this opt-in so other
+    // scenarios retain the weblog's historical signal behavior.
+    if (process.env.SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED === 'true') {
+      process.once('SIGTERM', () => {
+        server.close(error => {
+          if (error) {
+            console.error('Failed to close server during SIGTERM:', error)
+            process.exitCode = 1
+            return
+          }
+          console.log(JSON.stringify({
+            event: 'system_tests.ffe.shutdown.server_closed',
+            timestamp: new Date().toISOString()
+          }))
+        })
+      })
+    }
 
     server.listen(7777, '0.0.0.0', () => {
       tracer.trace('init.service', () => {})

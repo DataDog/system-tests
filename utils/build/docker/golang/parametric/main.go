@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"sync"
 
+	"github.com/DataDog/dd-trace-go/v2/crashtracker"
 	ddotel "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry"
+	otlog "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/log"
 	ddmetric "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	ddof "github.com/DataDog/dd-trace-go/v2/openfeature"
@@ -27,10 +30,15 @@ type apmClientServer struct {
 	tracer       otel_trace.Tracer
 	ofClient     *of.Client
 	ddProvider   of.FeatureProvider
+	// OTel Logs
+	otelLoggers map[string]otelLogger
 	// OTel Metrics
-	mp          metric.MeterProvider
-	meters      map[string]metric.Meter
-	instruments map[string]interface{} // Can be Counter, UpDownCounter, Gauge, Histogram, or Observable variants
+	mp                  metric.MeterProvider
+	meters              map[string]metric.Meter
+	instruments         map[string]interface{} // Can be Counter, UpDownCounter, Gauge, Histogram, or Observable variants
+	metricConfiguration *metricReaderConfiguration
+	// Observations reported by asynchronous instrument callbacks: instrument key -> []OtelAsynchronousObservation
+	asynchronousObservations sync.Map
 }
 
 type spanContext struct {
@@ -42,20 +50,27 @@ func newServer() *apmClientServer {
 	tp := ddotel.NewTracerProvider()
 	otel.SetTracerProvider(tp)
 
+	metricConfiguration := observeMetricReaderConfiguration()
 	mp, err := ddmetric.NewMeterProvider()
 	if err != nil {
 		log.Fatalf("failed to create Datadog OTel MeterProvider: %v", err)
 	}
 	otel.SetMeterProvider(mp)
 
+	if err := otlog.Start(context.Background()); err != nil {
+		log.Fatalf("failed to start Datadog OTel LoggerProvider: %v", err)
+	}
+
 	s := &apmClientServer{
-		spans:        make(map[uint64]*tracer.Span),
-		spanContexts: make(map[uint64]*tracer.SpanContext),
-		otelSpans:    make(map[uint64]spanContext),
-		tp:           tp,
-		mp:           mp,
-		meters:       make(map[string]metric.Meter),
-		instruments:  make(map[string]interface{}),
+		spans:               make(map[uint64]*tracer.Span),
+		otelLoggers:         make(map[string]otelLogger),
+		spanContexts:        make(map[uint64]*tracer.SpanContext),
+		otelSpans:           make(map[uint64]spanContext),
+		tp:                  tp,
+		mp:                  mp,
+		meters:              make(map[string]metric.Meter),
+		instruments:         make(map[string]interface{}),
+		metricConfiguration: metricConfiguration,
 	}
 
 	// The configuration-source contract requires lazy activation: no configuration
@@ -100,7 +115,18 @@ func ffeConfigurationEnvVarsSet() bool {
 	return false
 }
 
+func (s *apmClientServer) crashHandler(http.ResponseWriter, *http.Request) {
+	go func() {
+		panic("system-tests crash")
+	}()
+	select {}
+}
+
 func main() {
+	if err := crashtracker.Start(); err != nil {
+		log.Printf("crashtracker.Start: %v", err)
+	}
+
 	flag.String("Darg1", "", "Argument 1")
 	flag.Parse()
 	defer func() {
@@ -125,6 +151,7 @@ func main() {
 	http.HandleFunc("/trace/span/extract_headers", s.extractHeadersHandler)
 	http.HandleFunc("/trace/span/error", s.spanSetErrorHandler)
 	http.HandleFunc("/trace/config", s.getTraceConfigHandler)
+	http.HandleFunc("/trace/crash", s.crashHandler)
 	http.HandleFunc("/trace/agent/ensure_agent_info", s.ensureAgentInfoHandler)
 	http.HandleFunc("/trace/span/manual_keep", s.spanManualKeepHandler)
 	http.HandleFunc("/trace/span/manual_drop", s.spanManualDropHandler)
@@ -144,6 +171,11 @@ func main() {
 	http.HandleFunc("/trace/otel/add_event", s.otelAddEventHandler)
 	http.HandleFunc("/trace/otel/set_status", s.otelSetStatusHandler)
 
+	// otel-logs endpoints:
+	http.HandleFunc("/otel/logger/create", s.otelCreateLoggerHandler)
+	http.HandleFunc("/otel/logger/write", s.otelWriteLogHandler)
+	http.HandleFunc("/log/otel/flush", s.otelFlushLogsHandler)
+
 	// otel-metrics endpoints:
 	http.HandleFunc("/metrics/otel/get_meter", s.otelGetMeterHandler)
 	http.HandleFunc("/metrics/otel/create_counter", s.otelCreateCounterHandler)
@@ -157,7 +189,9 @@ func main() {
 	http.HandleFunc("/metrics/otel/create_asynchronous_counter", s.otelCreateAsynchronousCounterHandler)
 	http.HandleFunc("/metrics/otel/create_asynchronous_updowncounter", s.otelCreateAsynchronousUpDownCounterHandler)
 	http.HandleFunc("/metrics/otel/create_asynchronous_gauge", s.otelCreateAsynchronousGaugeHandler)
+	http.HandleFunc("/metrics/otel/set_asynchronous_observations", s.otelSetAsynchronousObservationsHandler)
 	http.HandleFunc("/metrics/otel/force_flush", s.otelMetricsForceFlushHandler)
+	http.HandleFunc("/metrics/otel/shutdown", s.otelMetricsShutdownHandler)
 
 	err = http.ListenAndServe(fmt.Sprintf(":%d", port), nil)
 	if err != nil {

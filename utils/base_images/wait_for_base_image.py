@@ -43,6 +43,10 @@ logger = _LOGGER
 
 _MISSING_MANIFEST_ERRORS = ("manifest unknown", "no such manifest")
 
+# Other errors fail fast (e.g. unauthorized), unless they are transient (e.g. Docker Hub CDN): retried a few times
+_UNEXPECTED_ERROR_ATTEMPTS = 3
+_UNEXPECTED_ERROR_RETRY_DELAY = 10
+
 
 def _metadata_weblogs(metadata_lines: list[str]) -> tuple[set[str], dict[str, set[str]]]:
     weblogs: set[str] = set()
@@ -72,24 +76,51 @@ def _metadata_weblogs(metadata_lines: list[str]) -> tuple[set[str], dict[str, se
 
 def _base_image_tag(library: str, weblog: str) -> str | None:
     """system-tests base image the weblog Dockerfile builds FROM (see base_image.py)."""
-    dockerfile = Path(f"utils/build/docker/{library}/{weblog}.Dockerfile")
-    if not dockerfile.exists():
-        metadata = Path(f"utils/build/docker/{library}/weblog_metadata.yml")
-        if not metadata.exists():
-            logger.error("Error: no library found at utils/build/docker/%s", library)
+
+    dockerfile: Path
+
+    if weblog == "parametric":
+        # the parametric test client is not a weblog, and lives in its own folder
+        dockerfile = Path(f"utils/build/docker/{library}/parametric/Dockerfile")
+        if not dockerfile.exists():
+            logger.error(f"Error: {dockerfile} does not exists")
             sys.exit(1)
 
-        weblogs, framework_versions = _metadata_weblogs(metadata.read_text().splitlines())
-        weblog_name, separator, version = weblog.partition("@")
-        is_known_weblog = weblog in weblogs or (
-            separator and weblog_name in weblogs and version in framework_versions.get(weblog_name, set())
-        )
+        return base_image_ref(dockerfile.read_text())
+
+    metadata = Path(f"utils/build/docker/{library}/weblog_metadata.yml")
+
+    if not metadata.exists():
+        logger.error("Error: no library found at utils/build/docker/%s", library)
+        sys.exit(1)
+
+    weblogs, framework_versions = _metadata_weblogs(metadata.read_text().splitlines())
+
+    if "@" not in weblog:
+        # regular use case
+
+        if weblog not in weblogs:
+            logger.error(f"Error: {weblog} not found in {metadata}")
+            sys.exit(1)
+
+        dockerfile = Path(f"utils/build/docker/{library}/{weblog}.Dockerfile")
+        if not dockerfile.exists():  # some weblog does not have any dockerfiles
+            return None
+    else:
+        # integration-framework weblogs (e.g. openai-py@2.0.0) use the Dockerfile of their unversioned name
+
+        weblog_name, _, version = weblog.partition("@")
+        is_known_weblog = weblog_name in weblogs and version in framework_versions.get(weblog_name, set())
+
         if not is_known_weblog:
-            logger.error("Error: no Dockerfile found for weblog '%s' in library '%s'", weblog, library)
+            logger.error(f"Error: {weblog} not found in {metadata}")
             sys.exit(1)
 
-        logger.info("%s has no Dockerfile, nothing to wait for", weblog)
-        return None
+        dockerfile = Path(f"utils/build/docker/{library}/{weblog_name}.Dockerfile")
+
+        if not dockerfile.exists():
+            logger.error(f"Error: {dockerfile} does not exists")
+            sys.exit(1)
 
     return base_image_ref(dockerfile.read_text())
 
@@ -105,11 +136,13 @@ def main() -> None:
     image_tag = _base_image_tag(args.library, args.weblog)
 
     if image_tag is None:
+        logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
         return
 
     logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
 
     deadline = time.monotonic() + args.timeout
+    unexpected_errors = 0
     while True:
         result = subprocess.run(
             ["docker", "manifest", "inspect", image_tag],
@@ -123,10 +156,22 @@ def main() -> None:
             return
 
         if not any(missing_manifest_error in error.lower() for missing_manifest_error in _MISSING_MANIFEST_ERRORS):
+            unexpected_errors += 1
             logger.error("Error: failed to inspect %s", image_tag)
             if error:
                 logger.error("%s", error)
-            sys.exit(1)
+            if unexpected_errors >= _UNEXPECTED_ERROR_ATTEMPTS:
+                sys.exit(1)
+            logger.info(
+                "Retrying in %ss (%s/%s)...",
+                _UNEXPECTED_ERROR_RETRY_DELAY,
+                unexpected_errors,
+                _UNEXPECTED_ERROR_ATTEMPTS - 1,
+            )
+            time.sleep(_UNEXPECTED_ERROR_RETRY_DELAY)
+            continue
+
+        unexpected_errors = 0
 
         if time.monotonic() >= deadline:
             logger.error("Error: timed out waiting for %s", image_tag)

@@ -13,6 +13,10 @@ group "default" {
     "flask-poc",
     "uwsgi-poc",
     "tornado",
+    "aiohttp",
+    "openai-py",
+    "litellm-py",
+    "parametric",
   ]
 }
 
@@ -60,4 +64,28 @@ target "tornado" {
   inherits   = ["_common"]
   dockerfile = "tornado.base.Dockerfile"
   tags       = ["datadog/system-tests:tornado.base"]
+}
+
+target "aiohttp" {
+  inherits   = ["_common"]
+  dockerfile = "aiohttp.base.Dockerfile"
+  tags       = ["datadog/system-tests:aiohttp.base"]
+}
+
+target "openai-py" {
+  inherits   = ["_common"]
+  dockerfile = "openai-py.base.Dockerfile"
+  tags       = ["datadog/system-tests:openai-py.base"]
+}
+
+target "litellm-py" {
+  inherits   = ["_common"]
+  dockerfile = "litellm-py.base.Dockerfile"
+  tags       = ["datadog/system-tests:litellm-py.base"]
+}
+
+target "parametric" {
+  inherits   = ["_common"]
+  dockerfile = "parametric.base.Dockerfile"
+  tags       = ["datadog/system-tests:python-parametric.base"]
 }

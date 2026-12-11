@@ -1,6 +1,12 @@
 mod dto;
 
-use std::sync::Arc;
+pub(crate) use dto::parse_attributes_native;
+
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, UNIX_EPOCH},
+};
 
 use axum::{
     extract::State,
@@ -8,6 +14,7 @@ use axum::{
     Json, Router,
 };
 use opentelemetry::{
+    baggage::BaggageExt,
     global,
     logs::{LoggerProvider, Logger, LogRecord, Severity, AnyValue},
     metrics::{Counter, Gauge, Histogram, Meter, MeterProvider, ObservableCounter, ObservableGauge, ObservableUpDownCounter, UpDownCounter},
@@ -17,7 +24,7 @@ use opentelemetry::{
 
 use tracing::debug;
 
-use crate::{get_tracer, opentelemetry::dto::*, AppState, ContextWithParent};
+use crate::{copy_baggage, get_tracer, opentelemetry::dto::*, AppState, ContextWithParent};
 
 pub enum MeterInstrument {
     Counter(Counter<u64>),
@@ -27,6 +34,21 @@ pub enum MeterInstrument {
     ObservableCounter(ObservableCounter<u64>),
     ObservableUpDownCounter(ObservableUpDownCounter<i64>),
     ObservableGauge(ObservableGauge<f64>),
+}
+
+/// Observations reported by asynchronous instrument callbacks, keyed by instrument key.
+pub type AsynchronousObservations = Arc<Mutex<HashMap<String, Vec<(serde_json::Number, Vec<KeyValue>)>>>>;
+
+fn get_asynchronous_observations(
+    observations: &AsynchronousObservations,
+    instrument_key: &str,
+) -> Vec<(serde_json::Number, Vec<KeyValue>)> {
+    observations
+        .lock()
+        .unwrap()
+        .get(instrument_key)
+        .cloned()
+        .unwrap_or_default()
 }
 
 pub fn app() -> Router<AppState> {
@@ -39,6 +61,7 @@ pub fn app() -> Router<AppState> {
         .route("/trace/otel/set_status", post(set_status))
         .route("/trace/otel/set_attributes", post(set_attributes))
         .route("/trace/otel/add_event", post(add_event))
+        .route("/trace/otel/otel_set_baggage", post(otel_set_baggage))
         .route("/trace/otel/record_exception", post(record_exception))
         .route("/trace/otel/end_span", post(end_span))
         .route("/trace/otel/flush", post(flush))
@@ -54,9 +77,12 @@ pub fn app() -> Router<AppState> {
         .route("/metrics/otel/create_asynchronous_counter", post(otel_create_asynchronous_counter))
         .route("/metrics/otel/create_asynchronous_updowncounter", post(otel_create_asynchronous_updowncounter))
         .route("/metrics/otel/create_asynchronous_gauge", post(otel_create_asynchronous_gauge))
+        .route("/metrics/otel/set_asynchronous_observations", post(otel_set_asynchronous_observations))
         .route("/metrics/otel/force_flush", post(otel_metrics_force_flush))
+        .route("/metrics/otel/shutdown", post(otel_metrics_shutdown))
         .route("/otel/logger/create", post(otel_create_logger))
         .route("/otel/logger/write", post(otel_write_log))
+        .route("/log/otel/flush", post(otel_logs_flush))
 }
 
 // Handler implementations
@@ -81,7 +107,7 @@ async fn start_span(
             if let Some(ctx) = state.contexts.lock().unwrap().get(&link.parent_id) {
                 let span = ctx.context.span();
                 if span.span_context().is_valid() {
-                    let attributes = parse_attributes(link.attributes.as_ref());
+                    let attributes = parse_attributes_native(link.attributes.as_ref());
                     valid_links.push(Link::new(span.span_context().clone(), attributes, 0));
                 }
             } else {
@@ -93,10 +119,24 @@ async fn start_span(
         }
     }
 
+    if !args.events.is_empty() {
+        builder = builder.with_events(
+            args.events
+                .iter()
+                .map(|event| {
+                    opentelemetry::trace::Event::new(
+                        event.name.clone(),
+                        UNIX_EPOCH + Duration::from_nanos(event.time_unix_nano),
+                        parse_attributes_native(event.attributes.as_ref()),
+                        0,
+                    )
+                })
+                .collect(),
+        );
+    }
+
     // TODO: review!
     let mut attributes = vec![
-        // hack to prevent libdatadog from dropping trace chunks
-        opentelemetry::KeyValue::new("_dd.top_level".to_string(), 1),
         // hack to fix some test_otel_span_methods.py with wrong resorce name
         opentelemetry::KeyValue::new("resource.name".to_string(), args.name),
     ];
@@ -106,20 +146,10 @@ async fn start_span(
     let parent_ctx = if let Some(parent_id) = args.parent_id {
         let spans = state.contexts.lock().unwrap();
         if let Some(ctx) = spans.get(&parent_id) {
-            let parent_span = ctx.context.span();
             debug!("build with otel span {parent_id:?} found");
 
-            let parent =
-                Context::new().with_remote_span_context(parent_span.span_context().clone());
-
-            let parent_span_id =
-                u64::from_be_bytes(parent.span().span_context().span_id().to_bytes());
-            debug!(
-                "build with otel span child {}, hex: {}",
-                parent_span_id,
-                parent.span().span_context().span_id(),
-            );
-            Some(parent)
+            // Use the stored context as-is so the child is parented to the live local span.
+            Some(ctx.context.clone())
         } else {
             debug!("build with otel span {parent_id:?} NOT found");
             None
@@ -142,7 +172,11 @@ async fn start_span(
             .unwrap(),
     );
 
-    let ctx = Context::current_with_span(span);
+    // Build from parent_ctx (not current) so the parent's baggage isn't dropped.
+    let ctx = match &parent_ctx {
+        Some(parent_ctx) => parent_ctx.with_span(span),
+        None => Context::current_with_span(span),
+    };
     let ctx_with_parent = Arc::new(ContextWithParent::new(ctx, parent_ctx));
     *state.current_context.lock().unwrap() = ctx_with_parent.clone();
     state
@@ -274,10 +308,10 @@ async fn add_event(State(state): State<AppState>, Json(args): Json<AddEventArgs>
             span.add_event_with_timestamp(
                 args.name,
                 system_time_from_micros(timestamp),
-                parse_attributes(args.attributes.as_ref()),
+                parse_attributes_native(args.attributes.as_ref()),
             );
         } else {
-            span.add_event(args.name, parse_attributes(args.attributes.as_ref()));
+            span.add_event(args.name, parse_attributes_native(args.attributes.as_ref()));
         }
     }
 }
@@ -341,6 +375,23 @@ async fn flush(State(state): State<AppState>, Json(_args): Json<FlushArgs>) -> J
     Json(FlushResult {
         success: result.is_ok(),
     })
+}
+
+async fn otel_set_baggage(
+    State(state): State<AppState>,
+    Json(args): Json<SetBaggageArgs>,
+) -> Json<GetBaggageResult> {
+    let updated = state.update_context(args.span_id, |ctx| {
+        let mut baggage = copy_baggage(ctx.baggage());
+        let _ = baggage.insert(args.key.clone(), args.value.clone());
+        ctx.with_baggage(baggage)
+    });
+    let value = updated.and_then(|ctx| {
+        ctx.baggage()
+            .get(&args.key)
+            .map(|value| value.as_str().to_string())
+    });
+    Json(GetBaggageResult { value })
 }
 
 // async fn set_baggage(State(state): State<AppState>, Json(args): Json<SetBaggageArgs>) {
@@ -662,8 +713,19 @@ async fn otel_create_asynchronous_counter(
         .get(&args.meter_name)
         .expect("Meter not found in registered meters");
 
-    let value = args.value.as_u64().unwrap_or(0);
-    let attributes = parse_attributes(Some(&args.attributes));
+    let instrument_key = create_instrument_key(
+        &args.meter_name,
+        &args.name,
+        "observable_counter",
+        &args.unit,
+        &args.description,
+    );
+    state.otel_asynchronous_observations.lock().unwrap().insert(
+        instrument_key.clone(),
+        vec![(args.value.clone(), parse_attributes(Some(&args.attributes)))],
+    );
+    let observations = state.otel_asynchronous_observations.clone();
+    let observations_key = instrument_key.clone();
     let name = args.name.clone();
     let unit = args.unit.clone();
     let description = args.description.clone();
@@ -673,17 +735,12 @@ async fn otel_create_asynchronous_counter(
         .with_unit(unit.clone())
         .with_description(description.clone())
         .with_callback(move |observer| {
-            observer.observe(value, &attributes);
+            for (value, attributes) in get_asynchronous_observations(&observations, &observations_key) {
+                observer.observe(value.as_u64().unwrap_or(0), &attributes);
+            }
         })
         .build();
 
-    let instrument_key = create_instrument_key(
-        &args.meter_name,
-        &args.name,
-        "observable_counter",
-        &unit,
-        &description,
-    );
     state
         .otel_meter_instruments
         .lock()
@@ -702,8 +759,19 @@ async fn otel_create_asynchronous_updowncounter(
         .get(&args.meter_name)
         .expect("Meter not found in registered meters");
 
-    let value = args.value.as_i64().unwrap_or(0);
-    let attributes = parse_attributes(Some(&args.attributes));
+    let instrument_key = create_instrument_key(
+        &args.meter_name,
+        &args.name,
+        "observable_updowncounter",
+        &args.unit,
+        &args.description,
+    );
+    state.otel_asynchronous_observations.lock().unwrap().insert(
+        instrument_key.clone(),
+        vec![(args.value.clone(), parse_attributes(Some(&args.attributes)))],
+    );
+    let observations = state.otel_asynchronous_observations.clone();
+    let observations_key = instrument_key.clone();
     let name = args.name.clone();
     let unit = args.unit.clone();
     let description = args.description.clone();
@@ -713,17 +781,12 @@ async fn otel_create_asynchronous_updowncounter(
         .with_unit(unit.clone())
         .with_description(description.clone())
         .with_callback(move |observer| {
-            observer.observe(value, &attributes);
+            for (value, attributes) in get_asynchronous_observations(&observations, &observations_key) {
+                observer.observe(value.as_i64().unwrap_or(0), &attributes);
+            }
         })
         .build();
 
-    let instrument_key = create_instrument_key(
-        &args.meter_name,
-        &args.name,
-        "observable_updowncounter",
-        &unit,
-        &description,
-    );
     state
         .otel_meter_instruments
         .lock()
@@ -742,8 +805,19 @@ async fn otel_create_asynchronous_gauge(
         .get(&args.meter_name)
         .expect("Meter not found in registered meters");
 
-    let value = args.value.as_f64().unwrap_or(0.0);
-    let attributes = parse_attributes(Some(&args.attributes));
+    let instrument_key = create_instrument_key(
+        &args.meter_name,
+        &args.name,
+        "observable_gauge",
+        &args.unit,
+        &args.description,
+    );
+    state.otel_asynchronous_observations.lock().unwrap().insert(
+        instrument_key.clone(),
+        vec![(args.value.clone(), parse_attributes(Some(&args.attributes)))],
+    );
+    let observations = state.otel_asynchronous_observations.clone();
+    let observations_key = instrument_key.clone();
     let name = args.name.clone();
     let unit = args.unit.clone();
     let description = args.description.clone();
@@ -753,17 +827,12 @@ async fn otel_create_asynchronous_gauge(
         .with_unit(unit.clone())
         .with_description(description.clone())
         .with_callback(move |observer| {
-            observer.observe(value, &attributes);
+            for (value, attributes) in get_asynchronous_observations(&observations, &observations_key) {
+                observer.observe(value.as_f64().unwrap_or(0.0), &attributes);
+            }
         })
         .build();
 
-    let instrument_key = create_instrument_key(
-        &args.meter_name,
-        &args.name,
-        "observable_gauge",
-        &unit,
-        &description,
-    );
     state
         .otel_meter_instruments
         .lock()
@@ -773,6 +842,30 @@ async fn otel_create_asynchronous_gauge(
     Json(OtelCreateAsynchronousGaugeReturn {})
 }
 
+async fn otel_set_asynchronous_observations(
+    State(state): State<AppState>,
+    Json(args): Json<OtelSetAsynchronousObservationsArgs>,
+) -> Json<OtelSetAsynchronousObservationsReturn> {
+    let observations = args
+        .observations
+        .iter()
+        .map(|o| (o.value.clone(), parse_attributes(Some(&o.attributes))))
+        .collect();
+    let instrument_key = create_instrument_key(
+        &args.meter_name,
+        &args.name,
+        &format!("observable_{}", args.kind),
+        &args.unit,
+        &args.description,
+    );
+    state
+        .otel_asynchronous_observations
+        .lock()
+        .unwrap()
+        .insert(instrument_key, observations);
+    Json(OtelSetAsynchronousObservationsReturn {})
+}
+
 async fn otel_metrics_force_flush(
     State(state): State<AppState>,
     Json(_args): Json<OtelMetricsForceFlushArgs>,
@@ -780,6 +873,19 @@ async fn otel_metrics_force_flush(
     let meter_provider_guard = state.meter_provider.lock().unwrap();
     let result = if let Some(meter_provider) = meter_provider_guard.as_ref() {
         meter_provider.force_flush().is_ok()
+    } else {
+        false
+    };
+    Json(OtelMetricsForceFlushReturn { success: result })
+}
+
+async fn otel_metrics_shutdown(
+    State(state): State<AppState>,
+    Json(_args): Json<OtelMetricsForceFlushArgs>,
+) -> Json<OtelMetricsForceFlushReturn> {
+    let meter_provider_guard = state.meter_provider.lock().unwrap();
+    let result = if let Some(meter_provider) = meter_provider_guard.as_ref() {
+        meter_provider.shutdown().is_ok()
     } else {
         false
     };
@@ -876,4 +982,35 @@ async fn otel_write_log(
 
     logger.emit(log_record);
     Json(OtelWriteLogReturn { success: true })
+}
+
+async fn otel_logs_flush(
+    State(state): State<AppState>,
+    Json(args): Json<FlushArgs>,
+) -> Json<OtelLogsFlushReturn> {
+    let provider = state.logger_provider.lock().unwrap().clone();
+    let Some(provider) = provider else {
+        return Json(OtelLogsFlushReturn {
+            success: false,
+            message: "Logger provider not initialized".to_string(),
+        });
+    };
+    let Ok(seconds) = u64::try_from(args.seconds) else {
+        return Json(OtelLogsFlushReturn {
+            success: false,
+            message: "Flush timeout must not be negative".to_string(),
+        });
+    };
+
+    // The SDK's synchronous flush must not block the async runtime. A timeout
+    // bounds this request; the worker still completes the SDK flush afterward.
+    let flush = tokio::task::spawn_blocking(move || provider.force_flush());
+    let result = tokio::time::timeout(Duration::from_secs(seconds), flush).await;
+    let (success, message) = match result {
+        Ok(Ok(Ok(()))) => (true, "SdkLoggerProvider".to_string()),
+        Ok(Ok(Err(error))) => (false, format!("Log flush failed: {error}")),
+        Ok(Err(error)) => (false, format!("Log flush worker failed: {error}")),
+        Err(_) => (false, format!("Log flush timed out after {seconds} seconds")),
+    };
+    Json(OtelLogsFlushReturn { success, message })
 }

@@ -3,6 +3,7 @@
 # Copyright 2021 Datadog, Inc.
 
 import base64
+import codecs
 import gzip
 import io
 import json
@@ -11,9 +12,9 @@ from http import HTTPStatus
 import traceback
 from typing import Any, Literal
 
-import msgpack
 from requests_toolbelt.multipart.decoder import MultipartDecoder
 from google.protobuf.json_format import MessageToDict
+from google.protobuf.message import Message
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
     ExportTraceServiceRequest,
     ExportTraceServiceResponse,
@@ -27,8 +28,9 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
     ExportLogsServiceResponse,
 )
 from ._decoders.protobuf_schemas import MetricPayload, TracePayload, SketchPayload, BackendResponsePayload
-from ._decoders.metrics_v3 import decode_metrics_v3
-from .trace_bytes_decoding import decode_trace_bytes_ascii, unpack_trace_bytes_msgpack
+from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
+from .trace_bytes_decoding import unpack_trace_bytes_msgpack
+from ._utf8_validation import check_lone_surrogates, collect_invalid_utf8, decode_utf8, unpackb
 from .traces.trace_v1 import deserialize_v1_trace, _uncompress_agent_v1_trace, decode_appsec_s_value
 from .traces.otlp_v1 import deserialize_otlp_v1_trace
 from .utils import logger
@@ -46,10 +48,7 @@ Interface = Literal[
     "java_buddy",
     "ruby_buddy",
     "golang_buddy",
-    "otel_collector",
     "open_telemetry",
-    "datadog_sidecar",
-    "datadog_direct",
 ]
 
 
@@ -114,19 +113,47 @@ def deserialize_dd_appsec_s_meta(payload: str):
     return decode_appsec_s_value(payload)
 
 
+OtlpSignal = Literal["traces", "metrics", "logs"]
+
+_OTLP_MESSAGE_TYPES: dict[OtlpSignal, tuple[type[Message], type[Message]]] = {
+    "traces": (ExportTraceServiceRequest, ExportTraceServiceResponse),
+    "metrics": (ExportMetricsServiceRequest, ExportMetricsServiceResponse),
+    "logs": (ExportLogsServiceRequest, ExportLogsServiceResponse),
+}
+"""Request and response message types of each OTLP signal"""
+
+
+def _get_otlp_signal(path: str, interface: Interface) -> OtlpSignal | None:
+    """OTLP payloads are recognised by their receiver, as nothing in an OTLP request says it is one:
+
+    * every OTLP port of the proxy records into the open_telemetry interface. Exporters can be configured with any
+      path for a signal: it is told by the path
+    * the mocked backend (that records as agent) serves the agentless OTLP intake, on the standard OTLP paths
+    """
+    for signal in _OTLP_MESSAGE_TYPES:
+        if interface == "open_telemetry" and signal in path:
+            return signal
+        if interface == "agent" and path == f"/v1/{signal}":
+            return signal
+    return None
+
+
 def deserialize_http_message(
     path: str,
     message: dict,
     content: bytes | None,
     interface: Interface,
     key: Literal["request", "response"],
-    export_content_files_to: str,
+    export_content_files_to: str | None,
 ):
     def json_load():
         if not content:
             return None
 
-        return json.loads(content)
+        # like json.loads(bytes), accept a leading UTF-8 BOM
+        result = json.loads(decode_utf8(content.removeprefix(codecs.BOM_UTF8), "JSON"))
+        check_lone_surrogates(result, "JSON")
+        return result
 
     raw_content_type = get_header_value("content-type", message["headers"])
     content_type = None if raw_content_type is None else raw_content_type.lower()
@@ -174,7 +201,7 @@ def deserialize_http_message(
         return deserialize_v1_trace(content)
 
     if content_type in ("application/msgpack", "application/msgpack, application/msgpack") or (path == "/v0.6/stats"):
-        result = msgpack.unpackb(content, unicode_errors="replace", strict_map_key=False)
+        result = unpackb(content)
 
         if source_is_datadog_tracer:
             if path == "/v0.4/traces":
@@ -198,45 +225,13 @@ def deserialize_http_message(
 
     if content_type == "application/x-protobuf":
         assert isinstance(content, bytes)
-        dd_protocol = get_header_value("dd-protocol", message["headers"])
-        if dd_protocol == "otlp" and "traces" in path:
-            return deserialize_otlp_v1_trace(
-                MessageToDict(
-                    ExportTraceServiceRequest.FromString(content),
-                    preserving_proto_field_name=False,
-                    use_integers_for_enums=True,
-                )
+        otlp_signal = _get_otlp_signal(path, interface)
+        if otlp_signal is not None:
+            message_type = _OTLP_MESSAGE_TYPES[otlp_signal][0 if key == "request" else 1]
+            result = MessageToDict(
+                message_type.FromString(content), preserving_proto_field_name=False, use_integers_for_enums=True
             )
-        if dd_protocol == "otlp" and "metrics" in path:
-            return MessageToDict(
-                ExportMetricsServiceRequest.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if dd_protocol == "otlp" and "logs" in path:
-            return MessageToDict(
-                ExportLogsServiceRequest.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/traces":
-            return MessageToDict(
-                ExportTraceServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/metrics":
-            return MessageToDict(
-                ExportMetricsServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
-        if path == "/v1/logs":
-            return MessageToDict(
-                ExportLogsServiceResponse.FromString(content),
-                preserving_proto_field_name=False,
-                use_integers_for_enums=True,
-            )
+            return deserialize_otlp_v1_trace(result) if otlp_signal == "traces" and key == "request" else result
         if path == "/api/v0.2/traces":
             result = MessageToDict(TracePayload.FromString(content))
             _deserialized_nested_json_from_trace_payloads(result, interface)
@@ -254,6 +249,9 @@ def deserialize_http_message(
             return MessageToDict(BackendResponsePayload.FromString(content))
         if path == "/api/beta/sketches":
             return MessageToDict(SketchPayload.FromString(content))
+        if path == "/api/intake/metrics/v3/sketches" and key == "request":
+            # same columnar format as /api/intake/metrics/v3/series
+            return decode_sketches_v3(content)
 
     if content_type == "application/x-www-form-urlencoded" and content == b"[]" and path == "/v0.4/traces":
         return []
@@ -308,7 +306,7 @@ def deserialize_http_message(
 
 
 def _deserialize_file_in_multipart_form_data(
-    path: str, item: dict, headers: dict[str, str], export_content_files_to: str, content: bytes
+    path: str, item: dict, headers: dict[str, str], export_content_files_to: str | None, content: bytes
 ) -> None:
     content_disposition = headers.get("content-disposition", "<not set>")
 
@@ -346,7 +344,7 @@ def _deserialize_file_in_multipart_form_data(
                 except (json.JSONDecodeError, UnicodeDecodeError):
                     item["system-tests-error"] = "Can't decode json file"
 
-            if not content_is_deserialized:
+            if not content_is_deserialized and export_content_files_to:
                 file_path = f"{export_content_files_to}/{md5(content).hexdigest()}_{filename}"
 
                 item["system-tests-information"] = "File exported to a separated file"
@@ -399,11 +397,8 @@ def _convert_bytes_values(item: Any, path: str = ""):  # noqa: ANN401
                     except BaseException as e:
                         raise ValueError(f"Error decoding {path}") from e
                 else:
-                    # otherwise, best guess is simple string
-                    try:
-                        item[key] = decode_trace_bytes_ascii(item[key])
-                    except UnicodeDecodeError as e:
-                        raise ValueError(f"Error decoding {path}") from e
+                    # otherwise, it's a string sent as msgpack bin (the agent accepts it): it must be UTF-8
+                    item[key] = decode_utf8(item[key], f"msgpack bin at {path}.{key}")
             elif isinstance(item[key], dict):
                 _convert_bytes_values(item[key], f"{path}.{key}")
     elif isinstance(item, (list, tuple)):
@@ -416,12 +411,14 @@ def deserialize(
     key: Literal["request", "response"],
     content: bytes | None,
     interface: Interface,
-    export_content_files_to: str,
+    export_content_files_to: str | None,
 ):
+    invalid_utf8: list[str] = []
     try:
-        data[key]["content"] = deserialize_http_message(
-            data["path"], data[key], content, interface, key, export_content_files_to
-        )
+        with collect_invalid_utf8() as invalid_utf8:
+            data[key]["content"] = deserialize_http_message(
+                data["path"], data[key], content, interface, key, export_content_files_to
+            )
     except Exception:  # Many possible errors, catching all
         status_code: int | None = data[key].get("status_code")
         if key == "response" and status_code in (
@@ -438,6 +435,10 @@ def deserialize(
             logger.exception(f"Error while deserializing {key} in {data['log_filename']}")
             data[key]["raw_content"] = str(content)
             data[key]["traceback"] = str(traceback.format_exc())
+
+    # stored even if deserialization failed afterward, so that the invalid UTF-8 is not hidden by the failure
+    if invalid_utf8:
+        data[key]["invalid_utf8"] = invalid_utf8
 
 
 # if __name__ == "__main__":

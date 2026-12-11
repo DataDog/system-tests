@@ -2,34 +2,29 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
 
-from ._agent import AgentInterfaceValidator
-from ._backend import _BackendInterfaceValidator
-from ._backend_v2 import _BackendV2InterfaceValidator
+from ._mocked_backend import _MockedBackendInterfaceValidator
 from ._library.core import LibraryInterfaceValidator
-from ._core import ProxyBasedInterfaceValidator
 from ._logs import (
     _LibraryStdout,
     _LibraryDotnetManaged,
+    _LibraryJavaTracer,
+    JAVA_TRACER_LOG_FILENAME,
     _AgentStdout,
     _PostgresStdout,
     _LibraryStdout as LibraryStdoutInterface,
     _StdoutLogsInterfaceValidator as StdoutLogsInterface,
 )
-from ._open_telemetry import OpenTelemetryInterfaceValidator
+from ._open_telemetry import OpenTelemetryInterfaceValidator, otlp_trace_id_to_hex
 from ._test_agent import _TestAgentInterfaceValidator
 
 # singletons
-agent = AgentInterfaceValidator()
 library = LibraryInterfaceValidator("library")
 library_stdout = _LibraryStdout()
 agent_stdout = _AgentStdout()
 library_dotnet_managed = _LibraryDotnetManaged()
-backend = _BackendInterfaceValidator(library_interface=library)
-backend_v2 = _BackendV2InterfaceValidator()
+library_java_tracer = _LibraryJavaTracer()
+mocked_backend = _MockedBackendInterfaceValidator()
 open_telemetry = OpenTelemetryInterfaceValidator()
-otel_collector = ProxyBasedInterfaceValidator("otel_collector")
-datadog_sidecar = ProxyBasedInterfaceValidator("datadog_sidecar")
-datadog_direct = ProxyBasedInterfaceValidator("datadog_direct")
 postgres = _PostgresStdout()
 test_agent = _TestAgentInterfaceValidator()
 
@@ -40,21 +35,20 @@ ruby_buddy = LibraryInterfaceValidator("ruby_buddy")
 golang_buddy = LibraryInterfaceValidator("golang_buddy")
 
 __all__ = [
+    "JAVA_TRACER_LOG_FILENAME",
     "LibraryStdoutInterface",
     "StdoutLogsInterface",
-    "agent",
     "agent_stdout",
-    "backend",
-    "backend_v2",
-    "datadog_direct",
-    "datadog_sidecar",
     "golang_buddy",
     "java_buddy",
     "library",
     "library_dotnet_managed",
+    "library_java_tracer",
     "library_stdout",
+    "mocked_backend",
     "nodejs_buddy",
     "open_telemetry",
+    "otlp_trace_id_to_hex",
     "postgres",
     "python_buddy",
     "ruby_buddy",

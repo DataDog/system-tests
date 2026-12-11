@@ -2,6 +2,7 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 from tests.appsec.utils import assert_all_spans_have_apm_disabled_marker
 from utils import context, interfaces, scenarios, weblog, features, rfc
@@ -495,6 +496,148 @@ class Test_SDS_Findings_In_SDK_Response:
             assert _assert_key(location, "start_index") is not None
             assert _assert_key(location, "end_index_exclusive") is not None
             assert _assert_key(location, "path")
+
+
+# The ID only joins the tool calls of one request to their mcp_servers entry: the SDK sends the caller's ID as is.
+MCP_SERVER_ID = "mcp_1"
+MCP_SERVERS: list[dict] = [
+    {
+        "id": MCP_SERVER_ID,
+        "managed_by": "client",
+        "transport": "stdio",
+        "name": "local-docs",
+        "command": "uvx",
+        "args": ["mcp-example"],
+        "tools": {"local_search": "search"},
+    }
+]
+MCP_MESSAGES: list[dict] = [
+    {"role": "user", "content": "Search the local docs for APPSEC issues."},
+    {
+        "role": "assistant",
+        "tool_calls": [
+            {
+                "id": "call_mcp_1",
+                "function": {"name": "local_search", "arguments": '{"query":"APPSEC"}'},
+                "mcp": {"server_id": MCP_SERVER_ID},
+            }
+        ],
+    },
+]
+
+
+# The MCP scenarios are defined in utils/scripts/gen_aiguard_mcp_sdk_cassettes.py, which writes this
+# sidecar: each entry keeps the messages and the mcp_servers we send, and the outcome and reason of
+# its cassette. The cassettes of RFC_EXAMPLE and PROVIDER_MANAGED are recorded from the real AI Guard
+# API, the script writes the others. Regenerate after editing, and record a recorded scenario again
+# when its payload changes.
+MCP_SCENARIOS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "mcp_scenarios.json").read_text())
+
+
+def _post_mcp_scenario(scenario_key: str) -> tuple[dict[str, Any], HttpResponse]:
+    scenario = MCP_SCENARIOS[scenario_key]
+    response = weblog.post(
+        "/ai_guard/evaluate", json={"messages": scenario["messages"], "mcp_servers": scenario["mcp_servers"]}
+    )
+    return scenario, response
+
+
+def _assert_mcp_evaluation(response: HttpResponse, scenario: dict[str, Any]) -> None:
+    """Assert the SDK sent the scenario as given, and reported what it sent on the ai_guard span."""
+    assert response.status_code == 200, f"the evaluation did not match its cassette: {response.text}"
+    body = json.loads(response.text)
+    assert body["action"] == scenario["action"]
+    # A generated cassette answers with a reason unique to its scenario, so another reason means another cassette
+    # answered. The recorded ones share the reason of the real backend: their match rests on the status above, as no
+    # other cassette holds their messages.
+    assert body["reason"] == scenario["reason"], f"not the reason of the scenario cassette: {body['reason']}"
+
+    def validate(span: DataDogLibrarySpan) -> bool:
+        if span["resource"] != "ai_guard":
+            return False
+        assert span["meta"]["ai_guard.target"] == "tool"
+        ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+        assert _assert_key(ai_guard, "mcp_servers") == scenario["mcp_servers"]
+        # The messages keep each mcp.server_id, and an ordinary tool call gets none.
+        assert _assert_key(ai_guard, "messages") == scenario["messages"]
+        return True
+
+    interfaces.library.validate_one_span(response, validator=validate, full_trace=True)
+
+
+@rfc("https://docs.google.com/document/d/1JOp-sKXlWFyvZ-QWvKRXP_HPutkOf7SGSgpjk4bxJRM")
+@features.ai_guard
+@scenarios.ai_guard
+class Test_MCP_ToolCalls:
+    """SDK evaluations send the MCP servers that the tool calls reference, and report them on the span.
+
+    Each evaluate cassette is addressed by a hash of the exact request body: a tracer that drops or
+    changes the mcp_servers list or an mcp.server_id misses it, and the evaluation fails.
+    """
+
+    def setup_mcp_tool_call(self):
+        self.r = weblog.post("/ai_guard/evaluate", json={"messages": MCP_MESSAGES, "mcp_servers": MCP_SERVERS})
+
+    def test_mcp_tool_call(self):
+        assert self.r.status_code == 200, f"the evaluation did not match its cassette: {self.r.text}"
+        _assert_key(json.loads(self.r.text), "action", "ALLOW")
+
+        def validate(span: DataDogLibrarySpan) -> bool:
+            if span["resource"] != "ai_guard":
+                return False
+            assert span["meta"]["ai_guard.target"] == "tool"
+            ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+            assert _assert_key(ai_guard, "mcp_servers") == MCP_SERVERS
+            (tool_call,) = _assert_key(ai_guard, "messages")[-1]["tool_calls"]
+            assert tool_call["mcp"] == {"server_id": MCP_SERVER_ID}
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
+
+    def setup_rfc_example(self):
+        self.scenario, self.r = _post_mcp_scenario("RFC_EXAMPLE")
+
+    def test_rfc_example(self):
+        """The request payload example of the RFC, a remote and a stdio client-managed server. Its cassette is
+        recorded: the real backend accepts the payload.
+        """
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_provider_managed(self):
+        self.scenario, self.r = _post_mcp_scenario("PROVIDER_MANAGED")
+
+    def test_provider_managed(self):
+        """Provider-managed servers have the unknown transport, and a connector has no url. Its cassette is
+        recorded: the real backend accepts the payload.
+        """
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_in_process(self):
+        self.scenario, self.r = _post_mcp_scenario("IN_PROCESS")
+
+    def test_in_process(self):
+        """An in-process server is identified by its name only, and a DENY evaluation still reports it."""
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_empty_mcp_servers(self):
+        self.r = weblog.post("/ai_guard/evaluate", json={"messages": MESSAGES["ALLOW"], "mcp_servers": []})
+
+    def test_empty_mcp_servers(self):
+        """An empty mcp_servers list is neither sent nor reported.
+
+        The request must hash to the cassette of the same messages sent without MCP servers.
+        """
+        assert self.r.status_code == 200, f"the empty mcp_servers list was sent: {self.r.text}"
+        _assert_key(json.loads(self.r.text), "action", "ALLOW")
+
+        def validate(span: DataDogLibrarySpan) -> bool:
+            if span["resource"] != "ai_guard":
+                return False
+            ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+            assert "mcp_servers" not in ai_guard, f"an empty mcp_servers list was reported: {ai_guard}"
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
 
 
 # Redaction scenarios and the matching VCR cassettes are generated together by
@@ -1297,6 +1440,192 @@ class Test_AIGuardEvent_Tag:
         """Test AI Guard sets ai_guard.event:true tag in the local root span of the trace."""
         assert self.r.status_code == 200
         interfaces.library.validate_one_trace(self.r, validator=self._assert_trace)
+
+
+# Extra tags scenarios and the matching VCR cassettes are generated together by
+# utils/scripts/gen_extra_tags_cassettes.py: each entry keeps the messages we send, the exact
+# extra_tags and extra_metastruct values the backend returns, and what the tracer must apply from
+# them. Regenerate both after editing.
+EXTRA_TAGS_SCENARIOS: dict = json.loads((Path(__file__).parent / "extra_tags_scenarios.json").read_text())
+
+# What the tracer itself writes to the ai_guard meta struct. Anything else there came from extra_metastruct.
+TRACER_META_STRUCT_KEYS = frozenset(("messages", "attack_categories", "sds", "tag_probs"))
+
+
+def _post_extra_tags_scenario(scenario_key: str, *, block: str = "false") -> tuple[dict, HttpResponse]:
+    scenario = EXTRA_TAGS_SCENARIOS[scenario_key]
+    response = weblog.post("/ai_guard/evaluate", headers={BLOCKING_HEADER: block}, json=scenario["messages"])
+    return scenario, response
+
+
+def _assert_extra_tags_applied(scenario: dict):
+    """Validator asserting the backend-provided entries landed exactly where the contract puts them.
+
+    Each extra_tags entry is a string tag on the ai_guard span and each extra_metastruct entry is a
+    value in the ai_guard meta struct, both under the key exactly as returned: the backend owns the
+    ai_guard prefix, so the tracer neither adds it nor filters keys by namespace. Nothing crosses
+    over: a tag never reaches the meta struct, and a meta struct value is never flattened into a tag.
+    """
+    expected_tags: dict[str, str] = scenario["expected_tags"]
+    expected_metastruct: dict = scenario["expected_metastruct"]
+
+    def validate(span: DataDogLibrarySpan):
+        if span["resource"] != "ai_guard":
+            return False
+
+        meta = span.get("meta") or {}
+        for key, value in expected_tags.items():
+            assert meta.get(key) == value, (
+                f"Extra tag '{key}' should be '{value}' on the ai_guard span, got '{meta.get(key)}'"
+            )
+            assert _span_tag(span, f"ai_guard.{key}") is None, f"The tracer must not prefix extra tag '{key}'"
+
+        ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+        for key, value in expected_metastruct.items():
+            assert key in ai_guard, f"Extra meta struct key '{key}' not found in the ai_guard meta struct {ai_guard}"
+            assert ai_guard[key] == value, f"Extra meta struct key '{key}': {ai_guard[key]} != {value}"
+            assert f"ai_guard.{key}" not in ai_guard, f"The tracer must not prefix extra meta struct key '{key}'"
+            assert _span_tag(span, key) is None, f"Extra meta struct key '{key}' should not be a span tag"
+
+        unexpected = set(ai_guard) - TRACER_META_STRUCT_KEYS - set(expected_metastruct)
+        assert not unexpected, f"Unexpected keys in the ai_guard meta struct: {unexpected}"
+
+        for key in scenario["skipped_tags"]:
+            assert _span_tag(span, key) is None, (
+                f"Malformed extra tag '{key}' should be skipped, got '{_span_tag(span, key)}'"
+            )
+        return True
+
+    return validate
+
+
+@rfc("https://datadoghq.atlassian.net/browse/APPSEC-70724")
+@features.ai_guard
+@scenarios.ai_guard
+class Test_ExtraTags:
+    """The AI Guard backend enriches the ai_guard span through extra_tags and extra_metastruct.
+
+    Lets an AI Guard policy attach its own context to traces without a tracer change per tag. Both
+    attributes of the evaluate response are lists of {key, value} objects.
+    """
+
+    def setup_extra_tags(self):
+        self.scenario, self.r = _post_extra_tags_scenario("EXTRA_TAGS")
+
+    def test_extra_tags(self):
+        """Each extra_tags entry is set as a string tag on the ai_guard span."""
+        assert self.r.status_code == 200
+        interfaces.library.validate_one_span(
+            self.r, validator=_assert_extra_tags_applied(self.scenario), full_trace=True
+        )
+
+    def setup_extra_metastruct(self):
+        self.scenario, self.r = _post_extra_tags_scenario("EXTRA_METASTRUCT")
+
+    def test_extra_metastruct(self):
+        """Each extra_metastruct entry, object, array or scalar, is added to the ai_guard meta struct."""
+        assert self.r.status_code == 200
+        interfaces.library.validate_one_span(
+            self.r, validator=_assert_extra_tags_applied(self.scenario), full_trace=True
+        )
+
+    def setup_evaluate_id(self):
+        self.scenario, self.r = _post_extra_tags_scenario("EVALUATE_ID")
+
+    def test_evaluate_id(self):
+        """The evaluation ID lands only as the ai_guard.evaluate_id tag, correlating the span with the backend."""
+        assert self.r.status_code == 200
+        evaluation_id = self.scenario["evaluation_id"]
+        assert self.scenario["expected_tags"] == {"ai_guard.evaluate_id": evaluation_id}
+        assert self.scenario["expected_metastruct"] == {}
+        extra_tags_validator = _assert_extra_tags_applied(self.scenario)
+
+        def validate(span: DataDogLibrarySpan):
+            if not extra_tags_validator(span):
+                return False
+            _assert_key(span["meta"], "ai_guard.evaluate_id", evaluation_id)
+            ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+            for key in ("evaluate_id", "ai_guard.evaluate_id"):
+                assert key not in ai_guard, f"The evaluation ID must not be in the ai_guard meta struct: {ai_guard}"
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
+
+    def setup_keys_not_prefixed_or_filtered(self):
+        self.scenario, self.r = _post_extra_tags_scenario("KEYS_VERBATIM")
+
+    def test_keys_not_prefixed_or_filtered(self):
+        """Keys land verbatim, even outside the ai_guard namespace: namespacing is the backend's job."""
+        assert self.r.status_code == 200
+        interfaces.library.validate_one_span(
+            self.r, validator=_assert_extra_tags_applied(self.scenario), full_trace=True
+        )
+
+    def setup_extra_tags_on_block(self):
+        self.scenario, self.r = _post_extra_tags_scenario("ON_DENY", block="true")
+
+    def test_extra_tags_on_block(self):
+        """A blocked evaluation still carries both kinds of entries, alongside ai_guard.blocked."""
+        assert self.r.status_code == 403
+        extra_tags_validator = _assert_extra_tags_applied(self.scenario)
+
+        def validate(span: DataDogLibrarySpan):
+            if not extra_tags_validator(span):
+                return False
+            _assert_key(span["meta"], "ai_guard.action", "DENY")
+            assert is_same_boolean(actual=span["meta"].get("ai_guard.blocked"), expected="true"), (
+                f"'ai_guard.blocked' with value 'true' not found in '{span['meta']}'"
+            )
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
+
+
+@rfc("https://datadoghq.atlassian.net/browse/APPSEC-70724")
+@features.ai_guard
+@scenarios.ai_guard
+class Test_ExtraTagsFailSafe:
+    """A malformed extra_tags or extra_metastruct is skipped and never changes the evaluation.
+
+    Both fields only enrich the span, so a shape the tracer does not understand must leave the
+    action, the SDK response and the span as they would be without it, while every well-formed
+    part of the response is still applied.
+    """
+
+    def _assert_skipped(self, response: HttpResponse, scenario: dict) -> None:
+        assert response.status_code == 200
+        _assert_key(json.loads(response.text), "action", scenario["action"])
+        extra_tags_validator = _assert_extra_tags_applied(scenario)
+
+        def validate(span: DataDogLibrarySpan):
+            if not extra_tags_validator(span):
+                return False
+            assert span.get("error", 0) == 0, f"A malformed payload must not flag the span as an error: {span}"
+            _assert_key(span["meta"], "ai_guard.action", scenario["action"])
+            return True
+
+        interfaces.library.validate_one_span(response, validator=validate, full_trace=True)
+
+    def setup_extra_tags_not_a_list(self):
+        self.scenario, self.r = _post_extra_tags_scenario("EXTRA_TAGS_NOT_A_LIST")
+
+    def test_extra_tags_not_a_list(self):
+        """An extra_tags object instead of a list is skipped, and extra_metastruct is still applied."""
+        self._assert_skipped(self.r, self.scenario)
+
+    def setup_extra_metastruct_not_a_list(self):
+        self.scenario, self.r = _post_extra_tags_scenario("EXTRA_METASTRUCT_NOT_A_LIST")
+
+    def test_extra_metastruct_not_a_list(self):
+        """An extra_metastruct object instead of a list is skipped, and extra_tags is still applied."""
+        self._assert_skipped(self.r, self.scenario)
+
+    def setup_malformed_entries(self):
+        self.scenario, self.r = _post_extra_tags_scenario("MALFORMED_ENTRIES")
+
+    def test_malformed_entries(self):
+        """Malformed entries and non-string extra_tags values are skipped one by one, the rest still lands."""
+        self._assert_skipped(self.r, self.scenario)
 
 
 TELEMETRY_NAMESPACE = "ai_guard"

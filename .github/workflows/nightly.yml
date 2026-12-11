@@ -19,18 +19,17 @@ jobs:
           - dotnet
           - golang
           - java
+          - java_lambda
           - nodejs
           - php
           - python
           - python_lambda
           - nodejs_lambda
           - ruby
+          - rust
           - cpp_nginx
         version:
           - prod
-        include:
-          - library: rust
-            version: dev
       fail-fast: false
     uses: ./.github/workflows/system-tests.yml
     secrets:

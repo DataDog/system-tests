@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -13,7 +14,9 @@ import pytest
 import requests
 from _pytest.outcomes import Failed
 
+from utils._context._image_mirror import mirror_enabled
 from utils._logger import logger
+from utils.base_images.base_image import base_image_contexts
 from utils.docker_fixtures._core import get_docker_client
 
 
@@ -21,6 +24,35 @@ def _fail(message: str):
     """Used to mak a test as failed"""
     logger.error(message)
     raise Failed(message, pytrace=False) from None
+
+
+_MIRROR_BUILDER = "system-tests-mirror"
+_BUILDKITD_CONFIG = "utils/build/docker/buildkitd.toml"
+
+
+def _ensure_mirror_builder(docker_bin: str) -> str:
+    """Create (or reuse) the buildx builder configured to pull through the image mirror."""
+    inspect = subprocess.run([docker_bin, "buildx", "inspect", _MIRROR_BUILDER], capture_output=True, check=False)
+    if inspect.returncode != 0:
+        subprocess.run(
+            [docker_bin, "buildx", "create", "--name", _MIRROR_BUILDER, "--config", _BUILDKITD_CONFIG],
+            check=True,
+        )
+    return _MIRROR_BUILDER
+
+
+# Registry/network errors worth retrying, e.g. when resolving the docker-image:// base contexts
+_TRANSIENT_ERROR = re.compile(
+    r"TLS handshake timeout|i/o timeout|connection (reset|refused)|no such host|unexpected EOF|: EOF$"
+    r"|context deadline exceeded|request canceled|code = Unavailable|toomanyrequests|\b(429|50[0234]) [A-Z]",
+    re.IGNORECASE,
+)
+
+
+def _is_transient_build_failure(log: str) -> bool:
+    """Only look at buildx's final error and the failing step's one, never at the output of a step"""
+    errors = [line.rstrip() for line in log.splitlines() if re.match(r"(#\d+ )?ERROR: ", line)]
+    return not any("did not complete successfully" in e for e in errors) and any(map(_TRANSIENT_ERROR.search, errors))
 
 
 class TestClientFactory:
@@ -63,17 +95,33 @@ class TestClientFactory:
             if docker_bin is None:
                 raise FileNotFoundError("Docker not found in PATH")
 
-            cmd = [
-                docker_bin,
-                "build",
-                "--progress=plain",
-            ]
+            if mirror_enabled():
+                # Same builder as weblog builds (utils/build/build.sh): its buildkitd
+                # daemon redirects all FROM pulls through the system-tests mirror.
+                # It does not use the docker driver, so the image must be loaded back.
+                # Equivalent to --load, but skips layer compression: the tarball is only
+                # streamed to the local docker daemon, so gzip just burns CPU time.
+                cmd = [
+                    docker_bin,
+                    "buildx",
+                    "build",
+                    "--builder",
+                    _ensure_mirror_builder(docker_bin),
+                    "--output",
+                    "type=docker,compression=uncompressed",
+                ]
+            else:
+                cmd = [docker_bin, "build"]
+            cmd += ["--progress=plain"]
 
             if github_token_file and github_token_file.strip():
                 cmd += ["--secret", f"id=github_token,src={github_token_file}"]
 
             for name, value in self.build_args.items():
                 cmd += ["--build-arg", f"{name}={value}"]
+
+            for alias, image in base_image_contexts(Path(self.dockerfile).read_text()).items():
+                cmd += ["--build-context", f"{alias}=docker-image://{image}"]
 
             cmd += [
                 "-t",
@@ -88,17 +136,26 @@ class TestClientFactory:
             env = os.environ.copy()
             env["DOCKER_SCAN_SUGGEST"] = "false"
 
-            timeout = 600
+            timeout = 300  # per attempt
+            attempts = 3
 
-            p = subprocess.run(
-                cmd,
-                text=True,
-                stdout=log_file,
-                stderr=log_file,
-                env=env,
-                timeout=timeout,
-                check=False,
-            )
+            for attempt in range(1, attempts + 1):
+                log_file.write(f"===== docker build attempt {attempt}/{attempts} =====\n")
+                log_file.flush()
+                attempt_start = log_file.tell()
+                p = subprocess.run(
+                    cmd,
+                    text=True,
+                    stdout=log_file,
+                    stderr=log_file,
+                    env=env,
+                    timeout=timeout,
+                    check=False,
+                )
+                attempt_log = Path(log_path).read_bytes()[attempt_start:].decode(errors="replace")
+                if p.returncode == 0 or attempt == attempts or not _is_transient_build_failure(attempt_log):
+                    break
+                time.sleep(10 * attempt)
 
             if p.returncode != 0:
                 with Path(log_path).open() as f:

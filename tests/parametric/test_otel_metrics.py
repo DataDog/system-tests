@@ -1,51 +1,41 @@
 from urllib.parse import urlparse
-import pytest
+from utils import pytest
 
 from utils import features, scenarios
 
 from utils.docker_fixtures import TestAgentAPI
 from .conftest import APMLibrary
+from .otel_env_vars.utils import (
+    DEFAULT_METER_NAME,
+    DEFAULT_METER_VERSION,
+    DEFAULT_SCHEMA_URL,
+    DEFAULT_INSTRUMENT_UNIT,
+    DEFAULT_INSTRUMENT_DESCRIPTION,
+    DEFAULT_EXPLICIT_BUCKET_BOUNDARIES,
+    DEFAULT_SCOPE_ATTRIBUTES,
+    DEFAULT_MEASUREMENT_ATTRIBUTES,
+    NON_DEFAULT_MEASUREMENT_ATTRIBUTES,
+    DEFAULT_ENVVARS,
+    generate_default_counter_data_point,
+    assert_metric_info,
+    assert_sum_aggregation,
+    assert_gauge_aggregation,
+    assert_histogram_aggregation,
+    find_metric_by_name,
+    get_expected_bucket_counts,
+    resource_attributes,
+)
 
 
-EXPECTED_TAGS = [("foo", "bar1"), ("baz", "qux1")]
-
-DEFAULT_METER_NAME = "parametric-api"
-DEFAULT_METER_VERSION = "1.0.0"
-# schema_url is not supported by .NET's System.Diagnostics.Metrics API
-DEFAULT_SCHEMA_URL = "https://opentelemetry.io/schemas/1.21.0"
-
-DEFAULT_INSTRUMENT_UNIT = "triggers"
-DEFAULT_INSTRUMENT_DESCRIPTION = "test_description"
-DEFAULT_EXPLICIT_BUCKET_BOUNDARIES = [
-    0.0,
-    5.0,
-    10.0,
-    25.0,
-    50.0,
-    75.0,
-    100.0,
-    250.0,
-    500.0,
-    750.0,
-    1000.0,
-    2500.0,
-    5000.0,
-    7500.0,
-    10000.0,
+LIFECYCLE_ENVVARS = {**DEFAULT_ENVVARS, "OTEL_METRIC_EXPORT_INTERVAL": "3600000"}
+TEMPORALITY_PREFERENCE_ENVVARS = [
+    {**LIFECYCLE_ENVVARS, "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": temporality}
+    for temporality in ("delta", "cumulative", "lowmemory")
 ]
-
-DEFAULT_SCOPE_ATTRIBUTES = {"scope.attr": "scope.value"}
-DEFAULT_MEASUREMENT_ATTRIBUTES = {"test_attr": "test_value"}
-NON_DEFAULT_MEASUREMENT_ATTRIBUTES = {"test_attr": "non_default_value"}
-
-# Define common default environment variables to support the OpenTelemetry Metrics API feature:
-#   DD_METRICS_OTEL_ENABLED=true is required in some tracers (.NET, Python?)
-#   CORECLR_ENABLE_PROFILING=1 is required in .NET to enable auto-instrumentation
-DEFAULT_ENVVARS = {
-    "DD_METRICS_OTEL_ENABLED": "true",
-    "DD_RUNTIME_METRICS_ENABLED": "false",  # Prevent runtime metrics (System.Runtime, Microsoft.AspNetCore.*) from leaking into custom metric tests
-    "OTEL_METRIC_EXPORT_INTERVAL": "60000",  # Mitigate test flake by increasing the interval so that the only time new metrics are exported are when we manually flush them
-    "CORECLR_ENABLE_PROFILING": "1",
+ASYNCHRONOUS_INSTRUMENT_CREATORS = {
+    "counter": APMLibrary.otel_create_asynchronous_counter,
+    "updowncounter": APMLibrary.otel_create_asynchronous_updowncounter,
+    "gauge": APMLibrary.otel_create_asynchronous_gauge,
 }
 
 
@@ -77,175 +67,94 @@ def otlp_metrics_endpoint_library_env(
         library_env[endpoint_env] = prev_value
 
 
-def generate_default_counter_data_point(test_library: APMLibrary, instrument_name: str):
-    test_library.otel_get_meter(DEFAULT_METER_NAME, DEFAULT_METER_VERSION, DEFAULT_SCHEMA_URL, DEFAULT_SCOPE_ATTRIBUTES)
-    test_library.otel_metrics_force_flush()
-    test_library.otel_create_counter(
-        DEFAULT_METER_NAME, instrument_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION
-    )
-    test_library.otel_counter_add(
-        DEFAULT_METER_NAME,
-        instrument_name,
-        DEFAULT_INSTRUMENT_UNIT,
-        DEFAULT_INSTRUMENT_DESCRIPTION,
-        42,
-        DEFAULT_MEASUREMENT_ATTRIBUTES,
-    )
-    test_library.otel_metrics_force_flush()
+def find_metrics_by_name(metric_requests: list[dict], name: str) -> list[dict]:
+    return [
+        metric
+        for metric_request in metric_requests
+        for resource_metrics in metric_request["resource_metrics"]
+        for scope_metrics in resource_metrics["scope_metrics"]
+        for metric in scope_metrics["metrics"]
+        if metric["name"] == name
+    ]
 
 
-def assert_metric_info(metric: dict, name: str, unit: str, description: str):
-    assert metric["name"] == name
-    assert metric["unit"] == unit
-    assert metric["description"] == description
-
-
-def assert_sum_aggregation(
-    sum_aggregation: dict, aggregation_temporality: str, *, is_monotonic: bool, value: int, attributes: dict
-):
-    assert sum_aggregation["aggregation_temporality"].casefold() == aggregation_temporality.casefold()
-    assert sum_aggregation["is_monotonic"] if is_monotonic else not sum_aggregation.get("is_monotonic")
-
-    for sum_data_point in sum_aggregation["data_points"]:
-        if attributes == {item["key"]: item["value"]["string_value"] for item in sum_data_point["attributes"]}:
-            if "as_double" in sum_data_point:
-                actual_value = sum_data_point["as_double"]
-            elif "as_int" in sum_data_point:
-                actual_value = int(sum_data_point["as_int"])
-            else:
-                actual_value = None
-            assert actual_value == value
-            assert (
-                attributes.items()
-                == {item["key"]: item["value"]["string_value"] for item in sum_data_point["attributes"]}.items()
+def data_points_of_metric(metric_requests: list[dict], name: str) -> list[tuple[frozenset, float]]:
+    """Return (attribute set, value) for every data point exported for the metric `name`."""
+    data_points = []
+    for metric in find_metrics_by_name(metric_requests, name):
+        aggregation = metric.get("gauge") or metric.get("sum") or {}
+        for data_point in aggregation.get("data_points", []):
+            attributes = frozenset(
+                (item["key"], item["value"]["string_value"]) for item in data_point.get("attributes", [])
             )
-            assert "time_unix_nano" in sum_data_point
-            return
-
-    pytest.fail(f"Sum data point with attributes {attributes} not found in {sum_aggregation['data_points']}")
-
-
-def assert_gauge_aggregation(gauge_aggregation: dict, value: int, attributes: dict[str, str]):
-    for gauge_data_point in gauge_aggregation["data_points"]:
-        if attributes == {item["key"]: item["value"]["string_value"] for item in gauge_data_point["attributes"]}:
-            if "as_double" in gauge_data_point:
-                actual_value = gauge_data_point["as_double"]
-            elif "as_int" in gauge_data_point:
-                actual_value = int(gauge_data_point["as_int"])
-            else:
-                actual_value = None
-            assert actual_value == value
-            assert "time_unix_nano" in gauge_data_point
-            return
-
-    pytest.fail(f"Sum data point with attributes {attributes} not found in {gauge_aggregation['data_points']}")
-
-
-def assert_histogram_aggregation(
-    histogram_aggregation: dict[str, str | list[dict]],
-    histogram_temporality: str,
-    count: int,
-    sum_value: int,
-    min_value: int,
-    max_value: int,
-    bucket_boundaries: list[float],
-    bucket_counts: list[int],
-    attributes: dict[str, str],
-):
-    aggregation_temporality = str(histogram_aggregation["aggregation_temporality"])
-    assert aggregation_temporality.casefold() == histogram_temporality.casefold()
-
-    assert isinstance(histogram_aggregation["data_points"], list)
-    data_points: list[dict] = histogram_aggregation["data_points"]
-    for histogram_data_point in data_points:
-        if attributes == {item["key"]: item["value"]["string_value"] for item in histogram_data_point["attributes"]}:
-            assert int(histogram_data_point["count"]) == count
-            assert histogram_data_point["sum"] == sum_value
-            assert histogram_data_point["min"] == min_value
-            assert histogram_data_point["max"] == max_value
-            assert_histogram_buckets(histogram_data_point, bucket_boundaries, bucket_counts)
-            assert "time_unix_nano" in histogram_data_point
-            return
-
-    pytest.fail(f"Sum data point with attributes {attributes} not found in {histogram_aggregation['data_points']}")
-
-
-def assert_histogram_buckets(
-    histogram_data_point: dict,
-    bucket_bounds: list[float],
-    bucket_counts: list[int],
-):
-    actual_bounds = histogram_data_point["explicit_bounds"]
-    actual_counts = [int(c) for c in histogram_data_point["bucket_counts"]]
-    if len(bucket_bounds) == 0:
-        # only time we expect boundaries and counts to have the same length
-        assert bucket_counts == []
-        assert actual_bounds == []
-        assert actual_counts == []
-        return
-    # otherwise we expect counts for every boundary plus an overflow count
-    # (some empty buckets may be collapsed into one on languages like Java)
-    assert len(bucket_counts) == len(bucket_bounds) + 1
-    assert len(actual_counts) == len(actual_bounds) + 1
-    idx = 0
-    last_collapsed_bound = None
-    for expected_bound, expected_count in zip(bucket_bounds, bucket_counts, strict=False):
-        if idx < len(actual_bounds) and actual_bounds[idx] == expected_bound and actual_counts[idx] == expected_count:
-            # actual boundary and count are aligned with expectations
-            last_collapsed_bound = None
-            idx += 1
-        elif expected_count == 0:
-            # tolerate collapsing series of empty buckets into one (using the last boundary)
-            last_collapsed_bound = expected_bound
-        else:
-            if last_collapsed_bound is not None:
-                # preceding empty buckets collapsed before non-empty bucket
-                assert actual_bounds[idx] == last_collapsed_bound
-                assert actual_counts[idx] == 0
-                idx += 1
-            last_collapsed_bound = None
-            assert actual_bounds[idx] == expected_bound
-            assert actual_counts[idx] == expected_count
-            idx += 1
-    if last_collapsed_bound is not None:
-        if bucket_counts[-1] == 0:
-            # expect trailing empty buckets to be collapsed into overflow bucket
-            assert actual_counts[-1] == 0
-        else:
-            # preceding empty buckets collapsed before non-empty overflow bucket
-            assert actual_bounds[idx] == last_collapsed_bound
-            assert actual_counts[idx] == 0
-            idx += 1
-    assert idx == len(actual_bounds), f"unexpected extra buckets: {actual_bounds[idx:]}"
-    # check the overflow bucket count matches (its boundary is never exported)
-    assert actual_counts[-1] == bucket_counts[-1]
-
-
-def find_metric_by_name(scope_metric: dict, name: str) -> dict:
-    for metric in scope_metric["metrics"]:
-        if metric["name"] == name:
-            return metric
-    raise ValueError(f"Metric with name {name} not found")
-
-
-def get_expected_bucket_counts(entries: list[int], bucket_boundaries: list[float]) -> list[int]:
-    bucket_counts = [0] * (len(bucket_boundaries) + 1)
-    for entry in entries:
-        for i in range(len(bucket_boundaries)):
-            if entry <= bucket_boundaries[i]:
-                bucket_counts[i] += 1
-                break
-        else:
-            bucket_counts[-1] += 1
-    return bucket_counts
+            value = float(data_point["as_double"]) if "as_double" in data_point else float(data_point.get("as_int", 0))
+            data_points.append((attributes, value))
+    return data_points
 
 
 @scenarios.parametric
 @features.otel_metrics_api
+class Test_Otel_Metrics_Lifecycle:
+    @staticmethod
+    def generate_pending_counter(test_library: APMLibrary, metric_name: str) -> None:
+        test_library.otel_get_meter(DEFAULT_METER_NAME, DEFAULT_METER_VERSION, DEFAULT_SCHEMA_URL, {})
+        test_library.otel_create_counter(
+            DEFAULT_METER_NAME,
+            metric_name,
+            DEFAULT_INSTRUMENT_UNIT,
+            DEFAULT_INSTRUMENT_DESCRIPTION,
+        )
+        test_library.otel_counter_add(
+            DEFAULT_METER_NAME,
+            metric_name,
+            DEFAULT_INSTRUMENT_UNIT,
+            DEFAULT_INSTRUMENT_DESCRIPTION,
+            42,
+            DEFAULT_MEASUREMENT_ATTRIBUTES,
+        )
+
+    @staticmethod
+    def assert_exported_once(metric_requests: list[dict], metric_name: str) -> None:
+        matching_metrics = find_metrics_by_name(metric_requests, metric_name)
+        assert len(matching_metrics) == 1
+        assert_sum_aggregation(
+            matching_metrics[0]["sum"],
+            "AGGREGATION_TEMPORALITY_DELTA",
+            is_monotonic=True,
+            value=42,
+            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
+        )
+
+    @pytest.mark.parametrize("library_env", [{**LIFECYCLE_ENVVARS}])
+    def test_shutdown_exports_pending_metric_before_return(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, test_id: str
+    ) -> None:
+        metric_name = f"lifecycle-shutdown-{test_id}"
+        self.generate_pending_counter(test_library, metric_name)
+        assert find_metrics_by_name(test_agent.metrics(), metric_name) == []
+
+        try:
+            success = test_library.otel_metrics_shutdown(10)
+        finally:
+            test_library.terminate()
+
+        assert success
+        self.assert_exported_once(test_agent.metrics(), metric_name)
+
+
+@scenarios.parametric
+@features.otel_metrics_api
+@pytest.mark.parametrize("endpoint_env", ["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"])
+@pytest.mark.usefixtures("otlp_metrics_endpoint_library_env")
 class Test_Otel_Metrics_Configuration_Enabled:
     """Tests the enablement and disablement of the OTel Metrics API through the following configurations:
     - DD_METRICS_OTEL_ENABLED
-    - OTEL_METRICS_EXPORTER
+
+    Pin HTTP/protobuf in library_env because SDK protocol defaults differ across
+    languages (for example, Python defaults to gRPC). This keeps the exporter and
+    collector on the same transport while these tests exercise enablement.
+    Use an explicit, reachable collector so disabling Datadog endpoint defaults
+    cannot be mistaken for disabling export.
     """
 
     @pytest.mark.parametrize(
@@ -253,6 +162,7 @@ class Test_Otel_Metrics_Configuration_Enabled:
         [
             {
                 "DD_METRICS_OTEL_ENABLED": "true",
+                "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL": "http/protobuf",
                 "OTEL_METRIC_EXPORT_INTERVAL": "60000",
                 "CORECLR_ENABLE_PROFILING": "1",
             },
@@ -274,23 +184,16 @@ class Test_Otel_Metrics_Configuration_Enabled:
         [
             {
                 "DD_METRICS_OTEL_ENABLED": "false",
-                "OTEL_METRIC_EXPORT_INTERVAL": "60000",
-                "CORECLR_ENABLE_PROFILING": "1",
-            },
-            {
-                "DD_METRICS_OTEL_ENABLED": "true",
-                "OTEL_METRICS_EXPORTER": "none",
+                "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL": "http/protobuf",
                 "OTEL_METRIC_EXPORT_INTERVAL": "60000",
                 "CORECLR_ENABLE_PROFILING": "1",
             },
         ],
     )
-    def test_otlp_metrics_disabled(self, test_agent: TestAgentAPI, test_library: APMLibrary):
-        """Ensure that OTLP metrics are not emitted."""
-        name = "disabled-counter"
-
+    def test_otlp_metrics_disabled(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """Ensure the Datadog enablement flag disables metrics export."""
         with test_library as t:
-            generate_default_counter_data_point(t, name)
+            generate_default_counter_data_point(t, "disabled-counter")
 
         with pytest.raises(ValueError):
             test_agent.wait_for_num_otlp_metrics(num=1)
@@ -397,6 +300,7 @@ class Test_Otel_Metrics_Api_Meter:
     This class validates the behavior of the Meter, which is responsible for:
     - Creating each type of synchronous and asynchronous instruments through the Meter API
     - Handling instrument creation based on identifying fields (only name is case-insensitive)
+    - Not exporting instruments whose name breaks the instrument name syntax (non-ASCII, bad characters, too long)
 
     Note: This class doesn't exhaustively test every combination of mismatching fields.
     """
@@ -596,6 +500,61 @@ class Test_Otel_Metrics_Api_Meter:
             metric = find_metric_by_name(scope_metrics[0], instrument_name)
             assert_metric_info(metric, instrument_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION)
             assert_gauge_aggregation(metric["gauge"], value, DEFAULT_MEASUREMENT_ATTRIBUTES)
+
+    @pytest.mark.parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_otel_create_instruments_with_invalid_names(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        """Instruments with names that break the OTel instrument name syntax are not exported.
+
+        Spec: an instrument name is an ASCII letter followed by up to 254 ASCII letters, digits,
+        "_", ".", "-" or "/". The SDK should report an invalid name as an error. It may return
+        an instrument anyway, so the test checks the outcome: no metric is exported under that name.
+        A valid instrument created on the same meter shows that the export itself worked.
+        """
+        valid_name = "test_otel_valid_instrument_name"
+        invalid_names = [
+            "compteur_é",  # non-ASCII letter
+            "计数器",  # non-ASCII only
+            "counter_\u00a0nbsp",  # non-ASCII whitespace
+            "1_starts_with_digit",
+            "_starts_with_underscore",
+            "has space",
+            "has*star",
+            "a" * 256,  # longer than 255 characters
+        ]
+
+        with test_library as t:
+            t.otel_get_meter(DEFAULT_METER_NAME, DEFAULT_METER_VERSION, DEFAULT_SCHEMA_URL, DEFAULT_SCOPE_ATTRIBUTES)
+            for name in [valid_name, *invalid_names]:
+                t.otel_create_counter(DEFAULT_METER_NAME, name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION)
+                t.otel_counter_add(
+                    DEFAULT_METER_NAME,
+                    name,
+                    DEFAULT_INSTRUMENT_UNIT,
+                    DEFAULT_INSTRUMENT_DESCRIPTION,
+                    42,
+                    DEFAULT_MEASUREMENT_ATTRIBUTES,
+                )
+            t.otel_metrics_force_flush()
+
+        metric_requests = test_agent.wait_for_num_otlp_metrics(num=1)
+
+        valid_metrics = find_metrics_by_name(metric_requests, valid_name)
+        assert len(valid_metrics) == 1, f"The valid instrument {valid_name!r} was not exported"
+        assert_metric_info(valid_metrics[0], valid_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION)
+
+        exported_invalid_names = [name for name in invalid_names if find_metrics_by_name(metric_requests, name)]
+        assert exported_invalid_names == [], f"Instruments with invalid names were exported: {exported_invalid_names}"
+
+        # Also catches an invalid name exported under another name (e.g. truncated or with characters replaced)
+        exported_names = [
+            metric["name"]
+            for metric_request in metric_requests
+            for resource_metrics in metric_request["resource_metrics"]
+            for scope_metrics in resource_metrics["scope_metrics"]
+            if scope_metrics["scope"]["name"] == DEFAULT_METER_NAME
+            for metric in scope_metrics["metrics"]
+        ]
+        assert exported_names == [valid_name], f"Unexpected metrics exported by the test meter: {exported_names}"
 
 
 @scenarios.parametric
@@ -1103,188 +1062,100 @@ class Test_Otel_Metrics_Api_Instrument:
 
 @scenarios.parametric
 @features.otel_metrics_api
-class Test_Otel_Metrics_Configuration_Temporality_Preference:
-    """Tests the OpenTelemetry metrics aggregation temporality preference configuration.
+class Test_Otel_Metrics_Asynchronous_Stale_Series:
+    """Asynchronous instruments only export the attribute sets observed during the latest callback.
 
-    This class validates the behavior of temporality preference configuration:
-    - Default temporality behavior is set to DELTA
-    - Configuration of temporality preference through the OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE environment variable
-    - Proper instrument-specific aggregation temporality in exported metrics
+    The OTel metrics SDK spec says an implementation SHOULD NOT export a previously observed attribute set
+    that is not observed during a successful callback. Otherwise a series whose source went away (for example
+    a closed connection pool) keeps being exported with a frozen value.
+
+    A series that is still observed with an unchanged value is the control: a stale series would also be
+    unchanged, so its absence only proves the behavior when unchanged, still-observed series are exported.
     """
 
-    @pytest.mark.parametrize(
-        "library_env",
-        [
-            {
-                **DEFAULT_ENVVARS,
-            },
-            {**DEFAULT_ENVVARS, "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "DELTA"},
-            {**DEFAULT_ENVVARS, "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "CUMULATIVE"},
-        ],
-        ids=["default", "delta", "cumulative"],
-    )
-    def test_otel_aggregation_temporality(
-        self, library_env: dict[str, str], test_agent: TestAgentAPI, test_library: APMLibrary
-    ):
-        temporality_preference = library_env.get("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "default")
-
-        counter_name = f"test_otel_aggregation_temporality_counter-{temporality_preference.lower()}"
-        updowncounter_name = f"test_otel_aggregation_temporality_updowncounter-{temporality_preference.lower()}"
-        gauge_name = f"test_otel_aggregation_temporality_gauge-{temporality_preference.lower()}"
-        histogram_name = f"test_otel_aggregation_temporality_histogram-{temporality_preference.lower()}"
-        asynchronous_counter_name = (
-            f"test_otel_aggregation_temporality_asynchronous_counter-{temporality_preference.lower()}"
+    @staticmethod
+    def assert_unobserved_attribute_set_is_not_exported(
+        instrument: str, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        name = f"stale-asynchronous-{instrument}"
+        instrument_identity = (
+            DEFAULT_METER_NAME,
+            instrument,
+            name,
+            DEFAULT_INSTRUMENT_UNIT,
+            DEFAULT_INSTRUMENT_DESCRIPTION,
         )
-        asynchronous_updowncounter_name = (
-            f"test_otel_aggregation_temporality_asynchronous_updowncounter-{temporality_preference.lower()}"
-        )
-        asynchronous_gauge_name = (
-            f"test_otel_aggregation_temporality_asynchronous_gauge-{temporality_preference.lower()}"
-        )
+        kept_attributes = {"pool": "kept"}
+        steady_attributes = {"pool": "steady"}
+        removed_attributes = {"pool": "removed"}
+        kept = frozenset(kept_attributes.items())
+        steady = frozenset(steady_attributes.items())
+        removed = frozenset(removed_attributes.items())
 
         with test_library as t:
             t.otel_get_meter(DEFAULT_METER_NAME, DEFAULT_METER_VERSION, DEFAULT_SCHEMA_URL, DEFAULT_SCOPE_ATTRIBUTES)
-            t.otel_create_counter(
-                DEFAULT_METER_NAME, counter_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION
-            )
-            t.otel_counter_add(
+            ASYNCHRONOUS_INSTRUMENT_CREATORS[instrument](
+                t,
                 DEFAULT_METER_NAME,
-                counter_name,
+                name,
                 DEFAULT_INSTRUMENT_UNIT,
                 DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
+                7,
+                kept_attributes,
             )
-
-            t.otel_create_updowncounter(
-                DEFAULT_METER_NAME, updowncounter_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION
+            t.otel_set_asynchronous_observations(
+                *instrument_identity,
+                [
+                    {"value": 7, "attributes": kept_attributes},
+                    {"value": 5, "attributes": steady_attributes},
+                    {"value": 3, "attributes": removed_attributes},
+                ],
             )
-            t.otel_updowncounter_add(
-                DEFAULT_METER_NAME,
-                updowncounter_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
-            t.otel_create_gauge(DEFAULT_METER_NAME, gauge_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION)
-            t.otel_gauge_record(
-                DEFAULT_METER_NAME,
-                gauge_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
-            t.otel_create_histogram(
-                DEFAULT_METER_NAME, histogram_name, DEFAULT_INSTRUMENT_UNIT, DEFAULT_INSTRUMENT_DESCRIPTION
-            )
-            t.otel_histogram_record(
-                DEFAULT_METER_NAME,
-                histogram_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
-            t.otel_create_asynchronous_counter(
-                DEFAULT_METER_NAME,
-                asynchronous_counter_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
-            t.otel_create_asynchronous_updowncounter(
-                DEFAULT_METER_NAME,
-                asynchronous_updowncounter_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
-            t.otel_create_asynchronous_gauge(
-                DEFAULT_METER_NAME,
-                asynchronous_gauge_name,
-                DEFAULT_INSTRUMENT_UNIT,
-                DEFAULT_INSTRUMENT_DESCRIPTION,
-                42,
-                DEFAULT_MEASUREMENT_ATTRIBUTES,
-            )
-
+            payloads_before_first_export = test_agent.otlp_metrics_fingerprints()
             t.otel_metrics_force_flush()
+            first_export = test_agent.wait_for_new_otlp_metric(name, ignored=payloads_before_first_export)
+            assert sorted(
+                (attributes for attributes, _ in data_points_of_metric(first_export, name)), key=sorted
+            ) == sorted([kept, steady, removed], key=sorted), (
+                f"All observed attribute sets must be exported by the first collection, got {first_export}"
+            )
 
-        metrics = test_agent.wait_for_num_otlp_metrics(num=1)
-        scope_metrics = metrics[0]["resource_metrics"][0]["scope_metrics"]
-        assert scope_metrics is not None
+            # The callback stops observing the removed attribute set, like a closed connection pool would,
+            # keeps observing the steady attribute set with the same value, and observes a new kept value
+            payloads_before_second_export = test_agent.otlp_metrics_fingerprints()
+            t.otel_set_asynchronous_observations(
+                *instrument_identity,
+                [{"value": 8, "attributes": kept_attributes}, {"value": 5, "attributes": steady_attributes}],
+            )
+            t.otel_metrics_force_flush()
+            second_export = test_agent.wait_for_new_otlp_metric(name, ignored=payloads_before_second_export)
 
-        counter = find_metric_by_name(scope_metrics[0], counter_name)
-        assert_sum_aggregation(
-            counter["sum"],
-            "AGGREGATION_TEMPORALITY_CUMULATIVE"
-            if temporality_preference == "CUMULATIVE"
-            else "AGGREGATION_TEMPORALITY_DELTA",
-            is_monotonic=True,
-            value=42,
-            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
+        second_data_points = data_points_of_metric(second_export, name)
+        # Sanity check that this export comes from the second collection: the kept series was observed as 8
+        # (exported as 8, or as 1 under delta temporality), not as 7 like in the first collection
+        assert [value for attributes, value in second_data_points if attributes == kept] in ([8.0], [1.0]), (
+            f"The second collection must export the kept attribute set with its new value, got {second_export}"
         )
-
-        updowncounter = find_metric_by_name(scope_metrics[0], updowncounter_name)
-        assert_sum_aggregation(
-            updowncounter["sum"],
-            "AGGREGATION_TEMPORALITY_CUMULATIVE",
-            is_monotonic=False,
-            value=42,
-            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
+        # Control: a still-observed series with an unchanged value is exported (as 5, or as 0 under delta
+        # temporality). Without it, the absence of the removed series below would prove nothing.
+        assert [value for attributes, value in second_data_points if attributes == steady] in ([5.0], [0.0]), (
+            f"A still-observed attribute set with an unchanged value must still be exported, got {second_export}"
         )
+        assert sorted((attributes for attributes, _ in second_data_points), key=sorted) == sorted(
+            [kept, steady], key=sorted
+        ), f"Only the attribute sets observed by the latest callback may be exported, got {second_export}"
 
-        # Note: Temporality does not affect the OTLP metric for Gauges
-        gauge = find_metric_by_name(scope_metrics[0], gauge_name)
-        assert_gauge_aggregation(gauge["gauge"], 42, DEFAULT_MEASUREMENT_ATTRIBUTES)
+    @pytest.mark.parametrize("library_env", TEMPORALITY_PREFERENCE_ENVVARS)
+    def test_asynchronous_counter(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        self.assert_unobserved_attribute_set_is_not_exported("counter", test_agent, test_library)
 
-        histogram = find_metric_by_name(scope_metrics[0], histogram_name)
-        assert_histogram_aggregation(
-            histogram["histogram"],
-            "AGGREGATION_TEMPORALITY_CUMULATIVE"
-            if temporality_preference == "CUMULATIVE"
-            else "AGGREGATION_TEMPORALITY_DELTA",
-            count=1,
-            sum_value=42,
-            min_value=42,
-            max_value=42,
-            bucket_boundaries=DEFAULT_EXPLICIT_BUCKET_BOUNDARIES,
-            bucket_counts=get_expected_bucket_counts([42], DEFAULT_EXPLICIT_BUCKET_BOUNDARIES),
-            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
-        )
+    @pytest.mark.parametrize("library_env", TEMPORALITY_PREFERENCE_ENVVARS)
+    def test_asynchronous_updowncounter(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        self.assert_unobserved_attribute_set_is_not_exported("updowncounter", test_agent, test_library)
 
-        asynchronous_counter = find_metric_by_name(scope_metrics[0], asynchronous_counter_name)
-        assert_sum_aggregation(
-            asynchronous_counter["sum"],
-            "AGGREGATION_TEMPORALITY_DELTA"
-            if temporality_preference in ("DELTA", "default")
-            else "AGGREGATION_TEMPORALITY_CUMULATIVE",
-            is_monotonic=True,
-            value=42,
-            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
-        )
-
-        asynchronous_updowncounter = find_metric_by_name(scope_metrics[0], asynchronous_updowncounter_name)
-        assert_sum_aggregation(
-            asynchronous_updowncounter["sum"],
-            "AGGREGATION_TEMPORALITY_CUMULATIVE",
-            is_monotonic=False,
-            value=42,
-            attributes=DEFAULT_MEASUREMENT_ATTRIBUTES,
-        )
-
-        # Note: Temporality does not affect the OTLP metric for Gauges
-        asynchronous_gauge = find_metric_by_name(scope_metrics[0], asynchronous_gauge_name)
-        assert_gauge_aggregation(asynchronous_gauge["gauge"], 42, DEFAULT_MEASUREMENT_ATTRIBUTES)
+    @pytest.mark.parametrize("library_env", TEMPORALITY_PREFERENCE_ENVVARS)
+    def test_asynchronous_gauge(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        self.assert_unobserved_attribute_set_is_not_exported("gauge", test_agent, test_library)
 
 
 @scenarios.parametric
@@ -1435,147 +1306,6 @@ class Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint:
 
 @features.otel_metrics_api
 @scenarios.parametric
-class Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Headers:
-    """Tests the OpenTelemetry OTLP exporter metrics headers configuration.
-
-    This class validates the behavior of OTLP header configuration:
-    - Custom headers configuration through environment variables OTEL_EXPORTER_OTLP_HEADERS and OTEL_EXPORTER_OTLP_METRICS_HEADERS
-    """
-
-    @pytest.mark.parametrize(
-        "library_env",
-        [
-            {
-                **DEFAULT_ENVVARS,
-                "OTEL_EXPORTER_OTLP_HEADERS": "api-key=key,other-config-value=value",
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-            },
-        ],
-    )
-    def test_custom_http_headers_included_in_otlp_export(self, test_agent: TestAgentAPI, test_library: APMLibrary):
-        """OTLP metrics are emitted when enabled."""
-
-        name = "test_custom_http_headers_included_in_otlp_export-counter"
-        with test_library as t:
-            generate_default_counter_data_point(t, name)
-
-        metrics = test_agent.wait_for_num_otlp_metrics(num=1)
-        scope_metrics = metrics[0]["resource_metrics"][0]["scope_metrics"]
-        assert scope_metrics is not None
-
-        requests = test_agent.requests()
-        metrics_requests = [r for r in requests if r["url"].endswith("/v1/metrics")]
-        assert metrics_requests, f"Expected metrics request, got {requests}"
-        # Normalize headers to lowercase for comparison (ex: ruby converts headers to camel case)
-        headers = {h.lower(): v for h, v in metrics_requests[0]["headers"].items()}
-        assert headers.get("api-key") == "key", f"Expected api-key in headers, got {headers}"
-        assert headers.get("other-config-value") == "value", f"Expected other-config-value in headers, got {headers}"
-
-    @pytest.mark.parametrize(
-        "library_env",
-        [
-            {
-                **DEFAULT_ENVVARS,
-                "OTEL_EXPORTER_OTLP_METRICS_HEADERS": "api-key=key,other-config-value=value",
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-            },
-        ],
-    )
-    def test_custom_metrics_http_headers_included_in_otlp_export(
-        self, test_agent: TestAgentAPI, test_library: APMLibrary
-    ):
-        """OTLP metrics are emitted when enabled."""
-
-        name = "test_custom_metrics_http_headers_included_in_otlp_export-counter"
-        with test_library as t:
-            generate_default_counter_data_point(t, name)
-
-        metrics = test_agent.wait_for_num_otlp_metrics(num=1)
-        scope_metrics = metrics[0]["resource_metrics"][0]["scope_metrics"]
-        assert scope_metrics is not None
-
-        requests = test_agent.requests()
-        metrics_requests = [r for r in requests if r["url"].endswith("/v1/metrics")]
-        assert metrics_requests, f"Expected metrics request, got {requests}"
-        # Normalize headers to lowercase for comparison (ex: ruby converts headers to camel case)
-        headers = {h.lower(): v for h, v in metrics_requests[0]["headers"].items()}
-        assert headers.get("api-key") == "key", f"Expected api-key in headers, got {headers}"
-        assert headers.get("other-config-value") == "value", f"Expected other-config-value in headers, got {headers}"
-
-
-@features.otel_metrics_api
-@scenarios.parametric
-class Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Protocol:
-    """Tests the OpenTelemetry OTLP exporter metrics protocol configuration.
-
-    This class validates the behavior of OTLP protocol configuration:
-    - Protocol configuration through environment variable OTEL_EXPORTER_OTLP_PROTOCOL
-    - Tests the following protocols: http/protobuf, grpc
-    """
-
-    @pytest.mark.parametrize(
-        "library_env",
-        [
-            {
-                **DEFAULT_ENVVARS,
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-            },
-        ],
-    )
-    def test_otlp_protocol_http_protobuf(
-        self, test_agent: TestAgentAPI, test_library: APMLibrary, library_env: dict[str, str]
-    ):
-        """OTLP metrics are emitted in expected format."""
-        protocol = library_env["OTEL_EXPORTER_OTLP_PROTOCOL"]
-        name = f"test_otlp_protocols-{protocol}-counter"
-        with test_library as t:
-            generate_default_counter_data_point(t, name)
-
-        metrics = test_agent.wait_for_num_otlp_metrics(num=1)
-        scope_metrics = metrics[0]["resource_metrics"][0]["scope_metrics"]
-        assert scope_metrics is not None
-
-        requests = test_agent.requests()
-        metrics_requests = [r for r in requests if r["url"].endswith("/v1/metrics")]
-        assert metrics_requests, f"Expected metrics request, got {requests}"
-        assert (
-            metrics_requests[0]["headers"].get("Content-Type") == "application/x-protobuf"
-            if protocol == "http/protobuf"
-            else "application/grpc"
-        ), f"Expected correct Content-Type, got {metrics_requests[0]['headers']}"
-
-    @pytest.mark.parametrize(
-        "library_env",
-        [
-            {
-                **DEFAULT_ENVVARS,
-                "OTEL_EXPORTER_OTLP_PROTOCOL": "grpc",
-            },
-        ],
-    )
-    def test_otlp_protocol_grpc(self, test_agent: TestAgentAPI, test_library: APMLibrary, library_env: dict[str, str]):
-        """OTLP metrics are emitted in expected format."""
-        protocol = library_env["OTEL_EXPORTER_OTLP_PROTOCOL"]
-        name = f"test_otlp_protocols-{protocol}-counter"
-        with test_library as t:
-            generate_default_counter_data_point(t, name)
-
-        metrics = test_agent.wait_for_num_otlp_metrics(num=1)
-        scope_metrics = metrics[0]["resource_metrics"][0]["scope_metrics"]
-        assert scope_metrics is not None
-
-        requests = test_agent.requests()
-        metrics_requests = [r for r in requests if r["url"].endswith("/v1/metrics")]
-        assert metrics_requests, f"Expected metrics request, got {requests}"
-        assert (
-            metrics_requests[0]["headers"].get("Content-Type") == "application/x-protobuf"
-            if protocol == "http/protobuf"
-            else "application/grpc"
-        ), f"Expected correct Content-Type, got {metrics_requests[0]['headers']}"
-
-
-@features.otel_metrics_api
-@scenarios.parametric
 class Test_Otel_Metrics_Host_Name:
     """Tests the OpenTelemetry metrics host name configuration.
 
@@ -1603,7 +1333,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert actual_attributes.get("host.name") == "ddhostname"
 
@@ -1632,7 +1362,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert actual_attributes.get(host_attribute) == "otelenv-host"
 
@@ -1661,7 +1391,7 @@ class Test_Otel_Metrics_Host_Name:
 
         metrics_data = test_agent.wait_for_num_otlp_metrics(num=1)
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
 
         assert "host.name" not in actual_attributes
 
@@ -1682,7 +1412,7 @@ class Test_Otel_Metrics_Resource_Attributes:
         [
             {
                 **DEFAULT_ENVVARS,
-                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=otelenv,service.name=service,service.version=2.0,foo=bar1,baz=qux1",
+                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment.name=otelenv,service.name=service,service.version=2.0,foo=bar1,baz=qux1",
             },
         ],
     )
@@ -1702,14 +1432,10 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
-        # Add separate assertion for the DD_ENV mapping, whose semantic convention was updated in 1.27.0
-        assert (
-            actual_attributes.get("deployment.environment") == "otelenv"
-            or actual_attributes.get("deployment.environment.name") == "otelenv"
-        )
+        assert actual_attributes.get("deployment.environment.name") == "otelenv"
 
     @pytest.mark.parametrize(
         "library_env",
@@ -1723,13 +1449,13 @@ class Test_Otel_Metrics_Resource_Attributes:
             },
             {
                 **DEFAULT_ENVVARS,
-                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=otelenv,service.name=service,service.version=2.0,foo=bar1,baz=qux1",
+                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment.name=otelenv,service.name=service,service.version=2.0,foo=bar1,baz=qux1",
             },
             {
                 **DEFAULT_ENVVARS,
                 "DD_SERVICE": "service",
                 "DD_VERSION": "2.0",
-                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=otelenv,foo=bar1,baz=qux1",
+                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment.name=otelenv,foo=bar1,baz=qux1",
             },
             {
                 **DEFAULT_ENVVARS,
@@ -1763,14 +1489,10 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
-        # Add separate assertion for the DD_ENV mapping, whose semantic convention was updated in 1.27.0
-        assert (
-            actual_attributes.get("deployment.environment") == "otelenv"
-            or actual_attributes.get("deployment.environment.name") == "otelenv"
-        )
+        assert actual_attributes.get("deployment.environment.name") == "otelenv"
 
     @pytest.mark.parametrize(
         "library_env",
@@ -1781,7 +1503,7 @@ class Test_Otel_Metrics_Resource_Attributes:
                 "DD_SERVICE": "service",
                 "DD_VERSION": "2.0",
                 "DD_TAGS": "foo:bar1,baz:qux1",
-                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=ignored_env,service.name=ignored_service,service.version=ignored_version,foo=ignored_bar1,baz=ignored_qux1",
+                "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment.name=ignored_env,service.name=ignored_service,service.version=ignored_version,foo=ignored_bar1,baz=ignored_qux1",
             },
         ],
     )
@@ -1801,14 +1523,10 @@ class Test_Otel_Metrics_Resource_Attributes:
 
         # Assert that the ResourceMetrics has the expected resources
         resource = metrics_data[0]["resource_metrics"][0]["resource"]
-        actual_attributes = {item["key"]: item["value"]["string_value"] for item in resource["attributes"]}
+        actual_attributes = resource_attributes(resource)
         assert expected_attributes.items() <= actual_attributes.items()
 
-        # Add separate assertion for the DD_ENV mapping, whose semantic convention was updated in 1.27.0
-        assert (
-            actual_attributes.get("deployment.environment") == "otelenv"
-            or actual_attributes.get("deployment.environment.name") == "otelenv"
-        )
+        assert actual_attributes.get("deployment.environment.name") == "otelenv"
 
 
 @features.otel_metrics_api

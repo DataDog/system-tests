@@ -41,6 +41,7 @@ import (
 	_ "github.com/DataDog/dd-trace-go/v2/ddtrace/opentelemetry/metric"
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/DataDog/dd-trace-go/v2/profiler"
+	of "github.com/open-feature/go-sdk/openfeature"
 )
 
 func main() {
@@ -788,6 +789,28 @@ func main() {
 
 	mux.HandleFunc("/ffe", common.FFeEval())
 
+	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
+	// ServeMux wildcards must be whole segments named with Go identifiers, and it has no
+	// optional parameters: optional parts are separate routes, and multi-param segments,
+	// static text around a parameter and non-identifier names are not declared.
+	for _, route := range []string{
+		"/api_security/optional-params/{id}",
+		"/api_security/optional-segment/{id}",
+		"/api_security/optional-segment/{id}/{tab}",
+		"/api_security/catch-all/{path...}",
+		"/api_security/search",
+		"/api_security/optional-chain",
+		"/api_security/optional-chain/{x}",
+		"/api_security/optional-chain/{x}/{y}",
+		"/api_security/encoded/café",
+		"/api_security/drafts",
+		"/api_security/drafts/preview",
+	} {
+		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("ok"))
+		})
+	}
+
 	var d DebuggerController
 	mux.HandleFunc("/debugger/log", d.logProbe)
 	mux.HandleFunc("/debugger/mix", d.mixProbe)
@@ -795,6 +818,11 @@ func main() {
 	mux.HandleFunc("/debugger/budgets/{count}", func(w http.ResponseWriter, r *http.Request) {
 		loops, _ := strconv.Atoi(r.PathValue("count"))
 		d.budgets(w, r, loops)
+	})
+	mux.HandleFunc("/debugger/correlation", d.correlation)
+	mux.HandleFunc("/debugger/correlation/loop/{count}", func(w http.ResponseWriter, r *http.Request) {
+		loops, _ := strconv.Atoi(r.PathValue("count"))
+		d.correlationLoop(w, r, loops)
 	})
 
 	srv := &http.Server{
@@ -814,10 +842,29 @@ func main() {
 	signal.Notify(c, syscall.SIGTERM)
 	<-c
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(ctx); err != nil {
-		logrus.Fatalf("HTTP shutdown error: %v", err)
+	httpShutdownCtx, httpShutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	httpShutdownErr := srv.Shutdown(httpShutdownCtx)
+	httpShutdownCancel()
+	if httpShutdownErr != nil {
+		logrus.Fatalf("HTTP shutdown error: %v", httpShutdownErr)
+	}
+
+	// The direct-EVP shutdown test proves the normal OpenFeature lifecycle: stop
+	// accepting evaluations, record that boundary, then let the provider drain its
+	// buffered events before the process exits. Keep this opt-in so unrelated
+	// scenarios retain the weblog's historical shutdown behavior.
+	if os.Getenv("SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED") == "true" {
+		if err := json.NewEncoder(os.Stdout).Encode(map[string]string{
+			"event":     "system_tests.ffe.shutdown.server_closed",
+			"timestamp": time.Now().UTC().Format(time.RFC3339Nano),
+		}); err != nil {
+			logrus.Fatalf("shutdown marker error: %v", err)
+		}
+		providerShutdownCtx, providerShutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer providerShutdownCancel()
+		if err := of.ShutdownWithContext(providerShutdownCtx); err != nil {
+			logrus.Fatalf("OpenFeature shutdown error: %v", err)
+		}
 	}
 }
 
@@ -883,7 +930,7 @@ func write(w http.ResponseWriter, r *http.Request, d []byte) {
 func headers(w http.ResponseWriter, r *http.Request) {
 	//Data used for header content is irrelevant here, only header presence is checked
 	w.Header().Set("content-type", "text/plain")
-	w.Header().Set("content-length", "42")
+	w.Header().Set("content-length", "15")
 	w.Header().Set("content-language", "en-US")
 	w.Write([]byte("Hello, headers!"))
 }

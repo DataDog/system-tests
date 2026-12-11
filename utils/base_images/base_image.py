@@ -21,6 +21,9 @@ logger = _LOGGER
 LOCK_VERSION = 1
 LOCK_PATH = Path(__file__).resolve().parents[1] / "build" / "docker" / "base-images.lock.json"
 ALIAS_PREFIX = "system_tests_base_"
+# build_base_images.py pushes every base image to Docker Hub and to this mirror. The path must stay where the
+# docker.io mirror of utils/build/docker/buildkitd.toml resolves it: <mirror>/datadog/system-tests:<tag>.
+MIRROR_REGISTRY = "registry.ddbuild.io/system-tests/mirror"
 
 _FROM_IMAGE = re.compile(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)", re.IGNORECASE | re.MULTILINE)
 _LOCKED_IMAGE = re.compile(r"^datadog/system-tests:[a-zA-Z0-9_.-]+\.base-[0-9a-f]{12}$")
@@ -29,6 +32,11 @@ _ALIAS = re.compile(rf"^{ALIAS_PREFIX}[a-z0-9_]+$")
 
 class BaseImageLockError(ValueError):
     """The base-image lock or a symbolic Dockerfile reference is invalid."""
+
+
+def mirror_base_image(image: str) -> str:
+    """Return the reference of a base image's copy in the system-tests mirror."""
+    return f"{MIRROR_REGISTRY}/{image}"
 
 
 def load_base_image_lock(lock_path: Path = LOCK_PATH) -> dict[str, str]:
@@ -81,7 +89,9 @@ def base_image_contexts(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> di
     missing = [alias for alias in aliases if alias not in lock]
     if missing:
         raise BaseImageLockError(
-            f"{lock_path}: missing base-image lock entr{'y' if len(missing) == 1 else 'ies'} for {', '.join(missing)}"
+            f"{lock_path}: missing base-image lock entr{'y' if len(missing) == 1 else 'ies'} for {', '.join(missing)}; "
+            "if you just added or renamed a base image, regenerate the lock with "
+            "python utils/scripts/update-base-images-lock.py and commit the result"
         )
     return {alias: lock[alias] for alias in aliases}
 
