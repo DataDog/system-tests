@@ -45,6 +45,7 @@ class DockerScenario(Scenario):
         scenario_groups: list[ScenarioGroup] | None = None,
         enable_ipv6: bool = False,
         use_proxy: bool = True,
+        use_uds: bool = False,
         rc_api_enabled: bool = False,
         rc_backend_enabled: bool = False,
         meta_structs_disabled: bool = False,
@@ -61,6 +62,7 @@ class DockerScenario(Scenario):
         )
 
         self.use_proxy = use_proxy
+        self.use_uds = use_uds
         self.enable_ipv6 = enable_ipv6
         self.rc_api_enabled = rc_api_enabled
         self.rc_backend_enabled = rc_backend_enabled
@@ -71,6 +73,12 @@ class DockerScenario(Scenario):
 
         if not self.use_proxy and self.rc_api_enabled:
             raise ValueError("rc_api_enabled requires use_proxy")
+
+        if self.use_uds and not self.use_proxy:
+            raise ValueError("use_uds requires use_proxy")
+
+        if self.use_uds and self.enable_ipv6:
+            raise ValueError("use_uds is incompatible with enable_ipv6")
 
         if self.rc_backend_enabled and not self.rc_api_enabled:
             raise ValueError("rc_backend_enabled requires rc_api_enabled")
@@ -87,6 +95,7 @@ class DockerScenario(Scenario):
                 client_drop_p0s=client_drop_p0s,
                 obfuscation_version=obfuscation_version,
                 enable_ipv6=enable_ipv6,
+                use_uds=use_uds,
             )
 
             self._containers.append(self.proxy_container)
@@ -222,6 +231,7 @@ class EndToEndScenario(DockerScenario):
         library_interface_timeout: int | None = None,
         agent_interface_timeout: int = 5,
         use_proxy_for_weblog: bool = True,
+        use_uds: bool = False,
         rc_api_enabled: bool = False,
         rc_backend_enabled: bool = False,
         meta_structs_disabled: bool = False,
@@ -244,6 +254,7 @@ class EndToEndScenario(DockerScenario):
             weblog_categories=weblog_categories,
             enable_ipv6=enable_ipv6,
             use_proxy=use_proxy_for_weblog,
+            use_uds=use_uds,
             rc_api_enabled=rc_api_enabled,
             rc_backend_enabled=rc_backend_enabled,
             meta_structs_disabled=meta_structs_disabled,
@@ -292,6 +303,7 @@ class EndToEndScenario(DockerScenario):
             runtime_metrics_enabled=runtime_metrics_enabled,
             additional_trace_header_tags=additional_trace_header_tags,
             use_proxy=use_proxy_for_weblog,
+            use_uds=use_uds,
             volumes=weblog_volumes,
             other_containers=other_weblog_containers,
         )
@@ -607,6 +619,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
         span_events: bool = True,
         tracer_sampling_rate: float | None = None,
         use_proxy_for_weblog: bool = True,
+        use_uds: bool = False,
         weblog_env: dict[str, str | None] | None = None,
         weblog_volumes: dict | None = None,
     ) -> None:
@@ -633,6 +646,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
             span_events=span_events,
             tracer_sampling_rate=tracer_sampling_rate,
             use_proxy_for_weblog=use_proxy_for_weblog,
+            use_uds=use_uds,
             weblog_categories=[WeblogCategory.dd_trace],
             weblog_env=weblog_env,
             weblog_volumes=weblog_volumes,

@@ -526,6 +526,9 @@ jobs:
     - name: Run TRACING_CONFIG_NONDEFAULT_4 scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACING_CONFIG_NONDEFAULT_4"')
       run: ./run.sh TRACING_CONFIG_NONDEFAULT_4
+    - name: Run UDS scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"UDS"')
+      run: ./run.sh UDS
 
     - name: Run all scenarios in replay mode
       if: success() && steps.build.outcome == 'success' && inputs._enable_replay_scenarios

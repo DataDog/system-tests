@@ -175,9 +175,11 @@ async def _pipe_stream(
         while data := await reader.read(64 * 1024):
             writer.write(data)
             await writer.drain()
+        if writer.can_write_eof():
+            with contextlib.suppress(OSError):
+                writer.write_eof()
     except (BrokenPipeError, ConnectionResetError, OSError) as e:
         logger.debug(f"UDS APM forwarder {direction} closed: {e}")
-    finally:
         await _close_stream_writer(writer)
 
 
@@ -196,10 +198,14 @@ async def _uds_apm_receiver_handler(
         return
 
     logger.info(f"UDS APM forwarder connected to {target_host}:{target_port}")
-    await asyncio.gather(
-        _pipe_stream(uds_reader, tcp_writer, direction="uds-to-tcp"),
-        _pipe_stream(tcp_reader, uds_writer, direction="tcp-to-uds"),
-    )
+    try:
+        await asyncio.gather(
+            _pipe_stream(uds_reader, tcp_writer, direction="uds-to-tcp"),
+            _pipe_stream(tcp_reader, uds_writer, direction="tcp-to-uds"),
+        )
+    finally:
+        await _close_stream_writer(tcp_writer)
+        await _close_stream_writer(uds_writer)
 
 
 async def _start_uds_apm_receiver(*, socket_path: str, target_host: str, target_port: int) -> asyncio.Server:
@@ -412,34 +418,41 @@ def start_proxy() -> None:
             "DogStatsD UDP forwarder started on port "
             f"{ProxyPorts.dogstatsd_weblog} to agent:{ProxyPorts.dogstatsd_weblog}"
         )
-        uds_target_host = "::1" if os.environ.get("SYSTEM_TESTS_IPV6") == "True" else "127.0.0.1"
-        uds_server = await _start_uds_apm_receiver(
-            socket_path=DEFAULT_APM_RECEIVER_SOCKET,
-            target_host=uds_target_host,
-            target_port=ProxyPorts.weblog,
-        )
-        logger.info(
-            "UDS APM receiver listening on "
-            f"{DEFAULT_APM_RECEIVER_SOCKET} and forwarding to {uds_target_host}:{ProxyPorts.weblog}"
-        )
-        dogstatsd_uds_transport, dogstatsd_udp_transport = await _start_unix_datagram_forwarder(
-            socket_path=DEFAULT_DOGSTATSD_RECEIVER_SOCKET,
-            udp_bind_host=listen_host,
-            target_host="agent",
-            target_port=ProxyPorts.dogstatsd_weblog,
-        )
-        logger.info(
-            "DogStatsD UDS receiver listening on "
-            f"{DEFAULT_DOGSTATSD_RECEIVER_SOCKET} and forwarding to agent:{ProxyPorts.dogstatsd_weblog}"
-        )
+        uds_server: asyncio.Server | None = None
+        dogstatsd_uds_transport: asyncio.DatagramTransport | None = None
+        dogstatsd_udp_transport: asyncio.DatagramTransport | None = None
+        if os.environ.get("SYSTEM_TESTS_UDS") == "True":
+            uds_target_host = "::1" if os.environ.get("SYSTEM_TESTS_IPV6") == "True" else "127.0.0.1"
+            uds_server = await _start_uds_apm_receiver(
+                socket_path=DEFAULT_APM_RECEIVER_SOCKET,
+                target_host=uds_target_host,
+                target_port=ProxyPorts.weblog,
+            )
+            logger.info(
+                "UDS APM receiver listening on "
+                f"{DEFAULT_APM_RECEIVER_SOCKET} and forwarding to {uds_target_host}:{ProxyPorts.weblog}"
+            )
+            dogstatsd_uds_transport, dogstatsd_udp_transport = await _start_unix_datagram_forwarder(
+                socket_path=DEFAULT_DOGSTATSD_RECEIVER_SOCKET,
+                udp_bind_host=listen_host,
+                target_host="agent",
+                target_port=ProxyPorts.dogstatsd_weblog,
+            )
+            logger.info(
+                "DogStatsD UDS receiver listening on "
+                f"{DEFAULT_DOGSTATSD_RECEIVER_SOCKET} and forwarding to agent:{ProxyPorts.dogstatsd_weblog}"
+            )
 
         try:
             await proxy.run()
         finally:
-            uds_server.close()
-            await uds_server.wait_closed()
-            dogstatsd_uds_transport.close()
-            dogstatsd_udp_transport.close()
+            if uds_server is not None:
+                uds_server.close()
+                await uds_server.wait_closed()
+            if dogstatsd_uds_transport is not None:
+                dogstatsd_uds_transport.close()
+            if dogstatsd_udp_transport is not None:
+                dogstatsd_udp_transport.close()
             udp_transport.close()
 
     loop.run_until_complete(_run())
