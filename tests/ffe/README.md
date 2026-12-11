@@ -243,12 +243,15 @@ their cache, so that case is not checked. Metrics carry no subject, so suppressi
 flags evaluated through the configured provider alone. Span enrichment is not covered: the scenario
 does not enable it.
 
-Only the Java `spring-boot` weblog implements `POST /ffe/provider-options`. It sets the options by
-reflection and answers 501 on SDK versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
+`POST /ffe/provider-options` is implemented by the Java `spring-boot` weblog, every Go weblog that
+serves `POST /ffe`, and the Ruby `rails72` weblog. Each sets the options by name and answers 501 on SDK
+versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
 `1.70.0-SNAPSHOT+4e30ec57b3` (the parent of the dd-trace-java#12387 merge), passes this version gate
 but lacks the option methods, so the weblog answers 501 and the tests fail.
-C and PHP are marked `incomplete_test_app`, and the other libraries `missing_feature` or `irrelevant`; Go and Ruby also mark these classes `incomplete_test_app` until their weblogs implement
-the endpoint, and any other library must do the same when it enables the tests. To validate a local
+Go and Ruby `rails72` are marked `missing_feature` until their SDKs release the options, and the other
+Ruby weblogs `incomplete_test_app`. C and PHP are marked `incomplete_test_app`, and the other libraries
+`missing_feature` or `irrelevant`. A library whose weblog lacks the endpoint must mark these classes
+`incomplete_test_app` when it enables the tests. To validate a local
 build, put its artifacts in `binaries/` (see [binaries](../../docs/execute/binaries.md#java-library)).
 A local Java build at or above the manifest version runs the tests directly; otherwise, force them:
 

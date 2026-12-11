@@ -375,6 +375,7 @@ func main() {
 	r.Any("/requestdownstream", ginHandleFunc(common.Requestdownstream))
 	r.Any("/returnheaders", ginHandleFunc(common.Returnheaders))
 	r.Any("/ffe", ginHandleFunc(common.FFeEval()))
+	r.Any("/ffe/provider-options", ginHandleFunc(common.FFeProviderOptionsEval()))
 
 	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
 	// gin allows one parameter per segment, named up to the next "/", and has no optional

@@ -389,6 +389,7 @@ func main() {
 	r.Any("/requestdownstream", echoHandleFunc(common.Requestdownstream))
 	r.Any("/returnheaders", echoHandleFunc(common.Returnheaders))
 	r.Any("/ffe", echoHandleFunc(common.FFeEval()))
+	r.Any("/ffe/provider-options", echoHandleFunc(common.FFeProviderOptionsEval()))
 
 	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
 	// echo names a parameter up to the next "/" and has no optional parameters: optional

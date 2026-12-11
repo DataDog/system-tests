@@ -788,6 +788,7 @@ func main() {
 	mux.HandleFunc("/stub_dbm", dbm.StubDbmHandler)
 
 	mux.HandleFunc("/ffe", common.FFeEval())
+	mux.HandleFunc("/ffe/provider-options", common.FFeProviderOptionsEval())
 
 	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
 	// ServeMux wildcards must be whole segments named with Go identifiers, and it has no
