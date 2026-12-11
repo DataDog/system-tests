@@ -91,3 +91,11 @@
 - ✅ See `utils/build/docker/python/openai-py.base.Dockerfile`. It installs curl and the pinned Python packages. `utils/build/docker/python/docker-bake.hcl` has an `openai-py` target. `openai-py.Dockerfile` starts with `FROM system_tests_base_python_openai_py`. That file only installs the OpenAI version under test.
 - ❌ A new weblog Dockerfile starts with `FROM python:3.11-slim`. The same file runs `apt-get` and `pip install`.
 - Ref: [Update Docker images](../../../docs/edit/update-docker-images.md), [Base image dependencies](../../../docs/understand/weblogs/weblog-metadata.md#base-image-dependencies)
+
+### INFRA-013: Keep the `utils` root package for common tools.
+- Severity: P1
+- Flag: `utils/__init__.py` exports only the tools that tests use everywhere, such as `weblog`, `interfaces`, `scenarios`, `features`, the decorators, and `logger`. A helper that serves one feature, one integration, or a few test files stays in its own module. Tests import it from that module.
+- Detect: The diff adds an import or an `__all__` entry to `utils/__init__.py` for a helper that only a few test files, or the tests of one feature, use.
+- Not when: The helper is a new framework tool meant for most tests, and the PR says why.
+- ✅ Add `utils/_context_propagation.py`, and import it in the tests with `from utils._context_propagation import ...`.
+- ❌ Add `context_propagation` to `utils/__init__.py` and its `__all__`, so that two test files can write `from utils import context_propagation`.
