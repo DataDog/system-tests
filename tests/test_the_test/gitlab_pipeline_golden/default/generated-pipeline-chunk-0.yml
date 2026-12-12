@@ -91,6 +91,7 @@ system_tests_run_python_PARAMETRIC_1:
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
     SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
+  timeout: 90 minutes
 
 system_tests_run_python_PARAMETRIC_2:
   extends:
@@ -102,6 +103,7 @@ system_tests_run_python_PARAMETRIC_2:
     SYSTEM_TESTS_PARAMETRIC_JOB_COUNT: '2'
     SYSTEM_TESTS_PARAMETRIC_WORKERS: '4'
     SYSTEM_TESTS_REPORT_ENVIRONMENT: prod
+  timeout: 90 minutes
 
 system_tests_run_php_DEFAULT_apache-mod-8.0:
   extends:

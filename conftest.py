@@ -517,6 +517,11 @@ def pytest_collection_finish(session: pytest.Session) -> None:
                 logger.debug(f"Call {setup_method} for {item}")
                 setup_method()
                 setup_properties.store_properties(item)
+        except KeyboardInterrupt:
+            # e.g. Ctrl+C, or the deadline of a CI job (see interruptible() in utils/ci/gitlab/jobs/_common.py): stop
+            # the containers, which also collects their logs
+            context.scenario.close_targets()
+            raise
         except Exception:
             logger.exception("Unexpected failure during setup method call")
             logger.terminal.write("x", bold=True, red=True)

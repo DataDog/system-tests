@@ -37,14 +37,23 @@ SCENARIO_RUNNER_TAGS: dict[str, list[str]] = {
 
 
 @functools.cache
-def _run_job_timeout_minutes() -> int:
-    """Timeout of .system_tests_run in child-pipeline.yml, the one of jobs running a single scenario."""
+def _hidden_job_timeout_minutes(hidden_job: str) -> int:
+    """Timeout of a hidden job of child-pipeline.yml, in minutes."""
     child_pipeline = yaml.safe_load((Path(__file__).parent / "child-pipeline.yml").read_text())
-    timeout = child_pipeline[".system_tests_run"]["timeout"]
+    timeout = child_pipeline[hidden_job]["timeout"]
     match = re.fullmatch(r"(\d+) minutes?", timeout)
     if not match:
-        raise ValueError(f"Unexpected timeout format for .system_tests_run in {CHILD_PIPELINE_FILE}: {timeout!r}")
+        raise ValueError(f"Unexpected timeout format for {hidden_job} in {CHILD_PIPELINE_FILE}: {timeout!r}")
     return int(match.group(1))
+
+
+def _run_job_timeout_minutes() -> int:
+    """Timeout of .system_tests_run in child-pipeline.yml, the one of jobs running a single scenario."""
+    return _hidden_job_timeout_minutes(".system_tests_run")
+
+
+# default of the parametric_job_count input (main.yml), the one the timeout of .system_tests_parametric is set for
+DEFAULT_PARAMETRIC_JOB_COUNT = 6
 
 
 def noop_stub(stage: str) -> str:
@@ -193,6 +202,7 @@ def library_jobs(
                 | copy_binaries
                 | test_variables,
                 needs=upstream_needs,
+                timeout=_parametric_job_timeout(int(parametric["job_count"])),
             )
 
     if target_branches is not None and jobs:
@@ -355,6 +365,17 @@ def _grouped_run_job_timeout(job_def: dict) -> str:
     """
     minutes = math.ceil(2 * float(job_def["expected_job_time"]) / 60) + 5
     return f"{max(_run_job_timeout_minutes(), minutes)} minutes"
+
+
+def _parametric_job_timeout(job_count: int) -> str | None:
+    """Timeout of a parametric job, None for the one of .system_tests_parametric, set for the default number of jobs.
+
+    With fewer jobs, each one runs more tests: the timeout is scaled accordingly.
+    """
+    if job_count >= DEFAULT_PARAMETRIC_JOB_COUNT:
+        return None
+    default_minutes = _hidden_job_timeout_minutes(".system_tests_parametric")
+    return f"{math.ceil(default_minutes * DEFAULT_PARAMETRIC_JOB_COUNT / max(job_count, 1))} minutes"
 
 
 def _upstream_artifact_jobs(binaries_artifacts: str, binaries_artifact: str) -> list[str]:
