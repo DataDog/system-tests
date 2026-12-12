@@ -1140,8 +1140,8 @@ manifest:
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery:
     - weblog_declaration:
         "*": *ref_5_20_0
-        express5: *ref_5_29_0
-        fastify: *ref_5_66_0
+        express5: 'v6.28.0'  # TODO: a lower version might be supported
+        fastify: 'v6.28.0'  # TODO: a lower version might be supported
         nextjs: *ref_6_26_0
     - declaration: bug (APPSEC-72098)
       component_version: *ref_6_28_0
