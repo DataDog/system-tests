@@ -44,13 +44,20 @@ Datadog.configure do |c|
   c.logger.instance = Logger.new(STDOUT, level: c.logger.level)
 end
 
+# Released Feature Flags start Remote Configuration while configuring (dd-trace-rb#6814).
+# Only those versions may have started the worker already.
+ffe_starts_remote_eagerly = defined?(Datadog::OpenFeature::Activation) &&
+  Datadog::OpenFeature::Activation.private_method_defined?(:start_remote_configuration)
+
 if Datadog::Core::Remote.active_remote
   # TODO: Remove this whole `if` condition if remote configuration is started by default.
   if Datadog::Core::Remote.active_remote.started?
-    raise 'Remote Configuration worker already started! Remove this check and `Datadog::Core::Remote.active_remote.start` below.'
+    unless ffe_starts_remote_eagerly
+      raise 'Remote Configuration worker already started! Remove this check and `Datadog::Core::Remote.active_remote.start` below.'
+    end
+  else
+    Datadog::Core::Remote.active_remote.start
   end
-
-  Datadog::Core::Remote.active_remote.start
 end
 
 def otel_tracer
