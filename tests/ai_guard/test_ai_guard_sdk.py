@@ -528,9 +528,10 @@ MCP_MESSAGES: list[dict] = [
 
 # The MCP scenarios are defined in utils/scripts/gen_aiguard_mcp_sdk_cassettes.py, which writes this
 # sidecar: each entry keeps the messages and the mcp_servers we send, and the outcome and reason of
-# its cassette. The cassettes of RFC_EXAMPLE and PROVIDER_MANAGED are recorded from the real AI Guard
-# API, the script writes the others. Regenerate after editing, and record a recorded scenario again
-# when its payload changes.
+# its cassette, or the HTTP status of a rejection and the tool call names it gives. The cassettes of
+# RFC_EXAMPLE, PROVIDER_MANAGED and TOOL_NAME_NOT_IN_TOOLS are recorded from the real AI Guard API,
+# the script writes the others. Regenerate after editing, and record a recorded scenario again when
+# its payload changes.
 MCP_SCENARIOS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "mcp_scenarios.json").read_text())
 
 
@@ -598,10 +599,42 @@ class Test_MCP_ToolCalls:
         self.scenario, self.r = _post_mcp_scenario("RFC_EXAMPLE")
 
     def test_rfc_example(self):
-        """The request payload example of the RFC, a remote and a stdio client-managed server. Its cassette is
-        recorded: the real backend accepts the payload.
+        """The request payload example of the RFC, a remote and a stdio client-managed server. Each tools key is the
+        prefixed name the model called, and differs from the server's own name. Its cassette is recorded: the real
+        backend accepts the payload.
         """
         _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_tool_name_not_in_tools(self):
+        self.scenario, self.r = _post_mcp_scenario("TOOL_NAME_NOT_IN_TOOLS")
+
+    def test_tool_name_not_in_tools(self):
+        """The backend rejects an MCP tool call whose name is not a key of the tools of its server, and the SDK
+        raises its client error with the errors of the response. Its cassette is recorded: the real backend answers
+        with an HTTP 400.
+        """
+        # The weblogs answer an unexpected SDK error with an HTTP 500, and give the errors of a client error.
+        assert self.r.status_code == 500, f"the SDK did not raise on the rejection: {self.r.text}"
+        # A request without cassette gets an HTTP 400 too, for the fake keys, and errors that name no tool call.
+        errors = json.dumps(_assert_key(json.loads(self.r.text), "errors"))
+        for name in self.scenario["missing_from_tools"]:
+            assert name in errors, f"not the recorded rejection, the errors do not name {name}: {errors}"
+
+        def validate(span: DataDogLibrarySpan) -> bool:
+            if span["resource"] != "ai_guard":
+                return False
+            meta = span["meta"]
+            assert span["error"] == 1
+            assert "AIGuardClientError" in meta.get("error.type", ""), (
+                f"unexpected error type: {meta.get('error.type')}"
+            )
+            assert re.search(rf"\b{self.scenario['status']}\b", meta.get("error.message", "")), (
+                f"the error does not give the status of the rejection: {meta.get('error.message')}"
+            )
+            assert "ai_guard.action" not in meta
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
 
     def setup_provider_managed(self):
         self.scenario, self.r = _post_mcp_scenario("PROVIDER_MANAGED")

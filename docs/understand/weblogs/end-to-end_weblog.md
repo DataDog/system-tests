@@ -1568,7 +1568,9 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 **Response Behavior:**
 - **Success (200 OK):** Returns the `Evaluation` result as JSON when evaluation succeeds
 - **Blocked (403 Forbidden):** Returns `AIGuardAbortError` when blocking is enabled and content is flagged
-- **Error (500 Internal Server Error):** Returns exception details for unexpected errors
+- **Error (500 Internal Server Error):** Returns exception details for unexpected errors. For an
+  AI Guard client error, they include `errors`: the errors of the AI Guard response, such as the
+  reason the backend rejected the request. The Ruby weblogs do not return `errors` yet
 
 **Response Examples:**
 

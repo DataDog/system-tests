@@ -2273,6 +2273,7 @@ manifest:
         "*": irrelevant
         rails72: v2.32.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
+  tests/integration_frameworks/llm/openai_agents/test_openai_agents_ai_guard_mcp.py: missing_feature (AI Guard MCP tool calls not implemented)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka:
     - weblog_declaration:
         "*": irrelevant

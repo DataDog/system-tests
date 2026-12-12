@@ -2335,7 +2335,11 @@ def ai_guard_evaluate():
             error_response["tag_probs"] = tag_probs
         return jsonify(error_response), 403
     except Exception as e:
-        return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
+        # A client error keeps the errors of the AI Guard response, the only detail of a rejected request.
+        errors = getattr(e, "errors", None)
+        if not isinstance(errors, list):
+            errors = []
+        return jsonify({"error": str(e), "type": e.__class__.__name__, "errors": errors}), 500
 
 
 @app.route("/stripe/create_checkout_session", methods=["POST"])

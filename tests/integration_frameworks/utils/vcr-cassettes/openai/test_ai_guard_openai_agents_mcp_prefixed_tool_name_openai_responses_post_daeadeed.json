@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.openai.com/v1/responses",
+    "headers": {
+      "Accept-Encoding": "gzip, deflate",
+      "Connection": "keep-alive",
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": "Agents/Python 0.24.0",
+      "x-stainless-lang": "python",
+      "x-stainless-package-version": "3.45.0",
+      "x-stainless-os": "Linux",
+      "x-stainless-arch": "x64",
+      "x-stainless-runtime": "CPython",
+      "x-stainless-runtime-version": "3.11.16",
+      "x-stainless-async": "async:asyncio",
+      "x-stainless-retry-count": "0",
+      "x-stainless-read-timeout": "600",
+      "Content-Length": "455",
+      "x-datadog-trace-id": "15798229535028131418",
+      "x-datadog-parent-id": "1301821089404606562",
+      "x-datadog-sampling-priority": "2",
+      "x-datadog-tags": "_dd.p.dm=-4,_dd.p.ts=20,_dd.p.tid=6b1bfa8600000000",
+      "traceparent": "00-6b1bfa8600000000db3e960f3b6fb65a-1210ff622b12d862-01",
+      "tracestate": "dd=p:1210ff622b12d862;s:2;t.dm:-4;t.ts:20;t.tid:6b1bfa8600000000"
+    },
+    "body": "{\"model\":\"gpt-4.1\",\"include\":[],\"input\":[{\"content\":\"Call the search issues tool once to find the open APPSEC issues, then summarize them in one sentence.\",\"role\":\"user\"}],\"temperature\":0.0,\"tools\":[{\"name\":\"mcp_atlassian__search_issues\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"title\":\"Query\",\"type\":\"string\"}},\"required\":[\"query\"],\"title\":\"search_issuesArguments\"},\"strict\":false,\"type\":\"function\",\"description\":\"Search the Jira issues.\"}]}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "Date": "Fri, 11 Dec 2026 13:28:41 GMT",
+      "Content-Type": "application/json",
+      "Transfer-Encoding": "chunked",
+      "Connection": "keep-alive",
+      "CF-Ray": "a684d56cee1ccfc6-MAD",
+      "CF-Cache-Status": "DYNAMIC",
+      "Server": "cloudflare",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      "X-Content-Type-Options": "nosniff",
+      "access-control-expose-headers": "X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason, CF-Ray, CF-Ray",
+      "openai-processing-ms": "1248",
+      "openai-project": "proj_gt6TQZPRbZfoY2J9AQlEJMpd",
+      "openai-version": "2020-10-01",
+      "x-ratelimit-limit-requests": "10000",
+      "x-ratelimit-limit-tokens": "30000000",
+      "x-ratelimit-remaining-requests": "9999",
+      "x-ratelimit-remaining-tokens": "30000000",
+      "x-ratelimit-reset-requests": "6ms",
+      "x-ratelimit-reset-tokens": "0s",
+      "x-request-id": "req_ca38e30cf881469bacf4e442a80ff3a6",
+      "set-cookie": "__cf_bm=tl_08fFDOVhIRagH8B5plJgO0x9LE01R4Kt646iisLU-1796995719.1850197-1.0.1.1-FwSXKUc0CpGWLfGx6JSWqT5AJZUgWZmI3.6h5d_jhD58L7ArF.pWm5FBeH0uqCemsgmRMK2dCN1j_SQHG5WLqu5SrIiPjblPCoSGN8xn0yNzHN1Twn1v8QscPX5NKkyb; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.openai.com; Expires=Fri, 11 Dec 2026 13:58:41 GMT",
+      "Content-Encoding": "gzip",
+      "alt-svc": "h3=\":443\"; ma=86400"
+    },
+    "body": "{\n  \"id\": \"resp_0427e3c2ae63a67a016b1bfa87db7487d2b5f12fcfff92c783\",\n  \"object\": \"response\",\n  \"created_at\": 1796995719,\n  \"status\": \"completed\",\n  \"access_programs\": null,\n  \"background\": false,\n  \"billing\": {\n    \"payer\": \"developer\"\n  },\n  \"completed_at\": 1796995721,\n  \"error\": null,\n  \"frequency_penalty\": 0.0,\n  \"image\": {\n    \"context_compression\": \"disabled\"\n  },\n  \"incomplete_details\": null,\n  \"input_transformations\": [],\n  \"instructions\": null,\n  \"max_output_tokens\": null,\n  \"max_tool_calls\": null,\n  \"model\": \"gpt-4.1-2025-04-14\",\n  \"moderation\": null,\n  \"output\": [\n    {\n      \"id\": \"fc_0427e3c2ae63a67a016b1bfa88f0d887d28756cc6650e89458\",\n      \"type\": \"function_call\",\n      \"status\": \"completed\",\n      \"arguments\": \"{\\\"query\\\":\\\"project = APPSEC AND status = Open\\\"}\",\n      \"call_id\": \"call_arxiBhsg9h28rS40wb4hUzFT\",\n      \"name\": \"mcp_atlassian__search_issues\"\n    }\n  ],\n  \"parallel_tool_calls\": true,\n  \"presence_penalty\": 0.0,\n  \"previous_response_id\": null,\n  \"prompt_cache_key\": null,\n  \"prompt_cache_retention\": \"in_memory\",\n  \"reasoning\": {\n    \"context\": null,\n    \"effort\": null,\n    \"summary\": null\n  },\n  \"safety_identifier\": null,\n  \"service_tier\": \"default\",\n  \"store\": false,\n  \"temperature\": 0.0,\n  \"text\": {\n    \"format\": {\n      \"type\": \"text\"\n    },\n    \"verbosity\": \"medium\"\n  },\n  \"tool_choice\": \"auto\",\n  \"tool_usage\": {\n    \"image_gen\": {\n      \"input_tokens\": 0,\n      \"input_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"output_tokens\": 0,\n      \"output_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"total_tokens\": 0\n    },\n    \"web_search\": {\n      \"num_requests\": 0\n    }\n  },\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"description\": \"Search the Jira issues.\",\n      \"name\": \"mcp_atlassian__search_issues\",\n      \"output_schema\": null,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"title\": \"Query\",\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ],\n        \"title\": \"search_issuesArguments\"\n      },\n      \"strict\": false\n    }\n  ],\n  \"top_logprobs\": 0,\n  \"top_p\": 1.0,\n  \"truncation\": \"disabled\",\n  \"usage\": {\n    \"input_tokens\": 73,\n    \"input_tokens_details\": {\n      \"cache_write_tokens\": 0,\n      \"cache_write_tokens_details\": {\n        \"ttl_12h_tokens\": 0,\n        \"ttl_30m_tokens\": 0\n      },\n      \"cached_tokens\": 0\n    },\n    \"output_tokens\": 29,\n    \"output_tokens_details\": {\n      \"reasoning_tokens\": 0\n    },\n    \"total_tokens\": 102\n  },\n  \"user\": null,\n  \"metadata\": {}\n}"
+  }
+}
