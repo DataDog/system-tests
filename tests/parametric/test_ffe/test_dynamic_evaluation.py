@@ -41,6 +41,7 @@ DEPENDENT_FLAGS_DIR = FFE_SYSTEM_TEST_DATA_DIR / "evaluation-suites" / "dependen
 DEPENDENT_FLAGS_CASES_DIR = DEPENDENT_FLAGS_DIR / "cases"
 TELEMETRY_DRAIN_TARGETING_KEY = "system-tests-telemetry-drain"
 TELEMETRY_READINESS_TARGETING_KEY = "system-tests-telemetry-readiness"
+INVALID_DEPTH_TEST_CASE_FILE = Path(__file__).with_name("invalid-dependency-depth-cases.json")
 
 parametrize = pytest.mark.parametrize
 
@@ -80,6 +81,44 @@ def _filter_for_platform(items: list[dict[str, Any]], platform: str) -> list[dic
     return applicable_items
 
 
+def _dependency_depth_configuration(max_dependency_depth: object) -> dict[str, Any]:
+    """Build a chain with entry points at ten and eleven dependency edges."""
+    flags = {}
+    for depth in range(12):
+        key = f"dependency-depth-{depth}"
+        conditions = (
+            [
+                {
+                    "flagEvaluation": {"key": f"dependency-depth-{depth - 1}"},
+                    "operator": "ONE_OF",
+                    "value": ["on"],
+                }
+            ]
+            if depth > 0
+            else []
+        )
+        flags[key] = {
+            "key": key,
+            "enabled": True,
+            "variationType": "STRING",
+            "variations": {"on": {"key": "on", "value": "enabled"}},
+            "allocations": [
+                {
+                    "key": "allocation",
+                    "doLog": False,
+                    "rules": [{"conditions": conditions}],
+                    "splits": [{"variationKey": "on", "shards": []}],
+                }
+            ],
+        }
+    return {
+        "createdAt": "2024-04-17T19:40:53.716Z",
+        "environment": {"name": "Test"},
+        "evaluatorParams": {"maxDependencyDepth": max_dependency_depth},
+        "flags": flags,
+    }
+
+
 # Load fixture at module level for reuse across tests
 UFC_FIXTURE_PATH, ALL_TEST_CASE_FILES = _load_evaluation_suite(
     FFE_SYSTEM_TEST_DATA_DIR,
@@ -99,8 +138,21 @@ DEPENDENT_FLAGS_UFC_PATH, DEPENDENT_FLAGS_TEST_CASE_FILES = _load_evaluation_sui
     required=False,
 )
 DEPENDENT_FLAGS_CASE_PARAMETERS = [
-    pytest.param(case_file, id=case_file.stem) for case_file in DEPENDENT_FLAGS_TEST_CASE_FILES
-] or [pytest.param(None, id="missing-suite")]
+    pytest.param(case_file, None, id=case_file.stem) for case_file in DEPENDENT_FLAGS_TEST_CASE_FILES
+] or [pytest.param(None, None, id="missing-suite")]
+
+DEPENDENT_FLAGS_CASE_PARAMETERS += [
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(256), id="invalid-depth-256"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration("2"), id="invalid-depth-string-2"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(None), id="invalid-depth-null"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(-1), id="invalid-depth-negative"),
+    pytest.param(INVALID_DEPTH_TEST_CASE_FILE, _dependency_depth_configuration(1.5), id="invalid-depth-fractional"),
+    pytest.param(
+        INVALID_DEPTH_TEST_CASE_FILE,
+        _dependency_depth_configuration(max_dependency_depth=True),
+        id="invalid-depth-bool",
+    ),
+]
 
 
 def _case_file_has_telemetry_expectations(case_file: Path) -> bool:
@@ -202,6 +254,7 @@ def _assert_evaluation_cases(
     ufc_path: Path,
     test_agent: TestAgentAPI,
     test_library: APMLibrary,
+    ufc_override: Optional[dict[str, Any]] = None,
 ) -> None:
     with test_case_file.open() as fixture_file:
         test_cases = json.load(fixture_file)
@@ -213,7 +266,7 @@ def _assert_evaluation_cases(
     if not test_cases:
         pytest.skip(f"No cases in {test_case_file.name} apply to platform {platform}")
 
-    ufc_data = json.loads(ufc_path.read_text())
+    ufc_data = json.loads(ufc_path.read_text()) if ufc_override is None else ufc_override
     telemetry_cases = [test_case for test_case in test_cases if "expectations" in test_case]
     telemetry_drain_case = _find_telemetry_drain_case(ufc_data) if telemetry_cases else None
 
@@ -533,10 +586,11 @@ class Test_Feature_Flag_Dynamic_Evaluation:
 
     @parametrize("library_env", [{**DEFAULT_ENVVARS}])
     @parametrize("agent_env", [{"SYSTEM_TESTS_FFE_INTAKE": "true"}])
-    @parametrize("test_case_file", DEPENDENT_FLAGS_CASE_PARAMETERS)
+    @parametrize("test_case_file,ufc_override", DEPENDENT_FLAGS_CASE_PARAMETERS)
     def test_ffe_dependent_flags(
         self,
         test_case_file: Optional[Path],
+        ufc_override: Optional[dict[str, Any]],
         test_agent: TestAgentAPI,
         test_library: APMLibrary,
     ) -> None:
@@ -544,7 +598,7 @@ class Test_Feature_Flag_Dynamic_Evaluation:
         if test_case_file is None:
             raise FileNotFoundError(f"No canonical evaluation cases found in {DEPENDENT_FLAGS_CASES_DIR}")
         test_agent.assert_rc_capabilities({Capabilities.FFE_FLAG_DEPENDENT_FLAG_VARIANT_KEY_V1})
-        _assert_evaluation_cases(test_case_file, DEPENDENT_FLAGS_UFC_PATH, test_agent, test_library)
+        _assert_evaluation_cases(test_case_file, DEPENDENT_FLAGS_UFC_PATH, test_agent, test_library, ufc_override)
 
 
 @scenarios.parametric
