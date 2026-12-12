@@ -26,9 +26,21 @@ _NORMALIZED_ROUTE_REGEX = re.compile(rf"^/(?:{_SEGMENT}(?:/{_SEGMENT})*/?)?$")
 
 
 def _get_meta(response: HttpResponse) -> dict:
+    """Meta of the span that carries `http.route` for this request.
+
+    `_dd.appsec.normalized_route` is the OpenAPI form of `http.route`, so it goes on the same span.
+    That is the entry span for most frameworks, but some set `http.route` on a child span only
+    (e.g. Play's `play.request`): then the first span of the trace that carries it is used.
+    """
     assert response.status_code == 200, f"unexpected status {response.status_code}: {response!r}"
-    span = interfaces.library.get_root_span(request=response)
-    return span.get("meta", {}) or {}
+    root_meta = interfaces.library.get_root_span(request=response).get("meta", {}) or {}
+    if root_meta.get(HTTP_ROUTE_TAG):
+        return root_meta
+    for _, _, span in interfaces.library.get_spans(request=response, full_trace=True):
+        meta = span.get("meta", {}) or {}
+        if meta.get(HTTP_ROUTE_TAG):
+            return meta
+    return root_meta
 
 
 def _require_normalized(meta: dict) -> str:
@@ -36,7 +48,7 @@ def _require_normalized(meta: dict) -> str:
     # Security is enabled. Surface a clearer message than a None mismatch
     # when the framework does not (yet) set `http.route` at all.
     assert meta.get(HTTP_ROUTE_TAG), (
-        f"{HTTP_ROUTE_TAG} not set on entry span; normalized_route contract is conditioned on it"
+        f"{HTTP_ROUTE_TAG} not set on any span of the request; normalized_route contract is conditioned on it"
     )
     normalized = meta.get(NORMALIZED_ROUTE_TAG)
     assert normalized is not None, f"{NORMALIZED_ROUTE_TAG} must be set when {HTTP_ROUTE_TAG}={meta[HTTP_ROUTE_TAG]!r}"
