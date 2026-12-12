@@ -13,6 +13,6 @@ RUN mvn -o -Dmaven.repo.local=/maven -B package
 # Set up required args
 RUN mkdir -p /binaries && echo $OTEL_VERSION > /binaries/SYSTEM_TESTS_LIBRARY_VERSION
 
-RUN echo "#!/bin/bash\njava -jar target/myproject-3.0.0-SNAPSHOT.jar --server.port=7777" > app.sh
+RUN echo "#!/bin/bash\nexec java -jar target/myproject-3.0.0-SNAPSHOT.jar --server.port=7777" > app.sh
 RUN chmod +x app.sh
 CMD [ "./app.sh" ]
