@@ -1,5 +1,6 @@
 import contextlib
 from collections.abc import Generator, Iterable
+from contextlib import AbstractContextManager
 from dataclasses import asdict
 from http import HTTPStatus
 from types import TracebackType
@@ -495,6 +496,37 @@ class ParametricTestClientApi(TestClientApi):
             json={"http_headers": http_headers},
         )
         return resp.json()["span_id"]
+
+    def otel_inject_headers(self, span_id: int | str) -> list[tuple[str, str]]:
+        """Inject the context of an OpenTelemetry span with the OpenTelemetry propagation API.
+
+        Every header write is returned, so a header written twice appears twice.
+        """
+        resp = self._session.post(self._url("/trace/otel/inject_headers"), json={"span_id": span_id})
+        resp.raise_for_status()
+        return [(name, value) for name, value in resp.json()["http_headers"]]
+
+    def otel_extract_headers(self, http_headers: Iterable[tuple[str, str]]) -> int | None:
+        """Extract a context with the OpenTelemetry propagation API.
+
+        Returns the parent_id to give to otel_start_span, or None when nothing was extracted.
+        """
+        resp = self._session.post(
+            self._url("/trace/otel/extract_headers"),
+            json={"http_headers": list(http_headers)},
+        )
+        resp.raise_for_status()
+        return resp.json()["span_id"]
+
+    def otel_extract_headers_and_make_child_span(
+        self, name: str, http_headers: Iterable[tuple[str, str]]
+    ) -> AbstractContextManager["_TestOtelSpan"]:
+        parent_id = self.otel_extract_headers(http_headers)
+        return self.otel_start_span(name=name, parent_id=parent_id)
+
+    def otel_make_child_span_and_get_headers(self, headers: Iterable[tuple[str, str]]) -> dict[str, str]:
+        with self.otel_extract_headers_and_make_child_span("name", headers) as span:
+            return {k.lower(): v for k, v in self.otel_inject_headers(span.span_id)}
 
     def dd_log_level_diagnostics(self) -> bool:
         """Ask the app to trigger identifiable SDK warning and error diagnostics."""
