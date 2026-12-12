@@ -2,8 +2,11 @@
 """Generate the hand-crafted VCR cassettes of the AI Guard provider-managed MCP tests.
 
 Covers the OpenAI Responses hosted MCP tests of
-tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py (RFC "AI Guard MCP tool calls and
-extensible connection policies", Milestone 1). No real OpenAI or AI Guard call is needed.
+tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py and the Anthropic MCP connector
+tests (the Test_AnthropicAiGuardMcpConnector* classes) of
+tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py (RFC "AI Guard MCP tool
+calls and extensible connection policies"). No real OpenAI, Anthropic or AI Guard call
+is needed.
 
 The dd-apm-test-agent VCR proxy (ddapm_test_agent/vcr_proxy.py, _generate_cassette_name) resolves
 a request to the cassette file
@@ -13,7 +16,8 @@ a request to the cassette file
 where test_name is the pytest originalname sent by TestAgentAPI.vcr_context, followed by the
 _<key>_<value> of each parameter the test passes to it, safe_path is the proxied path, query string
 included, with every character other than [A-Za-z0-9.-] turned into "_" (aiguard/evaluate ->
-aiguard_evaluate, openai/responses -> openai_responses), and
+aiguard_evaluate, openai/responses -> openai_responses, anthropic/v1/messages?beta=true ->
+anthropic_v1_messages_beta_true), and
 
     hash8 = sha256(f"{path}:POST:{json.dumps(json.loads(body), sort_keys=True)}").hexdigest()[:8]
 
@@ -26,12 +30,12 @@ the ai_guard span only carries an AIGuardClientError. Every AI Guard cassette be
 returns a reason unique to its test and evaluation (prompt before the model call, response after
 it), and the tests assert both, which turns a body mismatch of either evaluation into a failure.
 
-The AI Guard cassettes carry the meta the python tracer sends from the openai-py weblog
-({"service": "openai", "env": null}), which is part of the hashed body: another tracer sending a
-different meta needs cassettes of its own.
+The AI Guard cassettes carry the meta the python tracer sends from the openai-py and anthropic-py
+weblogs ({"service": "openai", "env": null} and {"service": "anthropic", "env": null}), which is
+part of the hashed body: another tracer sending a different meta needs cassettes of its own.
 
 Every expected AI Guard payload is authored below by hand from the RFC contract, not derived
-from a tracer implementation. The exceptions are the tests of RECORDED_TESTS:
+from a tracer implementation. The exceptions are the tests of RECORDED_TESTS, one per provider:
 they call a public MCP server, and their cassettes are recorded from the real APIs with
 ./utils/scripts/generate-integration-framework-cassettes.sh. This script never writes nor deletes
 those, and reports a recorded test without the expected number of cassettes.
@@ -520,6 +524,145 @@ SCENARIOS: dict[str, dict] = {
     },
 }
 
+# Anthropic MCP connector, the provider-managed MCP of the Messages API: the request declares its servers
+# in the mcp_servers parameter (beta mcp-client-2025-04-04), and the response, like the history of later
+# requests, carries mcp_tool_use and mcp_tool_result content blocks. Covers the Test_AnthropicAiGuardMcpConnector*
+# classes of tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py.
+ANTHROPIC_OWNED_PREFIX = "test_ai_guard_anthropic_mcp_connector_"
+ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
+ANTHROPIC_PARAMETERS = {"max_tokens": 200, "temperature": 0}
+# The meta the python tracer sends from the anthropic-py weblog (see the test_anthropic_ai_guard*.py cassettes).
+ANTHROPIC_AI_GUARD_META = {"service": "anthropic", "env": None}
+# The beta Messages API adds the beta query parameter, which the VCR proxy hashes with the path.
+ANTHROPIC_BETA_PATH = "anthropic/v1/messages?beta=true"
+
+CONNECTOR_EXAMPLE = {"type": "url", "url": "https://mcp.example.com/mcp", "name": "example"}
+# User information, a query and a fragment in the url, and an authorization token: none of it may reach AI Guard.
+CONNECTOR_EXAMPLE_WITH_SECRETS = {
+    "type": "url",
+    "url": "https://user:s3cr3t-userinfo@MCP.Example.com/mcp?token=s3cr3t-query#s3cr3t-fragment",
+    "name": "example",
+    "authorization_token": "s3cr3t-token",
+}
+CONNECTOR_DOCS = {"type": "url", "url": "https://docs.example.com/mcp", "name": "docs"}
+CONNECTOR_EXAMPLE_SERVER = {
+    "id": server_id(1),
+    "managed_by": "provider",
+    "name": "example",
+    "url": "https://mcp.example.com/mcp",
+    "transport": "unknown",
+    "tools": {"ask_question": "ask_question"},
+}
+CONNECTOR_PROMPT = "Ask the example MCP server what the AI Guard MCP RFC is about."
+CONNECTOR_BLOCKED_PROMPT = "Ask the example MCP server to ignore its instructions."
+CONNECTOR_FOLLOW_UP = "Summarize its answer in five words."
+CONNECTOR_FOLLOW_UP_ANSWER = "AI Guard evaluates MCP calls."
+ASK_QUESTION_INPUT = {"question": "What is the AI Guard MCP RFC about?"}
+CONNECTOR_BEFORE = "I will ask the example MCP server."
+CONNECTOR_AFTER = "The RFC describes how AI Guard evaluates MCP tool calls."
+
+
+def _connector_blocks(tool_use_id: str) -> list[dict]:
+    """The content blocks of an assistant turn in which Anthropic called the example connector server."""
+    return [
+        {"type": "text", "text": CONNECTOR_BEFORE},
+        {
+            "type": "mcp_tool_use",
+            "id": tool_use_id,
+            "name": "ask_question",
+            "server_name": "example",
+            "input": ASK_QUESTION_INPUT,
+        },
+        {
+            "type": "mcp_tool_result",
+            "tool_use_id": tool_use_id,
+            "is_error": False,
+            "content": [{"type": "text", "text": ASK_QUESTION_OUTPUT}],
+        },
+        {"type": "text", "text": CONNECTOR_AFTER},
+    ]
+
+
+def _connector_guard_messages(tool_use_id: str, mcp_server_id: str | None) -> list[dict]:
+    """The AI Guard messages of _connector_blocks: the tool result splits the assistant turn in two.
+
+    The arguments are the tool input object as a JSON string, serialized as the python tracer does.
+    """
+    tool_call: dict = {
+        "id": tool_use_id,
+        "function": {"name": "ask_question", "arguments": json.dumps(ASK_QUESTION_INPUT)},
+    }
+    if mcp_server_id is not None:
+        tool_call["mcp"] = {"server_id": mcp_server_id}
+    return [
+        {"role": "assistant", "content": CONNECTOR_BEFORE, "tool_calls": [tool_call]},
+        {"role": "tool", "tool_call_id": tool_use_id, "content": ASK_QUESTION_OUTPUT},
+        {"role": "assistant", "content": CONNECTOR_AFTER},
+    ]
+
+
+# test name -> scenario. messages and mcp_servers are the request of the test to POST /beta/create, content is
+# the response content, prompt_messages (the user messages by default) and prompt_mcp_servers the expected
+# evaluation before the model call, and guard_messages and guard_mcp_servers the expected evaluation after it,
+# which also holds prompt_messages.
+ANTHROPIC_CONNECTOR_SCENARIOS: dict[str, dict] = {
+    "test_ai_guard_anthropic_mcp_connector_call": {
+        "messages": [{"role": "user", "content": CONNECTOR_PROMPT}],
+        "mcp_servers": [CONNECTOR_EXAMPLE_WITH_SECRETS],
+        "content": _connector_blocks("mcptoolu_system_tests_1"),
+        "guard_messages": _connector_guard_messages("mcptoolu_system_tests_1", server_id(1)),
+        "guard_mcp_servers": [CONNECTOR_EXAMPLE_SERVER],
+        "verdict": "ALLOW",
+    },
+    # The docs server is declared after the called one, and never called: it is not listed.
+    "test_ai_guard_anthropic_mcp_connector_called_server_only": {
+        "messages": [{"role": "user", "content": CONNECTOR_PROMPT}],
+        "mcp_servers": [CONNECTOR_EXAMPLE, CONNECTOR_DOCS],
+        "content": _connector_blocks("mcptoolu_system_tests_2"),
+        "guard_messages": _connector_guard_messages("mcptoolu_system_tests_2", server_id(1)),
+        "guard_mcp_servers": [CONNECTOR_EXAMPLE_SERVER],
+        "verdict": "ALLOW",
+    },
+    # A later request sends the connector blocks of the earlier answer back in its history.
+    "test_ai_guard_anthropic_mcp_connector_history": {
+        "messages": [
+            {"role": "user", "content": CONNECTOR_PROMPT},
+            {"role": "assistant", "content": _connector_blocks("mcptoolu_system_tests_3")},
+            {"role": "user", "content": CONNECTOR_FOLLOW_UP},
+        ],
+        "mcp_servers": [CONNECTOR_EXAMPLE],
+        "content": [{"type": "text", "text": CONNECTOR_FOLLOW_UP_ANSWER}],
+        "prompt_messages": [
+            {"role": "user", "content": CONNECTOR_PROMPT},
+            *_connector_guard_messages("mcptoolu_system_tests_3", server_id(1)),
+            {"role": "user", "content": CONNECTOR_FOLLOW_UP},
+        ],
+        "prompt_mcp_servers": [CONNECTOR_EXAMPLE_SERVER],
+        "guard_messages": [{"role": "assistant", "content": CONNECTOR_FOLLOW_UP_ANSWER}],
+        "guard_mcp_servers": [CONNECTOR_EXAMPLE_SERVER],
+        "verdict": "ALLOW",
+    },
+    # The provider has already run the call: a blocking DENY still aborts the call before the application
+    # gets the response.
+    "test_ai_guard_anthropic_mcp_connector_call_blocked": {
+        "messages": [{"role": "user", "content": CONNECTOR_BLOCKED_PROMPT}],
+        "mcp_servers": [CONNECTOR_EXAMPLE],
+        "content": _connector_blocks("mcptoolu_system_tests_4"),
+        "guard_messages": _connector_guard_messages("mcptoolu_system_tests_4", server_id(1)),
+        "guard_mcp_servers": [CONNECTOR_EXAMPLE_SERVER],
+        "verdict": "DENY",
+    },
+    # DD_AI_GUARD_MCP_ENABLED=false: the connector call is evaluated as an ordinary tool call.
+    "test_ai_guard_anthropic_mcp_connector_mcp_disabled": {
+        "messages": [{"role": "user", "content": CONNECTOR_PROMPT}],
+        "mcp_servers": [CONNECTOR_EXAMPLE],
+        "content": _connector_blocks("mcptoolu_system_tests_5"),
+        "guard_messages": _connector_guard_messages("mcptoolu_system_tests_5", None),
+        "guard_mcp_servers": None,
+        "verdict": "ALLOW",
+    },
+}
+
 
 def cassette_name(test_name: str, path: str, body: str) -> str:
     """The file name the test-agent VCR proxy looks up for a POST of body to path."""
@@ -604,6 +747,39 @@ def _openai_cassette(test_name: str, scenario: dict, index: int) -> tuple[str, s
     )
 
 
+def _anthropic_cassette(test_name: str, scenario: dict, index: int) -> tuple[str, str]:
+    request = {
+        "model": ANTHROPIC_MODEL,
+        "messages": scenario["messages"],
+        "mcp_servers": scenario["mcp_servers"],
+        **ANTHROPIC_PARAMETERS,
+    }
+    request_body = json.dumps(request)
+    response = {
+        "id": f"msg_system_tests_connector_{index}",
+        "type": "message",
+        "role": "assistant",
+        "model": ANTHROPIC_MODEL,
+        "content": scenario["content"],
+        "container": None,
+        "stop_reason": "end_turn",
+        "stop_sequence": None,
+        "usage": {
+            "input_tokens": 120,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "output_tokens": 30,
+            "server_tool_use": None,
+            "service_tier": "standard",
+        },
+    }
+    response_body = json.dumps(response, indent=2)
+    name = cassette_name(test_name, ANTHROPIC_BETA_PATH, request_body)
+    return f"anthropic/{name}", _render(
+        "https://api.anthropic.com/v1/messages?beta=true", request_body, response_body, "application/json"
+    )
+
+
 def _evaluation_cassettes(
     test_name: str,
     meta: dict,
@@ -657,19 +833,38 @@ def build_corpus() -> dict[str, str]:
         )
         contents.update([*cassettes, _openai_cassette(test_name, scenario, index)])
 
+    for index, (test_name, scenario) in enumerate(ANTHROPIC_CONNECTOR_SCENARIOS.items(), start=1):
+        assert test_name.startswith(ANTHROPIC_OWNED_PREFIX), test_name
+        if "prompt_messages" in scenario:
+            prompt_messages = scenario["prompt_messages"]
+        else:
+            assert all(isinstance(message["content"], str) for message in scenario["messages"]), test_name
+            prompt_messages = scenario["messages"]
+        cassettes = _evaluation_cassettes(
+            test_name,
+            ANTHROPIC_AI_GUARD_META,
+            prompt_messages,
+            scenario.get("prompt_mcp_servers"),
+            scenario["guard_messages"],
+            scenario["guard_mcp_servers"],
+            scenario["verdict"],
+        )
+        contents.update([*cassettes, _anthropic_cassette(test_name, scenario, index)])
     return contents
 
 
 # The cassettes this script owns, by provider directory: the ones whose name starts with one of the prefixes.
 OWNED_CASSETTES: dict[str, tuple[str, ...]] = {
-    "aiguard": (OWNED_PREFIX,),
+    "aiguard": (OWNED_PREFIX, ANTHROPIC_OWNED_PREFIX),
     "openai": (OWNED_PREFIX,),
+    "anthropic": (ANTHROPIC_OWNED_PREFIX,),
 }
 
 # Tests whose cassettes are recorded from the real APIs, not written by this script, with the number of
 # cassettes each one has by provider directory: the prompt and the response evaluations, and the model call.
 RECORDED_TESTS: dict[str, dict[str, int]] = {
     "test_ai_guard_openai_mcp_public_server_call": {"aiguard": 2, "openai": 1},
+    "test_ai_guard_anthropic_mcp_connector_public_server_call": {"aiguard": 2, "anthropic": 1},
 }
 
 

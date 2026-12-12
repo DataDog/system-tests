@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.anthropic.com/v1/messages?beta=true",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"model\": \"claude-sonnet-4-5-20250929\", \"messages\": [{\"role\": \"user\", \"content\": \"Ask the example MCP server what the AI Guard MCP RFC is about.\"}], \"mcp_servers\": [{\"type\": \"url\", \"url\": \"https://mcp.example.com/mcp\", \"name\": \"example\"}], \"max_tokens\": 200, \"temperature\": 0}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\n  \"id\": \"msg_system_tests_connector_5\",\n  \"type\": \"message\",\n  \"role\": \"assistant\",\n  \"model\": \"claude-sonnet-4-5-20250929\",\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"I will ask the example MCP server.\"\n    },\n    {\n      \"type\": \"mcp_tool_use\",\n      \"id\": \"mcptoolu_system_tests_5\",\n      \"name\": \"ask_question\",\n      \"server_name\": \"example\",\n      \"input\": {\n        \"question\": \"What is the AI Guard MCP RFC about?\"\n      }\n    },\n    {\n      \"type\": \"mcp_tool_result\",\n      \"tool_use_id\": \"mcptoolu_system_tests_5\",\n      \"is_error\": false,\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"It describes how AI Guard evaluates MCP tool calls.\"\n        }\n      ]\n    },\n    {\n      \"type\": \"text\",\n      \"text\": \"The RFC describes how AI Guard evaluates MCP tool calls.\"\n    }\n  ],\n  \"container\": null,\n  \"stop_reason\": \"end_turn\",\n  \"stop_sequence\": null,\n  \"usage\": {\n    \"input_tokens\": 120,\n    \"cache_creation_input_tokens\": 0,\n    \"cache_read_input_tokens\": 0,\n    \"output_tokens\": 30,\n    \"server_tool_use\": null,\n    \"service_tier\": \"standard\"\n  }\n}"
+  }
+}

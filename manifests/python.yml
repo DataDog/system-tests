@@ -2488,11 +2488,13 @@ manifest:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard.py::TestAnthropicAiGuard: v4.11.0
-  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py:  # Easy win for anthropic-py@0.84.0 and version 4.17.1
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for anthropic-py@0.84.0 and version 4.17.1
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp:
     - weblog_declaration:
-        "*": v4.18.0-rc1
         anthropic-py@0.75.0: "irrelevant (anthropic<0.84.0 has no MCP tool helpers)"
-  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp: "missing_feature (requires a release containing dd-trace-py#22123)"
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcpDisabled:
+    - weblog_declaration:
+        anthropic-py@0.75.0: "irrelevant (anthropic<0.84.0 has no MCP tool helpers)"
   tests/integration_frameworks/llm/anthropic/test_anthropic_apm.py::TestAnthropicApmMessages: v3.16.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages: v3.16.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error:  # TODO: a lower version might be supported
@@ -2518,7 +2520,6 @@ manifest:
       excluded_weblog: [litellm-py@1.78.5]
   tests/integration_frameworks/llm/openai/test_openai_ai_guard.py::TestOpenAiAiGuard: v4.10.0
   tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for openai-py@2.0.0 and version 4.17.0
-  tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py::Test_OpenAiAiGuardMcp: "missing_feature (requires a release containing dd-trace-py#22123)"
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmChatCompletions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmCompletions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmEmbeddings: v3.13.0
