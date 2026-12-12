@@ -44,6 +44,10 @@ class FeatureFlaggingAndExperimentationPreload(DdTraceEndToEndScenario):
             scenario_groups=[scenario_groups.ffe],
         )
 
+    def get_libraries(self) -> set[str]:
+        # only the Ruby rails72 weblog reads SYSTEM_TESTS_PUMA_PRELOAD and SYSTEM_TESTS_PUMA_WORKERS
+        return {"ruby"}
+
 
 class _ProvisionalFeatureFlaggingScenario(DdTraceEndToEndScenario):
     """Allow explicit FFE runs without scheduling unsupported SDKs in default CI."""
