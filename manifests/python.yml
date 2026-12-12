@@ -2371,6 +2371,8 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (Agentless configuration E2E enablement is scoped to flask-poc)
         flask-poc: v4.14.0
+  tests/ffe/test_delivery_lifecycle.py: missing_feature (Validated for Ruby first, dd-trace-rb#6814)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Puma preloading is specific to the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Down_From_Start: v4.0.0
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Unavailable:
     - declaration: flaky (FFL-1622)

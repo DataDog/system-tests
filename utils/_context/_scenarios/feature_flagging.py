@@ -33,6 +33,22 @@ class FeatureFlaggingAndExperimentation(DdTraceEndToEndScenario):
         )
 
 
+class FeatureFlaggingAndExperimentationPreload(DdTraceEndToEndScenario):
+    """Puma preloads the application, and so the library, before it forks its workers (Ruby rails72)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD",
+            rc_api_enabled=True,
+            weblog_env={**_FFE_WEBLOG_ENV, "SYSTEM_TESTS_PUMA_PRELOAD": "true", "SYSTEM_TESTS_PUMA_WORKERS": "2"},
+            scenario_groups=[scenario_groups.ffe],
+        )
+
+    def get_libraries(self) -> set[str]:
+        # only the Ruby rails72 weblog reads SYSTEM_TESTS_PUMA_PRELOAD and SYSTEM_TESTS_PUMA_WORKERS
+        return {"ruby"}
+
+
 class _ProvisionalFeatureFlaggingScenario(DdTraceEndToEndScenario):
     """Allow explicit FFE runs without scheduling unsupported SDKs in default CI."""
 
