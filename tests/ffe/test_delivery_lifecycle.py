@@ -6,9 +6,9 @@ once per serving process, and the flags provider must keep the configuration it 
 """
 
 import json
-from collections import defaultdict
-from itertools import pairwise
-from typing import Any
+from typing import TYPE_CHECKING
+
+from dateutil.parser import isoparse
 
 from utils import features, interfaces, scenarios, weblog
 from utils import remote_config as rc
@@ -17,10 +17,14 @@ from tests.ffe.utils.delivery_lifecycle import (
     FLAGS_CONFIG_PATH,
     RC_CONFIG_PATH,
     evaluate_flag,
+    first_request_starts,
     rc_runtime_ids,
     request_runtime_ids,
 )
 from tests.ffe.utils.fixtures import make_ufc_fixture
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 RC_PATH = "datadog/2/FFE_FLAGS"
 FLAG_KEY = "test-flag"
@@ -41,33 +45,33 @@ def _assert_only_serving_processes_poll() -> None:
 @scenarios.feature_flagging_and_experimentation
 @features.feature_flags_dynamic_evaluation
 class Test_FFE_RC_Client_Lifecycle:
-    """Each process polls Remote Configuration with one client."""
+    """A process starts polling Remote Configuration only once it serves a request."""
 
-    def setup_one_client_per_process(self) -> None:
+    def setup_polling_starts_with_first_request(self) -> None:
         _set_flags_config()
         self.response = evaluate_flag(FLAG_KEY)
 
-    def test_one_client_per_process(self) -> None:
+    def test_polling_starts_with_first_request(self) -> None:
         assert self.response.status_code == 200, self.response.text
         assert json.loads(self.response.text)["value"] == "on"
 
-        requests_by_runtime: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        first_polls: dict[str, datetime] = {}
         for data in interfaces.library.get_data(path_filters=RC_CONFIG_PATH):
             runtime_id = data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
-            requests_by_runtime[runtime_id].append(data)
+            polled_at = isoparse(data["request"]["timestamp_start"])
+            if runtime_id not in first_polls or polled_at < first_polls[runtime_id]:
+                first_polls[runtime_id] = polled_at
 
-        assert requests_by_runtime, "No Remote Configuration request was captured"
-        # The library replaces its client after a failed sync, and other tests of this scenario
-        # make the agent fail, so a new client is allowed only after an unsuccessful response.
-        for runtime_id, requests in requests_by_runtime.items():
-            for previous, current in pairwise(requests):
-                previous_id = previous["request"]["content"]["client"]["id"]
-                current_id = current["request"]["content"]["client"]["id"]
-                if current_id != previous_id:
-                    assert previous["response"]["status_code"] != 200, (
-                        f"Runtime {runtime_id} switched client {previous_id} -> {current_id} after a successful sync "
-                        f"({previous['log_filename']} -> {current['log_filename']})"
-                    )
+        first_requests = first_request_starts()
+        serving = first_polls.keys() & first_requests.keys()
+        assert serving, f"No process both served a request and polled: {first_polls.keys()} / {first_requests.keys()}"
+        # A client started during configuration polls before the first request, and Rails
+        # replaces it when it configures the library again (dd-trace-rb#6814).
+        for runtime_id in serving:
+            assert first_polls[runtime_id] >= first_requests[runtime_id], (
+                f"Runtime {runtime_id} polled at {first_polls[runtime_id]}, "
+                f"before its first request started at {first_requests[runtime_id]}"
+            )
 
         # Ruby reports a provider that lost its client during boot with this message.
         interfaces.library_stdout.assert_absence(r"stopped before configuration arrived")
