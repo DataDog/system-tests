@@ -7,6 +7,8 @@
 #     - Field missing      → select ALL known values in that category.
 #     - Field = null or [] → select NONE.
 #     - Field = [list]     → select exactly those.
+#     - nix: true          → run the Nix workflow (default: false). Keep it on
+#       every rule matching the paths tested in Test_ComputeRunNix.
 #
 # The expressions support Unix shell-style wildcards (for reference see Python's
 # fnmatch function).
@@ -45,6 +47,7 @@ patterns:
 ################################################################################
 
     "*.nix":
+        nix: true
         scenario_groups: null
         libraries: null
     "*.md":
@@ -64,6 +67,10 @@ patterns:
 
     utils/build/docker/python_lambda/*/requirements*.txt:
         libraries: python_lambda
+
+    utils/build/docker/cpp/parametric.fetchcontent-deps.txt:  # downloaded by the parametric base image
+        libraries: cpp
+        scenarios: PARAMETRIC
 
     "*.txt":
         scenario_groups: null
@@ -115,6 +122,9 @@ patterns:
         libraries: null
     .gitlab-ci.yml:
         scenario_groups: null
+    .importlinter:
+        scenario_groups: null
+        libraries: null
     .shellcheck:
         scenario_groups: null
     .shellcheckrc:
@@ -127,6 +137,7 @@ patterns:
     CHANGELOG.md:
         scenario_groups: null
     flake.lock:
+        nix: true
         scenario_groups: null
     format.sh:
         scenario_groups: null
@@ -194,11 +205,14 @@ patterns:
         scenario_groups: null
         libraries: null
     .github/workflows/nix.yml:
+        nix: true
         scenario_groups: null
         libraries: null
     .github/workflows/run-docker-ssi.yml:
         scenario_groups: docker_ssi
     .github/workflows/run-end-to-end.yml:
+        scenario_groups: end_to_end
+    .github/workflows/run-end-to-end.template:
         scenario_groups: end_to_end
     .github/workflows/run-graphql.yml:
         scenario_groups: graphql
@@ -261,7 +275,23 @@ patterns:
         scenario_groups: null
     utils/scripts/check_version.sh:
         scenario_groups: null
+    utils/scripts/ci_orchestrators/aws_ssi.json:
+        scenario_groups: [onboarding, simple_onboarding, simple_onboarding_appsec, simple_onboarding_profiling]
+        scenarios:
+            - HOST_AUTO_INJECTION_INSTALL_SCRIPT
+            - HOST_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC
+            - CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT
+            - CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC
+    utils/scripts/ci_orchestrators/docker_ssi.json:
+        scenario_groups: docker_ssi
+    utils/scripts/ci_orchestrators/k8s_injector_dev.json:
+        scenario_groups: k8s_injector_dev
+    utils/scripts/ci_orchestrators/k8s_ssi.json:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py:
         scenario_groups: null
         libraries: null
     utils/scripts/ci_orchestrators/compute-time-stats.py:
@@ -273,12 +303,16 @@ patterns:
     utils/scripts/compute_libraries_and_scenarios.py:
         scenario_groups: null
         libraries: null
+    utils/scripts/delete_stale_branches.sh:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/gen_aiguard_mcp_sdk_cassettes.py:
+        scenario_groups: null
+        libraries: null
     utils/scripts/get-change-log.py:
         scenario_groups: null
         libraries: null
     utils/scripts/get-nightly-logs.py:
-        scenario_groups: null
-    utils/scripts/get-workflow-summary.py:
         scenario_groups: null
     # all libraries and all non-SSI scenarios: it changes what the GitLab end-to-end pipeline runs
     utils/scripts/gitlab_libraries.py:
@@ -293,9 +327,6 @@ patterns:
         scenarios: PARAMETRIC
     utils/scripts/replay_scenarios.sh:
         scenario_groups: null
-    utils/scripts/review_learning/*:
-        scenario_groups: null
-        libraries: null
     utils/scripts/slack/send_changelog.sh:
         scenario_groups: null
         libraries: null
@@ -326,9 +357,7 @@ patterns:
     utils/mocked_backend/ffe.py:
         scenario_groups: agentless
         scenarios: PARAMETRIC
-    utils/mocked_backend/*:  # generic mocked backend, also used by interfaces.mocked_backend
-        scenario_groups: agentless
-        scenarios: [PARAMETRIC, APM_TRACING_E2E_OTEL, APM_TRACING_E2E_SINGLE_SPAN]
+    # no rule for the rest of utils/mocked_backend: every end-to-end scenario uses it, so all scenarios run
 
     utils/_context/virtual_machine.py:
         scenario_groups: onboarding
@@ -338,8 +367,12 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+    utils/format/*:  # format.sh, run by the lint workflow
+        scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
+    utils/k8s/*:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/k8s_lib_injection*:
         scenario_groups: lib_injection
     utils/manifest/_internal/format.py:
@@ -394,8 +427,39 @@ patterns:
         libraries: *lambda_libraries
     utils/build/docker/nodejs_otel/*:
         scenario_groups: open_telemetry
-    utils/build/docker/*/parametric/*:
+    utils/build/docker/cpp/parametric/*:
+        libraries: cpp
         scenarios: PARAMETRIC
+    utils/build/docker/dotnet/parametric/*:
+        libraries: dotnet
+        scenarios: PARAMETRIC
+    utils/build/docker/golang/parametric/*:
+        libraries: golang
+        scenarios: PARAMETRIC
+    utils/build/docker/java/parametric/*:
+        libraries: java
+        scenarios: PARAMETRIC
+    utils/build/docker/nodejs/parametric/*:
+        libraries: nodejs
+        scenarios: PARAMETRIC
+    utils/build/docker/php/parametric/*:
+        libraries: php
+        scenarios: PARAMETRIC
+    utils/build/docker/python/parametric/*:
+        libraries: python
+        scenarios: PARAMETRIC
+    utils/build/docker/ruby/parametric/*:
+        libraries: ruby
+        scenarios: PARAMETRIC
+    utils/build/docker/rust/parametric/*:
+        libraries: rust
+        scenarios: PARAMETRIC
+    utils/build/docker/*/parametric/*:  # fallback for a new parametric app
+        scenarios: PARAMETRIC
+    # Also replayed by BaseAiGuardSmokeTests in the security smoke scenarios.
+    utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_8919fde6.json:
+      scenario_groups: ai_guard
+      scenarios: [SECURITY_SMOKE, SECURITY_SMOKE_OTLP, APPSEC_APM_STANDALONE, APPSEC_STANDALONE_APM_STANDALONE]
     utils/build/docker/vcr/cassettes/aiguard/*:
       scenario_groups: ai_guard
 
@@ -506,6 +570,13 @@ patterns:
     manifests/java.yml:
         scenario_groups: null  # already handled by the manifest comparison
         libraries: java
+    utils/build/docker/java/parametric.base.Dockerfile:
+        libraries: java
+        scenarios: PARAMETRIC
+    utils/build/docker/java/sca_advisories.json:  # mounted by the weblog container in the SCA scenarios
+        scenario_groups: null
+        scenarios: [APPSEC_LAMBDA_SCA, RUNTIME_SCA_REACHABILITY]
+        libraries: [java, java_lambda]
     utils/build/docker/java/*:
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
         libraries: java
@@ -556,6 +627,10 @@ patterns:
     utils/build/docker/python/parametric.base.Dockerfile:
         libraries: python
         scenarios: PARAMETRIC
+    utils/build/docker/python/sca_advisories.json:  # mounted by the weblog container in the SCA scenarios
+        scenario_groups: null
+        scenarios: [APPSEC_LAMBDA_SCA, RUNTIME_SCA_REACHABILITY]
+        libraries: [python, python_lambda]
     utils/build/docker/python/*:
         libraries: python
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
@@ -636,6 +711,7 @@ patterns:
 ################################################################################
 
     tests/test_the_test/*:
+        nix: true
         scenario_groups: null
         libraries: null
 

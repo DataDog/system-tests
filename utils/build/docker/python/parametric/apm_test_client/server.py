@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 from multiprocessing import context
 from typing import Dict
@@ -8,6 +9,7 @@ from typing import Any
 from typing import Union
 import logging
 import os
+import re
 import enum
 import threading
 
@@ -105,6 +107,13 @@ ddcontexts: Dict[int, Context] = {}
 otel_spans: Dict[int, OtelSpan] = {}
 otel_meters: Dict[str, Meter] = {}
 otel_meter_instruments: Dict[str, Instrument] = {}
+# Observations reported by asynchronous instrument callbacks, keyed by instrument key
+otel_asynchronous_observations: Dict[str, List[Tuple[Union[int, float], dict]]] = {}
+# Instruments the SDK refused to create because of an invalid name, so measurements on them are rejected cleanly.
+# Keyed on the raw name: create_instrument_key normalizes it, so a rejected "foo " would shadow a valid "foo"
+otel_rejected_instruments: set = set()
+# OTel instrument name syntax: https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax
+OTEL_INSTRUMENT_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.\-/]{0,254}")
 logger_dict: Dict[str, Any] = {}
 # Store the active span for each tracer in an array to allow for easy global access
 # FastAPI resets the contextvar containing the active span after each request
@@ -1047,9 +1056,21 @@ def otel_create_counter(args: OtelCreateCounterArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
-    counter = meter.create_counter(args.name, args.unit, args.description)
-
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    try:
+        counter = meter.create_counter(args.name, args.unit, args.description)
+    except Exception as e:
+        # The SDK raises a bare Exception for an invalid name. Only absorb it when the name really breaks the syntax,
+        # so any other failure still surfaces. Return it instead of raising: an unhandled exception makes uvicorn drop
+        # the connection
+        if OTEL_INSTRUMENT_NAME_RE.fullmatch(args.name):
+            raise
+        log.warning("create_counter rejected by the SDK for invalid name %r: %s", args.name, e)
+        otel_rejected_instruments.add(rejected_key)
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    otel_rejected_instruments.discard(rejected_key)
     otel_meter_instruments[instrument_key] = counter
     return OtelCreateCounterReturn()
 
@@ -1073,6 +1094,10 @@ def otel_counter_add(args: OtelCounterAddArgs):
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     instrument_key = create_instrument_key(args.meter_name, args.name, "counter", args.unit, args.description)
+
+    rejected_key = (args.meter_name, args.name, "counter", args.unit, args.description)
+    if instrument_key not in otel_meter_instruments and rejected_key in otel_rejected_instruments:
+        return JSONResponse({"error": f"Counter {args.name} was rejected at creation"}, status_code=400)
 
     if instrument_key not in otel_meter_instruments:
         raise ValueError(
@@ -1246,6 +1271,16 @@ def otel_histogram_record(args: OtelHistogramRecordArgs):
     return OtelHistogramRecordReturn()
 
 
+def stored_observations_callback(instrument_key: str):
+    """Return a callback that reports the observations currently stored for the instrument key."""
+
+    def observable_func(options: CallbackOptions):
+        for observation_value, observation_attributes in otel_asynchronous_observations.get(instrument_key, []):
+            yield Observation(observation_value, observation_attributes)
+
+    return observable_func
+
+
 class OtelCreateAsynchronousCounterArgs(BaseModel):
     meter_name: str
     name: str
@@ -1259,26 +1294,23 @@ class OtelCreateAsynchronousCounterReturn(BaseModel):
     pass
 
 
-def create_constant_observable_counter_func(value: Union[int, float], attributes: dict):
-    def observable_counter_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_counter_func
-
-
 @app.post("/metrics/otel/create_asynchronous_counter")
 def otel_create_asynchronous_counter(args: OtelCreateAsynchronousCounterArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
-    observable_counter = meter.create_observable_counter(
-        args.name, [create_constant_observable_counter_func(args.value, args.attributes)], args.unit, args.description
-    )
-
     instrument_key = create_instrument_key(
         args.meter_name, args.name, "observable_counter", args.unit, args.description
     )
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
+    observable_counter = meter.create_observable_counter(
+        args.name,
+        [stored_observations_callback(instrument_key)],
+        args.unit,
+        args.description,
+    )
+
     otel_meter_instruments[instrument_key] = observable_counter
     return OtelCreateAsynchronousCounterReturn()
 
@@ -1296,29 +1328,23 @@ class OtelCreateAsynchronousUpDownCounterReturn(BaseModel):
     pass
 
 
-def create_constant_observable_updowncounter_func(value: Union[int, float], attributes: dict):
-    def observable_updowncounter_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_updowncounter_func
-
-
 @app.post("/metrics/otel/create_asynchronous_updowncounter")
 def otel_create_asynchronous_updowncounter(args: OtelCreateAsynchronousUpDownCounterArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
+    instrument_key = create_instrument_key(
+        args.meter_name, args.name, "observable_updowncounter", args.unit, args.description
+    )
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
     observable_updowncounter = meter.create_observable_up_down_counter(
         args.name,
-        [create_constant_observable_updowncounter_func(args.value, args.attributes)],
+        [stored_observations_callback(instrument_key)],
         args.unit,
         args.description,
     )
 
-    instrument_key = create_instrument_key(
-        args.meter_name, args.name, "observable_updowncounter", args.unit, args.description
-    )
     otel_meter_instruments[instrument_key] = observable_updowncounter
     return OtelCreateAsynchronousUpDownCounterReturn()
 
@@ -1336,26 +1362,50 @@ class OtelCreateAsynchronousGaugeReturn(BaseModel):
     pass
 
 
-def create_constant_observable_gauge_func(value: Union[int, float], attributes: dict):
-    def observable_gauge_func(options: CallbackOptions):
-        yield Observation(value, attributes)
-
-    return observable_gauge_func
-
-
 @app.post("/metrics/otel/create_asynchronous_gauge")
 def otel_create_asynchronous_gauge(args: OtelCreateAsynchronousGaugeArgs):
     if args.meter_name not in otel_meters:
         raise ValueError(f"Meter name {args.meter_name} not found in registered meters {otel_meters.keys()}")
 
     meter = otel_meters[args.meter_name]
+    instrument_key = create_instrument_key(args.meter_name, args.name, "observable_gauge", args.unit, args.description)
+    otel_asynchronous_observations[instrument_key] = [(args.value, args.attributes)]
     observable_gauge = meter.create_observable_gauge(
-        args.name, [create_constant_observable_gauge_func(args.value, args.attributes)], args.unit, args.description
+        args.name,
+        [stored_observations_callback(instrument_key)],
+        args.unit,
+        args.description,
     )
 
-    instrument_key = create_instrument_key(args.meter_name, args.name, "observable_gauge", args.unit, args.description)
     otel_meter_instruments[instrument_key] = observable_gauge
     return OtelCreateAsynchronousGaugeReturn()
+
+
+class OtelAsynchronousObservation(BaseModel):
+    value: Union[int, float]
+    attributes: dict
+
+
+class OtelSetAsynchronousObservationsArgs(BaseModel):
+    meter_name: str
+    kind: str
+    name: str
+    unit: str
+    description: str
+    observations: List[OtelAsynchronousObservation]
+
+
+class OtelSetAsynchronousObservationsReturn(BaseModel):
+    pass
+
+
+@app.post("/metrics/otel/set_asynchronous_observations")
+def otel_set_asynchronous_observations(args: OtelSetAsynchronousObservationsArgs):
+    instrument_key = create_instrument_key(
+        args.meter_name, args.name, f"observable_{args.kind}", args.unit, args.description
+    )
+    otel_asynchronous_observations[instrument_key] = [(o.value, o.attributes) for o in args.observations]
+    return OtelSetAsynchronousObservationsReturn()
 
 
 class OtelMetricsForceFlushArgs(BaseModel):
@@ -1523,19 +1573,45 @@ async def ffe(request: Request) -> JSONResponse:
 
 
 @app.post("/ffe/start", response_class=JSONResponse)
-async def ffe_start() -> JSONResponse:
+async def ffe_start(request: Request) -> JSONResponse:
     """Initialize OpenFeature provider."""
     global openfeature_client
     try:
         from openfeature import api
         from ddtrace.openfeature import DataDogProvider
 
-        api.set_provider(DataDogProvider())
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        provider_kwargs = {}
+        if isinstance(body, dict) and "flag_selection" in body:
+            selection = body["flag_selection"]
+            if isinstance(selection, dict):
+                selection = {("key_patterns" if k == "keyPatterns" else k): v for k, v in selection.items()}
+            provider_kwargs["flag_selection"] = selection
+
+        api.set_provider(DataDogProvider(**provider_kwargs))
         openfeature_client = api.get_client()
         return JSONResponse({}, status_code=200)
     except Exception as e:
         log.error(f"[FFE] Error starting provider: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)
+
+
+@contextlib.contextmanager
+def _active_span(span: Optional[Span]):
+    """Make span the active span while the block runs. Do nothing if span is None."""
+    if span is None:
+        yield
+        return
+    provider = ddtrace.tracer.context_provider
+    previous = provider.active()
+    provider.activate(span)
+    try:
+        yield
+    finally:
+        provider.activate(previous)
 
 
 @app.post("/ffe/evaluate", response_class=JSONResponse)
@@ -1562,29 +1638,41 @@ async def ffe_evaluate(request: Request) -> JSONResponse:
         reason = "DEFAULT"
         error_code = None
 
-        try:
-            if variation_type == "BOOLEAN":
-                details = openfeature_client.get_boolean_details(flag, default_value, context)
-            elif variation_type == "STRING":
-                details = openfeature_client.get_string_details(flag, default_value, context)
-            elif variation_type == "INTEGER":
-                details = openfeature_client.get_integer_details(flag, default_value, context)
-            elif variation_type == "NUMERIC":
-                details = openfeature_client.get_float_details(flag, default_value, context)
-            elif variation_type == "JSON":
-                details = openfeature_client.get_object_details(flag, default_value, context)
-            else:
-                details = None
+        # The test passes the span it created, as a string. Activate it during the
+        # evaluation, so the span enrichment hook finds its root span (as the Node.js app does).
+        span_id = body.get("span_id")
+        with _active_span(spans.get(int(span_id)) if span_id is not None else None):
+            try:
+                if variation_type == "BOOLEAN":
+                    details = openfeature_client.get_boolean_details(flag, default_value, context)
+                elif variation_type == "STRING":
+                    details = openfeature_client.get_string_details(flag, default_value, context)
+                elif variation_type == "INTEGER":
+                    details = openfeature_client.get_integer_details(flag, default_value, context)
+                elif variation_type == "NUMERIC":
+                    details = openfeature_client.get_float_details(flag, default_value, context)
+                elif variation_type == "JSON":
+                    details = openfeature_client.get_object_details(flag, default_value, context)
+                else:
+                    details = None
 
-            if details is not None:
-                value = details.value
-                reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
-                error_code = getattr(details.error_code, "value", details.error_code)
-        except Exception:
-            value = default_value
-            reason = "ERROR"
+                if details is not None:
+                    value = details.value
+                    reason = getattr(details.reason, "value", details.reason) or "DEFAULT"
+                    error_code = getattr(details.error_code, "value", details.error_code)
+            except Exception:
+                value = default_value
+                reason = "ERROR"
 
-        return JSONResponse({"value": value, "reason": reason, "errorCode": error_code}, status_code=200)
+        return JSONResponse(
+            {
+                "value": value,
+                "reason": reason,
+                "errorCode": error_code,
+                "providerStatus": openfeature_client.get_provider_status().value,
+            },
+            status_code=200,
+        )
     except Exception as e:
         log.error(f"[FFE] Error evaluating flag: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)

@@ -1,6 +1,10 @@
 'use strict'
 
-const tracer = require('dd-trace').init()
+const tracerOptions = {}
+if (process.env.SYSTEM_TESTS_FFE_FLAG_SELECTION !== undefined) {
+  tracerOptions.featureFlags = { flagSelection: JSON.parse(process.env.SYSTEM_TESTS_FFE_FLAG_SELECTION) }
+}
+const tracer = require('dd-trace').init(tracerOptions)
 const { trace, ROOT_CONTEXT, SpanKind, propagation, metrics } = require('@opentelemetry/api')
 tracer.use('express', false)
 tracer.use('http', false)
@@ -68,6 +72,8 @@ const hasBaggageAPI = typeof tracer.getAllBaggageItems === 'function' &&
 const otelSpans = new Map()
 const otelMeters = new Map()
 const otelMeterInstruments = new Map()
+// Observations reported by asynchronous instrument callbacks, keyed by instrument key
+const otelAsynchronousObservations = new Map()
 const loggerDict = {}
 
 // Helper function to create instrument keys
@@ -398,7 +404,9 @@ app.post('/trace/otel/start_span', (req, res) => {
         links,
         startTime: microLongToHrTime(request.timestamp)
     }, parentContext)
-    const ctx = span._ddSpan.context()
+    // With tracing disabled, dd-trace returns a non-recording span. It has no Datadog span,
+    // but its span context still wraps the Datadog span context.
+    const ctx = span._ddSpan?.context() ?? span.spanContext()._ddContext
     const span_id = "0x" + ctx._spanId.toString(16)
     const trace_id = ctx._traceId.toString(10)
 
@@ -605,6 +613,27 @@ app.post("/trace/otel/otel_set_baggage", (req, res) => {
 });
 
 // Feature Flag & Experimentation endpoints
+app.post('/ffe/core-provider', (req, res) => {
+  const { execFile } = require('node:child_process')
+  const path = require('node:path')
+  const env = { ...process.env }
+  delete env.NODE_OPTIONS
+  execFile(process.execPath, [path.join(__dirname, 'ffe-core-provider.js'), JSON.stringify(req.body)], {
+    env,
+    timeout: 10000
+  }, (error, stdout, stderr) => {
+    if (error) {
+      console.error('Standalone FFE provider failed:', stderr || error)
+      return res.status(500).json({ error: 'Standalone FFE provider failed' })
+    }
+    try {
+      res.json(JSON.parse(stdout))
+    } catch (error) {
+      res.status(500).json({ error: 'Invalid standalone FFE provider output' })
+    }
+  })
+})
+
 app.post('/ffe/fetch-rules-configuration', (req, res) => {
   const { execFile } = require('node:child_process')
   const path = require('node:path')
@@ -693,7 +722,8 @@ app.post('/ffe/evaluate', async (req, res) => {
     value: details.value,
     reason: details.reason,
     errorCode: details.errorCode,
-    flagMetadata: details.flagMetadata ?? null
+    flagMetadata: details.flagMetadata ?? null,
+    providerStatus: openFeatureClient?.providerStatus ?? null
   });
 });
 
@@ -862,17 +892,20 @@ app.post('/metrics/otel/create_asynchronous_counter', (req, res) => {
   }
 
   const meter = otelMeters.get(meter_name);
+  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_counter', unit, description);
   const observableCounter = meter.createObservableCounter(name, {
     unit,
     description
   });
 
-  // Add the callback
+  // The callback reports the observations currently stored for this instrument
+  otelAsynchronousObservations.set(instrumentKey, [{ value, attributes }]);
   observableCounter.addCallback((observableResult) => {
-    observableResult.observe(value, attributes);
+    for (const observation of otelAsynchronousObservations.get(instrumentKey) || []) {
+      observableResult.observe(observation.value, observation.attributes);
+    }
   });
 
-  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_counter', unit, description);
   otelMeterInstruments.set(instrumentKey, observableCounter);
   res.json({});
 });
@@ -886,17 +919,20 @@ app.post('/metrics/otel/create_asynchronous_updowncounter', (req, res) => {
   }
 
   const meter = otelMeters.get(meter_name);
+  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_updowncounter', unit, description);
   const observableUpDownCounter = meter.createObservableUpDownCounter(name, {
     unit,
     description
   });
 
-  // Add the callback
+  // The callback reports the observations currently stored for this instrument
+  otelAsynchronousObservations.set(instrumentKey, [{ value, attributes }]);
   observableUpDownCounter.addCallback((observableResult) => {
-    observableResult.observe(value, attributes);
+    for (const observation of otelAsynchronousObservations.get(instrumentKey) || []) {
+      observableResult.observe(observation.value, observation.attributes);
+    }
   });
 
-  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_updowncounter', unit, description);
   otelMeterInstruments.set(instrumentKey, observableUpDownCounter);
   res.json({});
 });
@@ -910,18 +946,28 @@ app.post('/metrics/otel/create_asynchronous_gauge', (req, res) => {
   }
 
   const meter = otelMeters.get(meter_name);
+  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_gauge', unit, description);
   const observableGauge = meter.createObservableGauge(name, {
     unit,
     description
   });
 
-  // Add the callback
+  // The callback reports the observations currently stored for this instrument
+  otelAsynchronousObservations.set(instrumentKey, [{ value, attributes }]);
   observableGauge.addCallback((observableResult) => {
-    observableResult.observe(value, attributes);
+    for (const observation of otelAsynchronousObservations.get(instrumentKey) || []) {
+      observableResult.observe(observation.value, observation.attributes);
+    }
   });
 
-  const instrumentKey = createInstrumentKey(meter_name, name, 'observable_gauge', unit, description);
   otelMeterInstruments.set(instrumentKey, observableGauge);
+  res.json({});
+});
+
+app.post('/metrics/otel/set_asynchronous_observations', (req, res) => {
+  const { meter_name, kind, name, unit, description, observations } = req.body;
+  const instrumentKey = createInstrumentKey(meter_name, name, `observable_${kind}`, unit, description);
+  otelAsynchronousObservations.set(instrumentKey, observations);
   res.json({});
 });
 

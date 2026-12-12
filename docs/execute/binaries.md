@@ -6,6 +6,14 @@ But we often want to run system tests against unmerged changes. The general appr
 ## Agent
 
 * Add a file `agent-image` in `binaries/`. The content must be a valid docker image name containing the datadog agent, like `datadog/agent` or `datadog/agent-dev:master-py3`.
+* `SECURITY_SMOKE_OTLP` uses `datadog/agent:latest-full` by default. Set `binaries/agent-image-full` to override it with a full image containing the updated `otel-agent`. Replacing only the standalone `trace-agent` binary does not change bundled DDOT conversion.
+* `./utils/scripts/load-binary.sh agent` writes both files: `datadog/agent-dev:master-py3` and `datadog/agent-dev:master-py3-full`. With another `AGENT_TARGET_BRANCH`, it writes only `agent-image`.
+
+To check a DDOT conversion fix, use the same weblog image for both runs and change only `binaries/agent-image-full`. For example, with a Java tracer that exports structured reports over OTLP, run the following against the unfixed and fixed images. `--runxfail` makes a broken carrier an ordinary failure instead of an expected failure:
+
+```bash
+./run.sh SECURITY_SMOKE_OTLP --runxfail tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp
+```
 
 ### Building an agent image from a local datadog-agent branch
 
@@ -92,6 +100,8 @@ To change Orchestrion version, create a file `orchestrion-load-from-go-get` unde
     * `github.com/DataDog/orchestrion@v1.1.0` Test the 1.1.0 release
     * `github.com/DataDog/orchestrion@<commit_hash>` Test un-merged changes
 
+The `envoy`, `haproxy` and `apim` weblogs test a processor image built by dd-trace-go, the released `:latest` image by default. To test another one, write its name in `golang-service-extensions-callout-image`, `golang-haproxy-spoa-image` or `golang-apim-callout-image` under `binaries`, or add a `docker save` archive of it, with a `.tar` suffix (e.g. `binaries/golang-haproxy-spoa-image.tar`): it's loaded instead of pulled, so it doesn't need to be in a registry, and wins over the name file.
+
 ## Java library
 
 Follow these steps to run tests with a custom Java Tracer version:
@@ -107,24 +117,23 @@ By default you will be on the `master` branch, but if you'd like to run system-t
 
 2. Build Java Tracer artifacts
 ```
-./gradlew :dd-java-agent:shadowJar :dd-trace-api:jar
+./gradlew :dd-java-agent:shadowJar :dd-trace-api:jar :dd-openfeature:jar
 ```
 
-3. Copy both artifacts into the `system-tests/binaries/` folder:
+3. Copy the artifacts into the `system-tests/binaries/` folder:
   * The Java tracer agent artifact `dd-java-agent-*.jar` from `dd-java-agent/build/libs/`
-  * Its public API `dd-trace-api-*.jar` from `dd-trace-api/build/libs/` into
+  * Its public API `dd-trace-api-*.jar` from `dd-trace-api/build/libs/` (optional)
+  * The OpenFeature provider `dd-openfeature-*.jar` from `dd-openfeature/build/libs/`
 
-For ordinary Java tests, copy these two JARs. Do not copy sources or Javadoc JARs.
+Do not copy sources or Javadoc JARs. Some older SDK revisions build the provider with
+`:products:feature-flagging:feature-flagging-api:jar`, in
+`products/feature-flagging/feature-flagging-api/build/libs/`.
 
-For OpenFeature parametric tests at SDK revision
-`411eb0537e93cbdea7309cd49694aebdbfbcd389`, also build
-`:products:feature-flagging:feature-flagging-api:jar` and copy
-`products/feature-flagging/feature-flagging-api/build/libs/dd-openfeature-*.jar`
-from that same revision. Older SDK revisions may use `:dd-openfeature:jar` and
-`dd-openfeature/build/libs/` instead. The development artifact loader downloads
-`dd-java-agent.jar` and `dd-openfeature.jar` from the same SDK branch for both
-ordinary Java weblogs and the parametric application. Do not combine an
-automatically downloaded API with a second custom copy of that API.
+The OpenFeature provider must have the same version as the agent. For the weblogs and the parametric application
+that use it (`spring-boot` and its variants, `parametric`), either `dd-java-agent` and `dd-openfeature` are both in
+`binaries/`, or none of them: then, the latest agent release and the `dd-openfeature` release of the same version
+are used. If only one of them is present, the build fails. The development artifact loader downloads both
+`dd-java-agent.jar` and `dd-openfeature.jar` from the same SDK branch.
 
 4. Build your selected weblog:
 

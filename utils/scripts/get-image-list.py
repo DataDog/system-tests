@@ -9,28 +9,35 @@ from utils._context._scenarios import get_all_scenarios, DockerScenario
 from utils._context._image_mirror import mirror_enabled, mirror_image
 from utils._context.containers import dockerfile_image_list
 from utils._context.docker import get_docker_client
+from utils.base_images.base_image import base_image_contexts
 
 
 def main(scenarios: list[str], library: str, weblog: str, output: str | None = None) -> None:
     images = set("")
 
-    existing_tags = []
-    for image in get_docker_client().images.list():
-        existing_tags.extend(image.tags)
-
     for scenario in get_all_scenarios():
         if scenario.name in scenarios and isinstance(scenario, DockerScenario):
             images.update(scenario.get_image_list(library, weblog))
 
+    # after get_image_list(): it loads the images of binaries/*.tar archives
+    existing_tags = []
+    for image in get_docker_client().images.list():
+        existing_tags.extend(image.tags)
+
     # remove images that will be built locally
     images = {image for image in images if not image.startswith("system_tests/")}
 
-    if mirror_enabled() and library and weblog:
-        # build.sh then builds the weblog with the system-tests-mirror BuildKit builder, that has its own image store
-        # and pulls the FROM images itself: pulled in the docker daemon, they would never be used
-        dockerfile = Path(f"utils/build/docker/{library}/{weblog}.Dockerfile")
-        if dockerfile.is_file():
+    dockerfile = Path(f"utils/build/docker/{library}/{weblog}.Dockerfile")
+    if library and weblog and dockerfile.is_file():
+        if mirror_enabled():
+            # build.sh then builds the weblog with the system-tests-mirror BuildKit builder, that has its own image
+            # store and pulls the FROM images (and base images) itself: pulled in the docker daemon, they would never
+            # be used
             images -= set(dockerfile_image_list(dockerfile))
+        elif not Path(f"binaries/{library}-{weblog}-weblog.tar.zst").is_file():
+            # build.sh supplies the base images as named build contexts: pull them with the FROM images, unless the
+            # weblog image is loaded from binaries/ (see WeblogContainer.get_image_list)
+            images.update(base_image_contexts(dockerfile.read_text()).values())
 
     # with USE_IMAGE_MIRROR, pulled from the mirror, like the session does
     images = {mirror_image(image) for image in images}

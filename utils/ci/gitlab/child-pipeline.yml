@@ -24,12 +24,55 @@ setup:
   extends: .system_tests_base
   tags: ["arch:amd64"]
   script:
-    - datadog-ci tag --level pipeline --tags "system-tests:true" || true
+    # dd_ci_retry: see templates.yml
+    - dd_ci_retry --allow-failure 15 datadog-ci tag --level pipeline --tags "system-tests:true"
 
 .push_to_test_optimization:
   after_script:
     # after_script runs in a fresh shell, from $CI_PROJECT_DIR
     - cd system-tests && python3 utils/ci/gitlab/run_job.py push_to_test_optimization
+
+.kube_requests:
+  variables:
+    KUBERNETES_CPU_REQUEST: 1
+    KUBERNETES_MEMORY_REQUEST: 0.5Gi
+    KUBERNETES_SERVICE_CPU_REQUEST: 1
+    KUBERNETES_SERVICE_MEMORY_REQUEST: 3Gi
+    KUBERNETES_HELPER_CPU_REQUEST: 50m
+    KUBERNETES_HELPER_MEMORY_REQUEST: 25Mi
+
+# Dev mode only (see build_pipeline.py): dev binaries of the agent and of one library, downloaded by all the dev jobs
+# of the library. Like the "Get dev artifacts" step of .github/workflows/compute-workflow-parameters.yml
+.system_tests_dev_binaries:
+  extends: .system_tests_base
+  # a fetch takes a few seconds to a few minutes: a hang (e.g. a stalled clone of system-tests) is retried
+  timeout: 15 minutes
+  # unlike the default retry: also on script failures (a failed or timed-out fetch, "timeout" exits with 124) and on
+  # job timeouts (job_execution_timeout), once
+  retry:
+    max: 1
+    when:
+      - script_failure
+      - job_execution_timeout
+      - stuck_or_timeout_failure
+      - runner_system_failure
+      - scheduler_failure
+      - unknown_failure
+      - data_integrity_failure
+  script:
+    # dd_ci_retry: see templates.yml
+    - dd_ci_retry --allow-failure 15 datadog-ci tag --level job --tags "system-tests.job_type:dev_binaries"
+    # timeout kills the process group of load-binary.sh, curl and docker included. 300s: in the GitHub dev runs, the
+    # same two calls take at most 26s at p99 for all libraries but php (p99 190s, 0.35% over 300s, Nov 2026). Both
+    # calls (2 x 310s) fit in the job timeout, with time left for the setup of the job
+    - timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh agent
+    - timeout --kill-after=10s 300 ./utils/scripts/load-binary.sh "$TEST_LIBRARY"
+    # where artifacts are collected, see DEV_BINARIES_PATH in build_pipeline.py
+    - mv binaries "$CI_PROJECT_DIR/dev-binaries"
+    - ls -la "$CI_PROJECT_DIR/dev-binaries"
+  artifacts:
+    paths:
+      - dev-binaries/
 
 .system_tests_build:
   extends: .system_tests_base
@@ -40,19 +83,12 @@ setup:
       - binaries/
 
 .system_tests_run:
-  extends: .system_tests_base
-  timeout: 15 minutes
-  variables:
-    # Requests sized from the measured usage of the run jobs (limits are unchanged, so peaks can still burst above
-    # them). The pod is scheduled on the sum of the job, DinD service and helper containers; without the
-    # SERVICE/HELPER overrides the runner defaults apply (4 CPU / 50Gi for DinD, 1 CPU / 2Gi for the helper), which
-    # limits how many jobs fit on a node.
-    KUBERNETES_CPU_REQUEST: 1
-    KUBERNETES_MEMORY_REQUEST: 1Gi
-    KUBERNETES_SERVICE_CPU_REQUEST: 2
-    KUBERNETES_SERVICE_MEMORY_REQUEST: 6Gi
-    KUBERNETES_HELPER_CPU_REQUEST: 100m
-    KUBERNETES_HELPER_MEMORY_REQUEST: 256Mi
+  extends:
+    - .system_tests_base
+    - .kube_requests
+  # longer than the ~15m pod start timeout of the runners, so that a pod that never starts fails as a
+  # runner_system_failure, which is retried, rather than as a job timeout, which isn't
+  timeout: 20 minutes
   script:
     - python utils/ci/gitlab/run_job.py run_scenario
   artifacts:
@@ -61,7 +97,11 @@ setup:
       - system-tests/logs*
 
 .system_tests_parametric:
-  extends: .system_tests_base
+  extends:
+    - .system_tests_base
+    - .kube_requests
+  variables:
+    KUBERNETES_MEMORY_REQUEST: 3Gi
   script:
     - python utils/ci/gitlab/run_job.py run_parametric
   artifacts:

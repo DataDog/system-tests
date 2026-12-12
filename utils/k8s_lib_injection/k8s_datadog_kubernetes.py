@@ -3,8 +3,7 @@ import time
 import yaml
 from http import HTTPStatus
 from pathlib import Path
-from kubernetes import client, watch
-from kubernetes.client.rest import ApiException
+from utils.kubernetes import client, watch
 from utils._logger import logger
 from utils.k8s_lib_injection.k8s_command_utils import (
     K8sLibInjectionError,
@@ -37,6 +36,7 @@ class K8sDatadog:
         helm_chart_version: str | None = None,
         helm_chart_operator_version: str | None = None,
     ) -> None:
+        """api_key and app_key: credentials of the agents deployed by the operator"""
         self.k8s_cluster_info = k8s_cluster_info
         self.dd_cluster_feature = dd_cluster_feature or {}
         self.dd_cluster_uds = dd_cluster_uds
@@ -45,6 +45,9 @@ class K8sDatadog:
         self.app_key = app_key
         self.helm_chart_version = helm_chart_version
         self.helm_chart_operator_version = helm_chart_operator_version
+        # URL of the mocked backend, as seen from the pods: the agents deployed by the operator send their payloads
+        # to it. Set once the mocked backend runs
+        self.backend_url: str | None = None
         logger.info(f"K8sDatadog configured with cluster: {self.k8s_cluster_info.cluster_name}")
 
     def _ensure_namespace_exists(self, namespace: str) -> None:
@@ -52,7 +55,7 @@ class K8sDatadog:
         try:
             self.k8s_cluster_info.core_v1_api().read_namespace(name=namespace)
             logger.info(f"Namespace '{namespace}' already exists")
-        except ApiException as e:
+        except client.rest.ApiException as e:
             if e.status == HTTPStatus.NOT_FOUND:
                 logger.info(f"Creating namespace '{namespace}'")
                 ns = client.V1Namespace(metadata=client.V1ObjectMeta(name=namespace))
@@ -73,7 +76,7 @@ class K8sDatadog:
             # Check if secret already exists in target namespace
             self.k8s_cluster_info.core_v1_api().read_namespaced_secret(name=secret_name, namespace=namespace)
             logger.info(f"Secret '{secret_name}' already exists in namespace '{namespace}'")
-        except ApiException as e:
+        except client.rest.ApiException as e:
             if e.status == HTTPStatus.NOT_FOUND:
                 # Secret doesn't exist in target namespace, copy it from default
                 logger.info(f"Copying secret '{secret_name}' from 'default' to '{namespace}' namespace")
@@ -89,7 +92,7 @@ class K8sDatadog:
                     )
                     self.k8s_cluster_info.core_v1_api().create_namespaced_secret(namespace=namespace, body=new_secret)
                     logger.info(f"Successfully copied secret '{secret_name}' to namespace '{namespace}'")
-                except ApiException as copy_error:
+                except client.rest.ApiException as copy_error:
                     logger.error(f"Failed to copy secret: {copy_error}")
                     raise
             else:
@@ -248,8 +251,13 @@ class K8sDatadog:
             f"--namespace={namespace}"
         )
         # Configure cluster agent image on the operator file
-        operator_config_file = add_cluster_agent_img_operator_yaml(self.dd_cluster_img, self.output_folder)
+        assert self.backend_url, "The mocked backend URL is not set: the agents would send to the real backend"
+        operator_config_file = add_cluster_agent_img_operator_yaml(
+            self.dd_cluster_img, self.output_folder, backend_url=self.backend_url
+        )
 
+        # helm doesn't wait for the CRD that the operator chart installs: it may not be served yet
+        execute_command("kubectl wait --for condition=established --timeout=60s crd/datadogagents.datadoghq.com")
         logger.info(f"[Deploy datadog operator] Create the operator custom resource from file {operator_config_file}")
         execute_command(f"kubectl apply -f {operator_config_file} --namespace={namespace}")
         logger.info("[Deploy datadog operator] Waiting for the cluster to be ready")
@@ -289,7 +297,7 @@ class K8sDatadog:
                 break
 
     @retry(delay=1, tries=5)
-    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> client.V1PodList:
+    def list_namespaced_pod(self, namespace: str, **kwargs: object) -> "client.V1PodList":
         """Necessary to retry the list_namespaced_pod call in case of error (used by watch stream)"""
         return self.k8s_cluster_info.core_v1_api().list_namespaced_pod(namespace, **kwargs)
 
@@ -396,7 +404,8 @@ def split_docker_image(image_reference: str) -> tuple[str, str]:
     return reference, tag
 
 
-def add_cluster_agent_img_operator_yaml(image_tag: str, output_directory: str) -> str:
+def add_cluster_agent_img_operator_yaml(image_tag: str, output_directory: str, backend_url: str) -> str:
+    """backend_url: URL of the mocked backend the agents send their payloads to"""
     operator_template = "utils/k8s_lib_injection/resources/operator/datadog-operator.yaml"
     # Read the input YAML file
     with open(operator_template) as file:
@@ -410,6 +419,17 @@ def add_cluster_agent_img_operator_yaml(image_tag: str, output_directory: str) -
         cluster_agent_image_spec["pullSecrets"] = [{"name": "private-registry-secret"}]
 
     yaml_data["spec"]["override"]["clusterAgent"]["image"] = cluster_agent_image_spec
+
+    # The operator sets DD_DD_URL on every agent from global.endpoint.url, but the trace agent doesn't derive its
+    # intake from it. Same variables as the AWS SSI provisions use for the mocked backend
+    yaml_data["spec"]["global"]["endpoint"] = {"url": backend_url}
+    yaml_data["spec"]["override"]["nodeAgent"] = {
+        "env": [
+            {"name": "DD_APM_DD_URL", "value": backend_url},
+            {"name": "DD_APM_PROFILING_DD_URL", "value": f"{backend_url}/api/v2/profile"},
+        ]
+    }
+
     # Construct the output file path (the folder should already exist)
     output_file = os.path.join(output_directory, Path(operator_template).name)
 

@@ -3,6 +3,11 @@
   os_distro: deb
   remote-command: |
 
+    #Wait for cloud-init to finish. It rewrites /etc/apt/sources.list and the apt lists, which races with apt-get update below
+    if command -v cloud-init >/dev/null 2>&1; then
+      sudo timeout 120 cloud-init status --wait || true
+    fi
+
     #Disable auto updates. It could raise problems if the update proccess is launched just when we are trying to install de software 
     sudo sed -i 's/1/0/g' /etc/apt/apt.conf.d/20auto-upgrades
     sudo sed -i 's/1/0/g'  /etc/apt/apt.conf.d/10periodic || true

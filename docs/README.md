@@ -90,6 +90,7 @@ Deep dives for maintainers and contributors to the system-tests framework itself
 - [Internals overview](internals/README.md) -- index of internal documentation
 - [End-to-end lifecycle](internals/end-to-end-life-cycle.md) -- how e2e scenarios execute step by step
 - [Parametric lifecycle](understand/scenarios/parametric.md#parametric-lifecycle) -- how parametric scenarios execute
+- [Docker SSI images](internals/docker-ssi-images.md) -- how Docker SSI builds and caches its images
 - [MITM certificate](internals/recreating_MITM_certificate.md) -- recreating the proxy certificate
 - [Mocked backend](mocked_backend/README.md) -- the stand-in for the Datadog backend: goal, design rules, key features
 - [Core dump generation](internals/generate-core-dump.md) -- generating core dumps for debugging
@@ -106,6 +107,5 @@ Deep dives for maintainers and contributors to the system-tests framework itself
 - [Cursor guide](ai/cursor-ai-comprehensive-guide.md) -- comprehensive Cursor AI guide
 - [Cursor examples](ai/cursor-practical-examples.md) -- practical usage examples
 - [Prompt validation](ai/ai-tools-prompt-validation.md) -- testing AI prompts with promptfoo
-- [Review learning](ai/review-learning.md) -- mining merged pull requests to improve the code-review rules
 - [Datadog MCP server](ai/datadog-mcp-server.md) -- Datadog MCP server integration
 - [Java endpoint prompt](ai/ai-prompt-java-endpoint-prompt.md) -- Java endpoint creation prompt

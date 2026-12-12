@@ -12,7 +12,7 @@ from utils.scripts.compute_libraries_and_scenarios import (
     process,
 )
 from utils import scenarios
-from utils._context._scenarios import scenario_groups as all_scenario_groups
+from utils._context._scenarios import get_all_scenarios, scenario_groups as all_scenario_groups
 
 
 default_libs_with_prod = [
@@ -157,6 +157,35 @@ class Test_ComputeLibrariesAndScenarios:
             "docker_ssi",
         )
 
+    @pytest.mark.parametrize("orchestrator", ["aws_ssi", "docker_ssi", "k8s_injector_dev", "k8s_ssi"])
+    def test_ssi_orchestrator_file_selects_only_its_scenarios(self, orchestrator: str):
+        """Editing the matrix of a family of SSI scenarios selects those scenarios, and not every scenario"""
+        file = f"utils/scripts/ci_orchestrators/{orchestrator}.json"
+        known_scenarios = {scenario.name for scenario in get_all_scenarios()}
+
+        def scenario_names(node: object) -> set[str]:
+            if isinstance(node, dict):
+                names = {name for name in node.get("scenarios", []) if isinstance(name, str)}
+                return names.union(*(scenario_names(value) for value in node.values()))
+            if isinstance(node, list):
+                return set().union(*(scenario_names(item) for item in node))
+            return set()
+
+        listed = scenario_names(json.loads(Path(file).read_text())) & known_scenarios
+        assert listed, f"No scenario found in {file}"
+
+        output = process(build_inputs([file]))
+        selected_names = {name for name in output[4].split("=", 1)[1].strip('"').split(",") if name}
+        selected_groups = {name for name in output[5].split("=", 1)[1].strip('"').split(",") if name}
+
+        assert all_scenario_groups.all.name not in selected_groups
+        selected = selected_names | {
+            scenario.name
+            for scenario in get_all_scenarios()
+            if any(group.name in selected_groups for group in scenario.scenario_groups)
+        }
+        assert listed <= selected, f"Not selected: {sorted(listed - selected)}"
+
     def test_gitlab_ssi_title_resolver_file_does_not_select_scenarios(self):
         inputs = build_inputs(["utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh"])
 
@@ -170,8 +199,8 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
-    def test_gitignore_does_not_select_scenarios(self):
-        inputs = build_inputs([".gitignore"])
+    def test_ai_guard_mcp_sdk_cassette_generator_does_not_select_scenarios(self) -> None:
+        inputs = build_inputs(["utils/scripts/gen_aiguard_mcp_sdk_cassettes.py"])
 
         assert_github_processor(
             inputs,
@@ -183,18 +212,8 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
-    def test_review_learning_files_do_not_select_scenarios(self):
-        inputs = build_inputs(
-            [
-                ".agents/skills/system-tests-review-learn/SKILL.md",
-                ".gitignore",
-                ".claude/skills/system-tests-review-learn/SKILL.md",
-                "docs/ai/review-learning.md",
-                "tests/test_the_test/test_review_learning.py",
-                "utils/scripts/review_learning/collect.py",
-                "utils/scripts/review_learning/filters.yml",
-            ]
-        )
+    def test_gitignore_does_not_select_scenarios(self):
+        inputs = build_inputs([".gitignore"])
 
         assert_github_processor(
             inputs,
@@ -322,6 +341,26 @@ class Test_ComputeLibrariesAndScenarios:
             "lib_injection",
         )
 
+    @pytest.mark.parametrize(
+        "file",
+        [
+            "utils/k8s/k8s_components.json",
+            "utils/k8s/k8s_components_parser.py",
+        ],
+    )
+    def test_k8s_utils_files(self, file: str) -> None:
+        inputs = build_inputs([file])
+
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "lib_injection,lib_injection_appsec,lib_injection_profiling",
+        )
+
     def test_integration_frameworks_docker_file(self):
         for library, file, desired_execution_time in (
             ("python", "utils/build/docker/python/openai-py.Dockerfile", 600),
@@ -361,6 +400,35 @@ class Test_ComputeLibrariesAndScenarios:
             inputs,
             ["php"],
             ["php"],
+            600,
+            "false",
+            "DEFAULT,PARAMETRIC",
+            "",
+        )
+
+    @pytest.mark.parametrize("library", ["cpp", "dotnet", "golang", "java", "nodejs", "php", "python", "ruby", "rust"])
+    def test_parametric_app_file(self, library: str) -> None:
+        """A change in a parametric app only selects its own library"""
+        inputs = build_inputs([f"utils/build/docker/{library}/parametric/Dockerfile"])
+
+        assert_github_processor(
+            inputs,
+            [library],
+            [library],
+            300 if library == "nodejs" else 600,
+            "false",
+            "DEFAULT,PARAMETRIC",
+            "",
+        )
+
+    def test_cpp_parametric_fetchcontent_deps(self) -> None:
+        """dd-trace-cpp's dependencies, downloaded in the parametric base image, only select cpp parametric"""
+        inputs = build_inputs(["utils/build/docker/cpp/parametric.fetchcontent-deps.txt"])
+
+        assert_github_processor(
+            inputs,
+            ["cpp"],
+            ["cpp"],
             600,
             "false",
             "DEFAULT,PARAMETRIC",
@@ -468,8 +536,8 @@ class Test_ComputeLibrariesAndScenarios:
         selected |= param.scenarios
         all_group = all_scenario_groups.all.scenarios
 
-        assert selected >= {scenario.name for scenario in all_group if scenario.github_workflow not in ssi_workflows}
-        assert not selected & {scenario.name for scenario in all_group if scenario.github_workflow in ssi_workflows}
+        assert selected >= {scenario.name for scenario in all_group if scenario.ci_workflow not in ssi_workflows}
+        assert not selected & {scenario.name for scenario in all_group if scenario.ci_workflow in ssi_workflows}
         # the exotics job of .github/workflows/ci.yml runs on the exotics or all group only
         assert "exotics" in param.scenario_groups
 
@@ -630,6 +698,7 @@ class Test_ComputeLibrariesAndScenarios:
             ".promptfoo/tests_overview.yaml",
             "format.sh",
             "utils/scripts/check_agent_instructions.py",
+            "utils/format/steps.py",
         ):
             inputs = build_inputs([file])
 
@@ -870,6 +939,36 @@ class Test_ComputeLibrariesAndScenarios:
         inputs = build_inputs(modified_files=["utils/_context/_scenarios/_core/fake_datadog_keys.py"])
         assert_github_processor(inputs, [], [], 3600, "false", "DEFAULT", "")
 
+    def test_ai_guard_allow_cassette_file(self):
+        """The ALLOW cassette is replayed by both AI Guard and the security smoke scenarios"""
+        inputs = build_inputs(
+            modified_files=["utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_8919fde6.json"]
+        )
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "APPSEC_APM_STANDALONE,APPSEC_STANDALONE_APM_STANDALONE,DEFAULT,SECURITY_SMOKE,SECURITY_SMOKE_OTLP",
+            "ai_guard",
+        )
+
+    def test_ai_guard_other_cassette_file(self):
+        """Other AI Guard cassettes only impact the ai_guard scenario group"""
+        inputs = build_inputs(
+            modified_files=["utils/build/docker/vcr/cassettes/aiguard/aiguard_evaluate_post_other.json"]
+        )
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "ai_guard",
+        )
+
     @pytest.mark.parametrize(
         "file",
         [
@@ -923,6 +1022,7 @@ class Test_ComputeLibrariesAndScenarios:
         ],
     )
     def test_generic_mocked_backend_file(self, file: str):
+        # every end-to-end scenario runs the mocked backend behind the agent: all scenarios run
         inputs = build_inputs(modified_files=[file])
         assert_github_processor(
             inputs,
@@ -930,8 +1030,8 @@ class Test_ComputeLibrariesAndScenarios:
             default_libs_with_dev,
             3600,
             "false",
-            "APM_TRACING_E2E_OTEL,APM_TRACING_E2E_SINGLE_SPAN,DEFAULT,PARAMETRIC",
-            "agentless",
+            "DEFAULT",
+            "all",
         )
 
     def test_end_to_end_scenario_framework_file(self):
@@ -1140,3 +1240,30 @@ class Test_GitLabMode:
         assert 'scenarios_groups="all"' in output
         assert not any(line.startswith("ssi_libraries=") for line in output)
         assert not any(line.startswith("libraries=") for line in output)
+
+
+def get_run_nix(inputs: Inputs) -> str:
+    output = dict(line.split("=", 1) for line in process(inputs))
+    return output["run_nix"]
+
+
+@scenarios.test_the_test
+class Test_ComputeRunNix:
+    @pytest.mark.parametrize(
+        "file",
+        # the paths that used to be the paths filter of .github/workflows/nix.yml
+        ["flake.nix", "shell.nix", "flake.lock", ".github/workflows/nix.yml", "tests/test_the_test/test_foo.py"],
+    )
+    def test_nix_files(self, file: str) -> None:
+        assert get_run_nix(build_inputs([file])) == "true"
+
+    @pytest.mark.parametrize("file", ["README.md", "utils/build/docker/python/flask.Dockerfile", "manifests/java.yml"])
+    def test_other_files(self, file: str) -> None:
+        assert get_run_nix(build_inputs([file])) == "false"
+
+    def test_any_nix_file(self) -> None:
+        assert get_run_nix(build_inputs(["README.md", "flake.lock"])) == "true"
+
+    @set_env("GITHUB_REF", "refs/heads/main")
+    def test_ref_main(self) -> None:
+        assert get_run_nix(build_inputs(["README.md"])) == "true"

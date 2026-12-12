@@ -22,7 +22,7 @@ def test_tracer_release():
         scenarios.feature_flagging_evaluation_telemetry_opt_out_disabled,
     ]
     for opt_out_scenario in provisional_opt_out_scenarios:
-        assert opt_out_scenario.github_workflow == "endtoend"
+        assert opt_out_scenario.ci_workflow == "endtoend"
         assert scenario_groups.ffe in opt_out_scenario.scenario_groups
         assert opt_out_scenario in scenario_groups.ffe.scenarios
         for group in (scenario_groups.all, scenario_groups.end_to_end, scenario_groups.tracer_release):

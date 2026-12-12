@@ -10,7 +10,7 @@ packages = ["tests", "utils", "manifests"]
 dependencies = {file = ["requirements.txt"]}
 
 [tool.pytest.ini_options]
-addopts = "--json-report --json-report-indent=2 --color=yes --no-header -r Xf"
+addopts = "--color=yes --no-header -r Xf"
 testpaths = [
     "tests",
 ]
@@ -48,6 +48,7 @@ files = [
 exclude = [
     "utils/build/.*",  # more permissive on weblog codes
     "utils/grpc/weblog_pb2.py",  # auto generated
+    "utils/format/nodejs/node_modules/",  # eslint packages of format.sh, some contain python files
 
     # TODO
     "utils/_context/_scenarios/auto_injection.py",
@@ -227,6 +228,9 @@ ignore = [
 ]
 "utils/build/*"  = ["ALL"]  # mostly python weblog code. it may be a good idea to enable rules here
 
+"utils/format/{__main__,bootstrap}.py" = [
+    "T201",     # print: command line interface of format.sh
+]
 "utils/onboarding/weblog_interface.py" = [
     "E501",    # line-too-long: the curl command is embedded in an inline bash script and cannot be safely wrapped
 ]
@@ -244,3 +248,6 @@ ignore = [
     "PLC0415", # import-outside-top-level: lazy imports avoid circular dependencies between providers
 ]
 "utils/waf_rules.py" = ["N801"]  # generated file
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"kubernetes".msg = "Import from utils.kubernetes instead to avoid importing the kubernetes SDK on non-K8s runs."

@@ -26,6 +26,7 @@ from utils.mocked_backend import MockedBackendClient, MockedBackendServer
 from utils.mocked_backend._tls import generate_certificate
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
 from utils.proxy.mocked_response import MockedBackendResponse
+from utils.proxy._decoders.protobuf_schemas import TracePayload
 
 
 @pytest.fixture
@@ -58,6 +59,18 @@ def test_writes_one_file_per_request(server: MockedBackendServer, tmp_path: Path
 
 
 @scenarios.test_the_test
+def test_api_key_validation_is_valid(server: MockedBackendServer, tmp_path: Path):
+    # the OTel collector's Datadog exporter, with fail_on_invalid_key, stops unless valid is true
+    response = requests.get(f"{server.base_url}/api/v1/validate", timeout=5)
+    assert response.status_code == 200
+    assert response.json() == {"valid": True}
+
+    written = list(tmp_path.glob("*.json"))
+    assert len(written) == 1
+    assert json.loads(written[0].read_text())["path"] == "/api/v1/validate"
+
+
+@scenarios.test_the_test
 def test_query_string_is_stripped_from_the_log_filename(server: MockedBackendServer, tmp_path: Path):
     response = requests.get(f"{server.base_url}/info?trace_count=42", timeout=5)
     assert response.status_code == 200
@@ -84,6 +97,37 @@ def test_records_the_host_without_port_like_the_proxy(server: MockedBackendServe
     assert json.loads(written.read_text())["host"] == "trace.agent.mocked-backend.invalid"
 
 
+def _post_protobuf(server: MockedBackendServer, tmp_path: Path, path: str, host: str, body: bytes) -> tuple:
+    headers = {"Content-Type": "application/x-protobuf", "Host": host}
+    response = requests.post(f"{server.base_url}{path}", data=body, headers=headers, timeout=5)
+    (written,) = tmp_path.glob("*.json")
+    return response, json.loads(written.read_text())["request"]["content"]
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(("signal", "resource"), [("traces", "Spans"), ("metrics", "Metrics"), ("logs", "Logs")])
+def test_accepts_otlp_exports_like_the_agentless_intake(
+    server: MockedBackendServer, tmp_path: Path, signal: str, resource: str
+):
+    # an Export*ServiceRequest with one empty resource
+    response, content = _post_protobuf(server, tmp_path, f"/v1/{signal}", "otlp.mocked-backend.invalid", b"\n\x00")
+
+    # like Datadog's intake: 202, and an empty Export*ServiceResponse, in the encoding of the request
+    assert response.status_code == 202
+    assert response.headers["Content-Type"] == "application/x-protobuf"
+    assert not response.content
+    assert content == {f"resource{resource}": [{}]}
+    assert requests.post(f"{server.base_url}/v1/{signal}", json={}, timeout=5).json() == {}
+
+
+@scenarios.test_the_test
+def test_datadog_trace_payloads_are_not_otlp(server: MockedBackendServer, tmp_path: Path):
+    payload = TracePayload(hostName="agent-host", env="system-tests").SerializeToString()
+    _, content = _post_protobuf(server, tmp_path, "/api/v0.2/traces", "trace.agent.mocked-backend.invalid", payload)
+
+    assert content == {"hostName": "agent-host", "env": "system-tests"}
+
+
 @scenarios.test_the_test
 def test_reads_chunked_request_bodies(server: MockedBackendServer, tmp_path: Path):
     # requests sends a generator with Transfer-Encoding: chunked, like the agent forwarding to the debugger intake
@@ -99,6 +143,33 @@ def test_reads_chunked_request_bodies(server: MockedBackendServer, tmp_path: Pat
     first = json.loads(sorted(tmp_path.glob("*.json"))[0].read_text())
     assert ["Transfer-Encoding", "chunked"] in first["request"]["headers"]
     assert first["request"]["content"] == {"hello": "chunked"}
+
+
+@pytest.mark.parametrize(
+    ("headers", "partial_body"),
+    [
+        (b"Content-Length: 1724\r\n", b'{"trunc'),
+        (b"Transfer-Encoding: chunked\r\n", b'a\r\n{"trunc'),  # a chunk shorter than announced (10 bytes)
+        (b"Transfer-Encoding: chunked\r\n", b'7\r\n{"trunc"\r\n'),  # no terminating chunk
+    ],
+)
+@scenarios.test_the_test
+def test_requests_with_a_truncated_body_are_not_recorded(
+    server: MockedBackendServer, tmp_path: Path, headers: bytes, partial_body: bytes
+):
+    # like the agent stopped while it sends its telemetry: the proxy never records such a request either
+    with socket.create_connection(("127.0.0.1", server.port), timeout=5) as client:
+        client.sendall(b"POST /api/v2/apmtelemetry HTTP/1.1\r\nHost: localhost\r\n" + headers + b"\r\n" + partial_body)
+        client.shutdown(socket.SHUT_WR)
+        # the server closes the connection once it has handled the request
+        while client.recv(1024):
+            pass
+
+    assert list(tmp_path.glob("*.json")) == []
+
+    # and it does not consume a message number
+    assert requests.get(f"{server.base_url}/info", timeout=5).status_code == 200
+    assert [f.name for f in tmp_path.glob("*.json")] == ["000__info.json"]
 
 
 @scenarios.test_the_test
