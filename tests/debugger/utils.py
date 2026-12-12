@@ -197,6 +197,7 @@ class BaseDebuggerTest:
                 "golang": [117],
                 "nodejs": [165],
                 "php": [269],
+                "ruby": [267],
             },
             "LogProbe": {"nodejs": [20], "php": [118]},
             "Pii": {"java": [66], "dotnet": [66], "python": [66], "ruby": [66], "nodejs": [64], "php": [144]},

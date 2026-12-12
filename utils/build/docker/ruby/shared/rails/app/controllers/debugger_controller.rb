@@ -259,4 +259,13 @@ class DebuggerController < ActionController::Base
     after_loop = total # correlation loop sibling line probe
     render inline: "Loop #{after_loop}"
   end
+
+  def budgets
+    loops = params[:loops].to_i
+    total = 0
+    loops.times do |iteration|
+      total += iteration # must be line 267
+    end
+    render inline: "Budgets #{total}"
+  end
 end
