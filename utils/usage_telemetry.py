@@ -165,7 +165,8 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             **self.outcomes,
             "crash": self.crash,
             "failed_container": safe(self.container),
-            "env": {"os": platform.system(), "arch": platform.machine(), "python": platform.python_version()},
+            # not "env", reserved by Datadog logs (the env tag)
+            "platform": {"os": platform.system(), "arch": platform.machine(), "python": platform.python_version()},
         }
         payload |= dict.fromkeys(("library", "library_version", "weblog"))
         with suppress(Exception):  # fails if the scenario crashed before they were set

@@ -127,6 +127,8 @@ class Test_Payload:
         assert payload["errors"] == 1
         assert "error" not in payload, "error.* is reserved by Datadog logs"
         assert "status" not in payload, "status is reserved by Datadog logs"
+        assert "env" not in payload, "env is reserved by Datadog logs"
+        assert set(payload["platform"]) == {"os", "arch", "python"}
         assert "test_files" not in payload
         assert "failed_tests" not in payload
         assert payload["crash"]["exception_type"] == "RuntimeError"
