@@ -4,7 +4,7 @@ A dashboard without id is rendered but not published: create it once (see docs/C
 """
 
 DASHBOARD_IDS: dict[str, str | None] = {
-    "l0-management": None,
+    "l0-management": "v4v-f66-64f",
     "l1-core-team": None,
 }
 
