@@ -1,7 +1,7 @@
 """L0: management view of system-tests: reliability, speed, cost and coverage.
 
 Standalone, not built around one decision: template variables narrow it down (CI provider, tracer repositories,
-branch, pipeline source), and trends follow the dashboard time frame. KPIs always show the last 7 days.
+branch, pipeline source), and trends follow the dashboard time frame. KPIs always cover the last 7 days.
 """
 
 from . import _indicators as ind
@@ -23,8 +23,9 @@ def _header() -> JSON:
         "About this dashboard",
         [
             note(
-                "**system-tests at a glance.** KPIs show the last 7 days, compared with the 7 days before; trends "
-                "follow the time frame.\n\n"
+                "**system-tests at a glance.** Health KPIs graph the 7-day rolling value over 2 weeks (latest value "
+                "in the legend, grey line: a week earlier); other KPIs show the last 7 days compared with the 7 "
+                "before (cost: ending 2 days ago, data lag). Trends follow the time frame.\n\n"
                 "* **Reliability** uses [Green CI](https://github.com/DataDog/ci-checks) definitions (default "
                 "branches, distinct commits, 7-day rolling window, same infra-vs-test rule), so numbers reconcile "
                 "with [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) and its "

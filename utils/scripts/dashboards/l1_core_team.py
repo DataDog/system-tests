@@ -48,8 +48,8 @@ def _health() -> JSON:
         "Health",
         [
             ind.repo_health_kpi(Metric.GLOBAL, "Repo CI health (main)"),
-            ind.repo_health_kpi(Metric.INFRA, "Repo infra health (main)", red_below=80, green_from=95),
-            ind.repo_health_kpi(Metric.TESTS, "Repo tests health (main)", red_below=90, green_from=95),
+            ind.repo_health_kpi(Metric.INFRA, "Repo infra health (main)", target=None),
+            ind.repo_health_kpi(Metric.TESTS, "Repo tests health (main)", target=None),
             ind.tracer_health_kpi(Metric.SYSTEM_TESTS, "system-tests health in tracer CIs"),
             ind.repo_health_trend(),
             ind.failure_classes(),

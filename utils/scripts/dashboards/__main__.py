@@ -33,10 +33,15 @@ def render(keys: list[str], output_dir: Path) -> list[Path]:
     return paths
 
 
+def _app_key() -> str:
+    """Application key: DD_APP_KEY, or DD_APPLICATION_KEY (the name used by Datadog tools such as datadog-ci)."""
+    return os.environ.get("DD_APP_KEY") or os.environ.get("DD_APPLICATION_KEY") or ""
+
+
 def publish(keys: list[str], *, create_missing: bool, session: requests.Session | None = None) -> int:
     """Update dashboards that have an id; create the others only with `create_missing`. Return the error count."""
     site = os.environ.get("DD_SITE", "datadoghq.com")
-    headers = {"DD-API-KEY": os.environ["DD_API_KEY"], "DD-APPLICATION-KEY": os.environ["DD_APP_KEY"]}
+    headers = {"DD-API-KEY": os.environ["DD_API_KEY"], "DD-APPLICATION-KEY": _app_key()}
     session = session or requests.Session()
     errors = 0
 
@@ -74,7 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     render_parser = commands.add_parser("render", help="Write the dashboards JSON")
     render_parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
 
-    publish_parser = commands.add_parser("publish", help="Update dashboards in Datadog (needs DD_API_KEY, DD_APP_KEY)")
+    publish_parser = commands.add_parser(
+        "publish", help="Update dashboards in Datadog (needs DD_API_KEY and DD_APP_KEY)"
+    )
     publish_parser.add_argument("--create-missing", action="store_true", help="Create dashboards that have no id")
 
     for sub in (render_parser, publish_parser):
@@ -88,8 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "render":
         render(keys, args.output_dir)
         return 0
-    if missing := [name for name in ("DD_API_KEY", "DD_APP_KEY") if not os.environ.get(name)]:
-        parser.error(f"Missing environment variables: {', '.join(missing)}")
+    if not os.environ.get("DD_API_KEY") or not _app_key():
+        parser.error("Missing environment variables: DD_API_KEY, and DD_APP_KEY or DD_APPLICATION_KEY")
     return 1 if publish(keys, create_missing=args.create_missing) else 0
 
 

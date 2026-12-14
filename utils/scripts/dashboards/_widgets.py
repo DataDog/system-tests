@@ -21,7 +21,9 @@ HOURS = {"unit": {"type": "canonical_unit", "unit_name": "hour"}}
 NS_PER_HOUR = 3_600_000_000_000
 
 LAST_WEEK = {"live_span": "1w"}
-"""Span of KPI widgets: the 7-day window of health indicators, whatever the dashboard time frame."""
+"""Span of KPI widgets: the 7-day window of indicators, whatever the dashboard time frame."""
+LAST_TWO_WEEKS = {"type": "live", "unit": "week", "value": 2}
+"""Span of rolling-health KPIs: the last value covers 7 full days, and the series shows the trend."""
 
 HIDDEN_CUSTOM_LINKS = [
     {"override_label": label, "is_hidden": True}
@@ -134,6 +136,8 @@ def timeseries(
     display_type: Literal["line", "bars", "area"] = "line",
     markers: list[JSON] | None = None,
     yaxis: JSON | None = None,
+    time: JSON | None = None,
+    legend_columns: list[str] | None = None,
     width: int = 6,
     height: int = 3,
 ) -> Widget:
@@ -144,7 +148,7 @@ def timeseries(
         "title_align": "left",
         "show_legend": True,
         "legend_layout": "horizontal",
-        "legend_columns": ["avg", "min", "max", "value"],
+        "legend_columns": legend_columns or ["avg", "min", "max", "value"],
         "requests": [
             {
                 "response_format": "timeseries",
@@ -162,6 +166,8 @@ def timeseries(
         definition["markers"] = markers
     if yaxis:
         definition["yaxis"] = yaxis
+    if time:
+        definition["time"] = time
     return Widget(definition, width, height)
 
 
@@ -222,21 +228,45 @@ def query_value(
     return Widget(definition, width, 2)
 
 
-def health_query_value(
-    title: str, metric: HealthQueries, *, description: str, red_below: float, green_from: float
+def rolling_kpi(
+    title: str,
+    queries: list[JSON],
+    expression: str,
+    *,
+    description: str,
+    target: float | None = None,
+    width: int = 3,
 ) -> Widget:
-    """Health over the last 7 days, on distinct commits of the whole window (like Green CI's per-team KPIs).
+    """KPI on a rolling 7-day formula (Green CI's), as a small timeseries: its legend shows the latest value.
 
-    Within a few tenths of the rolling health: a commit active on two days counts once here, twice there.
+    A query value can't show it: scalar requests count distinct commits over the whole window instead of summing
+    daily counts (e.g. 51 vs 56 commits on system-tests' main over a week). The grey series is the same formula
+    a week earlier, for the week-over-week comparison.
     """
-    return query_value(
+    return timeseries(
         title,
-        [commit_count("all", metric.all_query, daily=False), commit_count("fail", metric.fail_query, daily=False)],
-        "100 * (default_zero(all) - default_zero(fail)) / default_zero(all)",
+        queries,
+        [
+            {**formula(expression, "last 7 days", PERCENT), "style": {"palette": "dog_classic", "palette_index": 0}},
+            {**formula(f"week_before({expression})", "7 days before", PERCENT), "style": {"palette": "grey"}},
+        ],
         description=description,
-        number_format=PERCENT,
-        conditional_formats=three_colors(red_below, green_from),
-        directionality="increase_better",
+        markers=[{"label": "Target", "value": f"y = {target}", "display_type": "ok dashed"}] if target else None,
+        time=LAST_TWO_WEEKS,
+        legend_columns=["value"],
+        width=width,
+        height=2,
+    )
+
+
+def health_kpi(title: str, metric: HealthQueries, *, description: str, target: float | None = None) -> Widget:
+    """Green CI health of `metric` (sum of daily distinct commits over 7 days, moving_rollup), latest value."""
+    return rolling_kpi(
+        title,
+        [commit_count("all", metric.all_query), commit_count("fail", metric.fail_query)],
+        health_formula("all", "fail"),
+        description=description,
+        target=target,
     )
 
 
