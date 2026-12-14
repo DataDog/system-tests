@@ -116,7 +116,7 @@ class Test_Payload:
 
         for secret in (HOME, "private-host", "jane.doe", "token.txt", "cannot read"):
             assert secret not in json.dumps(payload), secret
-        assert (payload["service"], payload["level"], payload["status"], payload["run_id"]) == (
+        assert (payload["service"], payload["level"], payload["run_status"], payload["run_id"]) == (
             "system-tests",
             "error",
             "crashed",
@@ -126,6 +126,7 @@ class Test_Payload:
         assert (payload["tests_selected"], payload["passed"], payload["failed"]) == (2, 1, 2)
         assert payload["errors"] == 1
         assert "error" not in payload, "error.* is reserved by Datadog logs"
+        assert "status" not in payload, "status is reserved by Datadog logs"
         assert "test_files" not in payload
         assert "failed_tests" not in payload
         assert payload["crash"]["exception_type"] == "RuntimeError"
@@ -193,7 +194,7 @@ class Test_RealRuns:
         python = getattr(sys, "_base_executable", sys.executable)  # the interpreter of the venv, if any
         result = self._pytest(tmp_path, "-S", "NOT_A_SCENARIO", python=python, PYTHONPATH=site_packages)
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["exit_code"], result.returncode) == ("usage_error", 1, 1)
+        assert (payload["run_status"], payload["exit_code"], result.returncode) == ("usage_error", 1, 1)
 
     def test_help_without_docker(self, tmp_path: Path):
         """Without -S, --help configures the DEFAULT scenario, which needs docker: pytest exits before the help"""
@@ -202,7 +203,7 @@ class Test_RealRuns:
         path = f"{tmp_path}:{os.environ['PATH']}"
         result = self._pytest(tmp_path, "--help", PATH=path, DOCKER_HOST=f"unix://{tmp_path}/no-docker.sock")
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == (
+        assert (payload["run_status"], payload["level"], payload["phase"], payload["exit_code"]) == (
             "environment_error",
             "warn",
             "configure",
@@ -213,7 +214,7 @@ class Test_RealRuns:
 
     def test_unknown_scenario_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "NOT_A_SCENARIO").stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == (
+        assert (payload["run_status"], payload["level"], payload["phase"], payload["exit_code"]) == (
             "usage_error",
             "warn",
             "configure",
@@ -238,7 +239,7 @@ class Test_RealRuns:
     def test_crashes(self, tmp_path: Path, hook: str, body: str, expected: tuple, crash_type: str | None):
         result = self._pytest(tmp_path, "-S", "TODO", plugin=_plugin(hook, body))
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        assert (payload["run_status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
         assert result.returncode == expected[3]
         if crash_type is None:
             assert payload["crash"] is None
@@ -257,7 +258,7 @@ class Test_RealRuns:
     def test_early_exits(self, tmp_path: Path, args: list[str], expected: tuple):
         result = self._pytest(tmp_path, *args)
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        assert (payload["run_status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
         assert result.returncode == 0
 
     @pytest.mark.parametrize("flag", ["--help", "--markers"])
@@ -275,7 +276,7 @@ class Test_RealRuns:
         """With --help or --markers, pytest configures outside the session: a failure must not look like help output"""
         result = self._pytest(tmp_path, "-S", "TODO", flag, plugin=_plugin("configure", body))
         (payload,) = _payloads(result.stderr)
-        assert (payload["status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
+        assert (payload["run_status"], payload["level"], payload["phase"], payload["exit_code"]) == expected
         # a process killed by SIGINT (-2) is the exit status 130 of a shell
         assert (128 - result.returncode if result.returncode < 0 else result.returncode) == expected[3]
         assert (payload["crash"] or {}).get("exception_type") == crash_type
@@ -283,7 +284,7 @@ class Test_RealRuns:
 
     def test_wrong_test_path_is_a_usage_error(self, tmp_path: Path):
         (payload,) = _payloads(self._pytest(tmp_path, "-S", "TODO", "tests/does_not_exist.py").stderr)
-        assert (payload["status"], payload["level"], payload["exit_code"]) == ("usage_error", "warn", 4)
+        assert (payload["run_status"], payload["level"], payload["exit_code"]) == ("usage_error", "warn", 4)
 
     @pytest.mark.parametrize("xdist", [[], ["-n", "2"]])
     def test_outcomes(self, tmp_path: Path, xdist: list[str]):
@@ -295,7 +296,7 @@ class Test_RealRuns:
             "tests/test_the_test/test_junit.py",
         ]
         (payload,) = _payloads(self._pytest(tmp_path, *args, *xdist, plugin=UNSILENCE).stderr)
-        assert (payload["status"], payload["phase"], payload["exit_code"]) == ("failed", "finished", 1)
+        assert (payload["run_status"], payload["phase"], payload["exit_code"]) == ("failed", "finished", 1)
         assert payload["tests_selected"] == 3
         assert (payload["passed"], payload["failed"], payload["xfailed"]) == (1, 1, 1)
 

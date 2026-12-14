@@ -157,7 +157,7 @@ class Run:  # state of a pytest run, and the pytest plugin that gathers it
             "run_id": safe(os.environ.get("SYSTEM_TESTS_RUN_ID"), re.compile(r"[0-9a-f-]{36}")),
             "duration_s": round(time.monotonic() - self.started, 1),
             "exit_code": exit_code,
-            "status": status,
+            "run_status": status,  # not "status", reserved by Datadog logs (the log level)
             # finished: the tests ran, or there was none to run
             "phase": "finished" if status in ("passed", "failed", "no_tests") and finished else self.phase,
             "scenario": self.scenario,

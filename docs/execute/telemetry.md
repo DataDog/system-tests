@@ -9,11 +9,11 @@ At the end of a local run, `./run.sh` and pytest each send a small anonymous rep
 **What is collected:**
 
 * `run.sh`: run id, exit code, last phase reached (args, venv, scenario_resolution, pytest, finished), scenario names, OS, architecture, system-tests commit SHA
-* pytest: run id, duration, exit code, status, last phase reached, scenario, library and version, weblog, number of tests selected, number of tests per outcome, OS, architecture, Python version, commit SHA
+* pytest: run id, duration, exit code, run status, last phase reached, scenario, library and version, weblog, number of tests selected, number of tests per outcome, OS, architecture, Python version, commit SHA
 * on a crash: the phase, the exception type, and `file:line:function` of the frames inside the repo
 * on a crash or an environment error (e.g. Docker not running): the container that failed to start, if any
 
-The pytest status is one of `passed`, `failed`, `no_tests`, `crashed` (an unexpected exception), `interrupted` (Ctrl-C), `usage_error` (e.g. an unknown scenario or test path, or `--help`), `environment_error` (the run stopped itself, e.g. Docker not running), and `unknown` for any other exit code.
+The pytest run status (`run_status`) is one of `passed`, `failed`, `no_tests`, `crashed` (an unexpected exception), `interrupted` (Ctrl-C), `usage_error` (e.g. an unknown scenario or test path, or `--help`), `environment_error` (the run stopped itself, e.g. Docker not running), and `unknown` for any other exit code.
 
 **Never collected:** usernames, hostnames, emails, absolute paths, test names, git branch or remotes (but the library version is sent as-is, so a local version part such as `+mybranch` is kept), command lines, option values, environment variables, logs, exception messages, IP addresses.
 
