@@ -2425,7 +2425,9 @@ def flush():
     # NOTE: If anything needs to be flushed here before the test suite ends,
     #       this is the place to do it.
     #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
-    tracer.flush()
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
     # app_shutdown() sends a force flush with an app-closing event so the agent
     # finalises the telemetry batch, then disables the writer (safe: /flush is
     # called only once, at the end of the test suite).
