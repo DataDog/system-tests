@@ -53,17 +53,35 @@ SYSTEM_TESTS = GreenCiQueries((SYSTEM_TESTS_REPOSITORY,), ("$provider",))
 
 ST_REPO = f"@git.repository.id_v2:{SYSTEM_TESTS_REPOSITORY}"
 NO_DDCI = "-@ci.provider.name:DDCI"
-NO_HOUSEKEEPING_PIPELINES = "-@gitlab.pipeline_source:schedule"
-"""GitLab scheduled pipelines of system-tests only run housekeeping jobs (`SCHEDULED_JOB`: delete_amis,
-delete_ec2_instances, update_*_version...), never tests. GitHub's Nightly is a schedule too, but has no such tag."""
-NO_HOUSEKEEPING_JOBS = f"-@ci.stage.name:system-tests-utils {NO_HOUSEKEEPING_PIPELINES}"
-"""Housekeeping jobs: the `system-tests-utils` stage (also check_merge_labels and image builds on push to main)."""
-ST_PIPELINES = f"ci_level:pipeline {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_PIPELINES} $provider $branch"
+# Exclusions are as narrow as possible: a new job or pipeline must be tracked by default.
+NO_HOUSEKEEPING_JOBS = "-@ci.stage.name:system-tests-utils"
+"""Housekeeping jobs (delete_amis, delete_ec2_instances, update_*_version, check_merge_labels, image builds...): all
+in the `system-tests-utils` stage. Jobs of other stages are tracked, in scheduled pipelines too."""
+NO_SCHEDULED_GITLAB_PIPELINES = "-@gitlab.pipeline_source:schedule"
+"""Pipeline level only. Most GitLab scheduled pipelines on main only run one housekeeping job (`SCHEDULED_JOB`), and
+would skew pipeline counts and durations; this also leaves out the scheduled e2e runs (a minority), which widget
+descriptions say. GitHub's Nightly is a schedule too, but has no such tag: it stays."""
+NO_MAINTENANCE_WORKFLOWS = (
+    '-@ci.pipeline.name:("Changelog Slack Notification" OR "Update changelog" OR Codeowners OR "Daily Tag" OR '
+    '"Mirror image to GHCR" OR "Prune Injection images" OR "Close stale PRs and delete stale branches" OR '
+    '"Close stale PRs" OR '
+    '"Team freeze guard" OR "Update k8s components" OR "Update agent protobuf deserializer" OR "Update FFE fixtures" '
+    'OR "Update lambda extension" OR "Dependabot Updates" OR "Dependency Graph" OR "CodeQL - Code Quality" OR '
+    "Copilot OR pages-build-deployment)"
+)
+"""GitHub workflows of system-tests that maintain the repository instead of running tests (.github/workflows), and
+GitHub's own workflows (the list Green CI excludes). Former names still in the data are listed too ("Close stale
+PRs"). Any other workflow, including a new one, is tracked."""
+ST_PIPELINES = f"ci_level:pipeline {ST_REPO} {NO_DDCI} $provider $branch"
 ST_MAIN_BRANCH_PIPELINES = (
-    f"ci_level:pipeline {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_PIPELINES} @git.is_default_branch:true "
-    "-@ci.pipeline.downstream:true $provider"
+    f"ci_level:pipeline {ST_REPO} {NO_DDCI} {NO_SCHEDULED_GITLAB_PIPELINES} {NO_MAINTENANCE_WORKFLOWS} "
+    "@git.is_default_branch:true -@ci.pipeline.downstream:true $provider"
 )
 """Upstream pipelines on main: `$branch` doesn't apply (any other value would empty the widget)."""
+_NO_SCHEDULES_NOTE = (
+    "GitLab scheduled pipelines are left out: mostly single housekeeping jobs, they would skew the numbers (the few "
+    "scheduled e2e runs are left out too)."
+)
 ST_JOBS = f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} $provider $branch"
 GITHUB_ST_JOBS = f"ci_level:job {ST_REPO} @ci.provider.name:github $branch"
 TRACER_ST_JOBS = f"ci_level:job {SYSTEM_TESTS_JOBS} {NO_DDCI} @git.repository.id_v2:$tracer_repos.value $provider"
@@ -75,11 +93,9 @@ TESTING_THE_TEST = (
     f'ci_level:pipeline {ST_REPO} @ci.provider.name:github @ci.pipeline.name:"Testing the test" $branch $github_event'
 )
 GITLAB_UPSTREAM = (
-    f"ci_level:pipeline {ST_REPO} @ci.provider.name:gitlab -@ci.pipeline.downstream:true {NO_HOUSEKEEPING_PIPELINES} "
-    "$branch $gitlab_source"
+    f"ci_level:pipeline {ST_REPO} @ci.provider.name:gitlab -@ci.pipeline.downstream:true "
+    f"{NO_SCHEDULED_GITLAB_PIPELINES} $branch $gitlab_source"
 )
-ST_MAIN_PIPELINES = '@ci.pipeline.name:("DataDog/system-tests" OR Nightly OR "Testing the test")'
-"""Pipelines running system-tests itself: GitLab upstream, GitHub Nightly and PR workflow (not maintenance workflows)"""
 ST_TESTS = f"test_level:test {ST_REPO} @git.is_default_branch:true $provider $library"
 
 CLOUD_COST = "aws.cost.net.amortized.shared.resources.allocated"
@@ -258,6 +274,7 @@ def gitlab_upstream_duration() -> Widget:
             "Duration of the upstream GitLab pipeline of system-tests.\n\n"
             "⚠️ It **excludes child pipelines**, where most jobs run: it is not the end-to-end feedback time, "
             "which a widget can't compute (it needs the latest child end per upstream pipeline).\n\n"
+            f"{_NO_SCHEDULES_NOTE}\n\n"
             "Variables: branch, gitlab_source (child pipelines always have `parent_pipeline`)."
         ),
     )
@@ -325,20 +342,21 @@ def tracer_job_duration() -> Widget:
 
 
 def main_pipeline_duration() -> Widget:
-    query = f"{ST_MAIN_BRANCH_PIPELINES} {ST_MAIN_PIPELINES} $pipeline"
+    query = f"{ST_MAIN_BRANCH_PIPELINES} $pipeline"
     return timeseries(
         "Pipeline duration on main (p90)",
         [event_query("p90", query, "pc90", "@duration", group_by=["@ci.pipeline.name"])],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            "p90 duration of system-tests pipelines on main, per pipeline (GitLab: upstream only).\n\n"
+            "p90 duration of system-tests pipelines on main, per pipeline (GitLab: upstream only; repository "
+            f"maintenance workflows left out).\n\n{_NO_SCHEDULES_NOTE}\n\n"
             "Variables: provider, pipeline."
         ),
     )
 
 
 def slowest_jobs() -> Widget:
-    query = f"{ST_JOBS} {ST_MAIN_PIPELINES} $pipeline"
+    query = f"{ST_JOBS} {NO_MAINTENANCE_WORKFLOWS} $pipeline"
     return toplist(
         "Slowest jobs (p90)",
         [event_query("p90", query, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=15)],
@@ -348,7 +366,7 @@ def slowest_jobs() -> Widget:
 
 
 def slowest_stages() -> Widget:
-    query = f"{ST_JOBS} {ST_MAIN_PIPELINES} @ci.stage.name:* $pipeline"
+    query = f"{ST_JOBS} {NO_MAINTENANCE_WORKFLOWS} @ci.stage.name:* $pipeline"
     return toplist(
         "Slowest stages (p90 job duration)",
         [event_query("p90", query, "pc90", "@duration", group_by=["@ci.stage.name"], group_limit=15)],
@@ -560,8 +578,8 @@ def enabled_share_trend() -> Widget:
 
 def failure_classes() -> Widget:
     failed = (
-        f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} {ST_MAIN_PIPELINES} @git.is_default_branch:true "
-        "$provider $pipeline "
+        f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} {NO_MAINTENANCE_WORKFLOWS} "
+        "@git.is_default_branch:true $provider $pipeline "
         "@ci.status:error -@ci.allowed_to_fail:true -@ci.job.last_retry.status:*"
     )
     classes = {
@@ -589,12 +607,15 @@ def failure_classes() -> Widget:
 
 
 def main_pipeline_results() -> Widget:
-    query = f"{ST_MAIN_BRANCH_PIPELINES} {ST_MAIN_PIPELINES} $pipeline"
+    query = f"{ST_MAIN_BRANCH_PIPELINES} $pipeline"
     return timeseries(
         "Pipelines on main, by status",
         [event_query("n", query, interval=86_400_000, group_by=["@ci.status"])],
         [formula("n", "pipelines")],
-        description="Daily system-tests pipelines on main (GitLab: upstream only).\n\nVariables: provider, pipeline.",
+        description=(
+            "Daily system-tests pipelines on main (GitLab: upstream only; repository maintenance workflows left out)."
+            f"\n\n{_NO_SCHEDULES_NOTE}\n\nVariables: provider, pipeline."
+        ),
         display_type="bars",
     )
 
@@ -653,7 +674,7 @@ def worst_jobs_on_main() -> Widget:
             "fail), whatever the cause\n"
             "* Infra failed commits: same, excluding test failures and runner system failures (Green CI infra rule)\n"
             "* Success rate: share of its commits without failure\n\n"
-            "Housekeeping jobs (`system-tests-utils` stage, scheduled pipelines) are left out.\n\n"
+            "Housekeeping jobs (`system-tests-utils` stage) are left out.\n\n"
             "Variables: provider."
         ),
     )
