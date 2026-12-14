@@ -16,7 +16,7 @@ from typing import Any
 
 from utils._logger import logger
 from utils._weblog import HttpResponse
-from utils.dd_types import DataDogAgentSpan, DataDogAgentTrace
+from utils.dd_types import DataDogAgentSpan, DataDogAgentTrace, DataDogOtlpSpan
 from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._misc_validators import HeadersPresenceValidator
 from utils.interfaces._open_telemetry import iter_otel_spans, iter_otel_trace_ids
@@ -225,6 +225,16 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
         When ``request`` is given, filter to spans correlated to that request and their descendants.
         """
         yield from iter_otel_spans(self._otlp_trace_data(with_api_key=with_api_key), request)
+
+    def get_datadog_otel_spans(
+        self,
+        request: HttpResponse | None = None,
+        *,
+        with_api_key: str | None = None,
+    ) -> Iterator[DataDogOtlpSpan]:
+        """Yield typed ``DataDogOtlpSpan`` views for OTLP spans sent to the mocked backend `/v1/traces` intake."""
+        for data, resource_span, span in self.get_otel_spans(request, with_api_key=with_api_key):
+            yield DataDogOtlpSpan(data, resource_span, span)
 
     def get_appsec_data(
         self, request: HttpResponse, *, with_api_key: str | None = None

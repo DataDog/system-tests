@@ -4,41 +4,26 @@
 
 """Validate data flow between agent and backend"""
 
-import base64
-import binascii
 from collections.abc import Iterable, Iterator
 from http import HTTPStatus
-import re
 import threading
 from typing import Any
 
 from utils._logger import logger
+from utils.dd_types import otlp_trace_id_to_hex
 from utils.interfaces._core import ProxyBasedInterfaceValidator
 from utils._weblog import HttpResponse
 
 
-_OTLP_TRACE_ID_BYTES = 16
 _OTLP_ACCEPTED_STATUSES = frozenset({HTTPStatus.OK, HTTPStatus.ACCEPTED})
 
-
-def otlp_trace_id_to_hex(tid: str | None) -> str:
-    """Normalize an OTLP traceId field to a 32-char lowercase hex string.
-
-    JSON Protobuf encoding emits the field as a hex string. Binary Protobuf encoding emits
-    16 raw bytes, which the proxy renders as a standard-base64 string. Returns "" if the
-    input is empty or doesn't decode to a 16-byte ID.
-    """
-    if not tid:
-        return ""
-    if re.fullmatch(r"[0-9a-fA-F]{32}", tid):
-        return tid.lower()
-    try:
-        decoded = base64.b64decode(tid, validate=True)
-    except (ValueError, binascii.Error):
-        return ""
-    if len(decoded) != _OTLP_TRACE_ID_BYTES:
-        return ""
-    return decoded.hex()
+__all__ = [
+    "OpenTelemetryInterfaceValidator",
+    "is_otel_span_for_request",
+    "iter_otel_spans",
+    "iter_otel_trace_ids",
+    "otlp_trace_id_to_hex",
+]
 
 
 def is_otel_span_for_request(span: dict[str, Any], request_id: str) -> bool:
