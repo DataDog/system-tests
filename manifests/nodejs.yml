@@ -3091,6 +3091,7 @@ manifest:
       component_version: <6.8.0
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_disabled: bug (APMLP-270)
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v5.93.0
+  tests/parametric/test_profiling_remote_config.py: *ref_6_26_0
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling:  # Manual keep did not override the upstream drop decision
     - declaration: bug (APMAPI-1720)
       component_version: <6.20.0
