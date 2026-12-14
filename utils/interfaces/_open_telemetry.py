@@ -69,8 +69,9 @@ class OpenTelemetryInterfaceValidator(ProxyBasedInterfaceValidator):
 
     def get_otel_trace_id(self, request: HttpResponse, *, accepted_by: str | None = None) -> Iterator[str | None]:
         """Yield matching trace IDs, optionally requiring successful delivery to a specific host."""
-        # Paths filter intercepted OTLP export requests (weblog → proxy), not weblog or backend URLs.
-        paths = ["/api/v0.2/traces", "/v1/traces"]
+        # Paths filter intercepted OTLP export requests (weblog → proxy), not weblog or backend URLs: the agent, the
+        # collector and the agentless intake all use the standard OTLP path
+        paths = ["/v1/traces"]
         rid = request.get_rid()
 
         if rid:
@@ -96,7 +97,7 @@ class OpenTelemetryInterfaceValidator(ProxyBasedInterfaceValidator):
                             yield span.get("trace_id") or span.get("traceId")
 
     def get_otel_spans(self, request: HttpResponse):
-        paths = ["/api/v0.2/traces", "/v1/traces"]
+        paths = ["/v1/traces"]
         rid = request.get_rid()
 
         if rid:

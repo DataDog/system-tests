@@ -78,7 +78,7 @@ A list of `WeblogCategory` values (defined in `utils/_context/constants.py`):
 
 `parametric` also exists on the enum, but it currently has no effect when used in a weblog's
 `categories:` list: PARAMETRIC-flavored scenarios are selected through a separate mechanism
-(`scenario.github_workflow`, unrelated to `WeblogMetaData`), so `support_scenario()` is never
+(`scenario.ci_workflow`, unrelated to `WeblogMetaData`), so `support_scenario()` is never
 consulted for them via this path. Adding `categories: [parametric]` to a real weblog would also
 break `test_legacy_scenario_matrix` (the legacy matcher always returns `False` for non-endtoend
 scenarios, so it would disagree with the new matcher). Treat it as reserved — don't use it.

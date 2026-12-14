@@ -61,7 +61,7 @@ def test_otlp_request_correlation(
     with patch.object(interface, "get_data", return_value=[payload]) as get_data:
         assert list(interface.get_otel_trace_id(request)) == (["trace"] if matches else [])
         assert list(interface.get_otel_spans(request)) == ([record] if matches else [])
-        get_data.assert_called_with(path_filters=["/api/v0.2/traces", "/v1/traces"])
+        get_data.assert_called_with(path_filters=["/v1/traces"])
 
     if matches:
         assert _server_span_by_request_id([record], request_id) == record

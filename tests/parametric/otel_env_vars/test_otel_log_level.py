@@ -6,17 +6,20 @@ from utils import features, pytest, scenarios
 from tests.parametric.conftest import APMLibrary, nodejs_startup_config
 from tests.parametric.otel_env_vars.conftest import APMLibraryFactory
 from tests.parametric.otel_env_vars.utils import has_warning_for_value
+from tests.parametric.utils import get_tracer_logs
 from utils.docker_fixtures import TestAgentAPI
 
 
 VARIABLE = "OTEL_LOG_LEVEL"
+# Keeps the .NET diagnostics in a known location
+LOG_DIRECTORY = "/tmp/otel-log-level"
 
 DEFAULT_ENVIRONMENT: dict[str, str | None] = {
     VARIABLE: None,
     # The harness enables debug by default, which otherwise masks OTEL_LOG_LEVEL.
     "DD_TRACE_DEBUG": None,
     "DD_TRACE_STARTUP_LOGS": "true",
-    "DD_TRACE_LOG_DIRECTORY": "/tmp/otel-log-level",
+    "DD_TRACE_LOG_DIRECTORY": LOG_DIRECTORY,
     "DD_TELEMETRY_HEARTBEAT_INTERVAL": "0.1",
     "OTEL_METRICS_EXPORTER": "none",
     "OTEL_LOGS_EXPORTER": "none",
@@ -40,7 +43,7 @@ def _log_level(test_agent: TestAgentAPI, library: APMLibrary) -> str:
         library.dd_flush()
         deadline = time.monotonic() + 5
         while True:
-            logs = _diagnostic_logs(library)
+            logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
             if any("[INF]" in line and "DATADOG TRACER CONFIGURATION" in line for line in logs.splitlines()):
                 value = "info"
                 break
@@ -83,17 +86,6 @@ def default_log_level(test_agent: TestAgentAPI, test_library_factory: APMLibrary
             # from passing merely because both processes emit nothing.
             assert observed[0], "The unset SDK logger did not emit the ERROR diagnostic"
         return observed
-
-
-def _diagnostic_logs(library: APMLibrary) -> str:
-    if library.lang == "dotnet":
-        success, logs = library.container_exec_run(
-            "sh -c 'for file in /tmp/otel-log-level/dotnet-tracer-managed*; "
-            'do if [ -e "$file" ]; then cat "$file" || exit 1; fi; done\''
-        )
-        assert success, "Could not read the .NET diagnostic log files"
-        return logs
-    return library.get_logs()
 
 
 def _debug_enabled(library: APMLibrary) -> bool:
@@ -185,7 +177,7 @@ class Test_OTEL_LOG_LEVEL:
             # Configuration diagnostics can run asynchronously after the first agent handshake.
             deadline = time.monotonic() + 5
             while True:
-                logs = _diagnostic_logs(library)
+                logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
                 if has_warning_for_value(library.lang, logs, "not-a-log-level"):
                     return
                 assert time.monotonic() < deadline, f"No warning about the unrecognized {VARIABLE} value:\n{logs}"

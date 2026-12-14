@@ -9,8 +9,8 @@ import base64
 import time
 from pathlib import Path
 from utils._logger import logger
+from utils.kubernetes import client, config
 from utils.k8s_lib_injection.k8s_command_utils import K8sLibInjectionError, execute_command
-from kubernetes import client, config
 
 
 class PrivateRegistryConfig:

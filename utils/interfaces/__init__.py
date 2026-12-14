@@ -4,7 +4,6 @@
 
 from ._mocked_backend import _MockedBackendInterfaceValidator
 from ._library.core import LibraryInterfaceValidator
-from ._core import ProxyBasedInterfaceValidator
 from ._logs import (
     _LibraryStdout,
     _LibraryDotnetManaged,
@@ -26,7 +25,6 @@ library_dotnet_managed = _LibraryDotnetManaged()
 library_java_tracer = _LibraryJavaTracer()
 mocked_backend = _MockedBackendInterfaceValidator()
 open_telemetry = OpenTelemetryInterfaceValidator()
-otel_collector = ProxyBasedInterfaceValidator("otel_collector")
 postgres = _PostgresStdout()
 test_agent = _TestAgentInterfaceValidator()
 

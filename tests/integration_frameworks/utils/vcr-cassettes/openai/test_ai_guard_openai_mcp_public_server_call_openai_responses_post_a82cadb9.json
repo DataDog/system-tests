@@ -1,0 +1,62 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://api.openai.com/v1/responses",
+    "headers": {
+      "Accept-Encoding": "gzip, deflate",
+      "Connection": "keep-alive",
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": "OpenAI/Python 2.0.0",
+      "X-Stainless-Lang": "python",
+      "X-Stainless-Package-Version": "2.0.0",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Arch": "x64",
+      "X-Stainless-Runtime": "CPython",
+      "X-Stainless-Runtime-Version": "3.11.16",
+      "X-Stainless-Async": "false",
+      "x-stainless-retry-count": "0",
+      "x-stainless-read-timeout": "600",
+      "Content-Length": "379",
+      "x-datadog-trace-id": "10223247269774407827",
+      "x-datadog-parent-id": "13839948368944089541",
+      "x-datadog-sampling-priority": "2",
+      "x-datadog-tags": "_dd.p.dm=-4,_dd.p.ts=20,_dd.p.tid=6b118c7300000000",
+      "traceparent": "00-6b118c73000000008de0453a0de2b893-c0115fb6e0a8c9c5-01",
+      "tracestate": "dd=p:c0115fb6e0a8c9c5;s:2;t.dm:-4;t.ts:20;t.tid:6b118c7300000000"
+    },
+    "body": "{\"input\":\"Use the ask_wiki_question tool of the deepwiki MCP server to ask, about the repository modelcontextprotocol/modelcontextprotocol, what the Model Context Protocol is. Answer in one sentence.\",\"model\":\"gpt-4.1\",\"tools\":[{\"type\":\"mcp\",\"server_label\":\"deepwiki\",\"server_url\":\"https://mcp.deepwiki.com/mcp\",\"require_approval\":\"never\",\"allowed_tools\":[\"ask_wiki_question\"]}]}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "Date": "Thu, 03 Dec 2026 15:36:31 GMT",
+      "Content-Type": "application/json",
+      "Transfer-Encoding": "chunked",
+      "Connection": "keep-alive",
+      "CF-Ray": "a643a5742833cfde-MAD",
+      "CF-Cache-Status": "DYNAMIC",
+      "Server": "cloudflare",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      "X-Content-Type-Options": "nosniff",
+      "access-control-expose-headers": "X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason, CF-Ray, CF-Ray",
+      "openai-processing-ms": "11340",
+      "openai-project": "proj_gt6TQZPRbZfoY2J9AQlEJMpd",
+      "openai-version": "2020-10-01",
+      "x-ratelimit-limit-requests": "10000",
+      "x-ratelimit-limit-tokens": "30000000",
+      "x-ratelimit-remaining-requests": "9999",
+      "x-ratelimit-remaining-tokens": "29999567",
+      "x-ratelimit-reset-requests": "6ms",
+      "x-ratelimit-reset-tokens": "0s",
+      "x-request-id": "req_593cd35ee73443eca3dda82bad9aea50",
+      "set-cookie": "__cf_bm=uBSN9fPqsNWZxyx7LAaa3w1RBdUCeQX6dKQgu8JCJc4-1796312179.8635635-1.0.1.1-Xg.d5jcXdeFurvk2caL8PYwO1pGsN4HE6jbc7GgNbQgFShhRNhYKrlYPdhnZR1JmP1iTnglj8W04XMoNq8L0Q_nfU9waDyTuBTd3tu2apQ4QhHqCkTUlv1n7BGyCHCJr; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.openai.com; Expires=Thu, 03 Dec 2026 16:06:31 GMT",
+      "Content-Encoding": "gzip",
+      "alt-svc": "h3=\":443\"; ma=86400"
+    },
+    "body": "{\n  \"id\": \"resp_0c50f2b77ebb46ae016b118c73fdb487d2ae36a6e739b489d2\",\n  \"object\": \"response\",\n  \"created_at\": 1796312180,\n  \"status\": \"completed\",\n  \"access_programs\": null,\n  \"background\": false,\n  \"billing\": {\n    \"payer\": \"developer\"\n  },\n  \"completed_at\": 1796312191,\n  \"error\": null,\n  \"frequency_penalty\": 0.0,\n  \"image\": {\n    \"context_compression\": \"disabled\"\n  },\n  \"incomplete_details\": null,\n  \"input_transformations\": [],\n  \"instructions\": null,\n  \"max_output_tokens\": null,\n  \"max_tool_calls\": null,\n  \"model\": \"gpt-4.1-2025-04-14\",\n  \"moderation\": null,\n  \"output\": [\n    {\n      \"id\": \"mcpl_0c50f2b77ebb46ae016b118c7408e487d2b45d642aca8fe70a\",\n      \"type\": \"mcp_list_tools\",\n      \"server_label\": \"deepwiki\",\n      \"tools\": [\n        {\n          \"annotations\": {\n            \"read_only\": false\n          },\n          \"description\": \"Ask any question about a GitHub repository's codebase and get an AI-powered answer\\ngrounded in its DeepWiki.\",\n          \"input_schema\": {\n            \"type\": \"object\",\n            \"additionalProperties\": false,\n            \"properties\": {\n              \"repoName\": {\n                \"anyOf\": [\n                  {\n                    \"type\": \"string\"\n                  },\n                  {\n                    \"items\": {\n                      \"type\": \"string\"\n                    },\n                    \"type\": \"array\"\n                  }\n                ],\n                \"description\": \"GitHub repository or list of repositories (max 10) in owner/repo format.\"\n              },\n              \"question\": {\n                \"description\": \"The question to ask about the repository.\",\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"repoName\",\n              \"question\"\n            ]\n          },\n          \"name\": \"ask_wiki_question\"\n        }\n      ]\n    },\n    {\n      \"id\": \"mcp_0c50f2b77ebb46ae016b118c7564c087d2826ab3ad993575d0\",\n      \"type\": \"mcp_call\",\n      \"status\": \"completed\",\n      \"approval_request_id\": null,\n      \"arguments\": \"{\\\"repoName\\\":\\\"modelcontextprotocol/modelcontextprotocol\\\",\\\"question\\\":\\\"What is the Model Context Protocol?\\\"}\",\n      \"error\": null,\n      \"name\": \"ask_wiki_question\",\n      \"output\": \"You\\u2019re asking what the `Model Context Protocol (MCP)` defined in the `modelcontextprotocol/modelcontextprotocol` repository is. MCP is an open standard that gives AI applications a consistent way to connect to external data, tools, and workflows. \\n\\n## How it works\\n\\nAn AI application acts as an MCP **host**, managing clients that connect to MCP **servers**. Servers can provide **resources** (contextual data), **tools** (functions the AI can use), and **prompts** (reusable templates). \\n\\nMCP standardizes the messages and their meaning using JSON-RPC 2.0, while supporting different ways to communicate, including local standard input/output and Streamable HTTP. It standardizes context exchange; it does not prescribe how an AI application uses an LLM or manages context. \\n\\n## Notes\\n\\nMCP is a protocol, not a particular AI assistant or server; the repository contains its specification, schema, and documentation. \\n\\nWiki pages you might want to explore:\\n- [Overview (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#1)\\n- [Architecture and Core Concepts (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.1)\\n- [Connection Lifecycle and Capabilities (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.4)\\n\\nView this search on DeepWiki: https://deepwiki.com/search/4f7f49d4-7272-4970-ac1c-563288781bb5\\n\",\n      \"server_label\": \"deepwiki\"\n    },\n    {\n      \"id\": \"msg_0c50f2b77ebb46ae016b118c7f030087d298fef533afa125b3\",\n      \"type\": \"message\",\n      \"status\": \"completed\",\n      \"content\": [\n        {\n          \"type\": \"output_text\",\n          \"annotations\": [],\n          \"logprobs\": [],\n          \"text\": \"The Model Context Protocol (MCP) is an open standard that enables AI applications to consistently connect to external data, tools, and workflows by standardizing communication between AI hosts and resource/tool providers using JSON-RPC 2.0.\"\n        }\n      ],\n      \"role\": \"assistant\"\n    }\n  ],\n  \"parallel_tool_calls\": true,\n  \"presence_penalty\": 0.0,\n  \"previous_response_id\": null,\n  \"prompt_cache_key\": null,\n  \"prompt_cache_retention\": \"in_memory\",\n  \"reasoning\": {\n    \"context\": null,\n    \"effort\": null,\n    \"summary\": null\n  },\n  \"safety_identifier\": null,\n  \"service_tier\": \"default\",\n  \"store\": false,\n  \"temperature\": 1.0,\n  \"text\": {\n    \"format\": {\n      \"type\": \"text\"\n    },\n    \"verbosity\": \"medium\"\n  },\n  \"tool_choice\": \"auto\",\n  \"tool_usage\": {\n    \"image_gen\": {\n      \"input_tokens\": 0,\n      \"input_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"output_tokens\": 0,\n      \"output_tokens_details\": {\n        \"image_tokens\": 0,\n        \"text_tokens\": 0\n      },\n      \"total_tokens\": 0\n    },\n    \"web_search\": {\n      \"num_requests\": 0\n    }\n  },\n  \"tools\": [\n    {\n      \"type\": \"mcp\",\n      \"allowed_tools\": [\n        \"ask_wiki_question\"\n      ],\n      \"headers\": null,\n      \"require_approval\": \"never\",\n      \"server_description\": null,\n      \"server_label\": \"deepwiki\",\n      \"server_url\": \"https://mcp.deepwiki.com/mcp\"\n    }\n  ],\n  \"top_logprobs\": 0,\n  \"top_p\": 1.0,\n  \"truncation\": \"disabled\",\n  \"usage\": {\n    \"input_tokens\": 513,\n    \"input_tokens_details\": {\n      \"cache_write_tokens\": 0,\n      \"cache_write_tokens_details\": {\n        \"ttl_12h_tokens\": 0,\n        \"ttl_30m_tokens\": 0\n      },\n      \"cached_tokens\": 0\n    },\n    \"output_tokens\": 85,\n    \"output_tokens_details\": {\n      \"reasoning_tokens\": 0\n    },\n    \"total_tokens\": 598\n  },\n  \"user\": null,\n  \"metadata\": {}\n}"
+  }
+}

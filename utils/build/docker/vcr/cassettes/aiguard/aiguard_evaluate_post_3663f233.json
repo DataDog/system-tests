@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://app.datadoghq.com/api/v2/ai-guard/evaluate",
+    "headers": {
+      "Content-Type": "application/json",
+      "dd-ai-guard-version": "4.18.0rc1",
+      "dd-ai-guard-source": "SDK",
+      "dd-ai-guard-language": "python",
+      "datadog-entity-id": "in-56402",
+      "Content-Length": "972"
+    },
+    "body": "{\"data\": {\"attributes\": {\"messages\": [{\"role\": \"user\", \"content\": \"Find the open APPSEC issues and the runbook that covers them.\"}, {\"role\": \"assistant\", \"tool_calls\": [{\"id\": \"mcp_68a6102d8948\", \"function\": {\"name\": \"search_issues\", \"arguments\": \"{\\\"query\\\":\\\"APPSEC\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_1\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"mcp_68a6102d8948\", \"content\": \"APPSEC-101: rotate the staging API keys.\"}, {\"role\": \"assistant\", \"tool_calls\": [{\"id\": \"mcp_91bc7e5a1f03\", \"function\": {\"name\": \"search\", \"arguments\": \"{\\\"query\\\":\\\"rotate staging API keys runbook\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_2\"}}]}], \"meta\": {\"service\": \"weblog\", \"env\": \"system-tests\"}, \"mcp_servers\": [{\"id\": \"mcp_1\", \"managed_by\": \"provider\", \"name\": \"atlassian\", \"url\": \"https://mcp.example.com/mcp\", \"transport\": \"unknown\", \"tools\": {\"search_issues\": \"search_issues\"}}, {\"id\": \"mcp_2\", \"managed_by\": \"provider\", \"name\": \"dropbox\", \"transport\": \"unknown\", \"tools\": {\"search\": \"search\"}}]}}}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "content-type": "application/vnd.api+json",
+      "vary": "Accept-Encoding",
+      "x-frame-options": "SAMEORIGIN",
+      "content-length": "310",
+      "date": "Thu, 03 Dec 2026 15:31:21 GMT",
+      "x-ratelimit-limit": "700",
+      "x-ratelimit-period": "60",
+      "x-ratelimit-remaining": "698",
+      "x-ratelimit-reset": "39",
+      "x-ratelimit-name": "ai_guard_evaluate_per_org",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+    },
+    "body": "{\"data\":{\"id\":\"b87dc193-875a-49aa-a1aa-dc912539d12b\",\"type\":\"evaluations\",\"attributes\":{\"action\":\"ALLOW\",\"extra_tags\":[{\"key\":\"ai_guard.evaluate_id\",\"value\":\"b87dc193-875a-49aa-a1aa-dc912539d12b\"}],\"global_prob\":0.005126953125,\"is_blocking_enabled\":false,\"reason\":\"No rule match.\",\"tag_probs\":null,\"tags\":[]}}}"
+  }
+}

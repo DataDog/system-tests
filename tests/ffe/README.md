@@ -12,6 +12,7 @@ This directory contains system tests for the Feature Flags & Experimentation (FF
 | `test_flag_eval_metrics.py` | Evaluation metrics (OTel counter) |
 | `test_flag_eval_evp.py` | Server-side EVP flagevaluation payloads, aggregation, and bounds |
 | `test_evaluation_telemetry_opt_out.py` | Per-subject evaluation telemetry opt-out, default-off behavior, and unchanged exposures |
+| `test_evaluation_telemetry_and_exposures_switches.py` | Per-provider options that turn off evaluation telemetry and exposures |
 
 ## Canonical parametric fixtures
 
@@ -68,7 +69,33 @@ configuration copies are needed.
 
 Standalone rules-configuration helpers are covered in `tests/parametric/test_ffe/test_rules_configuration.py` (Node.js only for now). These tests use `dd-trace/openfeature/rules-based` in a fresh process without initializing a tracer or provider, fetch protobuf over HTTP, and validate the portable wire output, channel credentials, typed errors, deadlines and cancellation during headers/body delivery, transport failures, invalid options, and redirect protection. They do not initialize a browser SDK or contact Datadog.
 
-These tests report to [Offline initialization and portable configuration helpers (#562)](https://feature-parity.us1.prod.dog/?feature=562). Current coverage is limited to Node's rules-based fetching and serialization; precomputed helpers and provider offline initialization are not covered here.
+These tests report to [Offline initialization and portable configuration helpers (#562)](https://feature-parity.us1.prod.dog/?feature=562).
+
+`tests/parametric/test_ffe/test_core_provider.py` separately exercises the built Node
+`DatadogCoreProvider` through the real OpenFeature SDK in fresh processes. It covers
+synchronous READY registration, zero-request local evaluation, overlapping contexts
+with different root/dependency values, explicit server-channel refresh, rejected
+replacement retention, configuration-change events, and opt-in exposure sinks with
+deduplication, a hook attached after startup, rollback when a later application
+hook fails, and cache retention/reset for unchanged/changed configuration generations.
+It also covers semantic codec round-trips for rules and plaintext/hashed precomputed
+snapshots, metadata and context binding, and malformed/versioned input rejection.
+These are bundled-SDK integration checks, not tracer evaluation-upload or intake-delivery tests.
+The adapter loads the provider bundle that `dd-trace` ships under
+`vendor/dist/@datadog/openfeature-node-server/rules-based`, without importing the
+tracer; no public `dd-trace` wrapper exports are required. The Node manifest remains
+`missing_feature` until a tracer release contains that provider in its vendor bundle;
+other libraries are gated too.
+With a custom containing Node build, select this file and force it with `-F`:
+
+```sh
+PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC \
+  tests/parametric/test_ffe/test_core_provider.py -F tests/parametric/test_ffe/test_core_provider.py
+```
+
+Fixture provenance and deterministic expected behavior are documented in
+[`core-provider-rules-wire.md`](../parametric/test_ffe/core-provider-rules-wire.md).
+Standalone precomputation helper coverage is a separate change in [#8267](https://github.com/DataDog/system-tests/pull/8267).
 
 `Test_FFE_Rules_Configuration_Selection` covers tag/key-pattern query parameters on both distribution channels, invalid/URL-overflow selections dropped with diagnostics, quiet empty-selection omission, and retention of the full response when the backend ignores selection. It also checks diagnostics for nonempty `DD-Flag-Selection-Ignored` response headers, including unknown reasons. The mock does not implement backend filtering. These cases require [openfeature-js-client #445](https://github.com/DataDog/openfeature-js-client/pull/445) in the `dd-trace` dependency and remain gated in the Node manifest until a containing build is available. Other SDKs retain the existing file-level gate.
 
@@ -186,6 +213,49 @@ Brackets require that exact version. A plain version is a minimum; NuGet can sel
 Use unique candidate versions that are not published on nuget.org, so only `binaries/` can supply them.
 Verify the resolved packages before reporting local validation. These arguments do not select the installed tracer binary.
 The `uds` weblog does not support these build arguments or the local package source.
+
+## Evaluation telemetry and exposures provider options
+
+A provider built with evaluation telemetry off sends no flag evaluation EVP events and no
+`feature_flag.evaluations` metric for its evaluations. A provider built with exposures off sends
+no exposures and records nothing in the exposure deduplication cache. Both default to on, are set
+in code only, and do not change flag values. The fixture has a single allocation, so the tests
+check that values are unchanged, not that assignment interactions such as experimentation opt-out
+are; SDK unit tests cover those. The Java reference is
+`Provider.Options#evaluationTelemetryEnabled(boolean)` and `#exposuresEnabled(boolean)` in
+[dd-trace-java#12387](https://github.com/DataDog/dd-trace-java/pull/12387).
+
+The tests run in `FEATURE_FLAGGING_AND_EXPERIMENTATION`. `POST /ffe/provider-options` evaluates
+through an OpenFeature domain whose provider is built with the requested options, and `POST /ffe`
+through the default domain. Exposure, EVP, and metric classes each check three providers: telemetry
+off, exposures off, and both off.
+
+| Provider | Subject evaluated only through it | Subject evaluated through it, then the default client |
+| --- | --- | --- |
+| Telemetry off | One exposure; no EVP evaluations or metric | EVP evaluation from the default client only; exposures not checked |
+| Exposures off | No exposures; EVP evaluations and metric | Exactly one exposure, same variant; EVP evaluations from both |
+| Both off | Nothing | Exactly one exposure, same variant; one EVP evaluation |
+
+A subject evaluated first through a provider with exposures off, then through the default client,
+must get exactly one exposure; a subject evaluated only through that provider must get none. When the first
+provider sends an exposure, whether the default client sends another depends on whether providers share
+their cache, so that case is not checked. Metrics carry no subject, so suppression is checked only on
+flags evaluated through the configured provider alone. Span enrichment is not covered: the scenario
+does not enable it.
+
+Only the Java `spring-boot` weblog implements `POST /ffe/provider-options`. It sets the options by
+reflection and answers 501 on SDK versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
+`1.70.0-SNAPSHOT+4e30ec57b3` (the parent of the dd-trace-java#12387 merge), passes this version gate
+but lacks the option methods, so the weblog answers 501 and the tests fail.
+C and PHP are marked `incomplete_test_app`, and the other libraries `missing_feature` or `irrelevant`; Go and Ruby also mark these classes `incomplete_test_app` until their weblogs implement
+the endpoint, and any other library must do the same when it enables the tests. To validate a local
+build, put its artifacts in `binaries/` (see [binaries](../../docs/execute/binaries.md#java-library)).
+A local Java build at or above the manifest version runs the tests directly; otherwise, force them:
+
+```bash
+./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION tests/ffe/test_evaluation_telemetry_and_exposures_switches.py \
+  -F tests/ffe/test_evaluation_telemetry_and_exposures_switches.py
+```
 
 ## Test-contract self-tests
 

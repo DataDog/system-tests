@@ -621,7 +621,7 @@ class TestAnthropicLlmObsMessages(BaseAnthropicTest):
                 ),
             )
 
-        span_events = test_agent.wait_for_llmobs_requests(num=1)
+        span_events = test_agent.wait_for_llmobs_span_events(num=2)
         assert len(span_events) == 2
 
         write_span_event, read_span_event = span_events

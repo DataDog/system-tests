@@ -8,3 +8,8 @@ rules:
   # DDCI Status fails if any GitLab job fails. GitHub Actions jobs are gated by all-jobs-are-green (.github/workflows/ci.yml)
   # Amend : our repo is a legacy repo and does not support this. DDCI status is mandatory thanks to good old GH ruleset
   #  - require: ddci
+---
+schema-version: v1
+kind: mergequeue
+# Merge with the GitHub button: the devflow merge queue does not process PRs in this repo
+enable: false

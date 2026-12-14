@@ -8,7 +8,6 @@ from utils.docker_fixtures._test_agent import AgentRequest
 
 VARIABLE = "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"
 OTLP_TRACE_PATH = "/v1/traces"
-ROUTING_HEADERS = "dd-protocol=otlp,dd-otlp-path=agent"
 SPECIFICATION_DEFAULT = "http/protobuf"
 
 BASE_ENVIRONMENT = {
@@ -16,7 +15,6 @@ BASE_ENVIRONMENT = {
     "DD_TRACE_ENABLED": None,
     "DD_TRACE_OTEL_ENABLED": "true",
     "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
-    "OTEL_EXPORTER_OTLP_TRACES_HEADERS": ROUTING_HEADERS,
     "OTEL_TRACES_EXPORTER": "otlp",
 }
 
@@ -69,7 +67,7 @@ def _trace_request(test_agent: TestAgentAPI, test_library: APMLibrary) -> AgentR
             pass
         library.dd_flush()
 
-    requests = otel_env_var_utils.wait_for_otlp_export_requests(test_agent, "traces")
+    requests = test_agent.wait_for_otlp_requests("/v1/traces")
     assert requests, f"Expected OTLP trace request, got {test_agent.requests()}"
     return requests[0]
 
