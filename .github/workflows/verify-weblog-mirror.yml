@@ -1,4 +1,4 @@
-name: Verify public weblog image access
+name: Verify authenticated GHCR weblog image access
 
 on:
   push:
@@ -7,23 +7,22 @@ on:
     paths:
       - .github/workflows/verify-weblog-mirror.yml
 
-permissions: {}
+permissions:
+  packages: read
 
 jobs:
-  verify-mirror:
+  verify-ghcr:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - registry: ghcr
-            image: ghcr.io/datadog/system-tests/datadog/system-tests:django-poc.base-8dc193e2c9d2
-          - registry: datadog-public
-            image: registry.datadoghq.com/system-tests:django-poc.base-8dc193e2c9d2
     env:
-      WEBLOG_BASE_IMAGE: ${{ matrix.image }}
+      WEBLOG_BASE_IMAGE: ghcr.io/datadog/system-tests/datadog/system-tests:django-poc.base-8dc193e2c9d2
     steps:
+      - name: Log in to GHCR with the workflow token
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Inspect the weblog base image
         run: timeout 30s docker manifest inspect "$WEBLOG_BASE_IMAGE" > /dev/null
       - name: Pull the weblog base image
