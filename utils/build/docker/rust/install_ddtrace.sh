@@ -231,11 +231,11 @@ install_feature_flags() {
 
     echo "enable datadog-opentelemetry feature-flags"
     if [ -e /binaries/dd-trace-rs ]; then
-        cargo add datadog-opentelemetry --path /binaries/dd-trace-rs/datadog-opentelemetry --features feature-flags >/dev/null 2>&1 \
+        cargo add datadog-opentelemetry --path /binaries/dd-trace-rs/datadog-opentelemetry --features feature-flags >/dev/null \
             || fail "could not enable feature-flags on datadog-opentelemetry from /binaries/dd-trace-rs."
     else
         version=$(jq -r '[.packages[] | select(.name == "datadog-opentelemetry") | .version] | first' <<<"$metadata")
-        cargo add "datadog-opentelemetry@=${version}" --features feature-flags >/dev/null 2>&1 \
+        cargo add "datadog-opentelemetry@=${version}" --features feature-flags >/dev/null \
             || fail "could not enable feature-flags on datadog-opentelemetry@=${version}."
     fi
     sed -i -E 's/^default = \[\]$/default = ["ffe"]/; t; s/^default = \[(.+)\]$/default = [\1, "ffe"]/' /usr/app/Cargo.toml

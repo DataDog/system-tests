@@ -5,11 +5,9 @@ use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
 use datadog_opentelemetry::openfeature::open_feature::{
-    Client, EvaluationContext, FlagMetadata, FlagMetadataValue, OpenFeature, StructValue, Value,
+    Client, EvaluationContext, EvaluationContextFieldValue, FlagMetadata, FlagMetadataValue, OpenFeature, StructValue, Value,
 };
-use datadog_opentelemetry::openfeature::{
-    DatadogProvider, DEFAULT_VALUE_ERROR_CODE, FLAG_DISABLED_ERROR_CODE,
-};
+use datadog_opentelemetry::openfeature::DatadogProvider;
 use serde::Deserialize;
 use serde_json::{json, Map, Value as JsonValue};
 use tokio::sync::RwLock;
@@ -96,26 +94,25 @@ fn context(targeting_key: Option<&str>, attributes: &Map<String, JsonValue>) -> 
                 None => context.add_custom_field(name.clone(), n.as_f64().unwrap_or_default()),
             },
             JsonValue::String(s) => context.add_custom_field(name.clone(), s.clone()),
-            _ => {}
+            // Nested values go to the provider as opaque structs; OpenFeature
+            // has no null field value.
+            JsonValue::Array(_) | JsonValue::Object(_) => context.add_custom_field(
+                name.clone(),
+                EvaluationContextFieldValue::new_struct(value.clone()),
+            ),
+            JsonValue::Null => {}
         }
     }
     context
 }
 
-/// OpenFeature for Rust does not pass the caller default to providers, so the
-/// provider reports a disabled flag or an allocation without a value as an
-/// error code. Those return the caller default without an error.
+/// Reports a provider error with the caller default, as returned by the SDK.
 fn error_result(default: &JsonValue, code: String, message: Option<String>) -> JsonValue {
-    let reason = match code.as_str() {
-        FLAG_DISABLED_ERROR_CODE => "DISABLED",
-        DEFAULT_VALUE_ERROR_CODE => "DEFAULT",
-        _ => "ERROR",
-    };
     json!({
         "value": default,
-        "reason": reason,
+        "reason": "ERROR",
         "variant": null,
-        "errorCode": (reason == "ERROR").then_some(code),
+        "errorCode": code,
         "errorMessage": message,
         "flagMetadata": {},
     })

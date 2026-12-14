@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 
 use axum::{http::StatusCode, routing::post, Json, Router};
 use datadog_opentelemetry::openfeature::open_feature::{
-    Client, EvaluationContext, OpenFeature, StructValue, Value,
+    Client, EvaluationContext, EvaluationContextFieldValue, OpenFeature, StructValue, Value,
 };
 use datadog_opentelemetry::openfeature::DatadogProvider;
 use opentelemetry_sdk::metrics::SdkMeterProvider;
@@ -80,7 +80,13 @@ pub(crate) fn context(targeting_key: Option<&str>, attributes: &Map<String, Json
                 None => context.add_custom_field(name.clone(), n.as_f64().unwrap_or_default()),
             },
             JsonValue::String(s) => context.add_custom_field(name.clone(), s.clone()),
-            _ => {}
+            // Nested values go to the provider as opaque structs; OpenFeature
+            // has no null field value.
+            JsonValue::Array(_) | JsonValue::Object(_) => context.add_custom_field(
+                name.clone(),
+                EvaluationContextFieldValue::new_struct(value.clone()),
+            ),
+            JsonValue::Null => {}
         }
     }
     context
@@ -120,21 +126,13 @@ pub(crate) async fn evaluate_one(
     }
 }
 
-/// OpenFeature for Rust does not pass the caller default to providers, so the
-/// provider reports a disabled flag or an allocation without a value as an
-/// error code. Those return the caller default without an error.
+/// Reports a provider error with the caller default, as returned by the SDK.
 fn error_result(default: &JsonValue, code: String, message: Option<String>) -> JsonValue {
-    let reason = match code.as_str() {
-        datadog_opentelemetry::openfeature::FLAG_DISABLED_ERROR_CODE => "DISABLED",
-        datadog_opentelemetry::openfeature::DEFAULT_VALUE_ERROR_CODE => "DEFAULT",
-        _ => "ERROR",
-    };
-    let error = (reason == "ERROR").then_some(code);
     json!({
         "value": default,
-        "reason": reason,
+        "reason": "ERROR",
         "variant": null,
-        "errorCode": error,
+        "errorCode": code,
         "errorMessage": message,
     })
 }
