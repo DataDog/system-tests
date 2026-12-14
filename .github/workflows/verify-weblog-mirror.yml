@@ -1,4 +1,4 @@
-name: Verify weblog mirror access
+name: Verify public weblog image access
 
 on:
   push:
@@ -13,10 +13,18 @@ jobs:
   verify-mirror:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - registry: ghcr
+            image: ghcr.io/datadog/system-tests/datadog/system-tests:django-poc.base-8dc193e2c9d2
+          - registry: datadog-public
+            image: registry.datadoghq.com/system-tests:django-poc.base-8dc193e2c9d2
     env:
-      WEBLOG_BASE_IMAGE: registry.ddbuild.io/system-tests/mirror/datadog/system-tests:django-poc.base-8dc193e2c9d2
+      WEBLOG_BASE_IMAGE: ${{ matrix.image }}
     steps:
-      - name: Inspect the mirrored weblog base image
+      - name: Inspect the weblog base image
         run: timeout 30s docker manifest inspect "$WEBLOG_BASE_IMAGE" > /dev/null
-      - name: Pull the mirrored weblog base image
+      - name: Pull the weblog base image
         run: timeout 120s docker pull --platform linux/amd64 "$WEBLOG_BASE_IMAGE"
