@@ -52,11 +52,18 @@ def library_env() -> dict[str, str]:
     # Remote Config can turn it on.
     if context.library.name == "java":
         env["DD_PROFILING_ENABLED"] = "armed"
+        # Java also delays the profiler's start, by this much plus up to an upload period.
+        env["DD_PROFILING_START_DELAY"] = "0"
     return env
 
 
 def _upload_period() -> int:
     return max(UPLOAD_PERIOD_SECONDS, MIN_UPLOAD_PERIOD_SECONDS.get(context.library.name, 0))
+
+
+def _first_upload_timeout() -> int:
+    # The first upload follows an upload period after the profiler starts, which Java delays by up to another one.
+    return _upload_period() * 3
 
 
 def _set_profiling_config(test_agent: TestAgentAPI, config_id: str, profilers: dict[str, bool]) -> None:
@@ -99,14 +106,13 @@ class Test_ProfilingRemoteConfig:
 
         _enable(test_agent)
 
-        # The first upload follows one upload period after the profiler starts.
-        _wait_for_profiles(test_agent, 1, timeout=_upload_period() * 2)
+        _wait_for_profiles(test_agent, 1, timeout=_first_upload_timeout())
 
     def test_disable(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
         """A profiler that Remote Config enabled stops uploading profiles once a configuration disables it."""
         assert test_library.is_alive(), "library container is not alive"
         _enable(test_agent)
-        _wait_for_profiles(test_agent, 1, timeout=_upload_period() * 2)
+        _wait_for_profiles(test_agent, 1, timeout=_first_upload_timeout())
 
         _set_profiling_config(test_agent, DISABLED_CONFIG_ID, DISABLED_PROFILERS)
         test_agent.wait_for_rc_apply_state(
