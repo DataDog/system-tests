@@ -1,4 +1,4 @@
-from ._core import DdTraceEndToEndScenario, scenario_groups
+from ._core import DdTraceEndToEndScenario
 
 
 class UdsScenario(DdTraceEndToEndScenario):
@@ -16,5 +16,4 @@ class UdsScenario(DdTraceEndToEndScenario):
             weblog_env={"DD_DOGSTATSD_START_DELAY": "0"},
             runtime_metrics_enabled=True,
             library_interface_timeout=20,
-            scenario_groups=[scenario_groups.uds],
         )

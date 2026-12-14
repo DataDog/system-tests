@@ -70,7 +70,6 @@ class _ScenarioGroups:
     telemetry = ScenarioGroup()
     tracing_config = ScenarioGroup()
     tracer_release = ScenarioGroup()
-    uds = ScenarioGroup()
     appsec_low_waf_timeout = ScenarioGroup()
     ffe = ScenarioGroup()
     thread_context_sharing = ScenarioGroup()
