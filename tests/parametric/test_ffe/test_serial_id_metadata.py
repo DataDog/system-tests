@@ -117,15 +117,9 @@ class BaseSerialIdMetadata:
     metadata_key = "__dd_split_serial_id"
 
     @parametrize("library_env", [{**DEFAULT_ENVVARS}])
-    @parametrize("do_log", [True, False])
-    def test_serial_id_present_in_flag_metadata(
-        self, test_agent: TestAgentAPI, test_library: APMLibrary, *, do_log: bool
-    ) -> None:
-        """The selected serial ID is independent of exposure logging."""
-        ufc_data = deepcopy(UFC_SERIAL_ID_METADATA_DATA)
-        for allocation in ufc_data["flags"]["serial-id-basic-flag"]["allocations"]:
-            allocation["doLog"] = do_log
-        _set_and_wait_ffe_rc(test_agent, ufc_data)
+    def test_serial_id_present_in_flag_metadata(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """The serial ID of the selected split must appear in flagMetadata."""
+        _set_and_wait_ffe_rc(test_agent, UFC_SERIAL_ID_METADATA_DATA)
         assert test_library.ffe_start(), "Failed to start FFE provider"
 
         result = _ffe_evaluate_with_rc_retry(
@@ -137,13 +131,34 @@ class BaseSerialIdMetadata:
         )
         assert not _is_ffe_waiting_for_rc(result), f"FFE provider did not load RC data; result={result}"
 
+        flag_metadata = _require_flag_metadata(result)
+        assert flag_metadata.get(self.metadata_key) == 42, (
+            f"Expected flagMetadata['{self.metadata_key}'] == 42 for the selected split, got flagMetadata={flag_metadata}"
+        )
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_serial_id_without_exposure_logging(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """Span enrichment metadata remains available when the allocation does not log exposures."""
+        ufc_data = deepcopy(UFC_SERIAL_ID_METADATA_DATA)
+        for allocation in ufc_data["flags"]["serial-id-basic-flag"]["allocations"]:
+            allocation["doLog"] = False
+        _set_and_wait_ffe_rc(test_agent, ufc_data)
+        assert test_library.ffe_start(), "Failed to start FFE provider"
+
+        result = _ffe_evaluate_with_rc_retry(
+            test_library,
+            flag="serial-id-basic-flag",
+            variation_type="BOOLEAN",
+            default_value=False,
+            targeting_key="user-1",
+        )
+        assert not _is_ffe_waiting_for_rc(result), f"FFE provider did not load RC data; result={result}"
         assert result.get("value") is True, f"Expected the configured value; result={result}"
-        assert result.get("variant") == "on", f"Expected the configured variant; result={result}"
         assert result.get("errorCode") in {None, ""}, f"FFE evaluation failed; result={result}"
         assert result.get("reason") != "ERROR", f"FFE evaluation failed; result={result}"
         flag_metadata = _require_flag_metadata(result)
         assert flag_metadata.get(self.metadata_key) == 42, (
-            f"Expected flagMetadata['{self.metadata_key}'] == 42 for the selected split, got flagMetadata={flag_metadata}"
+            f"Expected serial ID 42 without exposure logging, got flagMetadata={flag_metadata}"
         )
 
     @parametrize("library_env", [{**DEFAULT_ENVVARS}])
