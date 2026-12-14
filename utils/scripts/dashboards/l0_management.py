@@ -9,7 +9,7 @@ from ._green_ci import Metric
 from ._registry import TAGS, dashboard_link
 from ._widgets import JSON, dashboard, group, note
 
-TITLE = "system-tests - Management view (L0)"
+TITLE = "system-tests overview"
 
 DESCRIPTION = """\
 How reliable, fast and costly system-tests is, and what it covers. Managed as code in DataDog/system-tests \

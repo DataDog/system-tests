@@ -34,7 +34,7 @@ def _header() -> JSON:
                 "**system-tests CI health and duration.** Health KPIs and trends use Green CI definitions (default "
                 "branches, distinct commits, 7-day window); other widgets follow the time frame and variables listed "
                 "in their description.\n\n"
-                f"Up: {dashboard_link('l0-management', 'management view (L0)')}. Investigation dashboards:\n\n"
+                f"Up: {dashboard_link('l0-management', 'system-tests overview (L0)')}. Investigation dashboards:\n\n"
                 f"{planned}",
                 height=3,
             )
