@@ -114,6 +114,7 @@ def test_uds_scenario_is_supported_for_dd_trace_weblogs():
 
     assert _is_supported(get_weblog("dotnet", "poc"), scenarios.uds)
     assert _is_supported(get_weblog("python", "flask-poc"), scenarios.uds)
+    assert not _is_supported(get_weblog("cpp_kong", "kong"), scenarios.uds)
     assert _is_supported(get_weblog("python", "flask-poc"), scenarios.ipv6)
     assert scenarios.uds.use_uds is True
     assert scenarios.uds.uds_mode is True
