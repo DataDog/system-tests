@@ -215,6 +215,33 @@ install_datadog_telemetry_api() {
 }
 install_datadog_telemetry_api
 
+# Enables the app's `ffe` feature (the feature flags endpoints) and the
+# tracer's `feature-flags` feature when the installed datadog-opentelemetry
+# provides it, so the same app sources build against releases without it.
+install_feature_flags() {
+    local metadata has_feature version
+    if ! metadata=$(cargo metadata --format-version 1); then
+        fail "could not inspect the dependency graph to look for the feature-flags feature."
+    fi
+    has_feature=$(jq -r '[.packages[] | select(.name == "datadog-opentelemetry") | .features | has("feature-flags")] | any' <<<"$metadata")
+    if [[ "${has_feature}" != "true" ]]; then
+        echo "datadog-opentelemetry has no feature-flags feature: feature flags endpoints are disabled"
+        return
+    fi
+
+    echo "enable datadog-opentelemetry feature-flags"
+    if [ -e /binaries/dd-trace-rs ]; then
+        cargo add datadog-opentelemetry --path /binaries/dd-trace-rs/datadog-opentelemetry --features feature-flags >/dev/null 2>&1 \
+            || fail "could not enable feature-flags on datadog-opentelemetry from /binaries/dd-trace-rs."
+    else
+        version=$(jq -r '[.packages[] | select(.name == "datadog-opentelemetry") | .version] | first' <<<"$metadata")
+        cargo add "datadog-opentelemetry@=${version}" --features feature-flags >/dev/null 2>&1 \
+            || fail "could not enable feature-flags on datadog-opentelemetry@=${version}."
+    fi
+    sed -i -E 's/^default = \[\]$/default = ["ffe"]/; t; s/^default = \[(.+)\]$/default = [\1, "ffe"]/' /usr/app/Cargo.toml
+}
+install_feature_flags
+
 # Fails the build if more than one version of `opentelemetry` resolves in the
 # dependency graph, since duplicate versions link as distinct types with
 # separate `global::*` state, silently producing no-op tracers/propagators.
