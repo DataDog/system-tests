@@ -37,6 +37,7 @@ cat GH_TOKEN | aws-vault exec build-stable-developer -- ci-secrets set ci.system
 
 - [GitHub Actions](./github-actions.md) -- GitHub Actions workflow details
 - [System-tests CI](./system-tests-ci.md) -- how the system-tests own CI pipeline works
+- [Dashboards](./dashboards.md) -- system-tests Datadog dashboards, defined as code
 
 ## See also
 
