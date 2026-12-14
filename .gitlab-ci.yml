@@ -421,6 +421,42 @@ generate_system_tests_lib_injection_images:
     - if: '$SCHEDULED_JOB == "generate_system_tests_lib_injection_images"'
     - when: manual
 
+# Publishes the Datadog dashboards defined in utils/scripts/dashboards: see docs/CI/dashboards.md
+#
+# Datadog keys come from dd-sts, policy system-tests-dashboards (dd-source:
+# domains/seceng/sit/apps/apis/dd-sts/config/policies/us1.ddbuild.io/system-tests-dashboards.yaml). If this job is
+# renamed or moved out of .gitlab-ci.yml, update the policy too.
+#   * `dd-sts exchange ... -- <command>` only passes the keys to that command's environment: they are never exported
+#     in the job, written to a file, or printed
+#   * no GitLab cache: the code comes from the job's clone of the commit, python and requests from $CI_IMAGE (built
+#     from reviewed files, content-addressed and signed, pinned in utils/ci/gitlab/main.yml)
+#   * main only, never in merge request or scheduled pipelines
+publish_dashboards:
+  image: $CI_IMAGE
+  tags:
+    - arch:amd64
+  stage: system-tests-utils
+  needs:
+    - job: build_ci_image
+      artifacts: false
+      optional: true
+  resource_group: publish-dashboards
+  interruptible: false
+  id_tokens:
+    DD_STS_OIDC_TOKEN:
+      aud: dd-sts
+  script:
+    - dd-sts exchange --policy system-tests-dashboards -- /system-tests/venv/bin/python -m utils.scripts.dashboards publish
+  rules:
+    # TODO: once the dd-sts policy exists, publish merged definitions automatically. Not allowed to fail, so that a
+    # failed publish fails the main pipeline, like the other jobs running on main:
+    # - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"
+    #   changes:
+    #     - utils/scripts/dashboards/**/*
+    - if: $CI_COMMIT_BRANCH == "main" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")
+      when: manual
+      allow_failure: true
+
 .delayed_base_job:
     image: registry.ddbuild.io/ci/libdatadog-build/packaging:156603395
     tags: ["arch:amd64"]

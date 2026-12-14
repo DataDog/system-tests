@@ -14,7 +14,8 @@ Investigation dashboards (L2: failures, duration, tests & ownership, tracer inte
 ### Definitions
 
 * **Reliability** indicators use the [Green CI](https://github.com/DataDog/ci-checks) definitions, so they reconcile with the [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) dashboards: default branches only, unit = distinct commit, 7-day rolling window, and the same rule to tell infra failures from test failures. The queries are ported in [`_green_ci.py`](../../utils/scripts/dashboards/_green_ci.py), pinned on a ci-checks commit; `tests/test_the_test/test_dashboards.py` pins the query strings, so a change is always deliberate.
-* **KPIs** show the last 7 days, compared with the 7 days before. Trends follow the dashboard time frame.
+* **KPIs**: health KPIs are small 2-week graphs of the Green CI formula, whose legend shows the latest value (a query value can't sum daily commit counts), with the same formula a week earlier as a grey line. Other KPIs show the last 7 days compared with the 7 days before; cost KPIs end 2 days ago, because of the Cloud Cost Management lag. Trends and tables follow the dashboard time frame.
+* **Housekeeping** jobs (stage `system-tests-utils`, and the GitLab scheduled pipelines that run them: `delete_ec2_instances`, `delete_amis`...) are left out of every system-tests duration, result and cost widget. Green CI health keeps them, like Green CI does.
 * **Template variables** apply only where they make sense, and each widget description lists the ones it uses. The `branch` and pipeline-source variables never apply to Green CI indicators (default branches only). Pipeline source is `github_event` on GitHub and `gitlab_source` on GitLab (GitLab child pipelines always have `parent_pipeline`); each one only applies to widgets of its provider.
 * **Cost**: GitLab dollar cost comes from Cloud Cost Management (allocated cost of the runner pods, about 2 days of lag, a lower bound). GitHub has no dollar figure, only runner hours.
 
@@ -33,7 +34,9 @@ Investigation dashboards (L2: failures, duration, tests & ownership, tracer inte
 
 ## Publish
 
-[`publish-dashboards.yml`](../../.github/workflows/publish-dashboards.yml) runs `python -m utils.scripts.dashboards publish` on main. It updates every dashboard that has an id in `_registry.DASHBOARD_IDS`, and skips the others.
+The `publish_dashboards` job of the system-tests GitLab pipeline (`.gitlab-ci.yml`, stage `system-tests-utils`) runs `python -m utils.scripts.dashboards publish`. It updates every dashboard that has an id in `_registry.DASHBOARD_IDS`, and skips the others.
+
+For now, it is a **manual job on main pipelines** (push or web). It never runs in merge request or scheduled pipelines. Once the dd-sts policy below exists, it can also run automatically on pushes to main that change `utils/scripts/dashboards/` (the rule is ready, commented out, in `.gitlab-ci.yml`). It then won't be allowed to fail, so that a failed publish fails the main pipeline like any other job of main.
 
 To publish a new dashboard the first time, create it with the `--create-missing` option, using your own keys, then set the printed id in `_registry.DASHBOARD_IDS`:
 
@@ -43,18 +46,21 @@ DD_API_KEY=... DD_APP_KEY=... python -m utils.scripts.dashboards publish --creat
 
 ### Credentials
 
-The workflow gets a short-lived API key and application key from [dd-sts](https://datadoghq.atlassian.net/wiki/spaces/SECENG/pages/5769659435/User+guide+dd-sts), with the `system-tests-dashboards` policy. That policy lives in dd-source, next to the existing `system-tests*` policies:
+The job gets a short-lived API key and application key from [dd-sts](https://datadoghq.atlassian.net/wiki/spaces/SECENG/pages/5769659435/User+guide+dd-sts), like the other system-tests GitLab jobs (`dd-sts exchange`, see `utils/ci/gitlab/templates.yml`). `dd-sts exchange ... -- <command>` only passes the keys to the publish command: they are never exported in the job, written to a file, or printed. The existing `system-tests-gitlab` policy gives no application key, so publishing needs a new policy in dd-source, next to the existing `system-tests*` policies:
 
 ```yaml
 # domains/seceng/sit/apps/apis/dd-sts/config/policies/us1.ddbuild.io/system-tests-dashboards.yaml
-issuer: https://token.actions.githubusercontent.com
+issuer: https://gitlab.ddbuild.io
 
-subject: repo:DataDog/system-tests:ref:refs/heads/main
+subject_pattern: "project_path:DataDog/system-tests:ref_type:branch:ref:main"
 
 claim_pattern:
-  ref: refs/heads/main
-  workflow_ref: DataDog/system-tests/\.github/workflows/publish-dashboards\.yml@refs/heads/main
-  job_workflow_ref: DataDog/system-tests/\.github/workflows/publish-dashboards\.yml@refs/heads/main
+  project_path: "DataDog/system-tests"
+  ref: "main"
+  ref_type: "branch"
+  ref_protected: "true"
+  pipeline_source: "(push|web)"
+  ci_config_ref_uri: "gitlab\\.ddbuild\\.io/DataDog/system-tests//\\.gitlab-ci\\.yml@refs/heads/main"
 
 application_key:
   ttl: 1h
@@ -64,6 +70,8 @@ application_key:
 
 team: "ecosystems-reliability"
 ```
+
+GitLab ID tokens carry no job name, so the policy can't be pinned to the `publish_dashboards` job: any job of a main pipeline requesting a `dd-sts` ID token could use it. The `ci_config_ref_uri` claim restricts it to the reviewed `.gitlab-ci.yml` of main.
 
 ---
 
