@@ -289,7 +289,7 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
                             yield client_grouped_stat
 
     @staticmethod
-    def _decode_cws_events(data: dict[str, Any]) -> Generator[dict[str, Any], None, None]:
+    def _decode_cws_events(data: dict[str, Any]) -> Generator[dict[str, Any]]:
         """Every decoded CWS event body carried by one recorded request (see CWS_EVENTS_PATH)"""
         if data["path"] != CWS_EVENTS_PATH:
             return
@@ -307,9 +307,7 @@ class _MockedBackendInterfaceValidator(ProxyBasedInterfaceValidator):
             except (TypeError, ValueError):
                 logger.debug(f"Could not decode a {CWS_EVENTS_PATH} entry as a CWS event: {entry}")
 
-    def get_cws_events(
-        self, *, with_api_key: str | None = None
-    ) -> Generator[tuple[dict[str, Any], dict[str, Any]], None, None]:
+    def get_cws_events(self, *, with_api_key: str | None = None) -> Generator[tuple[dict[str, Any], dict[str, Any]]]:
         """CWS (Cloud Workload Security) security events the agent sent to the mocked backend, unwrapped from their
         intake envelope. Yields (data, event) tuples.
         """

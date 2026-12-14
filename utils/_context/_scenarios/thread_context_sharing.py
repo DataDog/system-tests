@@ -42,9 +42,8 @@ class ThreadContextSharingScenario(EndToEndScenario):
     same thread.
 
     The weblog contract is documented in docs/understand/weblogs/end-to-end_weblog.md
-    under "GET /security/thread_context_sharing". No tracer implements it yet - test
-    classes using this scenario should be marked `@missing_feature` per-library until
-    each tracer's implementation lands.
+    under "GET /security/thread_context_sharing". Libraries that do not implement it
+    yet are marked `missing_feature` in their manifest.
 
     CWS security events are observed in what the agent sends to the mocked backend
     (`/api/v2/secruntime`), decoded by interfaces.mocked_backend.get_cws_events().
