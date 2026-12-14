@@ -367,7 +367,7 @@ class Test_CostTags:
         )
         test_library.llmobs_trace(llmobs_request)
 
-        span_events = test_agent.wait_for_llmobs_requests(num=1)
+        span_events = test_agent.wait_for_llmobs_span_events(num=2)
         assert len(span_events) == 2
         assert _get_cost_tags(span_events[0]) == ["team", "feature"]
         assert _get_cost_tags(span_events[1]) == ["team", "feature"]

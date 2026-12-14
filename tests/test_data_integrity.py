@@ -210,6 +210,25 @@ class Test_LibraryHeaders:
                     assert span.raw_span["trace_id"] == trace_id
 
 
+@features.trace_data_integrity
+class Test_ValidUTF8:
+    """All strings sent by the library are valid UTF-8
+
+    The agent repairs invalid UTF-8 (replacing it by U+FFFD) only defensively: a tracer must never send it.
+    The proxy records invalid UTF-8 it decodes (msgpack str, JSON text or lone surrogates)
+    in the ``invalid_utf8`` field of the message.
+    """
+
+    def test_library_payloads(self):
+        errors = [
+            f"{data['log_filename']} ({data['path']}): {error}"
+            for data in interfaces.library.get_data()
+            for error in data["request"].get("invalid_utf8", [])
+        ]
+
+        assert not errors, "Library sent invalid UTF-8:\n" + "\n".join(errors)
+
+
 @features.agent_data_integrity
 @scenarios.sampling
 @scenarios.default

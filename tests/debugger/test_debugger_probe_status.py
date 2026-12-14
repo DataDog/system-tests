@@ -20,7 +20,8 @@ class BaseDebuggerProbeStatusTest(debugger.BaseDebuggerTest):
         path_prefix: str = "",
         uppercase_source_files: bool = False,
         use_backslashes: bool = False,
-    ):
+        expected_status: debugger.ProbeStatus = "INSTALLED",
+    ) -> None:
         self.initialize_weblog_remote_config()
 
         ### prepare probes
@@ -49,7 +50,7 @@ class BaseDebuggerProbeStatusTest(debugger.BaseDebuggerTest):
         self.expected_diagnostics = {}
         for probe in self.probe_definitions:
             if probe["id"].endswith("installed"):
-                self.expected_diagnostics[probe["id"]] = "INSTALLED"
+                self.expected_diagnostics[probe["id"]] = expected_status
             elif self.expect_error_on_missing_symbol:
                 self.expected_diagnostics[probe["id"]] = "ERROR"
             else:
@@ -57,7 +58,10 @@ class BaseDebuggerProbeStatusTest(debugger.BaseDebuggerTest):
 
         ### send requests
         self.send_rc_probes()
-        if not self.wait_for_all_probes(statuses=["INSTALLED", "RECEIVED"]):
+        statuses: list[debugger.ProbeStatus] = ["INSTALLED", "RECEIVED"]
+        if expected_status == "ERROR":
+            statuses = ["ERROR"]
+        if not self.wait_for_all_probes(statuses=statuses):
             self.setup_failures.append(f"Timed out waiting for probe diagnostics: {self.probe_ids}")
 
     def _assert(self):
@@ -186,6 +190,27 @@ class Test_Debugger_Line_Probe_Statuses(BaseDebuggerProbeStatusTest):
                 f"Test expects source file to be uppercased, but got: {source_file}. "
                 f"This suggests the uppercase transformation didn't work."
             )
+
+        self._assert()
+
+    ############ log line probe with rejected source file ############
+    def setup_probe_status_log_line_rejects_unknown_path_prefix(self) -> None:
+        self._setup("probe_status_log_line", "log", path_prefix="unknown-prefix", expected_status="ERROR")
+
+    def test_probe_status_log_line_rejects_unknown_path_prefix(self) -> None:
+        # Go requires the source file to match a recorded path, not just share its basename.
+        for probe in self.probe_definitions:
+            assert probe["where"]["sourceFile"].startswith("unknown-prefix/")
+
+        self._assert()
+
+    def setup_probe_status_log_line_rejects_different_casing(self) -> None:
+        self._setup("probe_status_log_line", "log", uppercase_source_files=True, expected_status="ERROR")
+
+    def test_probe_status_log_line_rejects_different_casing(self) -> None:
+        # Source-file matching in Go is case-sensitive.
+        for probe in self.probe_definitions:
+            assert probe["where"]["sourceFile"].isupper()
 
         self._assert()
 

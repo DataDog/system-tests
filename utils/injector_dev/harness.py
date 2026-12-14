@@ -4,8 +4,7 @@
 
 import logging
 import yaml
-import kubernetes as k8s
-from kubernetes.stream import stream
+from utils import kubernetes as k8s
 from typing import Optional, Any
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,7 +55,7 @@ class Harness:
     """Harness is a testing harness for injector-dev tests."""
 
     def __init__(
-        self, scenario_provision: str | Path, k8s_client: dict[str, k8s.client.ApiClient], scenario: dict[str, Any]
+        self, scenario_provision: str | Path, k8s_client: dict[str, "k8s.client.ApiClient"], scenario: dict[str, Any]
     ):
         """Initialize a new Harness instance.
 
@@ -209,7 +208,7 @@ class Harness:
         return Result(passed=True, reason="Deployment has no injection"), None
 
     def container_has_no_injection(
-        self, container: k8s.client.models.v1_container.V1Container
+        self, container: "k8s.client.models.v1_container.V1Container"
     ) -> tuple[Result, Exception | None]:
         """Check if a container has not been injected."""
         for env in container.env or []:
@@ -234,7 +233,7 @@ class Harness:
         return Result(passed=True, reason="Deployment has injection"), None
 
     def container_has_injection(
-        self, container: k8s.client.models.v1_container.V1Container
+        self, container: "k8s.client.models.v1_container.V1Container"
     ) -> tuple[Result, Exception | None]:
         """Check if a container has been injected."""
         envs = self.env_map(container.env or [])
@@ -281,7 +280,7 @@ class Harness:
 
         try:
             exec_command = ["sh", "-c", f"echo ${env_name}"]
-            result = stream(
+            result = k8s.stream.stream(
                 self.k8s["core"].connect_get_namespaced_pod_exec,
                 pod.metadata.name,
                 namespace,

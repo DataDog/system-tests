@@ -3,7 +3,6 @@
 set -euvo pipefail
 
 export GONOSUMDB="github.com/DataDog/*"
-export GOPRIVATE="github.com/DataDog/*"
 
 go_mod_tidy_with_retry() {
     if ! go mod tidy; then

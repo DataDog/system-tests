@@ -1,0 +1,8 @@
+# Dependencies that dd-trace-cpp downloads from GitHub at build time (CMake FetchContent, cmake/deps/*.cmake).
+# parametric.base.Dockerfile downloads them once, so parametric builds don't depend on GitHub.
+# Keep in sync with dd-trace-cpp: a dependency is used only if dd-trace-cpp still pins the same URL.
+#
+# <FetchContent name> <URL> <SHA256>
+CURL https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.gz e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49
+nlohmann_json https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.tar.gz 4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187
+msgpack-cxx https://github.com/msgpack/msgpack-c/archive/refs/tags/cpp-8.0.0.tar.gz f634fb7052da4478096f2a02dfb6d91174e5836b317afb006375249ccb086aa8

@@ -1,9 +1,9 @@
 import time
 
 import requests
-from kubernetes import client
 
 from utils import logger, context
+from utils.kubernetes import client
 from utils.k8s_lib_injection.k8s_cluster_provider import K8sClusterInfo
 from utils._context._scenarios.k8s_lib_injection import K8sScenario, K8sScenarioWithClusterProvider
 
