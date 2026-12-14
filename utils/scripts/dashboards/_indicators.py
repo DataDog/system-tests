@@ -1,0 +1,635 @@
+"""Indicators shared by system-tests dashboards: one definition per indicator, reused at every level (L0, L1, L2).
+
+Template variables used here are declared by `TEMPLATE_VARIABLES`; a dashboard declares the ones its widgets use.
+Each widget description says which variables apply to it.
+"""
+
+from ._green_ci import (
+    METRIC_DESCRIPTIONS,
+    SLI_DAYS,
+    SYSTEM_TESTS_JOBS,
+    SYSTEM_TESTS_REPOSITORY,
+    TRACER_REPOSITORIES,
+    RUNNER_SYSTEM_FAILURE,
+    GreenCiQueries,
+    HealthQueries,
+    Metric,
+    Query,
+)
+from ._widgets import (
+    HOURS,
+    JSON,
+    NANOSECONDS,
+    NS_PER_HOUR,
+    PERCENT,
+    SECONDS,
+    Table,
+    Widget,
+    commit_count,
+    event_query,
+    formula,
+    health_query_value,
+    health_timeseries,
+    query_value,
+    template_variable,
+    timeseries,
+    toplist,
+)
+
+TEMPLATE_VARIABLES: dict[str, JSON] = {
+    "tracer_repos": template_variable("tracer_repos", "git.repository.id_v2", list(TRACER_REPOSITORIES)),
+    "provider": template_variable("provider", "ci.provider.name"),
+    "branch": template_variable("branch", "git.branch"),
+    "github_event": template_variable("github_event", "github.event"),
+    "gitlab_source": template_variable("gitlab_source", "gitlab.pipeline_source"),
+    "pipeline": template_variable("pipeline", "ci.pipeline.name"),
+    "library": template_variable("library", "systest.suite.context.library.name"),
+}
+
+# Green CI scopes: default branches only, so `$branch` and pipeline-source variables never apply to them
+TRACERS = GreenCiQueries("$tracer_repos.value", ("$provider",))
+SYSTEM_TESTS = GreenCiQueries((SYSTEM_TESTS_REPOSITORY,), ("$provider",))
+
+ST_REPO = f"@git.repository.id_v2:{SYSTEM_TESTS_REPOSITORY}"
+NO_DDCI = "-@ci.provider.name:DDCI"
+ST_PIPELINES = f"ci_level:pipeline {ST_REPO} {NO_DDCI} $provider $branch"
+ST_JOBS = f"ci_level:job {ST_REPO} {NO_DDCI} $provider $branch"
+TRACER_ST_JOBS = f"ci_level:job {SYSTEM_TESTS_JOBS} {NO_DDCI} @git.repository.id_v2:$tracer_repos.value $provider"
+TRACER_ST_WORKFLOWS = (
+    'ci_level:pipeline @ci.pipeline.name:("System Tests" OR "Run system tests") @ci.provider.name:github '
+    "@git.repository.id_v2:$tracer_repos.value $github_event"
+)
+TESTING_THE_TEST = (
+    f'ci_level:pipeline {ST_REPO} @ci.provider.name:github @ci.pipeline.name:"Testing the test" $branch $github_event'
+)
+GITLAB_UPSTREAM = (
+    f"ci_level:pipeline {ST_REPO} @ci.provider.name:gitlab -@ci.pipeline.downstream:true $branch $gitlab_source"
+)
+ST_MAIN_PIPELINES = '@ci.pipeline.name:("DataDog/system-tests" OR Nightly OR "Testing the test")'
+"""Pipelines running system-tests itself: GitLab upstream, GitHub Nightly and PR workflow (not maintenance workflows)"""
+ST_TESTS = f"test_level:test {ST_REPO} @git.is_default_branch:true $provider $library"
+
+CLOUD_COST = "aws.cost.net.amortized.shared.resources.allocated"
+SSI_VMS_AWS_ACCOUNT = "235494822917"
+TRACER_GITLAB_PROJECTS = (
+    "ci-project-name:dd-trace-* OR ci-project-name:auto_inject OR ci-project-name:agent-linux-install-script"
+)
+SYSTEM_TESTS_GITLAB_STAGES = (
+    "ci-job-stage:*auto_injection* OR ci-job-stage:docker_ssi* OR ci-job-stage:k8s_lib_injection* "
+    "OR ci-job-stage:system-tests"
+)
+DOLLARS = {"unit": {"type": "canonical_unit", "unit_name": "dollar"}}
+
+_GREEN_CI_SCOPE = (
+    f"Green CI definition: default branches, distinct commits, {SLI_DAYS}-day window. "
+    "Reconciles with [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) when template variables are "
+    "left to their defaults."
+)
+
+
+def _describe(metric: Metric, variables: str) -> str:
+    return f"{metric.value}: {METRIC_DESCRIPTIONS[metric]}.\n\n{_GREEN_CI_SCOPE}\n\nVariables: {variables}."
+
+
+# Reliability ---------------------------------------------------------------------------------------------------------
+
+
+def tracer_health_kpi(metric: Metric, title: str) -> Widget:
+    return health_query_value(
+        title,
+        TRACERS.get(metric),
+        description=_describe(metric, "tracer_repos, provider"),
+        red_below=80,
+        green_from=95,
+    )
+
+
+def tracer_health_trend() -> Widget:
+    return health_timeseries(
+        "system-tests health in tracer CIs",
+        [TRACERS.get(m) for m in (Metric.SYSTEM_TESTS_E2E, Metric.SYSTEM_TESTS_SSI, Metric.SYSTEM_TESTS)],
+        description="\n".join(
+            f"* {m.value}: {METRIC_DESCRIPTIONS[m]}"
+            for m in (Metric.SYSTEM_TESTS_E2E, Metric.SYSTEM_TESTS_SSI, Metric.SYSTEM_TESTS)
+        )
+        + f"\n\n{_GREEN_CI_SCOPE}\n\nVariables: tracer_repos, provider.",
+    )
+
+
+def share_of_failed_tracer_commits_kpi() -> Widget:
+    """Share of the tracer commits failing Green CI whose failure includes a system-tests infra failure."""
+    return query_value(
+        "Failed tracer commits with a system-tests infra failure",
+        [
+            commit_count("st_fail", TRACERS.get(Metric.SYSTEM_TESTS).fail_query, daily=False),
+            commit_count("fail", TRACERS.get(Metric.GLOBAL).fail_query, daily=False),
+        ],
+        "100 * default_zero(st_fail) / fail",
+        description=(
+            "Among tracer commits whose CI failed on default branches, the share with a system-tests infra failure "
+            "(System Tests health's failing commits divided by CI health's failing commits).\n\n"
+            f"{_GREEN_CI_SCOPE}\n\nVariables: tracer_repos, provider."
+        ),
+        number_format=PERCENT,
+        directionality="decrease_better",
+    )
+
+
+def tracer_health_table() -> Widget:
+    table = Table("@git.repository.id_v2")
+    commits = table.add_commit_count(Query(TRACERS.jobs, (SYSTEM_TESTS_JOBS,)), "Commits")
+    table.add_commit_count(TRACERS.get(Metric.SYSTEM_TESTS).fail_query, "Infra failed commits")
+    table.add_commit_count(Query(TRACERS.blocking_failed_jobs, (SYSTEM_TESTS_JOBS,)), "Failed commits, tests included")
+    for metric in (Metric.SYSTEM_TESTS_E2E, Metric.SYSTEM_TESTS_SSI, Metric.SYSTEM_TESTS):
+        table.add_health(TRACERS.get(metric), 80, 95)
+    return table.widget(
+        "system-tests health per tracer repository",
+        sort_column=commits,
+        description=(
+            "* Commits: commits running system-tests jobs\n"
+            "* Infra failed commits: commits failing System Tests health\n"
+            "* Failed commits, tests included: commits where a system-tests job blocked the pipeline, whatever "
+            "the cause (not a Green CI metric)\n\n"
+            f"{_GREEN_CI_SCOPE} Health columns use distinct commits of the whole time frame.\n\n"
+            "Variables: tracer_repos, provider."
+        ),
+    )
+
+
+def regressions_caught() -> Widget:
+    query = (
+        "test_level:test @git.is_default_branch:true @git.repository.id_v2:$tracer_repos.value "
+        "@systest.case.outcome:* @test.final_status:fail"
+    )
+    return timeseries(
+        "Tracer commits with a failed system-tests test",
+        [commit_count("q", query)],
+        [formula("q", "commits")],
+        description=(
+            "Daily tracer commits on default branches where at least one system-tests test failed: regressions "
+            "caught, or broken tests (triage tells them apart).\n\nVariables: tracer_repos."
+        ),
+        display_type="bars",
+    )
+
+
+def repo_health_kpi(metric: Metric, title: str, *, red_below: float = 45, green_from: float = 70) -> Widget:
+    return health_query_value(
+        title,
+        SYSTEM_TESTS.get(metric),
+        description=_describe(metric, "provider")
+        + "\n\nColors: devX guild incident threshold (45 %) and target (70 %).",
+        red_below=red_below,
+        green_from=green_from,
+    )
+
+
+def repo_health_trend() -> Widget:
+    metrics = (Metric.GLOBAL, Metric.INFRA, Metric.TESTS)
+    return health_timeseries(
+        "system-tests repository health (main)",
+        [SYSTEM_TESTS.get(m) for m in metrics],
+        description="\n".join(f"* {m.value}: {METRIC_DESCRIPTIONS[m]}" for m in metrics)
+        + f"\n\n{_GREEN_CI_SCOPE}\n\nThe repository belongs to the devX guild, whose official SLI uses a 14-day "
+        "window: values here use the same 7-day window as every other indicator, so they differ slightly from the "
+        "guild's. Target line: devX guild target.\n\nVariables: provider.",
+        target=70,
+    )
+
+
+# Speed ---------------------------------------------------------------------------------------------------------------
+
+
+def duration_percentiles(title: str, query: str, *, description: str, width: int = 6) -> Widget:
+    return timeseries(
+        title,
+        [
+            event_query("p50", query, "median", "@duration"),
+            event_query("p90", query, "pc90", "@duration"),
+        ],
+        [formula("p50", "p50", NANOSECONDS), formula("p90", "p90", NANOSECONDS)],
+        description=description,
+        width=width,
+    )
+
+
+def testing_the_test_duration_kpi() -> Widget:
+    return query_value(
+        "p90 PR feedback, GitHub (Testing the test)",
+        [event_query("p90", f"{TESTING_THE_TEST} -@git.is_default_branch:true", "pc90", "@duration")],
+        "p90",
+        description=(
+            "p90 duration of the GitHub `Testing the test` workflow on pull requests, last 7 days.\n\n"
+            "Variables: branch, github_event."
+        ),
+        number_format=NANOSECONDS,
+        directionality="decrease_better",
+    )
+
+
+def testing_the_test_duration() -> Widget:
+    return duration_percentiles(
+        "PR feedback, GitHub (Testing the test)",
+        f"{TESTING_THE_TEST} -@git.is_default_branch:true",
+        description=(
+            "Duration of the GitHub `Testing the test` workflow (ci.yml) on pull requests.\n\n"
+            "Variables: branch, github_event."
+        ),
+    )
+
+
+def gitlab_upstream_duration() -> Widget:
+    return duration_percentiles(
+        "GitLab pipeline duration (upstream only)",
+        GITLAB_UPSTREAM,
+        description=(
+            "Duration of the upstream GitLab pipeline of system-tests.\n\n"
+            "⚠️ It **excludes child pipelines**, where most jobs run: it is not the end-to-end feedback time, "
+            "which a widget can't compute (it needs the latest child end per upstream pipeline).\n\n"
+            "Variables: branch, gitlab_source (child pipelines always have `parent_pipeline`)."
+        ),
+    )
+
+
+def critical_path_split() -> Widget:
+    base = (
+        f'{ST_PIPELINES} -@ci.pipeline.downstream:true @ci.pipeline.name:("Testing the test" OR "DataDog/system-tests")'
+    )
+    return timeseries(
+        "Critical path: queue vs execution (p90)",
+        [
+            event_query("queue", base, "pc90", "@ci.pipeline.critical_path.queue_time", group_by=["@ci.provider.name"]),
+            event_query(
+                "execution", base, "pc90", "@ci.pipeline.critical_path.execution_time", group_by=["@ci.provider.name"]
+            ),
+        ],
+        [formula("queue", "queue", SECONDS), formula("execution", "execution", SECONDS)],
+        description=(
+            "p90 of the time spent queued and running on the critical path of `Testing the test` (GitHub) and the "
+            "upstream GitLab pipeline.\n\n⚠️ GitLab queue values (~1 s) likely exclude Kubernetes pod scheduling.\n\n"
+            "Variables: provider, branch."
+        ),
+        display_type="bars",
+    )
+
+
+def job_queue_time() -> Widget:
+    return timeseries(
+        "Job queue time (p90)",
+        [event_query("queue", ST_JOBS, "pc90", "@ci.queue_time", group_by=["@ci.provider.name"])],
+        [formula("queue", "queue", SECONDS)],
+        description=(
+            "p90 time system-tests jobs wait for a runner.\n\n⚠️ GitLab values likely exclude Kubernetes pod "
+            "scheduling.\n\nVariables: provider, branch."
+        ),
+    )
+
+
+def tracer_workflow_duration() -> Widget:
+    query = f"{TRACER_ST_WORKFLOWS} -@git.is_default_branch:true"
+    return timeseries(
+        "system-tests workflow duration in tracer PRs (p90)",
+        [event_query("p90", query, "pc90", "@duration", group_by=["@git.repository.id_v2"])],
+        [formula("p90", "p90", NANOSECONDS)],
+        description=(
+            "p90 duration of the GitHub `System Tests` / `Run system tests` workflows on tracer pull requests.\n\n"
+            "Variables: tracer_repos, github_event."
+        ),
+    )
+
+
+def tracer_job_duration() -> Widget:
+    return timeseries(
+        "system-tests job duration in tracer CIs (p90)",
+        [event_query("p90", TRACER_ST_JOBS, "pc90", "@duration", group_by=["@ci.provider.name"])],
+        [formula("p90", "p90", NANOSECONDS)],
+        description=(
+            "p90 duration of jobs tagged `ci.framework.name:system-tests` in tracer repositories, all branches.\n\n"
+            "Variables: tracer_repos, provider."
+        ),
+    )
+
+
+def main_pipeline_duration() -> Widget:
+    query = f"{ST_PIPELINES} {ST_MAIN_PIPELINES} @git.is_default_branch:true -@ci.pipeline.downstream:true $pipeline"
+    return timeseries(
+        "Pipeline duration on main (p90)",
+        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.pipeline.name"])],
+        [formula("p90", "p90", NANOSECONDS)],
+        description=(
+            "p90 duration of system-tests pipelines on main, per pipeline (GitLab: upstream only).\n\n"
+            "Variables: provider, pipeline."
+        ),
+    )
+
+
+def slowest_jobs() -> Widget:
+    query = f"{ST_JOBS} {ST_MAIN_PIPELINES} $pipeline"
+    return toplist(
+        "Slowest jobs (p90)",
+        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=15)],
+        [formula("p90", "p90", NANOSECONDS)],
+        description="p90 duration per job name.\n\nVariables: provider, branch, pipeline.",
+    )
+
+
+def slowest_stages() -> Widget:
+    query = f"{ST_JOBS} {ST_MAIN_PIPELINES} @ci.stage.name:* $pipeline"
+    return toplist(
+        "Slowest stages (p90 job duration)",
+        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.stage.name"], group_limit=15)],
+        [formula("p90", "p90", NANOSECONDS)],
+        description=(
+            "p90 job duration per stage (GitLab only: GitHub jobs have no stage). SSI stages are scenario names.\n\n"
+            "Variables: provider, branch, pipeline."
+        ),
+    )
+
+
+# Cost ----------------------------------------------------------------------------------------------------------------
+
+
+def _cloud_cost_query(name: str, tags: str, group_by: str | None = None) -> JSON:
+    by = f" by {{{group_by}}}" if group_by else ""
+    return {
+        "name": name,
+        "data_source": "cloud_cost",
+        "query": f"sum:{CLOUD_COST}{{{tags}}}{by}.rollup(sum, daily)",
+    }
+
+
+_COST_CAVEATS = (
+    "Source: Cloud Cost Management, net amortized cost of the GitLab runner pods (Kubernetes cost allocation on "
+    "`ci-project-name` / `ci-job-stage` / `ci-branch` pod labels).\n\n"
+    "* About **2 days of lag**: the last two days are always incomplete\n"
+    "* A **lower bound**: node capacity left unallocated is not spread over projects\n"
+    "* No pipeline-source tag; template variables don't apply"
+)
+
+G1_TAGS = "ci-project-name:system-tests"
+G2_TAGS = f"({TRACER_GITLAB_PROJECTS}) AND ({SYSTEM_TESTS_GITLAB_STAGES})"
+"""Keep the project scope: other projects (datadog-agent...) have `e2e` / `*docker_ssi*` stages of their own."""
+G3_TAGS = f"aws_member_account_id:{SSI_VMS_AWS_ACCOUNT} AND ci_pipeline_id:*"
+
+
+def gitlab_cost_kpi(title: str, tags: str, description: str) -> Widget:
+    return query_value(
+        title,
+        [{**_cloud_cost_query("cost", tags), "aggregator": "sum"}],
+        "cost",
+        description=f"{description}\n\n{_COST_CAVEATS}",
+        number_format=DOLLARS,
+        directionality="decrease_better",
+        precision=0,
+    )
+
+
+def gitlab_cost_trend(title: str, tags: str, group_by: str, description: str) -> Widget:
+    return timeseries(
+        title,
+        [_cloud_cost_query("cost", tags, group_by)],
+        [formula("cost", "cost", DOLLARS)],
+        description=f"{description}\n\n{_COST_CAVEATS}",
+        display_type="bars",
+    )
+
+
+def gitlab_cost_widgets() -> list[Widget]:
+    g1 = "GitLab cost of the system-tests repository pipelines (G1)."
+    g2 = "GitLab cost of system-tests jobs (SSI stages) in tracer and SSI repositories (G2)."
+    g3 = (
+        f"Cost of the AWS SSI test VMs (EC2 instances tagged `ci_pipeline_id` in account {SSI_VMS_AWS_ACCOUNT}), "
+        "all repositories (G3). NAT gateway data processing in this account (~$20k/month) is not included: it has "
+        "no CI tag and its attribution is unverified."
+    )
+    return [
+        gitlab_cost_kpi("GitLab cost, system-tests repo", G1_TAGS, g1),
+        gitlab_cost_kpi("GitLab cost, system-tests jobs in tracers", G2_TAGS, g2),
+        gitlab_cost_kpi("AWS SSI VMs cost", G3_TAGS, g3),
+        query_value(
+            "GitHub runner hours, system-tests repo",
+            [event_query("d", f"{ST_JOBS} @ci.provider.name:github", "sum", "@duration")],
+            f"d / {NS_PER_HOUR}",
+            description=(
+                "GitHub job hours of the system-tests repository. No dollar figure: standard hosted runners are not "
+                "billed on public repositories, the cost is concurrency and queueing.\n\nVariables: branch."
+            ),
+            number_format=HOURS,
+            directionality="decrease_better",
+            precision=0,
+        ),
+        gitlab_cost_trend(
+            "GitLab cost per stage, system-tests repo", G1_TAGS, "ci-job-stage", g1 + " SSI stages are scenarios."
+        ),
+        gitlab_cost_trend("GitLab cost per tracer repository", G2_TAGS, "ci-project-name", g2),
+    ]
+
+
+def runner_hours(title: str, query: str, *, group_by: str, description: str) -> Widget:
+    return timeseries(
+        title,
+        [event_query("d", query, "sum", "@duration", interval=86_400_000, group_by=[group_by])],
+        [formula(f"d / {NS_PER_HOUR}", "hours", HOURS)],
+        description=description,
+        display_type="bars",
+    )
+
+
+def repo_runner_hours() -> Widget:
+    return runner_hours(
+        "Runner hours, system-tests repo",
+        ST_JOBS,
+        group_by="@ci.provider.name",
+        description=(
+            "Daily job hours of the system-tests repository (runner wall time, not money: runner sizes differ "
+            "between providers).\n\nVariables: provider, branch."
+        ),
+    )
+
+
+def tracer_runner_hours() -> Widget:
+    return runner_hours(
+        "Runner hours, system-tests jobs in tracer CIs",
+        TRACER_ST_JOBS,
+        group_by="@ci.provider.name",
+        description=(
+            "Daily hours of system-tests jobs in tracer repositories, all branches.\n\n"
+            "Variables: tracer_repos, provider."
+        ),
+    )
+
+
+def retried_jobs() -> Widget:
+    query = f"{ST_JOBS} @ci.job.last_retry.status:*"
+    return timeseries(
+        "Retried jobs, system-tests repo",
+        [event_query("n", query, interval=86_400_000, group_by=["@ci.provider.name"])],
+        [formula("n", "retried jobs")],
+        description=(
+            "Daily jobs that needed a retry: wasted runner time and slower feedback.\n\nVariables: provider, branch."
+        ),
+        display_type="bars",
+    )
+
+
+# Coverage ------------------------------------------------------------------------------------------------------------
+
+
+def _fingerprints(name: str, outcome: str | None = None, *, daily: bool = False) -> JSON:
+    query = f"{ST_TESTS} @systest.case.outcome:{outcome}" if outcome else ST_TESTS
+    return event_query(name, query, "cardinality", "@test.fingerprint_v2", interval=86_400_000 if daily else None)
+
+
+_COVERAGE_SCOPE = (
+    "Distinct test cases (`@test.fingerprint_v2`: test, scenario, weblog, library) run on system-tests' main branch."
+    "\n\nVariables: provider, library."
+)
+
+
+def test_cases_kpi() -> Widget:
+    return query_value(
+        "Test cases run on main",
+        [_fingerprints("cases")],
+        "cases",
+        description=_COVERAGE_SCOPE,
+        directionality="increase_better",
+        precision=0,
+    )
+
+
+def enabled_share_kpi() -> Widget:
+    return query_value(
+        "Enabled test cases",
+        [_fingerprints("passed", "passed"), _fingerprints("xfailed", "xfailed"), _fingerprints("xpassed", "xpassed")],
+        "100 * passed / (passed + default_zero(xfailed) + default_zero(xpassed))",
+        description="Share of test cases that are enabled: passed / (passed + xfailed + xpassed).\n\n"
+        + _COVERAGE_SCOPE,
+        number_format=PERCENT,
+        directionality="increase_better",
+    )
+
+
+def easy_wins_kpi() -> Widget:
+    return query_value(
+        "Easy wins (xpassed test cases)",
+        [_fingerprints("xpassed", "xpassed")],
+        "xpassed",
+        description="Test cases declared as failing that pass: ready to be enabled.\n\n" + _COVERAGE_SCOPE,
+        directionality="decrease_better",
+        precision=0,
+    )
+
+
+def enabled_share_trend() -> Widget:
+    return timeseries(
+        "Enabled test cases",
+        [
+            _fingerprints("passed", "passed", daily=True),
+            _fingerprints("xfailed", "xfailed", daily=True),
+            _fingerprints("xpassed", "xpassed", daily=True),
+        ],
+        [
+            formula("100 * passed / (passed + default_zero(xfailed) + default_zero(xpassed))", "enabled", PERCENT),
+        ],
+        description="Daily share of enabled test cases.\n\n" + _COVERAGE_SCOPE,
+        yaxis={"include_zero": False, "max": "100"},
+    )
+
+
+# Failures (L1) -------------------------------------------------------------------------------------------------------
+
+
+def failure_classes() -> Widget:
+    failed = (
+        f"ci_level:job {ST_REPO} {NO_DDCI} {ST_MAIN_PIPELINES} @git.is_default_branch:true $provider $pipeline "
+        "@ci.status:error -@ci.allowed_to_fail:true -@ci.job.last_retry.status:*"
+    )
+    classes = {
+        "test": "(@error.subdomain:test OR @_dd.ci.tests.has_failed_runs:true)",
+        "timeout": "@error.subdomain:timeout -@_dd.ci.tests.has_failed_runs:true",
+        "runner": "@error.type:runner_system_failure",
+        "other infra": (
+            "-@error.subdomain:(test OR timeout) -@_dd.ci.tests.has_failed_runs:true -@error.type:runner_system_failure"
+        ),
+    }
+    queries = [
+        event_query(f"q{i}", f"{failed} {condition}", interval=86_400_000)
+        for i, condition in enumerate(classes.values())
+    ]
+    return timeseries(
+        "Failed jobs on main, by cause",
+        queries,
+        [formula(f"q{i}", alias) for i, alias in enumerate(classes)],
+        description=(
+            "Daily failed jobs on main (after retries, not allowed to fail), split by cause: test failures, "
+            "timeouts, GitLab runner system failures, and other infra failures.\n\nVariables: provider, pipeline."
+        ),
+        display_type="bars",
+    )
+
+
+def main_pipeline_results() -> Widget:
+    query = f"{ST_PIPELINES} {ST_MAIN_PIPELINES} @git.is_default_branch:true -@ci.pipeline.downstream:true $pipeline"
+    return timeseries(
+        "Pipelines on main, by status",
+        [event_query("n", query, interval=86_400_000, group_by=["@ci.status"])],
+        [formula("n", "pipelines")],
+        description="Daily system-tests pipelines on main (GitLab: upstream only).\n\nVariables: provider, pipeline.",
+        display_type="bars",
+    )
+
+
+def testing_the_test_results() -> Widget:
+    query = f"{TESTING_THE_TEST} -@git.is_default_branch:true"
+    return timeseries(
+        "Testing the test on PRs, by status",
+        [event_query("n", query, interval=86_400_000, group_by=["@ci.status"])],
+        [formula("n", "runs")],
+        description=(
+            "Daily `Testing the test` runs on pull requests. Failures mix broken PRs and flakiness.\n\n"
+            "Variables: branch, github_event."
+        ),
+        display_type="bars",
+    )
+
+
+def retry_rate() -> Widget:
+    return timeseries(
+        "Retried job rate",
+        [
+            event_query(
+                "retried", f"{ST_JOBS} @ci.job.last_retry.status:*", interval=86_400_000, group_by=["@ci.provider.name"]
+            ),
+            event_query("all", ST_JOBS, interval=86_400_000, group_by=["@ci.provider.name"]),
+        ],
+        [formula("100 * default_zero(retried) / all", "retried", PERCENT)],
+        description="Daily share of jobs that needed a retry.\n\nVariables: provider, branch.",
+    )
+
+
+def worst_jobs_on_main() -> Widget:
+    table = Table("@ci.job.name")
+    table.add_commit_count(Query(SYSTEM_TESTS.jobs), "Commits")
+    failed = table.add_commit_count(Query(SYSTEM_TESTS.blocking_failed_jobs), "Failed commits")
+    table.add_commit_count(
+        Query(SYSTEM_TESTS.infra_failed_jobs, (f"-{RUNNER_SYSTEM_FAILURE}",)), "Infra failed commits"
+    )
+    table.add_health(
+        HealthQueries(Metric.GLOBAL, Query(SYSTEM_TESTS.jobs), Query(SYSTEM_TESTS.blocking_failed_jobs)),
+        80,
+        95,
+        alias="Success rate",
+    )
+    return table.widget(
+        "Jobs failing main",
+        sort_column=failed,
+        description=(
+            "Per job name, on main:\n\n"
+            "* Commits: commits where it ran\n"
+            "* Failed commits: commits where it failed and made the pipeline fail (after retries, not allowed to "
+            "fail), whatever the cause\n"
+            "* Infra failed commits: same, excluding test failures and runner system failures (Green CI infra rule)\n"
+            "* Success rate: share of its commits without failure\n\n"
+            "Variables: provider."
+        ),
+    )
