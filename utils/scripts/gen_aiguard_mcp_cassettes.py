@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Generate the hand-crafted VCR cassettes of the AI Guard OpenAI hosted MCP tests.
+"""Generate the hand-crafted VCR cassettes of the AI Guard provider-managed MCP tests.
 
-Covers tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py (RFC "AI Guard MCP tool
-calls and extensible connection policies", Delivery 1). No real OpenAI or AI Guard call is needed.
+Covers the OpenAI Responses hosted MCP tests of
+tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py (RFC "AI Guard MCP tool calls and
+extensible connection policies", Milestone 1). No real OpenAI or AI Guard call is needed.
 
 The dd-apm-test-agent VCR proxy (ddapm_test_agent/vcr_proxy.py, _generate_cassette_name) resolves
 a request to the cassette file
 
     <provider>/<test_name>_<safe_path>_<method>_<hash8>.json
 
-where test_name is the pytest originalname sent by TestAgentAPI.vcr_context, safe_path is the
-proxied path with every character other than [A-Za-z0-9.-] turned into "_" (aiguard/evaluate ->
+where test_name is the pytest originalname sent by TestAgentAPI.vcr_context, followed by the
+_<key>_<value> of each parameter the test passes to it, safe_path is the proxied path, query string
+included, with every character other than [A-Za-z0-9.-] turned into "_" (aiguard/evaluate ->
 aiguard_evaluate, openai/responses -> openai_responses), and
 
     hash8 = sha256(f"{path}:POST:{json.dumps(json.loads(body), sort_keys=True)}").hexdigest()[:8]
@@ -29,7 +31,10 @@ The AI Guard cassettes carry the meta the python tracer sends from the openai-py
 different meta needs cassettes of its own.
 
 Every expected AI Guard payload is authored below by hand from the RFC contract, not derived
-from a tracer implementation.
+from a tracer implementation. The exceptions are the tests of RECORDED_TESTS:
+they call a public MCP server, and their cassettes are recorded from the real APIs with
+./utils/scripts/generate-integration-framework-cassettes.sh. This script never writes nor deletes
+those, and reports a recorded test without the expected number of cassettes.
 
 Run from the repo root:  python3 utils/scripts/gen_aiguard_mcp_cassettes.py
 Pass --check to report drift without writing anything (used by format.sh --check).
@@ -43,7 +48,7 @@ import sys
 from pathlib import Path
 
 CASSETTES_ROOT = Path("tests/integration_frameworks/utils/vcr-cassettes")
-# Every cassette this script owns starts with this prefix, which is how stale ones are found.
+# Every OpenAI cassette this script owns starts with this prefix, which is how stale ones are found.
 # Provider-specific on purpose, so tests of other providers can own their own MCP cassettes.
 OWNED_PREFIX = "test_ai_guard_openai_mcp_"
 
@@ -224,6 +229,98 @@ EXAMPLE_SSE_TOOL = {
     "require_approval": "never",
 }
 
+
+def _example_sse_server(position: int) -> dict:
+    return {
+        "id": server_id(position),
+        "managed_by": "provider",
+        "name": "example_sse",
+        "url": "https://mcp.example.com/sse",
+        "transport": "unknown",
+        "tools": {"read_docs": "read_docs"},
+    }
+
+
+# The other URL rules of the RFC, one group of servers per request: server_label, configured server_url
+# and the url reported in mcp_servers (None: omitted). Each request has at most seven servers,
+# so that its evaluated conversation stays under the default limit of 16 messages a tracer reports.
+URL_RULE_VECTORS: dict[str, list[tuple[str, str, str | None]]] = {
+    "host": [
+        ("fullwidth_host", "http://\uff45\uff58\uff41\uff4d\uff50\uff4c\uff45.com/mcp", "http://example.com/mcp"),
+        ("ideographic_full_stop", "http://example\u3002com/mcp", "http://example.com/mcp"),
+        ("soft_hyphen", "http://exam\u00adple.com/mcp", "http://example.com/mcp"),
+        ("uppercase_host", "https://MCP.example.com/MCP/Tools", "https://mcp.example.com/MCP/Tools"),
+        ("default_port", "http://mcp.example.com:80/mcp", "http://mcp.example.com/mcp"),
+        ("custom_port", "https://mcp.example.com:8443/mcp", "https://mcp.example.com:8443/mcp"),
+        ("credentials", "https://u:p@mcp.example.com/mcp?token=t#f", "https://mcp.example.com/mcp"),
+    ],
+    "ip": [
+        ("ipv4_hexadecimal", "http://0x7f.1/mcp", "http://127.0.0.1/mcp"),
+        ("ipv4_shorthand", "http://127.1/mcp", "http://127.0.0.1/mcp"),
+        ("ipv4_octal", "http://0177.0.0.1/mcp", "http://127.0.0.1/mcp"),
+        ("ipv4_mapped_ipv6", "http://[::ffff:1.2.3.4]/mcp", "http://[::ffff:102:304]/mcp"),
+        ("ipv6_uppercase", "http://[2001:DB8:0:0:0:0:0:1]/mcp", "http://[2001:db8::1]/mcp"),
+    ],
+    "no_url": [
+        ("ipv4_out_of_range", "http://1.2.3.256/mcp", None),
+        ("ipv4_hexadecimal_out_of_range", "http://0x100.1.1.1/mcp", None),
+        ("punycode_host", "http://xn--bcher-kva.example/mcp", None),
+        ("backslash_in_authority", "https://mcp.example.com\\@evil.example/mcp", None),
+        ("forbidden_host_code_point", "http://exa|mple.com/mcp", None),
+        ("ipv6_zone_id", "http://[::1%25eth0]/mcp", None),
+    ],
+    "path": [
+        ("backslash_in_path", "https://mcp.example.com/mcp\\v1", "https://mcp.example.com/mcp/v1"),
+        ("dot_segments", "https://mcp.example.com/a/../mcp/./v1", "https://mcp.example.com/mcp/v1"),
+        ("parent_of_root", "https://mcp.example.com/mcp/..", "https://mcp.example.com/"),
+        ("empty_path", "https://mcp.example.com", "https://mcp.example.com/"),
+        ("space_in_path", "https://mcp.example.com/mcp docs", "https://mcp.example.com/mcp%20docs"),
+        ("non_ascii_path", "https://mcp.example.com/café", "https://mcp.example.com/caf%C3%A9"),
+        ("encoded_slash", "https://mcp.example.com/a%2fb", "https://mcp.example.com/a%2fb"),
+    ],
+}
+MAX_REPORTED_MESSAGES = 16
+URL_RULES_PROMPT = "Run the lookup tool of every MCP server."
+
+
+def _url_rule_scenario(group: str, vectors: list[tuple[str, str, str | None]]) -> dict:
+    """One call per vector of a group: each server reports its canonical URL, or none."""
+    calls = [(f"mcp_system_tests_url_{group}_{index}", label) for index, (label, _, _) in enumerate(vectors)]
+    return {
+        "input": URL_RULES_PROMPT,
+        "tools": [_vector_tool(label, url) for label, url, _ in vectors],
+        "output": [
+            _mcp_call(item_id, label, f"{label}_lookup", LOOKUP_ARGUMENTS, LOOKUP_OUTPUT) for item_id, label in calls
+        ],
+        "guard_messages": [
+            turn
+            for position, (item_id, label) in enumerate(calls, start=1)
+            for turn in _mcp_call_turns(
+                item_id, f"{label}_lookup", LOOKUP_ARGUMENTS, LOOKUP_OUTPUT, server_id(position)
+            )
+        ],
+        "mcp_servers": [
+            _vector_server(label, url, server_id(position)) for position, (label, _, url) in enumerate(vectors, start=1)
+        ],
+        "verdict": "ALLOW",
+    }
+
+
+# A server of the conversation history that the request no longer declares: the tracer only knows its
+# label, so its entry has a name and no url.
+WIKI_SEARCH_ARGUMENTS = '{"query":"MCP server ID"}'
+WIKI_SEARCH_OUTPUT = "The server ID is local to one request."
+HISTORY_FOLLOW_UP = "Ask the example MCP server again, and quote the RFC this time."
+QUOTE_ARGUMENTS = '{"question":"Quote the AI Guard MCP RFC."}'
+QUOTE_OUTPUT = "Each MCP tool call includes an mcp.server_id."
+WIKI_SERVER = {
+    "id": server_id(2),
+    "managed_by": "provider",
+    "name": "wiki",
+    "transport": "unknown",
+    "tools": {"search_pages": "search_pages"},
+}
+
 # test name -> scenario. request is what the test sends to the weblog POST /responses/create
 # (input and model, plus the tools parameter), output is the OpenAI response output, and
 # guard_messages / mcp_servers are the expected AI Guard evaluation of the response.
@@ -354,17 +451,71 @@ SCENARIOS: dict[str, dict] = {
             ),
             *_mcp_call_turns("mcp_system_tests_7_1", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT, server_id(2)),
         ],
-        "mcp_servers": [
-            EXAMPLE_SERVER,
-            {
-                "id": server_id(2),
-                "managed_by": "provider",
-                "name": "example_sse",
-                "url": "https://mcp.example.com/sse",
-                "transport": "unknown",
-                "tools": {"read_docs": "read_docs"},
-            },
+        "mcp_servers": [EXAMPLE_SERVER, _example_sse_server(2)],
+        "verdict": "ALLOW",
+    },
+    **{
+        f"test_ai_guard_openai_mcp_server_url_rules_group_{group}": _url_rule_scenario(group, vectors)
+        for group, vectors in URL_RULE_VECTORS.items()
+    },
+    # The same server in two requests of one test: mcp_2 after the example server, then mcp_1 alone.
+    "test_ai_guard_openai_mcp_server_ids_are_request_local_turn_1": {
+        "input": "Ask the example MCP server about the RFC, then read its docs.",
+        "tools": [EXAMPLE_TOOL, EXAMPLE_SSE_TOOL],
+        "output": [
+            _mcp_call("mcp_system_tests_8_0", "example", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT),
+            _mcp_call("mcp_system_tests_8_1", "example_sse", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT),
         ],
+        "guard_messages": [
+            *_mcp_call_turns(
+                "mcp_system_tests_8_0", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT, EXAMPLE_ID
+            ),
+            *_mcp_call_turns("mcp_system_tests_8_1", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT, server_id(2)),
+        ],
+        "mcp_servers": [EXAMPLE_SERVER, _example_sse_server(2)],
+        "verdict": "ALLOW",
+    },
+    "test_ai_guard_openai_mcp_server_ids_are_request_local_turn_2": {
+        "input": "Read the docs of the example MCP server.",
+        "tools": [EXAMPLE_SSE_TOOL],
+        "output": [
+            _mcp_call("mcp_system_tests_9_0", "example_sse", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT),
+        ],
+        "guard_messages": _mcp_call_turns(
+            "mcp_system_tests_9_0", "read_docs", READ_DOCS_ARGUMENTS, READ_DOCS_OUTPUT, server_id(1)
+        ),
+        "mcp_servers": [_example_sse_server(1)],
+        "verdict": "ALLOW",
+    },
+    # The input replays the mcp_call items of an earlier response: they are MCP tool calls too, so the
+    # prompt evaluation reports their servers. The wiki server is no longer declared: it is known by its
+    # label alone, and numbered after the declared example server.
+    "test_ai_guard_openai_mcp_call_in_history": {
+        "input": [
+            {"role": "user", "content": _PROMPT},
+            _mcp_call("mcp_system_tests_10_0", "example", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT),
+            _mcp_call("mcp_system_tests_10_1", "wiki", "search_pages", WIKI_SEARCH_ARGUMENTS, WIKI_SEARCH_OUTPUT),
+            {"role": "user", "content": HISTORY_FOLLOW_UP},
+        ],
+        "tools": [EXAMPLE_TOOL],
+        "output": [
+            _mcp_call("mcp_system_tests_10_2", "example", "ask_question", QUOTE_ARGUMENTS, QUOTE_OUTPUT),
+        ],
+        "prompt_messages": [
+            {"role": "user", "content": _PROMPT},
+            *_mcp_call_turns(
+                "mcp_system_tests_10_0", "ask_question", ASK_QUESTION_ARGUMENTS, ASK_QUESTION_OUTPUT, EXAMPLE_ID
+            ),
+            *_mcp_call_turns(
+                "mcp_system_tests_10_1", "search_pages", WIKI_SEARCH_ARGUMENTS, WIKI_SEARCH_OUTPUT, server_id(2)
+            ),
+            {"role": "user", "content": HISTORY_FOLLOW_UP},
+        ],
+        "prompt_mcp_servers": [EXAMPLE_SERVER, WIKI_SERVER],
+        "guard_messages": _mcp_call_turns(
+            "mcp_system_tests_10_2", "ask_question", QUOTE_ARGUMENTS, QUOTE_OUTPUT, EXAMPLE_ID
+        ),
+        "mcp_servers": [EXAMPLE_SERVER, WIKI_SERVER],
         "verdict": "ALLOW",
     },
 }
@@ -453,54 +604,120 @@ def _openai_cassette(test_name: str, scenario: dict, index: int) -> tuple[str, s
     )
 
 
+def _evaluation_cassettes(
+    test_name: str,
+    meta: dict,
+    prompt_messages: list[dict],
+    prompt_mcp_servers: list[dict] | None,
+    response_messages: list[dict],
+    mcp_servers: list[dict] | None,
+    verdict: str,
+) -> list[tuple[str, str]]:
+    """The AI Guard cassettes of one call: the evaluation before the model call, then the one after it."""
+    # Before the model call: the input, which only references the MCP servers of its history.
+    prompt_attributes: dict = {"messages": prompt_messages, "meta": meta}
+    if prompt_mcp_servers is not None:
+        prompt_attributes["mcp_servers"] = prompt_mcp_servers
+    prompt_evaluation = _evaluation("ALLOW", prompt_reason(test_name), [], blocking=False)
+    prompt = _guard_cassette(test_name, prompt_attributes, prompt_evaluation)
+
+    # After the model call: input plus response, with the referenced MCP servers.
+    attributes: dict = {"messages": [*prompt_messages, *response_messages], "meta": meta}
+    assert len(attributes["messages"]) <= MAX_REPORTED_MESSAGES, (
+        f"{test_name}: the tracer would truncate the {len(attributes['messages'])} messages it reports"
+    )
+    if mcp_servers is not None:
+        attributes["mcp_servers"] = mcp_servers
+    for body in (prompt_attributes, attributes):
+        assert LEAK_MARKER not in json.dumps(body), f"{test_name}: a credential would be sent to AI Guard"
+    if verdict == "ALLOW":
+        evaluation = _evaluation("ALLOW", response_reason(test_name), [], blocking=False)
+    else:
+        evaluation = _evaluation(verdict, response_reason(test_name), ["jailbreak"], blocking=True)
+    response = _guard_cassette(test_name, attributes, evaluation)
+    assert response[0] != prompt[0], f"{test_name}: prompt and response evaluations collide on {prompt[0]}"
+    return [prompt, response]
+
+
 def build_corpus() -> dict[str, str]:
     """Relative cassette path -> content, for every scenario."""
     contents: dict[str, str] = {}
     for index, (test_name, scenario) in enumerate(SCENARIOS.items(), start=1):
         assert test_name.startswith(OWNED_PREFIX), test_name
-        user = {"role": "user", "content": scenario["input"]}
+        # A plain input is one user message. An input with history is converted by hand in prompt_messages.
+        prompt_messages = scenario.get("prompt_messages", [{"role": "user", "content": scenario["input"]}])
+        cassettes = _evaluation_cassettes(
+            test_name,
+            AI_GUARD_META,
+            prompt_messages,
+            scenario.get("prompt_mcp_servers"),
+            scenario["guard_messages"],
+            scenario["mcp_servers"],
+            scenario["verdict"],
+        )
+        contents.update([*cassettes, _openai_cassette(test_name, scenario, index)])
 
-        # Before the model call: the prompt alone, which references no MCP server.
-        prompt_attributes = {"messages": [user], "meta": AI_GUARD_META}
-        prompt_evaluation = _evaluation("ALLOW", prompt_reason(test_name), [], blocking=False)
-        path, content = _guard_cassette(test_name, prompt_attributes, prompt_evaluation)
-        contents[path] = content
-
-        # After the model call: prompt plus response, with the referenced MCP servers.
-        attributes: dict = {"messages": [user, *scenario["guard_messages"]], "meta": AI_GUARD_META}
-        if scenario["mcp_servers"] is not None:
-            attributes["mcp_servers"] = scenario["mcp_servers"]
-        request_body = json.dumps(attributes)
-        assert LEAK_MARKER not in request_body, f"{test_name}: a credential would be sent to AI Guard"
-        if scenario["verdict"] == "ALLOW":
-            evaluation = _evaluation("ALLOW", response_reason(test_name), [], blocking=False)
-        else:
-            evaluation = _evaluation(scenario["verdict"], response_reason(test_name), ["jailbreak"], blocking=True)
-        path, content = _guard_cassette(test_name, attributes, evaluation)
-        assert path not in contents, f"{test_name}: prompt and response evaluations collide on {path}"
-        contents[path] = content
-
-        path, content = _openai_cassette(test_name, scenario, index)
-        contents[path] = content
     return contents
+
+
+# The cassettes this script owns, by provider directory: the ones whose name starts with one of the prefixes.
+OWNED_CASSETTES: dict[str, tuple[str, ...]] = {
+    "aiguard": (OWNED_PREFIX,),
+    "openai": (OWNED_PREFIX,),
+}
+
+# Tests whose cassettes are recorded from the real APIs, not written by this script, with the number of
+# cassettes each one has by provider directory: the prompt and the response evaluations, and the model call.
+RECORDED_TESTS: dict[str, dict[str, int]] = {
+    "test_ai_guard_openai_mcp_public_server_call": {"aiguard": 2, "openai": 1},
+}
+
+
+def _recorded_by(test_name: str, file_name: str) -> bool:
+    return file_name.startswith(f"{test_name}_")
 
 
 def _owned_on_disk() -> set[str]:
     return {
         f"{provider}/{path.name}"
-        for provider in ("aiguard", "openai")
-        for path in (CASSETTES_ROOT / provider).glob(f"{OWNED_PREFIX}*.json")
+        for provider, prefixes in OWNED_CASSETTES.items()
+        for prefix in prefixes
+        for path in (CASSETTES_ROOT / provider).glob(f"{prefix}*.json")
+        if not any(_recorded_by(test_name, path.name) for test_name in RECORDED_TESTS)
     }
+
+
+def _recording_differences() -> list[str]:
+    """The recorded tests without the expected number of cassettes, as drift entries: missing ones, or stale
+    ones left by a recording of another request body, which never replace the previous files.
+    """
+    differences = []
+    for test_name, counts in RECORDED_TESTS.items():
+        for provider, count in counts.items():
+            found = len(list((CASSETTES_ROOT / provider).glob(f"{test_name}_*.json")))
+            if found != count:
+                differences.append(
+                    f"{provider}/{test_name}_* ({found} recorded cassettes, expected {count}): delete them and"
+                    " record them again with ./utils/scripts/generate-integration-framework-cassettes.sh"
+                )
+    return differences
 
 
 def main(argv: list[str]) -> int:
     check = "--check" in argv[1:]
     assert CASSETTES_ROOT.is_dir(), f"missing {CASSETTES_ROOT}; run from repo root"
     contents = build_corpus()
+    for test_name in RECORDED_TESTS:
+        for name in contents:
+            assert not _recorded_by(test_name, Path(name).name), (
+                f"{name}: this script must not write the cassettes of the recorded test {test_name}, told apart by"
+                f" the prefix {test_name}_ (rename a generated test that starts with it)"
+            )
     orphans = sorted(_owned_on_disk() - set(contents))
+    recording_differences = _recording_differences()
 
     if check:
-        differences = [f"{name} (would be deleted)" for name in orphans]
+        differences = [f"{name} (would be deleted)" for name in orphans] + recording_differences
         for name, content in sorted(contents.items()):
             path = CASSETTES_ROOT / name
             if not path.is_file():
@@ -522,7 +739,9 @@ def main(argv: list[str]) -> int:
         print(f"removed orphan cassette {orphan}")
     for name in sorted(contents):
         print(f"wrote {name}")
-    return 0
+    for difference in recording_differences:
+        print(f"recording out of date: {difference}")
+    return 1 if recording_differences else 0
 
 
 if __name__ == "__main__":

@@ -405,7 +405,9 @@ manifest:
   ? tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_traceparent_trace_flags_randomness_bit_propagation
   : missing_feature (Random trace ID flag propagation is not supported yet)
   ? tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_traceparent_trace_flags_sampling_with_randomness_bit
-  : missing_feature (Rust rejects trace flags 0x03 for traceparent version 00)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (Rust rejects trace flags 0x03 for traceparent version 00)
+      component_version: <0.7.0
   tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_tracestate_empty_header:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rs extractors read only the first header value; DataDog/dd-trace-rs#33)
       component_version: <0.5.3-dev+2349288
@@ -545,6 +547,7 @@ manifest:
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature  # Created by easy win activation script
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: missing_feature  # Created by easy win activation script
   tests/parametric/test_process_discovery.py: missing_feature
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling: '>=0.6.1-dev'  # sampling decision API (datadog-telemetry-api)
   tests/parametric/test_sampling_span_tags.py: '>=0.2.1'  # Modified by easy win activation script
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=0.4.0'
