@@ -1,0 +1,22 @@
+name: Verify weblog mirror access
+
+on:
+  push:
+    branches:
+      - juanjo/verify-weblog-mirror-from-github-actions
+    paths:
+      - .github/workflows/verify-weblog-mirror.yml
+
+permissions: {}
+
+jobs:
+  verify-mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WEBLOG_BASE_IMAGE: registry.ddbuild.io/system-tests/mirror/datadog/system-tests:django-poc.base-8dc193e2c9d2
+    steps:
+      - name: Inspect the mirrored weblog base image
+        run: timeout 30s docker manifest inspect "$WEBLOG_BASE_IMAGE" > /dev/null
+      - name: Pull the mirrored weblog base image
+        run: timeout 120s docker pull --platform linux/amd64 "$WEBLOG_BASE_IMAGE"
