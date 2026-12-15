@@ -9,7 +9,7 @@ The Datadog dashboards about system-tests are defined as code in [`utils/scripts
 | `l0-management` | system-tests overview | management | reliability, speed, cost and coverage, KPIs and trends |
 | `l1-core-team` | system-tests - Core team | system-tests core team | what to fix in system-tests: slow scenarios and jobs, tests failing on many branches, causes of infra failures. No metric of the overview is repeated |
 
-The core-team dashboard names what to look at: the slowest scenario runs (GitLab runs one scenario per job), weblog builds and jobs on system-tests PR CI, and the slowest system-tests jobs and stages in tracer CIs, with their duration per repository; the tests, scenarios and weblogs failing on the most branches (failures on main are rare, a test failing on many unrelated branches is flaky or broken); and infra failures by error cluster, error subdomain and job, in system-tests and in tracer CIs, with the latest ones to open.
+The core-team dashboard names what to look at: the slowest scenario runs (GitLab runs one scenario per job), the slowest scenarios and the CI time spent per scenario (GitHub `Run <SCENARIO> scenario` steps), weblog builds and GitLab SSI stages, on system-tests PR CI and in tracer CIs, with system-tests job duration per tracer repository; the tests, scenarios and weblogs failing on the most branches (failures on main are rare, a test failing on many unrelated branches is flaky or broken); and infra failures by error cluster and job, in system-tests and in tracer CIs, ranked by the number of branches they hit (a cause hitting a single branch usually comes from that branch's change), with the latest ones to open.
 
 Deeper investigation dashboards (L2) can reuse the same indicators.
 
