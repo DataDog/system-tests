@@ -17,14 +17,21 @@ from utils._logger import logger
 from utils._weblog import weblog
 from utils.mocked_backend.ffe import MockedBackendFFEStatus, ffe_library_config_url
 
-from ._core import DdTraceEndToEndScenario, FakeDatadogKey, ScenarioGroup, scenario_groups as all_scenario_groups
+from ._core import (
+    AGENT_TARGET_ENV_VARS,
+    JAVA_TRUSTSTORE_CONTAINER_PATH,
+    JAVA_TRUSTSTORE_SOURCE,
+    MOCKED_BACKEND_CA_BUNDLE_CONTAINER_PATH,
+    MOCKED_BACKEND_CA_BUNDLE_SOURCE,
+    DdTraceEndToEndScenario,
+    FakeDatadogKey,
+    ScenarioGroup,
+    scenario_groups as all_scenario_groups,
+)
 
 
-DIRECT_EVP_CA_BUNDLE_SOURCE = "./utils/build/docker/agent/ca-certificates.crt"
-DIRECT_EVP_CA_BUNDLE_CONTAINER_PATH = "/etc/ssl/certs/ca-certificates.crt"
-# the JVM does not use the system CA bundle: it gets the same CA in its own trust store (PKCS12, built with keytool)
-JAVA_TRUSTSTORE_SOURCE = "./utils/proxy/.mitmproxy/mitmproxy-ca-truststore.p12"
-JAVA_TRUSTSTORE_CONTAINER_PATH = "/etc/ssl/certs/mitmproxy-ca-truststore.p12"
+DIRECT_EVP_CA_BUNDLE_SOURCE = MOCKED_BACKEND_CA_BUNDLE_SOURCE
+DIRECT_EVP_CA_BUNDLE_CONTAINER_PATH = MOCKED_BACKEND_CA_BUNDLE_CONTAINER_PATH
 DIRECT_EVP_EXPOSURES_PATH = "/api/v2/exposures"
 DIRECT_EVP_FLAGEVALUATIONS_PATH = "/api/v2/flagevaluation"
 DIRECT_EVP_SIGNAL_PATHS = frozenset({DIRECT_EVP_EXPOSURES_PATH, DIRECT_EVP_FLAGEVALUATIONS_PATH})
@@ -36,15 +43,7 @@ DIRECT_EVP_SHUTDOWN_EVIDENCE_FILENAME = "direct_evp_shutdown.json"
 DIRECT_EVP_STOP_TIMEOUT_SECONDS = 10
 DIRECT_EVP_SHUTDOWN_BOUND_SECONDS = DIRECT_EVP_STOP_TIMEOUT_SECONDS + 2
 DIRECT_EVP_SHUTDOWN_MARKER_EVENT = "system_tests.ffe.shutdown.server_closed"
-DIRECT_EVP_AGENT_VARIABLES = (
-    "DD_AGENT_HOST",
-    "DD_DOGSTATSD_HOST",
-    "DD_DOGSTATSD_PORT",
-    "DD_DOGSTATSD_URL",
-    "DD_TRACE_AGENT_HOSTNAME",
-    "DD_TRACE_AGENT_PORT",
-    "DD_TRACE_AGENT_URL",
-)
+DIRECT_EVP_AGENT_VARIABLES = AGENT_TARGET_ENV_VARS
 DIRECT_EVP_SHUTDOWN_FLUSH_ENV = "SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED"
 
 

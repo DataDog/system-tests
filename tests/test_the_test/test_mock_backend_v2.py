@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from utils import scenarios
 from utils.interfaces._mocked_backend import _MockedBackendInterfaceValidator
 from utils._context.containers import MockedBackendContainer, TestedContainer as _TestedContainer
-from utils._context._scenarios.agentless_endtoend import JAVA_TRUSTSTORE_SOURCE
+from utils._context._scenarios._core import JAVA_TRUSTSTORE_SOURCE
 from utils.mocked_backend import MockedBackendClient, MockedBackendServer
 from utils.mocked_backend._tls import generate_certificate
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH

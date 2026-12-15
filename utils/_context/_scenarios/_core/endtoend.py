@@ -31,6 +31,21 @@ from utils import usage_telemetry
 from .fake_datadog_keys import FakeDatadogKey
 from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups as all_scenario_groups
 
+MOCKED_BACKEND_CA_BUNDLE_SOURCE = "./utils/build/docker/agent/ca-certificates.crt"
+MOCKED_BACKEND_CA_BUNDLE_CONTAINER_PATH = "/etc/ssl/certs/ca-certificates.crt"
+# The JVM does not use the system CA bundle: it gets the same CA in its own PKCS12 truststore (built with keytool).
+JAVA_TRUSTSTORE_SOURCE = "./utils/proxy/.mitmproxy/mitmproxy-ca-truststore.p12"
+JAVA_TRUSTSTORE_CONTAINER_PATH = "/etc/ssl/certs/mitmproxy-ca-truststore.p12"
+AGENT_TARGET_ENV_VARS = (
+    "DD_AGENT_HOST",
+    "DD_DOGSTATSD_HOST",
+    "DD_DOGSTATSD_PORT",
+    "DD_DOGSTATSD_URL",
+    "DD_TRACE_AGENT_HOSTNAME",
+    "DD_TRACE_AGENT_PORT",
+    "DD_TRACE_AGENT_URL",
+)
+
 
 class DockerScenario(Scenario):
     """Scenario that tests docker containers"""
