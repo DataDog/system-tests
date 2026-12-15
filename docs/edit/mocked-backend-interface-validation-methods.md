@@ -46,6 +46,8 @@ for data in interfaces.mocked_backend.get_data("/api/v2/apmtelemetry", with_api_
 - `get_spans(request=None, *, with_api_key=None)`: `(data, span)` for every span, optionally only those of the weblog request
 - `get_spans_list(request, *, with_api_key=None)`: the spans of the weblog request, as a list
 - `get_appsec_data(request, *, with_api_key=None)`: `(data, span, appsec_data)` for every span of the request carrying AppSec data (`_dd.appsec.json`, or meta struct)
+- `get_otel_spans(request=None, *, with_api_key=None)`: `(data, resource_span, span)` for every OTLP span sent to `/v1/traces`, optionally filtered to those of the weblog request and their descendants
+- `get_otel_trace_id(request, *, accepted_by=None, with_api_key=None)`: matching OTLP trace IDs sent to `/v1/traces`, optionally requiring an accepted 2xx response without rejected spans from `accepted_by`
 - `assert_trace_exists(request, *, with_api_key=None)`: fail if no trace has a span of the weblog request
 
 ### Other products
