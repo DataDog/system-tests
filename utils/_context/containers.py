@@ -1475,7 +1475,7 @@ class WeblogContainer(TestedContainer):
             return
 
         try:
-            r = weblog.get("/flush", timeout=30)
+            r = weblog.get("/flush", timeout=10)
             assert r.status_code == HTTPStatus.OK
         except Exception as e:
             self.healthy = False
