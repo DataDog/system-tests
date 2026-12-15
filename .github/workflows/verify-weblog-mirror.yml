@@ -1,4 +1,4 @@
-name: Verify authenticated GHCR weblog image access
+name: Verify the system-tests GHCR package
 
 on:
   push:
@@ -14,8 +14,14 @@ jobs:
   verify-ghcr:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        tag:
+          - fastify.base-v6903
+          - django-poc.base-8dc193e2c9d2
     env:
-      WEBLOG_BASE_IMAGE: ghcr.io/datadog/system-tests/datadog/system-tests:django-poc.base-8dc193e2c9d2
+      WEBLOG_BASE_IMAGE: ghcr.io/datadog/system-tests:${{ matrix.tag }}
     steps:
       - name: Log in to GHCR with the workflow token
         uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
@@ -26,4 +32,5 @@ jobs:
       - name: Inspect the weblog base image
         run: timeout 30s docker manifest inspect "$WEBLOG_BASE_IMAGE" > /dev/null
       - name: Pull the weblog base image
+        if: matrix.tag != 'fastify.base-v6903'
         run: timeout 120s docker pull --platform linux/amd64 "$WEBLOG_BASE_IMAGE"
