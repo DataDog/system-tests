@@ -1,102 +1,184 @@
 """L0: management view of system-tests: reliability, speed, cost and coverage.
 
-Standalone, not built around one decision: template variables narrow it down (CI provider, tracer repositories,
-branch, pipeline source), and trends follow the dashboard time frame. KPIs always cover the last 7 days.
+A weekly snapshot leads into trends and breakdowns. Detailed pipeline diagnostics and definitions come last.
+Presentation is local to this dashboard; indicator queries and the core-team dashboard stay shared and unchanged.
 """
 
 from . import _indicators as ind
+from ._gitlab_feedback import gitlab_feedback_duration
 from ._green_ci import Metric
 from ._registry import TAGS, dashboard_link
-from ._widgets import JSON, dashboard, group, note
+from ._widgets import JSON, Widget, dashboard, group, note
 
 TITLE = "system-tests overview"
 
 DESCRIPTION = """\
-How reliable, fast and costly system-tests is, and what it covers. Managed as code in DataDog/system-tests \
+Weekly reliability, feedback speed, compute spend and test coverage. Start with the weekly snapshot; \
+trends and breakdowns follow the selected time frame. Managed as code in DataDog/system-tests \
 (utils/scripts/dashboards): edits in the UI are overwritten on the next publish."""
 
-VARIABLES = ("tracer_repos", "provider", "branch", "github_event", "gitlab_source", "library")
+VARIABLES = ("tracer_repos", "provider", "branch", "library")
 
 
-def _header() -> JSON:
+def _present(widget: Widget, title: str, *, width: int = 6, height: int = 4) -> Widget:
+    """Apply L0 sizing and quieter legends without changing the indicator's calculations or time window."""
+    widget.width, widget.height = width, height
+    definition = widget.definition
+    definition["title"] = title
+    if definition["type"] == "timeseries":
+        definition["legend_columns"] = ["value"]
+        definition["legend_size"] = "2"
+        for request in definition["requests"]:
+            grouped = any(query.get("group_by") or " by {" in query.get("query", "") for query in request["queries"])
+            request["style"]["palette"] = "semantic" if grouped else "purple"
+            # Keep the previous-week comparison grey; match the current value to the main series elsewhere.
+            for formula in request["formulas"]:
+                if formula.get("style", {}).get("palette") == "dog_classic":
+                    formula["style"]["palette"] = "purple"
+                elif formula.get("style", {}).get("palette") == "grey":
+                    formula["style"]["palette"] = "gray"
+    return widget
+
+
+def _snapshot() -> JSON:
+    cost = ind.gitlab_cost_widgets()[0]
     return group(
-        "About this dashboard",
+        "This week",
         [
             note(
-                "**system-tests at a glance.** Health KPIs graph the 7-day rolling value over 2 weeks (latest value "
-                "in the legend, grey line: a week earlier); other KPIs show the last 7 days compared with the 7 "
-                "before (cost: ending 2 days ago, data lag). Trends follow the time frame.\n\n"
-                "* **Reliability** uses [Green CI](https://github.com/DataDog/ci-checks) definitions (default "
-                "branches, distinct commits, 7-day rolling window, same infra-vs-test rule), so numbers reconcile "
-                "with [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) and its "
-                "[breakdown](https://app.datadoghq.com/dashboard/vw3-2kc-y57) when variables keep their defaults\n"
-                "* **Variables** apply only where they make sense: `branch` and pipeline-source variables never "
-                "apply to Green CI indicators (default branches only); `github_event` and `gitlab_source` apply "
-                "only to widgets of their provider. Each widget description lists its variables\n"
-                "* End-to-end and parametric come first; SSI is shown as a split\n\n"
-                f"Details: {dashboard_link('l1-core-team', 'core-team overview (L1)')}.",
-                height=3,
-            )
+                "**SYSTEM-TESTS / WEEKLY SNAPSHOT**  ·  Reliability, feedback speed, spend and coverage.\n"
+                "7-day health in chart legends · number cards vs. the previous week · cost: 2-day reporting lag.",
+                height=1,
+                background="transparent",
+            ),
+            _present(ind.tracer_health_snapshot(), "Tracer CI health · E2E/parametric & SSI", height=3),
+            _present(ind.repo_health_kpi(Metric.GLOBAL, ""), "Repository CI health · main", height=3),
+            _present(ind.testing_the_test_duration_kpi(), "GitHub PR workflow · p90 (min)", width=3, height=2),
+            _present(cost, "GitLab spend · system-tests repo", width=3, height=2),
+            _present(ind.test_cases_kpi(), "Test cases run · main", width=3, height=2),
+            _present(ind.easy_wins_kpi(), "Unexpected passes · main", width=3, height=2),
         ],
-        background="gray",
+        background="blue",
+        show_title=False,
     )
 
 
 def _reliability() -> JSON:
     return group(
-        "Reliability: does system-tests block commits?",
+        "01 / Reliability",
         [
-            ind.tracer_health_kpi(Metric.SYSTEM_TESTS_E2E, "E2E/parametric health in tracer CIs"),
-            ind.tracer_health_kpi(Metric.SYSTEM_TESTS_SSI, "SSI health in tracer CIs"),
-            ind.share_of_failed_tracer_commits_kpi(),
-            ind.repo_health_kpi(Metric.GLOBAL, "system-tests repo health (main)"),
-            ind.tracer_health_trend(),
-            ind.repo_health_trend(),
-            ind.tracer_health_table(),
-            ind.regressions_caught(),
+            _present(ind.tracer_health_trend(), "Tracer CI health · E2E, SSI & overall", width=12),
+            _present(
+                ind.share_of_failed_tracer_commits_kpi(),
+                "Failed tracer commits with system-tests infra failures",
+            ),
+            _present(ind.regressions_caught(), "Tracer commits with failing tests"),
+            _present(ind.tracer_health_table(), "Health by tracer repository", width=12, height=5),
+            _present(ind.repo_health_trend(), "Repository CI health · overall, infra & tests", width=12),
         ],
+        background="gray",
     )
 
 
 def _speed() -> JSON:
     return group(
-        "Speed: how fast is feedback?",
+        "02 / Feedback speed",
         [
-            ind.testing_the_test_duration_kpi(),
             note(
-                "**GitLab end-to-end feedback time is not available**: the upstream pipeline duration excludes "
-                "child pipelines. It needs a custom metric (latest child end minus upstream start).",
-                width=9,
-                background="yellow",
+                "**Elapsed time to feedback** · Daily p50 and p90 in minutes. GitHub measures the full PR workflow. "
+                "GitLab measures the path from the root pipeline start through the last test or SSI child completion.",
+                height=1,
+                background="transparent",
             ),
-            ind.testing_the_test_duration(),
-            ind.gitlab_upstream_duration(),
-            ind.critical_path_split(),
-            ind.job_queue_time(),
-            ind.tracer_workflow_duration(),
-            ind.tracer_job_duration(),
+            ind.github_feedback_duration(),
+            gitlab_feedback_duration(ssi=False),
+            gitlab_feedback_duration(ssi=True),
+            ind.github_feedback_duration(tracer_percentile="p50"),
+            ind.github_feedback_duration(tracer_percentile="p90"),
+            gitlab_feedback_duration(ssi=True, tracer_percentile="p50"),
+            gitlab_feedback_duration(ssi=True, tracer_percentile="p90"),
         ],
-        background="vivid_purple",
+        background="gray",
     )
 
 
 def _cost() -> JSON:
+    _, tracer_cost, vm_cost, github_hours, repo_trend, tracer_trend = ind.gitlab_cost_widgets()
     return group(
-        "Cost: how much compute?",
+        "03 / Compute spend & usage",
         [
-            *ind.gitlab_cost_widgets(),
-            ind.repo_runner_hours(),
-            ind.tracer_runner_hours(),
+            _present(tracer_cost, "GitLab spend · tracer jobs", width=4, height=2),
+            _present(vm_cost, "AWS spend · SSI virtual machines", width=4, height=2),
+            _present(github_hours, "GitHub runner hours · system-tests repo", width=4, height=2),
+            _present(repo_trend, "GitLab spend by stage · system-tests repo"),
+            _present(tracer_trend, "GitLab spend by tracer repository"),
+            _present(ind.repo_runner_hours(), "Runner hours · system-tests repo"),
+            _present(ind.tracer_runner_hours(), "Runner hours · tracer repositories"),
+            note(
+                "**Cost scope** · GitLab runner allocation is a lower bound; its latest 2 days are incomplete. "
+                "AWS SSI VM spend excludes NAT charges. GitHub is measured in runner hours.",
+                height=1,
+                background="transparent",
+            ),
         ],
-        background="vivid_orange",
+        background="gray",
     )
 
 
-def _coverage() -> JSON:
+def _diagnostics() -> JSON:
     return group(
-        "Coverage: what is tested?",
-        [ind.test_cases_kpi(), ind.enabled_share_kpi(), ind.easy_wins_kpi(), ind.enabled_share_trend()],
-        background="vivid_green",
+        "04 / Queue & execution",
+        [
+            note(
+                "**GitLab timing** · Critical-path data covers the upstream pipeline. Queue times may omit "
+                "Kubernetes scheduling.",
+                height=1,
+                background="transparent",
+            ),
+            _present(ind.critical_path_split(), "Critical path · queue vs. execution, p90"),
+            _present(ind.job_queue_time(), "Job queue time · p90 by provider"),
+        ],
+        background="gray",
+    )
+
+
+def _methodology() -> JSON:
+    return group(
+        "Definitions & links",
+        [
+            note(
+                "**Reliability**\n\n"
+                "[Green CI](https://github.com/DataDog/ci-checks) definitions: default branches, distinct commits, "
+                "7-day rolling window and the same infra-vs-test failure rule. Defaults reconcile with "
+                "[APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) and its "
+                "[breakdown](https://app.datadoghq.com/dashboard/vw3-2kc-y57). Health cards show 2 weeks. "
+                "The legend gives the latest rolling value. The repository card includes a grey comparison line.",
+                width=4,
+                height=3,
+                background="transparent",
+            ),
+            note(
+                "**Time windows & filters**\n\n"
+                "Number cards cover the last 7 days vs. the 7 before; cost windows end 2 days ago. Other charts "
+                "and tables follow the selected time frame. The `branch` filter applies to timing charts that use "
+                "branch data. Green CI uses default branches. GitHub workflow duration charts use pull requests. "
+                "Widget descriptions list applicable variables.",
+                width=4,
+                height=3,
+                background="transparent",
+            ),
+            note(
+                "**Coverage & investigation**\n\n"
+                "Coverage counts distinct test cases on main (test, scenario, weblog, library). "
+                "Unexpected passes are cases that passed despite being marked as expected to fail.\n\n"
+                f"{dashboard_link('l1-core-team', 'Core-team overview (L1)')} · "
+                "[Source & definitions](https://github.com/DataDog/system-tests/blob/main/docs/CI/dashboards.md)",
+                width=4,
+                height=3,
+                background="transparent",
+            ),
+        ],
+        background="gray",
     )
 
 
@@ -104,7 +186,7 @@ def build() -> JSON:
     return dashboard(
         TITLE,
         DESCRIPTION,
-        [_header(), _reliability(), _speed(), _cost(), _coverage()],
+        [_snapshot(), _reliability(), _speed(), _cost(), _diagnostics(), _methodology()],
         [ind.TEMPLATE_VARIABLES[name] for name in VARIABLES],
         tags=TAGS,
     )

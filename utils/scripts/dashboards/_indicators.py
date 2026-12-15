@@ -4,7 +4,10 @@ Template variables used here are declared by `TEMPLATE_VARIABLES`; a dashboard d
 Each widget description says which variables apply to it.
 """
 
+from typing import Literal
+
 from ._green_ci import (
+    DAY_MS,
     METRIC_DESCRIPTIONS,
     SLI_DAYS,
     SYSTEM_TESTS_JOBS,
@@ -19,6 +22,8 @@ from ._green_ci import (
 from ._widgets import (
     HOURS,
     JSON,
+    LAST_TWO_WEEKS,
+    MINUTES,
     NANOSECONDS,
     NS_PER_HOUR,
     PERCENT,
@@ -29,6 +34,7 @@ from ._widgets import (
     event_query,
     formula,
     health_kpi,
+    health_series,
     health_timeseries,
     query_value,
     rolling_kpi,
@@ -87,11 +93,12 @@ GITHUB_ST_JOBS = f"ci_level:job {ST_REPO} @ci.provider.name:github $branch"
 TRACER_ST_JOBS = f"ci_level:job {SYSTEM_TESTS_JOBS} {NO_DDCI} @git.repository.id_v2:$tracer_repos.value $provider"
 TRACER_ST_WORKFLOWS = (
     'ci_level:pipeline @ci.pipeline.name:("System Tests" OR "Run system tests") @ci.provider.name:github '
-    "@git.repository.id_v2:$tracer_repos.value $github_event"
+    "@git.repository.id_v2:$tracer_repos.value"
 )
-TESTING_THE_TEST = (
-    f'ci_level:pipeline {ST_REPO} @ci.provider.name:github @ci.pipeline.name:"Testing the test" $branch $github_event'
+_TESTING_THE_TEST_WORKFLOW = (
+    f'ci_level:pipeline {ST_REPO} @ci.provider.name:github @ci.pipeline.name:"Testing the test" $branch'
 )
+TESTING_THE_TEST = f"{_TESTING_THE_TEST_WORKFLOW} $github_event"
 GITLAB_UPSTREAM = (
     f"ci_level:pipeline {ST_REPO} @ci.provider.name:gitlab -@ci.pipeline.downstream:true "
     f"{NO_SCHEDULED_GITLAB_PIPELINES} $branch $gitlab_source"
@@ -125,6 +132,25 @@ def _describe(metric: Metric, variables: str) -> str:
 
 def tracer_health_kpi(metric: Metric, title: str) -> Widget:
     return health_kpi(title, TRACERS.get(metric), description=_describe(metric, "tracer_repos, provider"))
+
+
+def tracer_health_snapshot() -> Widget:
+    queries, (e2e, ssi) = health_series([TRACERS.get(Metric.SYSTEM_TESTS_E2E), TRACERS.get(Metric.SYSTEM_TESTS_SSI)])
+    return timeseries(
+        "Tracer CI health · E2E/parametric & SSI",
+        queries,
+        [
+            {**e2e, "alias": "E2E & parametric", "style": {"palette": "blue"}},
+            {**ssi, "alias": "SSI", "style": {"palette": "orange"}},
+        ],
+        description=(
+            "Compare Green CI health for E2E and parametric jobs with SSI and auto-injection jobs in tracer "
+            "repositories. Each point covers a rolling 7-day window. The legend shows the latest value.\n\n"
+            f"{_GREEN_CI_SCOPE}\n\nVariables: tracer_repos, provider."
+        ),
+        time=LAST_TWO_WEEKS,
+        legend_columns=["value"],
+    )
 
 
 def tracer_health_trend() -> Widget:
@@ -227,6 +253,68 @@ def repo_health_trend() -> Widget:
 
 # Speed ---------------------------------------------------------------------------------------------------------------
 
+_GITHUB_PR_FEEDBACK = "@github.event:pull_request @ci.status:(success OR error) @ci.execution_time:>0"
+# GitHub can mark a run as failed a month later without executing any jobs.
+_FEEDBACK_SCOPE = (
+    "Elapsed workflow time for successful or failed PR runs that executed jobs. "
+    "Canceled, running and zero-execution runs are excluded."
+)
+_NS_PER_MINUTE = 60_000_000_000
+
+
+def github_feedback_duration(*, tracer_percentile: Literal["p50", "p90"] | None = None) -> Widget:
+    """Compare GitHub PR workflow runs at pipeline level, one duration per attempt."""
+    tracer = tracer_percentile is not None
+    scope = f"{TRACER_ST_WORKFLOWS} -{ST_REPO}" if tracer else _TESTING_THE_TEST_WORKFLOW
+    query = f"{scope} {_GITHUB_PR_FEEDBACK} $provider"
+    if tracer:
+        query += " $branch"
+    repository = "tracer repos" if tracer else "system-tests repo"
+    workflows = "`System Tests` / `Run system tests`" if tracer else "`Testing the test`"
+    variables = "branch, provider, tracer_repos" if tracer else "branch, provider"
+    if tracer_percentile:
+        queries = [
+            event_query(
+                tracer_percentile,
+                query,
+                "median" if tracer_percentile == "p50" else "pc90",
+                "@duration",
+                interval=DAY_MS,
+                group_by=["@git.repository.id_v2"],
+                group_limit=len(TRACER_REPOSITORIES),
+            )
+        ]
+        formulas = [formula(f"{tracer_percentile} / {_NS_PER_MINUTE}", tracer_percentile, MINUTES)]
+        title = f"E2E & parametric / GitHub / {tracer_percentile} by repo"
+        percentiles = f"{tracer_percentile} per repository"
+    else:
+        queries = [
+            event_query("p50", query, "median", "@duration", interval=DAY_MS),
+            event_query("p90", query, "pc90", "@duration", interval=DAY_MS),
+        ]
+        formulas = [
+            {**formula(f"p50 / {_NS_PER_MINUTE}", "p50", MINUTES), "style": {"palette": "blue"}},
+            {**formula(f"p90 / {_NS_PER_MINUTE}", "p90", MINUTES), "style": {"palette": "orange"}},
+        ]
+        title = "E2E & parametric / GitHub / system-tests repo"
+        percentiles = "p50 and p90"
+    widget = timeseries(
+        title,
+        queries,
+        formulas,
+        description=(
+            f"Daily {percentiles} elapsed duration in minutes of {workflows} in {repository}. {_FEEDBACK_SCOPE} "
+            "The workflow duration includes setup, build and any other checks in the same workflow.\n\n"
+            f"Variables: {variables}."
+        ),
+        legend_columns=["value"],
+        width=6 if tracer else 4,
+        height=4,
+    )
+    if tracer:
+        widget.definition["requests"][0]["style"]["palette"] = "semantic"
+    return widget
+
 
 def duration_percentiles(title: str, query: str, *, description: str, width: int = 6) -> Widget:
     return timeseries(
@@ -243,25 +331,29 @@ def duration_percentiles(title: str, query: str, *, description: str, width: int
 
 def testing_the_test_duration_kpi() -> Widget:
     return query_value(
-        "p90 PR feedback, GitHub (Testing the test)",
-        [event_query("p90", f"{TESTING_THE_TEST} -@git.is_default_branch:true", "pc90", "@duration")],
-        "p90",
+        "p90 PR workflow duration, GitHub (Testing the test)",
+        [event_query("p90", f"{_TESTING_THE_TEST_WORKFLOW} {_GITHUB_PR_FEEDBACK}", "pc90", "@duration")],
+        f"p90 / {_NS_PER_MINUTE}",
         description=(
-            "p90 duration of the GitHub `Testing the test` workflow on pull requests, last 7 days.\n\n"
-            "Variables: branch, github_event."
+            f"p90 over the last 7 days for GitHub's `Testing the test` workflow. {_FEEDBACK_SCOPE}\n\n"
+            "Variables: branch."
         ),
-        number_format=NANOSECONDS,
+        number_format=MINUTES,
         directionality="decrease_better",
     )
 
 
 def testing_the_test_duration() -> Widget:
-    return duration_percentiles(
-        "PR feedback, GitHub (Testing the test)",
-        f"{TESTING_THE_TEST} -@git.is_default_branch:true",
+    query = f"{_TESTING_THE_TEST_WORKFLOW} {_GITHUB_PR_FEEDBACK}"
+    return timeseries(
+        "PR workflow duration, GitHub (Testing the test)",
+        [
+            event_query("p50", query, "median", "@duration", interval=DAY_MS),
+            event_query("p90", query, "pc90", "@duration", interval=DAY_MS),
+        ],
+        [formula(f"p50 / {_NS_PER_MINUTE}", "p50", MINUTES), formula(f"p90 / {_NS_PER_MINUTE}", "p90", MINUTES)],
         description=(
-            "Duration of the GitHub `Testing the test` workflow (ci.yml) on pull requests.\n\n"
-            "Variables: branch, github_event."
+            f"Daily p50 and p90 of GitHub's `Testing the test` workflow. {_FEEDBACK_SCOPE}\n\nVariables: branch."
         ),
     )
 
@@ -272,8 +364,9 @@ def gitlab_upstream_duration() -> Widget:
         GITLAB_UPSTREAM,
         description=(
             "Duration of the upstream GitLab pipeline of system-tests.\n\n"
-            "⚠️ It **excludes child pipelines**, where most jobs run: it is not the end-to-end feedback time, "
-            "which a widget can't compute (it needs the latest child end per upstream pipeline).\n\n"
+            "⚠️ It **excludes child pipelines**, where most jobs run: it is not the end-to-end feedback time. "
+            "The overview (L0) shows that one, from the root pipeline start to the last test or SSI child "
+            "completion.\n\n"
             f"{_NO_SCHEDULES_NOTE}\n\n"
             "Variables: branch, gitlab_source (child pipelines always have `parent_pipeline`)."
         ),
@@ -312,19 +405,6 @@ def job_queue_time() -> Widget:
         description=(
             "p90 time system-tests jobs wait for a runner.\n\n⚠️ GitLab values likely exclude Kubernetes pod "
             "scheduling.\n\nVariables: provider, branch."
-        ),
-    )
-
-
-def tracer_workflow_duration() -> Widget:
-    query = f"{TRACER_ST_WORKFLOWS} -@git.is_default_branch:true"
-    return timeseries(
-        "system-tests workflow duration in tracer PRs (p90)",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@git.repository.id_v2"])],
-        [formula("p90", "p90", NANOSECONDS)],
-        description=(
-            "p90 duration of the GitHub `System Tests` / `Run system tests` workflows on tracer pull requests.\n\n"
-            "Variables: tracer_repos, github_event."
         ),
     )
 
@@ -512,9 +592,9 @@ def retried_jobs() -> Widget:
 # Coverage ------------------------------------------------------------------------------------------------------------
 
 
-def _fingerprints(name: str, outcome: str | None = None, *, daily: bool = False) -> JSON:
+def _fingerprints(name: str, outcome: str | None = None) -> JSON:
     query = f"{ST_TESTS} @systest.case.outcome:{outcome}" if outcome else ST_TESTS
-    return event_query(name, query, "cardinality", "@test.fingerprint_v2", interval=86_400_000 if daily else None)
+    return event_query(name, query, "cardinality", "@test.fingerprint_v2")
 
 
 _COVERAGE_SCOPE = (
@@ -534,42 +614,14 @@ def test_cases_kpi() -> Widget:
     )
 
 
-def enabled_share_kpi() -> Widget:
-    return query_value(
-        "Enabled test cases",
-        [_fingerprints("passed", "passed"), _fingerprints("xfailed", "xfailed"), _fingerprints("xpassed", "xpassed")],
-        "100 * passed / (passed + default_zero(xfailed) + default_zero(xpassed))",
-        description="Share of test cases that are enabled: passed / (passed + xfailed + xpassed).\n\n"
-        + _COVERAGE_SCOPE,
-        number_format=PERCENT,
-        directionality="increase_better",
-    )
-
-
 def easy_wins_kpi() -> Widget:
     return query_value(
         "Easy wins (xpassed test cases)",
         [_fingerprints("xpassed", "xpassed")],
         "xpassed",
-        description="Test cases declared as failing that pass: ready to be enabled.\n\n" + _COVERAGE_SCOPE,
+        description="Test cases that passed despite being marked as expected to fail.\n\n" + _COVERAGE_SCOPE,
         directionality="decrease_better",
         precision=0,
-    )
-
-
-def enabled_share_trend() -> Widget:
-    return timeseries(
-        "Enabled test cases",
-        [
-            _fingerprints("passed", "passed", daily=True),
-            _fingerprints("xfailed", "xfailed", daily=True),
-            _fingerprints("xpassed", "xpassed", daily=True),
-        ],
-        [
-            formula("100 * passed / (passed + default_zero(xfailed) + default_zero(xpassed))", "enabled", PERCENT),
-        ],
-        description="Daily share of enabled test cases.\n\n" + _COVERAGE_SCOPE,
-        yaxis={"include_zero": False, "max": "100"},
     )
 
 

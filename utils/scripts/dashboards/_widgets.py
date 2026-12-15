@@ -16,6 +16,7 @@ GRID_WIDTH = 12
 PERCENT = {"unit": {"type": "canonical_unit", "unit_name": "percent"}}
 NANOSECONDS = {"unit": {"type": "canonical_unit", "unit_name": "nanosecond"}}
 SECONDS = {"unit": {"type": "canonical_unit", "unit_name": "second"}}
+MINUTES = {"unit": {"type": "canonical_unit", "unit_name": "minute"}, "unit_scale": None}
 HOURS = {"unit": {"type": "canonical_unit", "unit_name": "hour"}}
 
 NS_PER_HOUR = 3_600_000_000_000
@@ -309,7 +310,7 @@ def note(content: str, *, width: int = GRID_WIDTH, height: int = 2, background: 
     )
 
 
-def group(title: str, widgets: list[Widget], *, background: str = "vivid_blue") -> JSON:
+def group(title: str, widgets: list[Widget], *, background: str = "vivid_blue", show_title: bool = True) -> JSON:
     """Group widget with its children laid out left to right, wrapping at the grid width."""
     x, y, row_height = 0, 0, 0
     children: list[JSON] = []
@@ -327,7 +328,7 @@ def group(title: str, widgets: list[Widget], *, background: str = "vivid_blue") 
             "type": "group",
             "title": title,
             "background_color": background,
-            "show_title": True,
+            "show_title": show_title,
             "layout_type": "ordered",
             "widgets": children,
         }

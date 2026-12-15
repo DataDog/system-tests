@@ -33,6 +33,10 @@ def _widgets(dashboard: JSON) -> list[JSON]:
 def _search_strings(definition: JSON) -> list[str]:
     strings = []
     for request in definition.get("requests", []):
+        for dataset in request.get("datasets", []):
+            query = dataset["query"]
+            if query["type"] == "sql_analysis":
+                strings.append(query["sql_query"])
         for query in request.get("queries", []):
             if "search" in query:
                 strings.append(query["search"]["query"])
