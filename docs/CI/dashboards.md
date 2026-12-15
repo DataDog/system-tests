@@ -1,15 +1,17 @@
 # system-tests dashboards
 
-The Datadog dashboards about system-tests are defined as code in [`utils/scripts/dashboards`](../../utils/scripts/dashboards), rendered to Datadog JSON, and published by a GitHub workflow. Changes made in the Datadog UI are overwritten on the next publish: change the code instead.
+The Datadog dashboards about system-tests are defined as code in [`utils/scripts/dashboards`](../../utils/scripts/dashboards), rendered to Datadog JSON, and published by a GitLab job (see [Publish](#publish)). Changes made in the Datadog UI are overwritten on the next publish: change the code instead.
 
 ## Dashboards
 
 | Key | Dashboard | Audience | Content |
 |---|---|---|---|
 | `l0-management` | system-tests overview | management | reliability, speed, cost and coverage, KPIs and trends |
-| `l1-core-team` | system-tests - Core team | system-tests core team | health and duration of the system-tests CI and of its runs in tracer CIs |
+| `l1-core-team` | system-tests - Core team | system-tests core team | what to fix in system-tests: slow scenarios and jobs, tests failing on many branches, causes of infra failures. No metric of the overview is repeated |
 
-Investigation dashboards (L2: failures, duration, tests & ownership, tracer integration) are planned. They reuse the same indicators.
+The core-team dashboard names what to look at: the slowest scenario runs (GitLab runs one scenario per job), weblog builds and jobs; the tests, scenarios and weblogs failing on the most branches (failures on main are rare, a test failing on many unrelated branches is flaky or broken); and infra failures by error cluster, error subdomain and job, in system-tests and in tracer CIs, with the latest ones to open.
+
+Deeper investigation dashboards (L2) can reuse the same indicators.
 
 The weekly snapshot compares E2E/parametric and SSI health in one chart. It also shows repository health, PR feedback, repository spend, test cases run and unexpected passes. Reliability includes the repository health breakdown. Feedback speed shows pipeline duration, and Queue & execution shows critical-path timing and job queue time. Health chart legends show the latest value. The repository health snapshot adds a grey comparison line for the previous week.
 
@@ -20,8 +22,8 @@ The weekly snapshot compares E2E/parametric and SSI health in one chart. It also
 
 * **Reliability** indicators use the [Green CI](https://github.com/DataDog/ci-checks) definitions, so they reconcile with the [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) dashboards: default branches only, unit = distinct commit, 7-day rolling window, and the same rule to tell infra failures from test failures. The queries are ported in [`_green_ci.py`](../../utils/scripts/dashboards/_green_ci.py), pinned on a ci-checks commit; `tests/test_the_test/test_dashboards.py` pins the query strings, so a change is always deliberate.
 * **KPIs**: health KPIs are 2-week graphs of the Green CI formula. Their legends show the latest value because a query value can't sum daily commit counts. Individual health KPIs show the same formula a week earlier as a grey line. Other KPIs compare the last 7 days with the 7 days before. Cost KPIs end 2 days ago because of the Cloud Cost Management lag. Trends and tables follow the dashboard time frame.
-* **Exclusions** are as narrow as possible, so that a new job or pipeline is tracked by default. Housekeeping jobs (stage `system-tests-utils`: `delete_ec2_instances`, `delete_amis`...) and repository maintenance workflows (changelog, stale PRs, updaters...) are left out of system-tests duration, result and runner-hour widgets. At pipeline level, GitLab scheduled pipelines are left out too: mostly single housekeeping jobs, they would skew pipeline counts and durations (the few scheduled e2e runs go with them, as the widget descriptions say); their jobs outside `system-tests-utils` stay in job widgets. Green CI health keeps everything, like Green CI does.
-* **Template variables** apply only where they make sense, and each widget description lists the ones it uses. The `branch` and pipeline-source variables never apply to Green CI indicators (default branches only). Pipeline source is `github_event` on GitHub and `gitlab_source` on GitLab (GitLab child pipelines always have `parent_pipeline`); each one only applies to widgets of its provider.
+* **Exclusions** are as narrow as possible, so that a new job or pipeline is tracked by default. Housekeeping jobs (stage `system-tests-utils`: `delete_ec2_instances`, `delete_amis`...) and repository maintenance workflows (changelog, stale PRs, updaters...) are left out of system-tests job widgets; aggregator jobs that only report other jobs' status (`all-jobs-are-green`...) are left out of the core-team rankings. Green CI health keeps everything, like Green CI does.
+* **Template variables** apply only where they make sense, and each widget description lists the ones it uses. The `branch` variable never applies to Green CI indicators (default branches only). On the core-team dashboard, `scenario` and `library` filter test widgets, and `pipeline` filters job widgets.
 * **Cost**: GitLab dollar cost comes from Cloud Cost Management (allocated cost of the runner pods, about 2 days of lag, a lower bound). GitHub has no dollar figure, only runner hours.
 
 ## Edit a dashboard

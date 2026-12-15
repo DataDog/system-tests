@@ -1,82 +1,78 @@
-"""L1: system-tests - Core team: health and duration of the system-tests CI and of its runs in tracer CIs.
+"""L1: system-tests - Core team: find what to fix in system-tests.
 
-Each section links to the L2 investigation dashboards once they exist (failures, duration, tests & ownership,
-tracer integration).
+Rankings and breakdowns that name a scenario, a test, a job or an error: slow scenarios, failing tests, infra failure
+causes. Health, feedback time, cost and queue time are on the overview (L0) and not repeated here.
 """
 
 from . import _indicators as ind
-from ._green_ci import Metric
+from . import _issues as issues
 from ._registry import TAGS, dashboard_link
 from ._widgets import JSON, dashboard, group, note
 
 TITLE = "system-tests - Core team"
 
 DESCRIPTION = """\
-Health and duration of the system-tests CI, for the system-tests core team. Managed as code in DataDog/system-tests \
-(utils/scripts/dashboards): edits in the UI are overwritten on the next publish."""
+Find what to fix in system-tests: slow scenarios, failing tests, causes of infra failures. Managed as code in \
+DataDog/system-tests (utils/scripts/dashboards): edits in the UI are overwritten on the next publish."""
 
-VARIABLES = ("provider", "branch", "pipeline", "github_event", "gitlab_source", "tracer_repos")
-
-L2_DASHBOARDS = (
-    ("Failures", "by library, scenario, weblog and job; error subdomains; timeouts; PR failures"),
-    ("Duration", "per scenario; weblog build per language; queue time per runner; ARM vs x86"),
-    ("Tests & ownership", "test outcomes, disappearing tests, easy wins, declarations per owner"),
-    ("Tracer integration", "per tracer repository: setup and weblog build success and duration"),
-)
+VARIABLES = ("provider", "branch", "pipeline", "scenario", "library", "tracer_repos")
 
 
 def _header() -> JSON:
-    planned = "\n".join(f"* {name} (planned): {scope}" for name, scope in L2_DASHBOARDS)
     return group(
         "About this dashboard",
         [
             note(
-                "**system-tests CI health and duration.** Health KPIs and trends use Green CI definitions (default "
-                "branches, distinct commits, 7-day window); other widgets follow the time frame and variables listed "
-                "in their description.\n\n"
-                f"Up: {dashboard_link('l0-management', 'system-tests overview (L0)')}. Investigation dashboards:\n\n"
-                f"{planned}",
-                height=3,
+                "**What to fix in system-tests.** Each widget names a scenario, a test, a job or an error to look "
+                "at: slow scenario runs, tests with a high fail rate, the causes of infra failures. Health, "
+                f"feedback time, cost and queue time are on the {dashboard_link('l0-management', 'overview (L0)')}."
+                "\n\n`scenario` and `library` filter test widgets; `pipeline` and `branch` filter job widgets; "
+                "`tracer_repos` filters tracer CI widgets. Each widget description lists its variables.",
+                height=2,
             )
         ],
         background="gray",
     )
 
 
-def _health() -> JSON:
+def _failing_tests() -> JSON:
     return group(
-        "Health",
+        "Failing tests",
         [
-            ind.repo_health_kpi(Metric.GLOBAL, "Repo CI health (main)"),
-            ind.repo_health_kpi(Metric.INFRA, "Repo infra health (main)", target=None),
-            ind.repo_health_kpi(Metric.TESTS, "Repo tests health (main)", target=None),
-            ind.tracer_health_kpi(Metric.SYSTEM_TESTS, "system-tests health in tracer CIs"),
-            ind.repo_health_trend(),
-            ind.failure_classes(),
-            ind.main_pipeline_results(),
-            ind.testing_the_test_results(),
-            ind.worst_jobs_on_main(),
-            ind.retry_rate(),
-            ind.tracer_health_trend(),
-            ind.tracer_health_table(),
+            issues.failing_tests(),
+            issues.failures_by_scenario(),
+            issues.failures_by_weblog(),
+            issues.failures_per_day_by_scenario(),
+            issues.failing_tests_in_tracers(),
         ],
     )
 
 
-def _duration() -> JSON:
+def _slow() -> JSON:
     return group(
-        "Duration",
+        "Slow scenarios and jobs",
         [
-            ind.testing_the_test_duration(),
-            ind.gitlab_upstream_duration(),
-            ind.main_pipeline_duration(),
-            ind.critical_path_split(),
-            ind.job_queue_time(),
-            ind.tracer_job_duration(),
-            ind.slowest_jobs(),
-            ind.slowest_stages(),
+            issues.slowest_scenario_runs(),
+            issues.slowest_ssi_scenarios(),
+            issues.slowest_weblog_builds(),
+            issues.slowest_github_jobs(),
+            issues.slowest_tracer_jobs(),
         ],
         background="vivid_purple",
+    )
+
+
+def _infra() -> JSON:
+    return group(
+        "Infra failures",
+        [
+            issues.infra_failures_by_cause(),
+            *issues.infra_failure_causes(),
+            ind.worst_jobs_on_main(),
+            issues.retried_jobs_by_name(),
+            issues.latest_infra_failures(),
+        ],
+        background="vivid_orange",
     )
 
 
@@ -84,7 +80,7 @@ def build() -> JSON:
     return dashboard(
         TITLE,
         DESCRIPTION,
-        [_header(), _health(), _duration()],
+        [_header(), _failing_tests(), _slow(), _infra()],
         [ind.TEMPLATE_VARIABLES[name] for name in VARIABLES],
         tags=TAGS,
     )

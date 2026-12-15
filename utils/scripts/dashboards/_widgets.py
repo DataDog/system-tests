@@ -377,11 +377,32 @@ class Table:
 
     def add_commit_count(self, query: Query, alias: str | None = None) -> str:
         """Column of distinct commits matching `query`, hidden without `alias`."""
+        return self.add_distinct_count(query, "@git.commit.sha", alias)
+
+    def add_distinct_count(self, query: Query, facet: str, alias: str | None = None) -> str:
+        """Column of distinct values of `facet` on events matching `query`, hidden without `alias`."""
         compute: JSON = {
             "query": self._query_name(query.base),
             "aggregation": "cardinality",
-            "property": "@git.commit.sha",
+            "property": facet,
         }
+        if query.filters:
+            compute["filter"] = " ".join(query.filters)
+        column: JSON = {
+            "type": "compute",
+            "compute": compute,
+            "functions": [{"name": "default_zero"}],
+            "format": {"mode": "number", "number_format": {"unit": {"type": "canonical_unit"}, "precision": "integer"}},
+        }
+        if alias:
+            column["alias"] = alias
+        else:
+            column["is_hidden"] = True
+        return self._add(column)
+
+    def add_count(self, query: Query, alias: str | None = None) -> str:
+        """Column of events matching `query`, hidden without `alias`."""
+        compute: JSON = {"query": self._query_name(query.base), "aggregation": "count"}
         if query.filters:
             compute["filter"] = " ".join(query.filters)
         column: JSON = {
@@ -454,3 +475,31 @@ class Table:
             "custom_links": HIDDEN_CUSTOM_LINKS,
         }
         return Widget(definition, width, height)
+
+
+def list_stream(
+    title: str, query: str, columns: list[str], *, description: str, width: int = 12, height: int = 4
+) -> Widget:
+    """Latest CI events (pipelines/jobs, or tests depending on `query`), one column per field."""
+    return Widget(
+        {
+            "type": "list_stream",
+            "title": title,
+            "title_size": "16",
+            "title_align": "left",
+            "description": description,
+            "requests": [
+                {
+                    "columns": [{"field": column, "width": "auto"} for column in columns],
+                    "query": {
+                        "data_source": "ci_test_stream" if query.startswith("test_level:") else "ci_pipeline_stream",
+                        "query_string": query,
+                        "indexes": [],
+                    },
+                    "response_format": "event_list",
+                }
+            ],
+        },
+        width,
+        height,
+    )

@@ -24,9 +24,7 @@ from ._widgets import (
     JSON,
     LAST_TWO_WEEKS,
     MINUTES,
-    NANOSECONDS,
     NS_PER_HOUR,
-    PERCENT,
     SECONDS,
     Table,
     Widget,
@@ -40,17 +38,15 @@ from ._widgets import (
     rolling_kpi,
     template_variable,
     timeseries,
-    toplist,
 )
 
 TEMPLATE_VARIABLES: dict[str, JSON] = {
     "tracer_repos": template_variable("tracer_repos", "git.repository.id_v2", list(TRACER_REPOSITORIES)),
     "provider": template_variable("provider", "ci.provider.name"),
     "branch": template_variable("branch", "git.branch"),
-    "github_event": template_variable("github_event", "github.event"),
-    "gitlab_source": template_variable("gitlab_source", "gitlab.pipeline_source"),
     "pipeline": template_variable("pipeline", "ci.pipeline.name"),
     "library": template_variable("library", "systest.suite.context.library.name"),
+    "scenario": template_variable("scenario", "systest.suite.context.scenario"),
 }
 
 # Green CI scopes: default branches only, so `$branch` and pipeline-source variables never apply to them
@@ -63,10 +59,6 @@ NO_DDCI = "-@ci.provider.name:DDCI"
 NO_HOUSEKEEPING_JOBS = "-@ci.stage.name:system-tests-utils"
 """Housekeeping jobs (delete_amis, delete_ec2_instances, update_*_version, check_merge_labels, image builds...): all
 in the `system-tests-utils` stage. Jobs of other stages are tracked, in scheduled pipelines too."""
-NO_SCHEDULED_GITLAB_PIPELINES = "-@gitlab.pipeline_source:schedule"
-"""Pipeline level only. Most GitLab scheduled pipelines on main only run one housekeeping job (`SCHEDULED_JOB`), and
-would skew pipeline counts and durations; this also leaves out the scheduled e2e runs (a minority), which widget
-descriptions say. GitHub's Nightly is a schedule too, but has no such tag: it stays."""
 NO_MAINTENANCE_WORKFLOWS = (
     '-@ci.pipeline.name:("Changelog Slack Notification" OR "Update changelog" OR Codeowners OR "Daily Tag" OR '
     '"Mirror image to GHCR" OR "Prune Injection images" OR "Close stale PRs and delete stale branches" OR '
@@ -79,15 +71,6 @@ NO_MAINTENANCE_WORKFLOWS = (
 GitHub's own workflows (the list Green CI excludes). Former names still in the data are listed too ("Close stale
 PRs"). Any other workflow, including a new one, is tracked."""
 ST_PIPELINES = f"ci_level:pipeline {ST_REPO} {NO_DDCI} $provider $branch"
-ST_MAIN_BRANCH_PIPELINES = (
-    f"ci_level:pipeline {ST_REPO} {NO_DDCI} {NO_SCHEDULED_GITLAB_PIPELINES} {NO_MAINTENANCE_WORKFLOWS} "
-    "@git.is_default_branch:true -@ci.pipeline.downstream:true $provider"
-)
-"""Upstream pipelines on main: `$branch` doesn't apply (any other value would empty the widget)."""
-_NO_SCHEDULES_NOTE = (
-    "GitLab scheduled pipelines are left out: mostly single housekeeping jobs, they would skew the numbers (the few "
-    "scheduled e2e runs are left out too)."
-)
 ST_JOBS = f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} $provider $branch"
 GITHUB_ST_JOBS = f"ci_level:job {ST_REPO} @ci.provider.name:github $branch"
 TRACER_ST_JOBS = f"ci_level:job {SYSTEM_TESTS_JOBS} {NO_DDCI} @git.repository.id_v2:$tracer_repos.value $provider"
@@ -97,11 +80,6 @@ TRACER_ST_WORKFLOWS = (
 )
 _TESTING_THE_TEST_WORKFLOW = (
     f'ci_level:pipeline {ST_REPO} @ci.provider.name:github @ci.pipeline.name:"Testing the test" $branch'
-)
-TESTING_THE_TEST = f"{_TESTING_THE_TEST_WORKFLOW} $github_event"
-GITLAB_UPSTREAM = (
-    f"ci_level:pipeline {ST_REPO} @ci.provider.name:gitlab -@ci.pipeline.downstream:true "
-    f"{NO_SCHEDULED_GITLAB_PIPELINES} $branch $gitlab_source"
 )
 ST_TESTS = f"test_level:test {ST_REPO} @git.is_default_branch:true $provider $library"
 
@@ -128,10 +106,6 @@ def _describe(metric: Metric, variables: str) -> str:
 
 
 # Reliability ---------------------------------------------------------------------------------------------------------
-
-
-def tracer_health_kpi(metric: Metric, title: str) -> Widget:
-    return health_kpi(title, TRACERS.get(metric), description=_describe(metric, "tracer_repos, provider"))
 
 
 def tracer_health_snapshot() -> Widget:
@@ -316,19 +290,6 @@ def github_feedback_duration(*, tracer_percentile: Literal["p50", "p90"] | None 
     return widget
 
 
-def duration_percentiles(title: str, query: str, *, description: str, width: int = 6) -> Widget:
-    return timeseries(
-        title,
-        [
-            event_query("p50", query, "median", "@duration"),
-            event_query("p90", query, "pc90", "@duration"),
-        ],
-        [formula("p50", "p50", NANOSECONDS), formula("p90", "p90", NANOSECONDS)],
-        description=description,
-        width=width,
-    )
-
-
 def testing_the_test_duration_kpi() -> Widget:
     return query_value(
         "p90 PR workflow duration, GitHub (Testing the test)",
@@ -340,36 +301,6 @@ def testing_the_test_duration_kpi() -> Widget:
         ),
         number_format=MINUTES,
         directionality="decrease_better",
-    )
-
-
-def testing_the_test_duration() -> Widget:
-    query = f"{_TESTING_THE_TEST_WORKFLOW} {_GITHUB_PR_FEEDBACK}"
-    return timeseries(
-        "PR workflow duration, GitHub (Testing the test)",
-        [
-            event_query("p50", query, "median", "@duration", interval=DAY_MS),
-            event_query("p90", query, "pc90", "@duration", interval=DAY_MS),
-        ],
-        [formula(f"p50 / {_NS_PER_MINUTE}", "p50", MINUTES), formula(f"p90 / {_NS_PER_MINUTE}", "p90", MINUTES)],
-        description=(
-            f"Daily p50 and p90 of GitHub's `Testing the test` workflow. {_FEEDBACK_SCOPE}\n\nVariables: branch."
-        ),
-    )
-
-
-def gitlab_upstream_duration() -> Widget:
-    return duration_percentiles(
-        "GitLab pipeline duration (upstream only)",
-        GITLAB_UPSTREAM,
-        description=(
-            "Duration of the upstream GitLab pipeline of system-tests.\n\n"
-            "⚠️ It **excludes child pipelines**, where most jobs run: it is not the end-to-end feedback time. "
-            "The overview (L0) shows that one, from the root pipeline start to the last test or SSI child "
-            "completion.\n\n"
-            f"{_NO_SCHEDULES_NOTE}\n\n"
-            "Variables: branch, gitlab_source (child pipelines always have `parent_pipeline`)."
-        ),
     )
 
 
@@ -405,55 +336,6 @@ def job_queue_time() -> Widget:
         description=(
             "p90 time system-tests jobs wait for a runner.\n\n⚠️ GitLab values likely exclude Kubernetes pod "
             "scheduling.\n\nVariables: provider, branch."
-        ),
-    )
-
-
-def tracer_job_duration() -> Widget:
-    return timeseries(
-        "system-tests job duration in tracer CIs (p90)",
-        [event_query("p90", TRACER_ST_JOBS, "pc90", "@duration", group_by=["@ci.provider.name"])],
-        [formula("p90", "p90", NANOSECONDS)],
-        description=(
-            "p90 duration of jobs tagged `ci.framework.name:system-tests` in tracer repositories, all branches.\n\n"
-            "Variables: tracer_repos, provider."
-        ),
-    )
-
-
-def main_pipeline_duration() -> Widget:
-    query = f"{ST_MAIN_BRANCH_PIPELINES} $pipeline"
-    return timeseries(
-        "Pipeline duration on main (p90)",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.pipeline.name"])],
-        [formula("p90", "p90", NANOSECONDS)],
-        description=(
-            "p90 duration of system-tests pipelines on main, per pipeline (GitLab: upstream only; repository "
-            f"maintenance workflows left out).\n\n{_NO_SCHEDULES_NOTE}\n\n"
-            "Variables: provider, pipeline."
-        ),
-    )
-
-
-def slowest_jobs() -> Widget:
-    query = f"{ST_JOBS} {NO_MAINTENANCE_WORKFLOWS} $pipeline"
-    return toplist(
-        "Slowest jobs (p90)",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=15)],
-        [formula("p90", "p90", NANOSECONDS)],
-        description="p90 duration per job name.\n\nVariables: provider, branch, pipeline.",
-    )
-
-
-def slowest_stages() -> Widget:
-    query = f"{ST_JOBS} {NO_MAINTENANCE_WORKFLOWS} @ci.stage.name:* $pipeline"
-    return toplist(
-        "Slowest stages (p90 job duration)",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.stage.name"], group_limit=15)],
-        [formula("p90", "p90", NANOSECONDS)],
-        description=(
-            "p90 job duration per stage (GitLab only: GitHub jobs have no stage). SSI stages are scenario names.\n\n"
-            "Variables: provider, branch, pipeline."
         ),
     )
 
@@ -576,19 +458,6 @@ def tracer_runner_hours() -> Widget:
     )
 
 
-def retried_jobs() -> Widget:
-    query = f"{ST_JOBS} @ci.job.last_retry.status:*"
-    return timeseries(
-        "Retried jobs, system-tests repo",
-        [event_query("n", query, interval=86_400_000, group_by=["@ci.provider.name"])],
-        [formula("n", "retried jobs")],
-        description=(
-            "Daily jobs that needed a retry: wasted runner time and slower feedback.\n\nVariables: provider, branch."
-        ),
-        display_type="bars",
-    )
-
-
 # Coverage ------------------------------------------------------------------------------------------------------------
 
 
@@ -626,78 +495,6 @@ def easy_wins_kpi() -> Widget:
 
 
 # Failures (L1) -------------------------------------------------------------------------------------------------------
-
-
-def failure_classes() -> Widget:
-    failed = (
-        f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} {NO_MAINTENANCE_WORKFLOWS} "
-        "@git.is_default_branch:true $provider $pipeline "
-        "@ci.status:error -@ci.allowed_to_fail:true -@ci.job.last_retry.status:*"
-    )
-    classes = {
-        "test": "(@error.subdomain:test OR @_dd.ci.tests.has_failed_runs:true)",
-        "timeout": "@error.subdomain:timeout -@_dd.ci.tests.has_failed_runs:true",
-        "runner": "@error.type:runner_system_failure",
-        "other infra": (
-            "-@error.subdomain:(test OR timeout) -@_dd.ci.tests.has_failed_runs:true -@error.type:runner_system_failure"
-        ),
-    }
-    queries = [
-        event_query(f"q{i}", f"{failed} {condition}", interval=86_400_000)
-        for i, condition in enumerate(classes.values())
-    ]
-    return timeseries(
-        "Failed jobs on main, by cause",
-        queries,
-        [formula(f"q{i}", alias) for i, alias in enumerate(classes)],
-        description=(
-            "Daily failed jobs on main (after retries, not allowed to fail), split by cause: test failures, "
-            "timeouts, GitLab runner system failures, and other infra failures.\n\nVariables: provider, pipeline."
-        ),
-        display_type="bars",
-    )
-
-
-def main_pipeline_results() -> Widget:
-    query = f"{ST_MAIN_BRANCH_PIPELINES} $pipeline"
-    return timeseries(
-        "Pipelines on main, by status",
-        [event_query("n", query, interval=86_400_000, group_by=["@ci.status"])],
-        [formula("n", "pipelines")],
-        description=(
-            "Daily system-tests pipelines on main (GitLab: upstream only; repository maintenance workflows left out)."
-            f"\n\n{_NO_SCHEDULES_NOTE}\n\nVariables: provider, pipeline."
-        ),
-        display_type="bars",
-    )
-
-
-def testing_the_test_results() -> Widget:
-    query = f"{TESTING_THE_TEST} -@git.is_default_branch:true"
-    return timeseries(
-        "Testing the test on PRs, by status",
-        [event_query("n", query, interval=86_400_000, group_by=["@ci.status"])],
-        [formula("n", "runs")],
-        description=(
-            "Daily `Testing the test` runs on pull requests. Failures mix broken PRs and flakiness.\n\n"
-            "Variables: branch, github_event."
-        ),
-        display_type="bars",
-    )
-
-
-def retry_rate() -> Widget:
-    return timeseries(
-        "Retried job rate",
-        [
-            event_query(
-                "retried", f"{ST_JOBS} @ci.job.last_retry.status:*", interval=86_400_000, group_by=["@ci.provider.name"]
-            ),
-            event_query("all", ST_JOBS, interval=86_400_000, group_by=["@ci.provider.name"]),
-        ],
-        [formula("100 * default_zero(retried) / all", "retried", PERCENT)],
-        description="Daily share of jobs that needed a retry.\n\nVariables: provider, branch.",
-    )
 
 
 def worst_jobs_on_main() -> Widget:
