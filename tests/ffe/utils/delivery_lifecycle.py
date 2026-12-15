@@ -48,14 +48,28 @@ def first_request_starts() -> dict[str, datetime]:
 
     Ruby starts Remote Configuration as a request comes in, before it opens the
     `rack.request` span, and stores that wait in `_dd.rc.boot.time` (seconds).
+
+    The reconstructed start is slightly later than the real one: context extraction
+    and the trace proxy middleware run between the end of that wait and the span
+    start. A first poll needs a thread start and an HTTP round trip, so it lands
+    after that gap in practice, but this is a margin rather than a guarantee.
     """
     starts: dict[str, datetime] = {}
+    booted: set[str] = set()
     for _, span in interfaces.library.get_root_spans():
         runtime_id = span.get("meta", {}).get("runtime-id")
         if span.get("name") != "rack.request" or runtime_id is None:
             continue
-        boot_wait = timedelta(seconds=span.get("metrics", {}).get("_dd.rc.boot.time", 0))
-        started = datetime.fromtimestamp(span["start"] / 1e9, tz=UTC) - boot_wait
+        boot_time = span.get("metrics", {}).get("_dd.rc.boot.time")
+        if boot_time is not None:
+            booted.add(runtime_id)
+        started = datetime.fromtimestamp(span["start"] / 1e9, tz=UTC) - timedelta(seconds=boot_time or 0)
         if runtime_id not in starts or started < starts[runtime_id]:
             starts[runtime_id] = started
+
+    # Only the first `Tie.boot` call of a process records the wait. If another
+    # middleware (such as AppSec's) called it before the tracing middleware, no span
+    # carries it and the reconstructed start would miss the whole wait.
+    unbooted = starts.keys() - booted
+    assert not unbooted, f"No rack.request span recorded _dd.rc.boot.time for runtimes {unbooted}"
     return starts

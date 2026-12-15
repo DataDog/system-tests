@@ -1321,6 +1321,14 @@ fixture, ensure that the configured provider can evaluate against that fixture
 before its first evaluation. Keep the default `/ffe` client
 unchanged. If the SDK lacks either option, respond with status 501.
 
+### GET /ffe/provider-events
+
+Returns the OpenFeature provider events that the default provider emitted in the
+process serving the request, in order: `{"events": [{"type": "PROVIDER_READY", "message": null}]}`.
+Record `PROVIDER_READY`, `PROVIDER_ERROR` and `PROVIDER_STALE` through SDK event
+handlers registered before the provider is set at boot. `message` is the event
+message, or `null`.
+
 ### GET /healthcheck
 
 Returns a JSON dict, with those values :

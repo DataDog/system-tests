@@ -73,9 +73,6 @@ class Test_FFE_RC_Client_Lifecycle:
                 f"before its first request started at {first_requests[runtime_id]}"
             )
 
-        # Ruby reports a provider that lost its client during boot with this message.
-        interfaces.library_stdout.assert_absence(r"stopped before configuration arrived")
-
 
 @scenarios.feature_flagging_and_experimentation
 @features.feature_flags_dynamic_evaluation
@@ -134,9 +131,13 @@ class Test_FFE_Agentless_Delivery_Lifecycle:
 
     def setup_provider_survives_boot(self) -> None:
         self.setup_one_full_fetch()
+        self.events_response = weblog.get("/ffe/provider-events")
 
     def test_provider_survives_boot(self) -> None:
+        # The evaluation alone cannot tell: a provider that went stale or failed while
+        # Rails configured the library again recovers before this request.
         assert self.response.status_code == 200, self.response.text
-        assert json.loads(self.response.text)["value"] == "on-value"
-        interfaces.library_stdout.assert_absence(r"stopped before configuration arrived")
-        interfaces.library_stdout.assert_absence(r"provider emitted PROVIDER_STALE")
+        assert self.events_response.status_code == 200, self.events_response.text
+        events = json.loads(self.events_response.text)["events"]
+        types = [event["type"] for event in events]
+        assert types == ["PROVIDER_READY"], f"Unexpected provider lifecycle events: {events}"

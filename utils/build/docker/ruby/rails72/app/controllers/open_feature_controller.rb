@@ -10,6 +10,10 @@ class OpenFeatureController < ApplicationController
     render json: {error: e.message}, status: :internal_server_error
   end
 
+  def provider_events
+    render json: {events: OpenFeatureProviderEvents.all}
+  end
+
   def evaluate
     client = OpenFeature::SDK.build_client
 
