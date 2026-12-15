@@ -1212,6 +1212,8 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: '>=5.139.0 <6.0.0 || >=6.28.0'
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
