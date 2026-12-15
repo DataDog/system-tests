@@ -546,6 +546,9 @@ patterns:
     manifests/dotnet.yml:
         scenario_groups: null  # already handled by the manifest comparison
         libraries: dotnet
+    utils/build/docker/dotnet/parametric-*.base.Dockerfile:
+        libraries: dotnet
+        scenarios: PARAMETRIC
     utils/build/docker/dotnet/*:
         scenario_groups: [ end_to_end, open_telemetry]
         libraries: dotnet

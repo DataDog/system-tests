@@ -4,6 +4,8 @@
     "system_tests_base_cpp_cpp_parametric": "datadog/system-tests:cpp-parametric.base-bee62f856c7c",
     "system_tests_base_cpp_kong_kong_build": "datadog/system-tests:kong-build.base-698006651256",
     "system_tests_base_cpp_kong_kong_runtime": "datadog/system-tests:kong-runtime.base-09b8b7120e77",
+    "system_tests_base_dotnet_dotnet_parametric_build": "datadog/system-tests:dotnet-parametric-build.base-e62d33835928",
+    "system_tests_base_dotnet_dotnet_parametric_runtime": "datadog/system-tests:dotnet-parametric-runtime.base-0fe37eb359ab",
     "system_tests_base_java_akka_http": "datadog/system-tests:akka-http.base-7a2a9f8fd189",
     "system_tests_base_java_java_parametric": "datadog/system-tests:java-parametric.base-299efdb56635",
     "system_tests_base_java_jersey_grizzly2": "datadog/system-tests:jersey-grizzly2.base-eda4e9f058de",
