@@ -41,6 +41,7 @@ For troubleshooting check the troubleshooting [page](./troubleshooting.md).
 - [Replay mode](./replay.md) -- re-run tests without rebuilding the environment
 - [Custom tracer versions](./binaries.md) -- testing with local or unmerged tracer builds
 - [Troubleshooting](./troubleshooting.md) -- common issues, debugging tips, and tracer debug output
+- [Telemetry](./telemetry.md) -- what local runs report, and how to turn it off
 
 ## See also
 

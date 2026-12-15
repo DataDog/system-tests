@@ -118,14 +118,23 @@ class InterfaceValidator:
         return f"{self.name} interface"
 
 
+class _Waiter:
+    """A pending wait_for call: its function, and the event that only this function can set"""
+
+    def __init__(self, function: Callable[[dict], bool]):
+        self.function = function
+        self.event = threading.Event()
+
+
 class ProxyBasedInterfaceValidator(InterfaceValidator):
     """Interfaces based on proxy container"""
 
     def __init__(self, name: str):
         super().__init__(name)
 
-        self._wait_for_event = threading.Event()
-        self._wait_for_function: Callable | None = None
+        # Each wait_for call has its own event: a new data can be checked by the function of a wait_for call
+        # that has just finished, and it must not wake up the following wait_for call
+        self._waiter: _Waiter | None = None
 
         self._lock = threading.RLock()
         self._data_list: list[dict] = []
@@ -161,8 +170,15 @@ class ProxyBasedInterfaceValidator(InterfaceValidator):
             if need_sort:
                 self._data_list.sort(key=lambda item: item["log_filename"])
 
-        if self._wait_for_function and self._wait_for_function(data):
-            self._wait_for_event.set()
+        self._notify_waiter(data)
+
+    def _notify_waiter(self, data: dict) -> None:
+        """Check a newly appended data against the current wait_for function, and wake up its wait_for call"""
+        with self._lock:
+            waiter = self._waiter
+
+        if waiter is not None and waiter.function(data):
+            waiter.event.set()
 
     def wait(self, timeout: int):
         time.sleep(timeout)
@@ -291,19 +307,22 @@ class ProxyBasedInterfaceValidator(InterfaceValidator):
                     logger.info(f"wait for {wait_for_function} finished in success with existing data")
                     return True
 
-            # then set the lock, and wait for append_data to release it
-            self._wait_for_event.clear()
-            self._wait_for_function = wait_for_function
+            # then register the waiter, and wait for a new data to release it
+            waiter = _Waiter(wait_for_function)
+            self._waiter = waiter
 
         # release the main lock, and sleep !
-        if self._wait_for_event.wait(timeout):
+        if waiter.event.wait(timeout):
             logger.info(f"wait for {wait_for_function} finished in success")
             rv = True
         else:
             logger.error(f"Wait for {wait_for_function} finished in error")
             rv = False
 
-        self._wait_for_function = None
+        with self._lock:
+            if self._waiter is waiter:
+                self._waiter = None
+
         return rv
 
     def assert_response_header(

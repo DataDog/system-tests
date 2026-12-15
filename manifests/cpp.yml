@@ -388,6 +388,7 @@ manifest:
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery::test_metadata_content_without_process_tags:  # Easy win for all weblogs and version 2.0.0
     - declaration: bug (APMAPI-1772)
       component_version: '>=2.0.0'
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_delegation.py::Test_Decisionless_Extraction: ">1.0.0"
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling:  # Manual keep did not override the upstream drop decision
     - declaration: bug (APMAPI-1720)
