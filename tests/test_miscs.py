@@ -5,7 +5,7 @@
 from utils import weblog, interfaces, features
 
 
-@features.not_reported
+@features.basic_http_tracing
 class Test_Basic:
     """Make sure the spans endpoint is successful"""
 

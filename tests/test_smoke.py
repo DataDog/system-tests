@@ -4,7 +4,7 @@
 from utils import weblog, interfaces, features, logger, scenarios
 
 
-@features.not_reported
+@features.agent_site_routing
 class Test_Backend:
     """Misc test around agent/backend communication"""
 
@@ -56,7 +56,7 @@ class Test_Backend:
             logger.info(f"{data['log_filename']} host: {host}")
 
 
-@features.not_reported
+@features.basic_http_tracing
 class Test_Library:
     """Misc test around library/agent communication"""
 
