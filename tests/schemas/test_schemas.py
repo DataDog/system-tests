@@ -7,7 +7,10 @@ from .utils.schemas_validators import SchemaBug, assert_no_schema_error
 @features.not_reported
 @scenario_groups.end_to_end
 @auxiliary_test
-@irrelevant(context.scenario.name == "OTEL_COLLECTOR", reason="This scenario does not use library/agent interfaces")
+@irrelevant(
+    context.scenario.name == "OTEL_COLLECTOR",
+    reason="No library nor agent: Test_OtelSchemas checks the collector output",
+)
 class Test_DdtraceSchemas:
     def test_library(self):
         known_bugs = [
@@ -96,7 +99,7 @@ class Test_DdtraceSchemas:
             SchemaBug(
                 endpoint="/debugger/v2/input",
                 data_path="$[].debugger.snapshot.stack",
-                condition=context.library == "python"
+                condition=context.library < "python@4.17.0-rc1"
                 and context.scenario in (scenarios.debugger_probes_snapshot, scenarios.debugger_evaluation_timeout),
                 ticket="DEBUG-5715",
             ),
@@ -268,7 +271,7 @@ class Test_DdtraceSchemas:
             SchemaBug(
                 endpoint="/api/v2/debugger",
                 data_path="$[]",
-                condition=context.library == "python"
+                condition=context.library < "python@4.17.0-rc1"
                 and context.scenario in (scenarios.debugger_probes_snapshot, scenarios.debugger_evaluation_timeout),
                 ticket="DEBUG-5715",
             ),
@@ -306,4 +309,4 @@ class Test_DdtraceSchemas:
 @auxiliary_test
 class Test_OtelSchemas:
     def test_main(self):
-        assert_no_schema_error(interfaces.otel_collector, [])
+        assert_no_schema_error(interfaces.mocked_backend, [])

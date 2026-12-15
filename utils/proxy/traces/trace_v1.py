@@ -6,10 +6,10 @@ import json
 from typing import Any
 import warnings
 
-import msgpack
 
 # Relative import: mitmproxy Docker image uses /app/proxy without a top-level ``utils`` package.
 from ..trace_bytes_decoding import decode_v1_bytes_value_attribute, unpack_trace_bytes_msgpack  # noqa: TID252
+from .._utf8_validation import unpackb  # noqa: TID252
 
 
 class V1TracePayloadKeys(IntEnum):
@@ -427,7 +427,7 @@ def _deserialize_base64_trace_id(chunk: dict):
 
 
 def deserialize_v1_trace(content: bytes) -> dict:
-    data: dict = msgpack.unpackb(content, unicode_errors="replace", strict_map_key=False)
+    data: dict = unpackb(content)
 
     if not isinstance(data, dict):
         warnings.warn(

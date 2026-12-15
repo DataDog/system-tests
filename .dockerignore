@@ -1,4 +1,6 @@
 venv/
+# eslint packages of format.sh (utils/format/nodejs), never used by an image
+utils/format/nodejs/node_modules/
 .git/
 **/.idea/
 **/.vs/

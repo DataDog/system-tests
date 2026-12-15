@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 class ActivationConfig:
     library: str
     excluded_owners: tuple[str, ...] = ()
-    use_dev: bool = False
 
 
 @dataclass(frozen=True)
@@ -111,7 +110,7 @@ class SubprocessRunner:
 
 
 LIBRARIES: tuple[ActivationConfig, ...] = tuple(
-    ActivationConfig(library, use_dev=library == "rust") for library in sorted(COMPONENT_GROUPS.easy_win)
+    ActivationConfig(library) for library in sorted(COMPONENT_GROUPS.easy_win)
 )
 
 AUTO_MERGE_OPT_OUTS_OWNERS: tuple[str, ...] = ()
@@ -211,8 +210,6 @@ def activate_library(config: ActivationConfig, runner: CommandRunner) -> list[st
     if config.excluded_owners:
         command.append("--exclude")
         command.extend(config.excluded_owners)
-    if config.use_dev:
-        command.append("--dev")
 
     activation = runner.run(command)
     branches = _list_activation_branches(config.library, runner)

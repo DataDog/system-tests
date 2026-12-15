@@ -4,7 +4,6 @@
 
 from ._mocked_backend import _MockedBackendInterfaceValidator
 from ._library.core import LibraryInterfaceValidator
-from ._core import ProxyBasedInterfaceValidator
 from ._logs import (
     _LibraryStdout,
     _LibraryDotnetManaged,
@@ -15,7 +14,7 @@ from ._logs import (
     _LibraryStdout as LibraryStdoutInterface,
     _StdoutLogsInterfaceValidator as StdoutLogsInterface,
 )
-from ._open_telemetry import OpenTelemetryInterfaceValidator
+from ._open_telemetry import OpenTelemetryInterfaceValidator, otlp_trace_id_to_hex
 from ._test_agent import _TestAgentInterfaceValidator
 
 # singletons
@@ -26,7 +25,6 @@ library_dotnet_managed = _LibraryDotnetManaged()
 library_java_tracer = _LibraryJavaTracer()
 mocked_backend = _MockedBackendInterfaceValidator()
 open_telemetry = OpenTelemetryInterfaceValidator()
-otel_collector = ProxyBasedInterfaceValidator("otel_collector")
 postgres = _PostgresStdout()
 test_agent = _TestAgentInterfaceValidator()
 
@@ -50,6 +48,7 @@ __all__ = [
     "mocked_backend",
     "nodejs_buddy",
     "open_telemetry",
+    "otlp_trace_id_to_hex",
     "postgres",
     "python_buddy",
     "ruby_buddy",

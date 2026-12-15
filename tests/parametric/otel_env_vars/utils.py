@@ -1,6 +1,5 @@
 from collections.abc import Callable
 import re
-import time
 from typing import Any, Final
 
 from utils import pytest
@@ -8,8 +7,6 @@ from utils import pytest
 from utils import context
 
 from tests.parametric.conftest import APMLibrary
-from utils.docker_fixtures import TestAgentAPI
-from utils.docker_fixtures._test_agent import AgentRequest
 from utils.docker_fixtures.parametric import LogLevel
 
 
@@ -79,20 +76,6 @@ def assert_blrp_configuration(test_library: APMLibrary, variable_name: str, expe
     value = config[key]
     assert value is not None, f"No effective BLRP configuration '{key}'"
     assert int(value) == expected_value
-
-
-def wait_for_otlp_export_requests(test_agent: TestAgentAPI, signal: str, timeout: float = 5) -> list[AgentRequest]:
-    """OTLP export requests for a signal, waiting up to `timeout` seconds for the first one.
-
-    A flush can return before the exporter delivers its request, so a single read is racy.
-    An empty list means nothing was exported within the timeout.
-    """
-    deadline = time.monotonic() + timeout
-    while True:
-        requests = [request for request in test_agent.requests() if request["url"].endswith(f"/v1/{signal}")]
-        if requests or time.monotonic() > deadline:
-            return requests
-        time.sleep(0.1)
 
 
 # A protocol test input: a literal value, or a function of (signal, SDK default)
@@ -327,6 +310,31 @@ def find_metric_by_name(scope_metric: dict[str, Any], name: str) -> dict[str, An
         if metric["name"] == name:
             return metric
     raise ValueError(f"Metric with name {name} not found")
+
+
+# The fields of an OTLP AnyValue, exactly one of which is set
+OTLP_ANY_VALUE_FIELDS: Final = (
+    "string_value",
+    "bool_value",
+    "int_value",
+    "double_value",
+    "array_value",
+    "kvlist_value",
+    "bytes_value",
+)
+
+
+def resource_attributes(resource: dict[str, Any]) -> dict[str, Any]:
+    """Map each attribute key of an OTLP resource to its value, whatever its type.
+
+    Resource attributes are not all strings: a library can add non-string ones,
+    such as the int `datadog.container.cgroup_inode`.
+    """
+    attributes: dict[str, Any] = {}
+    for item in resource["attributes"]:
+        value = item["value"]
+        attributes[item["key"]] = next((value[field] for field in OTLP_ANY_VALUE_FIELDS if field in value), None)
+    return attributes
 
 
 def get_expected_bucket_counts(entries: list[int], bucket_boundaries: list[float]) -> list[int]:

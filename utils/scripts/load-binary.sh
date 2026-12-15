@@ -10,7 +10,7 @@
 #
 # Binaries sources:
 #
-# * Agent:         Docker hub datadog/agent-dev:master-py3
+# * Agent:         Docker hub datadog/agent-dev:master-py3 (and master-py3-full for the full agent)
 # * cpp_httpd:     Github action artifact
 # * Golang:        github.com/DataDog/dd-trace-go/v2@main
 # * .NET:          ghcr.io/datadog/dd-trace-dotnet
@@ -94,6 +94,33 @@ resolve_github_branch_sha() {
     fi
 
     printf '%s' "$sha"
+}
+
+# Last commit of a branch of a public repository, through git (no GitHub API: no token, no API rate limit), retried
+resolve_git_branch_sha() {
+    local repository="$1"
+    local branch="$2"
+    local output
+    local sha
+
+    for attempt in 1 2 3 4; do
+        if output=$(git ls-remote "$repository" "refs/heads/${branch}"); then
+            sha=$(printf '%s\n' "$output" | awk 'NR == 1 { print $1 }')
+            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "Branch '${branch}' not found in ${repository}" >&2
+                exit 1
+            fi
+            printf '%s' "$sha"
+            return 0
+        fi
+        if [ "$attempt" -lt 4 ]; then
+            echo "git ls-remote ${repository} failed (attempt ${attempt}/4), retrying in 5s" >&2
+            sleep 5
+        fi
+    done
+
+    echo "Unable to resolve branch '${branch}' in ${repository}" >&2
+    exit 1
 }
 
 validate_oci_image() {
@@ -297,7 +324,7 @@ elif [ "$TARGET" = "golang" ]; then
 
     LIBRARY_TARGET_BRANCH="${LIBRARY_TARGET_BRANCH:-main}"
     echo "load last commit on $LIBRARY_TARGET_BRANCH for DataDog/dd-trace-go"
-    COMMIT_ID=$(curl_get -sS --fail "${GITHUB_AUTH_HEADER[@]}" "https://api.github.com/repos/DataDog/dd-trace-go/branches/$LIBRARY_TARGET_BRANCH" | jq -r .commit.sha)
+    COMMIT_ID=$(resolve_git_branch_sha "https://github.com/DataDog/dd-trace-go" "$LIBRARY_TARGET_BRANCH")
 
     echo "Using github.com/DataDog/dd-trace-go/v2@$COMMIT_ID"
     {
@@ -359,6 +386,12 @@ elif [ "$TARGET" = "agent" ]; then
     AGENT_TARGET_BRANCH="${AGENT_TARGET_BRANCH:-master-py3}"
     echo "datadog/agent-dev:$AGENT_TARGET_BRANCH" > agent-image
     echo "Using $(cat agent-image) image"
+    # Scenarios with the full agent (bundled DDOT) read agent-image-full. Only master publishes a full image on each
+    # commit: branch builds publish <slug>-full on a manual job only, so they keep datadog/agent:latest-full
+    if [ "$AGENT_TARGET_BRANCH" = "master-py3" ]; then
+        echo "datadog/agent-dev:master-py3-full" > agent-image-full
+        echo "Using $(cat agent-image-full) image for the full agent"
+    fi
 
 elif [ "$TARGET" = "nodejs" ]; then
     assert_version_is_dev

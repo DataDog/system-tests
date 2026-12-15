@@ -26,9 +26,10 @@ from utils._context.containers import (
 from utils._context.weblog_infrastructure import EndToEndWeblogInfra
 from utils._context.constants import WeblogCategory
 from utils._logger import logger
+from utils import usage_telemetry
 
 from .fake_datadog_keys import FakeDatadogKey
-from .scenario import Scenario, ScenarioGroup, scenario_groups as all_scenario_groups
+from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups as all_scenario_groups
 
 
 class DockerScenario(Scenario):
@@ -40,7 +41,7 @@ class DockerScenario(Scenario):
         self,
         name: str,
         *,
-        github_workflow: str | None,
+        ci_workflow: CiWorkflow | None,
         weblog_categories: list[WeblogCategory] | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
         enable_ipv6: bool = False,
@@ -55,7 +56,7 @@ class DockerScenario(Scenario):
     ) -> None:
         super().__init__(
             name,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
             weblog_categories=weblog_categories,
         )
@@ -182,6 +183,7 @@ class DockerScenario(Scenario):
 
         for container in self._containers:
             if container.healthy is False:
+                usage_telemetry.run.container = container.name
                 pytest.exit(f"Container {container.name} can't be started", 1)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int):  # noqa: ARG002
@@ -207,12 +209,13 @@ class EndToEndScenario(DockerScenario):
         self,
         name: str,
         *,
-        github_workflow: str = "endtoend",
+        ci_workflow: CiWorkflow = "endtoend",
         weblog_categories: list[WeblogCategory],
         scenario_groups: list[ScenarioGroup] | None = None,
         weblog_env: dict[str, str | None] | None = None,
         weblog_volumes: dict | None = None,
         agent_env: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
         enable_ipv6: bool = False,
         tracer_sampling_rate: float | None = None,
         appsec_enabled: bool = True,
@@ -238,7 +241,7 @@ class EndToEndScenario(DockerScenario):
 
         super().__init__(
             name,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
             weblog_categories=weblog_categories,
             enable_ipv6=enable_ipv6,
@@ -277,6 +280,7 @@ class EndToEndScenario(DockerScenario):
             rc_backend_enabled=True,
             mocked_backend=True,
             environment=agent_env,
+            agent_image_variant=agent_image_variant,
         )
         if include_agent:
             self._containers.append(self.agent_container)
@@ -586,6 +590,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
         *,
         additional_trace_header_tags: tuple[str, ...] = (),
         agent_env: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
         agent_interface_timeout: int = 5,
         appsec_enabled: bool = True,
         client_drop_p0s: bool | None = None,
@@ -611,6 +616,7 @@ class DdTraceEndToEndScenario(EndToEndScenario):
             name,
             additional_trace_header_tags=additional_trace_header_tags,
             agent_env=agent_env,
+            agent_image_variant=agent_image_variant,
             agent_interface_timeout=agent_interface_timeout,
             appsec_enabled=appsec_enabled,
             client_drop_p0s=client_drop_p0s,
