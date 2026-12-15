@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+### 2026-11 (240 PR merged)
+
+* 2026-11-25 [Forbid utils from importing tests with import-linter](https://github.com/DataDog/system-tests/pull/8678) by @nccatoni
+* 2026-11-18 [[k8s] Run K8S_LIB_INJECTION_OPERATOR on the mocked backend with kind](https://github.com/DataDog/system-tests/pull/8551) by @nccatoni
+* 2026-11-17 [[docker ssi] Store base images in one repository, tagged by content hash](https://github.com/DataDog/system-tests/pull/8530) by @robertomonteromiguel
+* 2026-11-17 [Add Node.js 24 and 25 and Python 3.15 to Docker SSI](https://github.com/DataDog/system-tests/pull/8504) by @robertomonteromiguel
+* 2026-11-12 [Mine merged pull requests to propose review-rule changes](https://github.com/DataDog/system-tests/pull/8442) by @robertomonteromiguel
+* 2026-11-10 [Add a quick start for all SSI test suites](https://github.com/DataDog/system-tests/pull/8433) by @robertomonteromiguel
+* 2026-11-11 [Require every GitLab job in the merge gate](https://github.com/DataDog/system-tests/pull/8431) by @robertomonteromiguel
+* 2026-11-09 [[java] Use a base image for vertx3 maven dependencies](https://github.com/DataDog/system-tests/pull/8413) by @cbeauchesne
+* 2026-11-18 [Add options to the e2e gitlab pipelines to run more than one scenario per job](https://github.com/DataDog/system-tests/pull/8406) by @nccatoni
+* 2026-11-10 [Send SSI wizard usage logs to Datadog](https://github.com/DataDog/system-tests/pull/8405) by @robertomonteromiguel
+* 2026-11-09 [Use CSI injection for K8s SSI tests](https://github.com/DataDog/system-tests/pull/8397) by @robertomonteromiguel
+* 2026-11-09 [Select GitLab SSI languages from changed files](https://github.com/DataDog/system-tests/pull/8386) by @robertomonteromiguel
+* 2026-11-04 [Add .NET 9 and 10 to Docker SSI](https://github.com/DataDog/system-tests/pull/8339) by @robertomonteromiguel
+* 2026-11-04 [Add PHP 8.4 and 8.5 to Docker SSI](https://github.com/DataDog/system-tests/pull/8338) by @robertomonteromiguel
+* 2026-11-05 [Add Node.js 26 to Docker SSI](https://github.com/DataDog/system-tests/pull/8337) by @robertomonteromiguel
+* 2026-11-04 [Add Python 3.13 and 3.14 to Docker SSI](https://github.com/DataDog/system-tests/pull/8336) by @robertomonteromiguel
+* 2026-11-04 [Add Java 25, 26, and 27 to Docker SSI](https://github.com/DataDog/system-tests/pull/8335) by @robertomonteromiguel
+* 2026-11-05 [Add system-tests review skill and repository-specific lenses](https://github.com/DataDog/system-tests/pull/8278) by @robertomonteromiguel
+* 2026-11-02 [Mocked backend for SSI](https://github.com/DataDog/system-tests/pull/8071) by @nccatoni
+
+
 ### 2026-10 (237 PR merged)
 
 * 2026-10-30 [Collect HotSpot hs_err logs from Java AWS SSI weblogs](https://github.com/DataDog/system-tests/pull/8249) by @robertomonteromiguel

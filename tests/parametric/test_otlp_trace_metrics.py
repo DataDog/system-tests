@@ -310,12 +310,7 @@ def _client_computed_stats_values(test_agent: TestAgentAPI) -> list[str | None]:
     return values
 
 
-def _otlp_trace_requests(test_agent: TestAgentAPI) -> list[dict]:
-    """OTLP trace export requests (/v1/traces) intercepted at the test agent's OTLP HTTP port."""
-    return [r for r in test_agent.otlp_requests() if r["url"].endswith("/v1/traces")]
-
-
-def _decode_otlp_trace_body(req: dict) -> dict:
+def _decode_otlp_trace_body(req: AgentRequest) -> dict:
     """Decode an intercepted OTLP /v1/traces request body to a camelCase dict, reading http/json and
     http/protobuf identically.
     """
@@ -328,7 +323,7 @@ def _decode_otlp_trace_body(req: dict) -> dict:
     return _normalize_keys(decoded)
 
 
-def _stats_computed_resource_attr_values(otlp_trace_reqs: list[dict]) -> list[Any]:
+def _stats_computed_resource_attr_values(otlp_trace_reqs: list[AgentRequest]) -> list[Any]:
     """The _dd.stats_computed resource attribute value from each OTLP trace ResourceSpans."""
     values: list[Any] = []
     for req in otlp_trace_reqs:
@@ -1653,7 +1648,7 @@ class Test_FR15_Client_Computed_Stats_Header:
         metrics = _wait_for_otlp_metrics(test_agent)
         assert _duration_data_points(metrics), f"No span duration data points exported: {_all_metric_names(metrics)}"
 
-        otlp_traces = _otlp_trace_requests(test_agent)
+        otlp_traces = test_agent.wait_for_otlp_requests("/v1/traces")
         assert otlp_traces, "Expected at least one OTLP trace export request at /v1/traces"
         resource_attr_values = _stats_computed_resource_attr_values(otlp_traces)
         assert resource_attr_values, "Expected _dd.stats_computed resource attribute in at least one OTLP trace request"

@@ -9,7 +9,7 @@ from utils.onboarding.debug_vm import download_vm_logs
 from utils.virtual_machine.ssh_reverse_tunnel import SSHReverseTunnel
 from utils.virtual_machine.ami_candidate import candidate_result_state
 from utils.virtual_machine.virtual_machines import _VirtualMachine, load_virtual_machines
-from ._core import Scenario, scenario_groups, ScenarioGroup
+from ._core import CiWorkflow, FakeDatadogKey, Scenario, scenario_groups, ScenarioGroup
 
 # Port the SSH reverse tunnel binds on the VM loopback to expose the mocked backend
 _MOCKED_BACKEND_VM_PORT = 4901
@@ -22,14 +22,14 @@ class _VirtualMachineScenario(Scenario):
         self,
         name: str,
         *,
-        github_workflow: str,
+        ci_workflow: CiWorkflow,
         vm_provision: str | None = None,
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
         mocked_backend: bool = True,
     ) -> None:
-        super().__init__(name, github_workflow=github_workflow, scenario_groups=scenario_groups)
+        super().__init__(name, ci_workflow=ci_workflow, scenario_groups=scenario_groups)
         self.vm_provision_name = vm_provision
         # When True, the agent on the VM sends its payloads to the mocked backend (running in the pytest
         # process, reached through an SSH reverse tunnel) instead of the real Datadog backend
@@ -148,9 +148,13 @@ class _VirtualMachineScenario(Scenario):
             # The tunnel binds a fixed port on the VM loopback, so the URL is known before provisioning: the
             # provision configures the agent with it before starting the weblog, no agent restart needed later
             self.virtual_machine.set_agent_backend_url(f"http://127.0.0.1:{_MOCKED_BACKEND_VM_PORT}")
-            # The agent install script and the agent itself refuse to run without an API key, the mock ignores it
-            if not self.virtual_machine.datadog_config.dd_api_key:
-                self.virtual_machine.datadog_config.dd_api_key = "0" * 32
+            # The agent install script and the agent itself refuse to run without an API key, the mock ignores it.
+            # Never give it the real one: the agent still sends some payloads to the real intake, like the tracer
+            # telemetry, which it only sends over HTTPS, so not through the tunnel. With a fake key, the intake
+            # rejects them instead of storing them in the Datadog organization of the key. Nothing on the VM
+            # needs an app key.
+            self.virtual_machine.datadog_config.dd_api_key = FakeDatadogKey.DEFAULT
+            self.virtual_machine.datadog_config.dd_app_key = None
 
         if self.is_main_worker:
             self.warmups.append(lambda: logger.terminal.write_sep("=", "Provisioning Virtual Machines", bold=True))
@@ -317,7 +321,7 @@ class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
-        github_workflow: str | None = None,
+        ci_workflow: CiWorkflow | None = None,
         *,
         mocked_backend: bool = True,
     ) -> None:
@@ -334,7 +338,7 @@ class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
             vm_provision=vm_provision,
             agent_env=agent_env,
             app_env=app_env_defaults,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
             mocked_backend=mocked_backend,
         )
@@ -348,7 +352,7 @@ class SimpleInstallerAutoInjection(_InstallerAutoInjectionScenario):
         super().__init__(
             "SIMPLE_INSTALLER_AUTO_INJECTION",
             scenario_groups=[scenario_groups.simple_onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -359,7 +363,7 @@ class MultiInstallerAutoInjection(_InstallerAutoInjectionScenario):
         super().__init__(
             "MULTI_INSTALLER_AUTO_INJECTION",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -370,7 +374,7 @@ class InstallerAutoInjection(_InstallerAutoInjectionScenario):
         super().__init__(
             "INSTALLER_AUTO_INJECTION",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -381,7 +385,7 @@ class InstallerNotSupportedAutoInjection(_InstallerAutoInjectionScenario):
         super().__init__(
             "INSTALLER_NOT_SUPPORTED_AUTO_INJECTION",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -395,7 +399,7 @@ class ChaosInstallerAutoInjection(_InstallerAutoInjectionScenario):
             "CHAOS_INSTALLER_AUTO_INJECTION",
             vm_provision="auto-inject-ld-preload",
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -414,7 +418,7 @@ class SimpleAutoInjectionProfiling(_InstallerAutoInjectionScenario):
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_profiling],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -434,7 +438,7 @@ class HostAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -452,7 +456,7 @@ class ContainerAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenar
                 "DD_PROFILING_START_FORCE_FIRST": "true",
             },
             scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -471,7 +475,7 @@ class SimpleAutoInjectionAppsec(_InstallerAutoInjectionScenario):
             agent_env={"DD_APPSEC_ENABLED": "true"},
             app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_appsec],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -487,7 +491,7 @@ class HostAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario):
             agent_env={"DD_APPSEC_ENABLED": "true"},
             app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -501,7 +505,7 @@ class ContainerAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario)
             agent_env={"DD_APPSEC_ENABLED": "true"},
             app_env=_APPSEC_APP_ENV,
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -513,7 +517,7 @@ class HostAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
             "HOST_AUTO_INJECTION_INSTALL_SCRIPT",
             vm_provision="host-auto-inject-install-script",
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -525,7 +529,7 @@ class ContainerAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
             "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT",
             vm_provision="container-auto-inject-install-script",
             scenario_groups=[scenario_groups.all],
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )
 
 
@@ -541,5 +545,5 @@ class LocalAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
             scenario_groups=[],
             # krunvm VMs are not reachable through SSH, so the reverse tunnel to the mocked backend can't be opened
             mocked_backend=False,
-            github_workflow="aws_ssi",
+            ci_workflow="aws_ssi",
         )

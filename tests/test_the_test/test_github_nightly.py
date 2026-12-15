@@ -101,7 +101,6 @@ def options(tmp_path: Path) -> NightlyOptions:
 class Test_GithubNightly:
     def test_default_libraries_come_from_easy_win_component_group(self) -> None:
         assert [config.library for config in nightly.LIBRARIES] == sorted(COMPONENT_GROUPS.easy_win)
-        assert [config.library for config in nightly.LIBRARIES if config.use_dev] == ["rust"]
 
     def test_cli_uses_explicit_runtime_arguments_and_env_token(
         self,

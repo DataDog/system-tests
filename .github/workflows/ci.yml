@@ -75,6 +75,8 @@ jobs:
     - lint
     - test_the_test
     - compute_libraries_and_scenarios
+    # an empty matrix fails the job (it's not skipped), and so the all-jobs-are-green gate
+    if: needs.compute_libraries_and_scenarios.outputs.library_matrix != '[]'
     strategy:
       matrix:
         include: ${{ fromJson(needs.compute_libraries_and_scenarios.outputs.library_matrix) }}

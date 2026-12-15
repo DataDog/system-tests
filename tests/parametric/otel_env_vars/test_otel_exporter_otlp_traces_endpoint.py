@@ -1,5 +1,3 @@
-import time
-
 from tests.parametric.conftest import APMLibrary
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
@@ -60,8 +58,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
                 pass
             library.dd_flush()
 
-        requests = test_agent.otlp_requests()
-        assert any(request["url"].endswith(expected_path) for request in requests), requests
+        assert test_agent.wait_for_otlp_requests(expected_path)
 
     @pytest.mark.parametrize(("endpoint_value", "expected_path"), [pytest.param("unset", DEFAULT_PATH, id="unset")])
     def test_unset_falls_back_to_global_endpoint(
@@ -76,8 +73,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
                 pass
             library.dd_flush()
 
-        requests = test_agent.otlp_requests()
-        assert any(request["url"].endswith(expected_path) for request in requests), requests
+        assert test_agent.wait_for_otlp_requests(expected_path)
 
     @pytest.mark.parametrize(("endpoint_value", "expected_path"), [pytest.param("empty", DEFAULT_PATH, id="empty")])
     def test_empty_falls_back_to_global_endpoint(
@@ -92,8 +88,7 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
                 pass
             library.dd_flush()
 
-        requests = test_agent.otlp_requests()
-        assert any(request["url"].endswith(expected_path) for request in requests), requests
+        assert test_agent.wait_for_otlp_requests(expected_path)
 
     @pytest.mark.parametrize("otlp_signal", ["traces"])
     @pytest.mark.parametrize(
@@ -115,11 +110,4 @@ class Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
             library.dd_flush()
 
         # The proxy only forwards requests received on <base path>/v1/traces, so any trace request here proves it.
-        # The test agent also lists other requests (e.g. telemetry), so wait for a trace request specifically.
-        requests: list[dict] = []
-        for _ in range(30):
-            requests = test_agent.otlp_requests()
-            if any(request["url"].endswith(DEFAULT_PATH) for request in requests):
-                break
-            time.sleep(0.1)
-        assert any(request["url"].endswith(DEFAULT_PATH) for request in requests), requests
+        assert test_agent.wait_for_otlp_requests(DEFAULT_PATH)

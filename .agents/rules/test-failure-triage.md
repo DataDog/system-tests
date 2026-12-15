@@ -5,7 +5,7 @@
 Apply this rule when a user asks to triage a failing test (e.g. "triage this failure", "this test failed on the nightly, handle it").
 The input is usually a test name, a CI job URL, or a Test Optimization link.
 
-The key question is to determine the root cause. Runs on this CI use the last release of all components (except rust, which runs on its `dev` version). A regression in a component should already have been caught by that component's own CI, which runs system-tests on its dev version. So the root cause is unlikely to be a tested component: look first at system-tests-side causes. The outcome of the process is based on the most probable culprit.
+The key question is to determine the root cause. Runs on this CI use the last release of all components. A regression in a component should already have been caught by that component's own CI, which runs system-tests on its dev version. So the root cause is unlikely to be a tested component: look first at system-tests-side causes. The outcome of the process is based on the most probable culprit.
 
 The procedure has six steps. **Never create a ticket or a PR without an explicit confirmation from the user** (see [Confirmation](#confirmation)).
 
