@@ -13,9 +13,7 @@ from ._green_ci import (
     SYSTEM_TESTS_JOBS,
     SYSTEM_TESTS_REPOSITORY,
     TRACER_REPOSITORIES,
-    RUNNER_SYSTEM_FAILURE,
     GreenCiQueries,
-    HealthQueries,
     Metric,
     Query,
 )
@@ -44,7 +42,6 @@ TEMPLATE_VARIABLES: dict[str, JSON] = {
     "tracer_repos": template_variable("tracer_repos", "git.repository.id_v2", list(TRACER_REPOSITORIES)),
     "provider": template_variable("provider", "ci.provider.name"),
     "branch": template_variable("branch", "git.branch"),
-    "pipeline": template_variable("pipeline", "ci.pipeline.name"),
     "library": template_variable("library", "systest.suite.context.library.name"),
     "scenario": template_variable("scenario", "systest.suite.context.scenario"),
 }
@@ -243,7 +240,7 @@ def github_feedback_duration(*, tracer_percentile: Literal["p50", "p90"] | None 
     query = f"{scope} {_GITHUB_PR_FEEDBACK} $provider"
     if tracer:
         query += " $branch"
-    repository = "tracer repos" if tracer else "system-tests repo"
+    repository = "tracer repos" if tracer else "system-tests PRs"
     workflows = "`System Tests` / `Run system tests`" if tracer else "`Testing the test`"
     variables = "branch, provider, tracer_repos" if tracer else "branch, provider"
     if tracer_percentile:
@@ -270,7 +267,7 @@ def github_feedback_duration(*, tracer_percentile: Literal["p50", "p90"] | None 
             {**formula(f"p50 / {_NS_PER_MINUTE}", "p50", MINUTES), "style": {"palette": "blue"}},
             {**formula(f"p90 / {_NS_PER_MINUTE}", "p90", MINUTES), "style": {"palette": "orange"}},
         ]
-        title = "E2E & parametric / GitHub / system-tests repo"
+        title = "E2E & parametric / GitHub / system-tests PRs"
         percentiles = "p50 and p90"
     widget = timeseries(
         title,
@@ -331,10 +328,19 @@ def critical_path_split() -> Widget:
 def job_queue_time() -> Widget:
     return timeseries(
         "Job queue time (p90)",
-        [event_query("queue", ST_JOBS, "pc90", "@ci.queue_time", group_by=["@ci.provider.name"])],
+        [
+            event_query(
+                "queue",
+                f"{ST_JOBS} -@git.is_default_branch:true",
+                "pc90",
+                "@ci.queue_time",
+                group_by=["@ci.provider.name"],
+            )
+        ],
         [formula("queue", "queue", SECONDS)],
         description=(
-            "p90 time system-tests jobs wait for a runner.\n\n⚠️ GitLab values likely exclude Kubernetes pod "
+            "p90 time system-tests jobs wait for a runner, on PR CI (branches other than main).\n\n"
+            "⚠️ GitLab values likely exclude Kubernetes pod "
             "scheduling.\n\nVariables: provider, branch."
         ),
     )
@@ -495,35 +501,3 @@ def easy_wins_kpi() -> Widget:
 
 
 # Failures (L1) -------------------------------------------------------------------------------------------------------
-
-
-def worst_jobs_on_main() -> Widget:
-    table = Table("@ci.job.name")
-    jobs = Query(SYSTEM_TESTS.jobs, (NO_HOUSEKEEPING_JOBS,))
-    blocking = Query(SYSTEM_TESTS.blocking_failed_jobs, (NO_HOUSEKEEPING_JOBS,))
-    table.add_commit_count(jobs, "Commits")
-    failed = table.add_commit_count(blocking, "Failed commits")
-    table.add_commit_count(
-        Query(SYSTEM_TESTS.infra_failed_jobs, (NO_HOUSEKEEPING_JOBS, f"-{RUNNER_SYSTEM_FAILURE}")),
-        "Infra failed commits",
-    )
-    table.add_health(
-        HealthQueries(Metric.GLOBAL, jobs, blocking),
-        80,
-        95,
-        alias="Success rate",
-    )
-    return table.widget(
-        "Jobs failing main",
-        sort_column=failed,
-        description=(
-            "Per job name, on main:\n\n"
-            "* Commits: commits where it ran\n"
-            "* Failed commits: commits where it failed and made the pipeline fail (after retries, not allowed to "
-            "fail), whatever the cause\n"
-            "* Infra failed commits: same, excluding test failures and runner system failures (Green CI infra rule)\n"
-            "* Success rate: share of its commits without failure\n\n"
-            "Housekeeping jobs (`system-tests-utils` stage) are left out.\n\n"
-            "Variables: provider."
-        ),
-    )

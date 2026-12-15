@@ -9,7 +9,7 @@ The Datadog dashboards about system-tests are defined as code in [`utils/scripts
 | `l0-management` | system-tests overview | management | reliability, speed, cost and coverage, KPIs and trends |
 | `l1-core-team` | system-tests - Core team | system-tests core team | what to fix in system-tests: slow scenarios and jobs, tests failing on many branches, causes of infra failures. No metric of the overview is repeated |
 
-The core-team dashboard names what to look at: the slowest scenario runs (GitLab runs one scenario per job), weblog builds and jobs; the tests, scenarios and weblogs failing on the most branches (failures on main are rare, a test failing on many unrelated branches is flaky or broken); and infra failures by error cluster, error subdomain and job, in system-tests and in tracer CIs, with the latest ones to open.
+The core-team dashboard names what to look at: the slowest scenario runs (GitLab runs one scenario per job), weblog builds and jobs on system-tests PR CI, and the slowest system-tests jobs and stages in tracer CIs, with their duration per repository; the tests, scenarios and weblogs failing on the most branches (failures on main are rare, a test failing on many unrelated branches is flaky or broken); and infra failures by error cluster, error subdomain and job, in system-tests and in tracer CIs, with the latest ones to open.
 
 Deeper investigation dashboards (L2) can reuse the same indicators.
 
@@ -17,7 +17,7 @@ The weekly snapshot compares E2E/parametric and SSI health in one chart. It also
 
 ### Definitions
 
-* **Feedback speed** shows daily p50 and p90 elapsed time in minutes. GitHub uses the full duration of successful or failed PR workflows that executed jobs. GitLab E2E/parametric uses the largest emitted elapsed measure for each completed root pipeline, aligned to the root start. GitLab SSI measures the time from the root start through the last completed SSI child workflow. GitLab charts require the root and linked test events to be present in the selected window.
+* **Feedback speed** shows daily p50 and p90 elapsed time in minutes. For the system-tests repository, only PR CI counts (branches other than main): nobody waits for its main pipelines. Tracer repositories count all branches. GitHub uses the full duration of successful or failed PR workflows that executed jobs. GitLab E2E/parametric uses the largest emitted elapsed measure for each completed root pipeline, aligned to the root start. GitLab SSI measures the time from the root start through the last completed SSI child workflow. GitLab charts require the root and linked test events to be present in the selected window.
   The tracer charts show one line per repository, with p50 and p90 on separate charts. Use `tracer_repos` to focus on specific repositories.
 
 * **Reliability** indicators use the [Green CI](https://github.com/DataDog/ci-checks) definitions, so they reconcile with the [APM - Green CI](https://app.datadoghq.com/dashboard/wfj-m48-tq7) dashboards: default branches only, unit = distinct commit, 7-day rolling window, and the same rule to tell infra failures from test failures. The queries are ported in [`_green_ci.py`](../../utils/scripts/dashboards/_green_ci.py), pinned on a ci-checks commit; `tests/test_the_test/test_dashboards.py` pins the query strings, so a change is always deliberate.

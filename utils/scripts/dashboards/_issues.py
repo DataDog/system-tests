@@ -13,7 +13,9 @@ from ._indicators import (
     TRACER_ST_JOBS,
 )
 from ._widgets import (
+    HOURS,
     NANOSECONDS,
+    NS_PER_HOUR,
     Table,
     Widget,
     event_query,
@@ -138,77 +140,151 @@ def failures_per_day_by_scenario() -> Widget:
 
 # Slowness -----------------------------------------------------------------------------------------------------------
 
-GITLAB_SCENARIO_RUNS = f"{ST_JOBS} @ci.provider.name:gitlab @system-tests.job_type:run $pipeline"
-"""GitLab runs one scenario per job, named system_tests_run_<library>_<SCENARIO>_<weblog>."""
+PR_ONLY = "-@git.is_default_branch:true"
+"""Durations of the system-tests repo are measured on PR CI (branches other than main): that's where developers wait.
+Pipelines on main (GitLab, Nightly) don't block anyone."""
+ST_PR_JOBS = f"{ST_JOBS} {PR_ONLY}"
+_PR_SCOPE = "On system-tests PR CI (branches other than main)."
+_TRACER_SCOPE = "In tracer CIs, all branches."
+
+_STEPS = "ci_level:step @ci.provider.name:github -@ci.status:skipped"
+SCENARIO_STEPS = "@ci.step.name:*scenario"
+"""The GitHub end-to-end workflow runs one step per scenario, `Run <SCENARIO> scenario`. Steps of scenarios that are
+not selected are recorded as skipped, with no duration: they are left out."""
+ST_PR_STEPS = f"{_STEPS} {ST_REPO} {PR_ONLY} $branch"
+TRACER_STEPS = (
+    f'{_STEPS} @git.repository.id_v2:$tracer_repos.value @ci.pipeline.name:("System Tests" OR "Run system tests")'
+)
+"""Steps carry no `ci.framework.name` tag: tracer workflows running system-tests are found by name."""
 
 
-def slowest_scenario_runs() -> Widget:
+def _scenario_steps_p90(title: str, query: str, *, scope: str, variables: str) -> Widget:
     return toplist(
-        "Slowest scenario runs (GitLab)",
-        [event_query("p90", GITLAB_SCENARIO_RUNS, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=20)],
+        title,
+        [
+            event_query(
+                "p90", f"{query} {SCENARIO_STEPS}", "pc90", "@duration", group_by=["@ci.step.name"], group_limit=20
+            )
+        ],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            "p90 duration of GitLab jobs running one scenario, named `system_tests_run_<library>_<SCENARIO>_"
-            "<weblog>`. GitHub runs many scenarios per job, so it has no per-scenario duration.\n\n"
-            "Variables: provider, branch, pipeline."
+            f"p90 duration of each scenario (GitHub `Run <SCENARIO> scenario` steps). {scope} GitLab SSI scenarios "
+            f"are in the stage widgets below.\n\nVariables: {variables}."
         ),
         limit=20,
         width=6,
     )
 
 
-def slowest_ssi_scenarios() -> Widget:
-    query = f"{ST_JOBS} @ci.provider.name:gitlab @ci.stage.name:* $pipeline"
+def _scenario_steps_total(title: str, query: str, *, scope: str, variables: str) -> Widget:
     return toplist(
-        "Slowest stages (GitLab, SSI stages are scenarios)",
+        title,
+        [event_query("t", f"{query} {SCENARIO_STEPS}", "sum", "@duration", group_by=["@ci.step.name"], group_limit=20)],
+        [formula(f"t / {NS_PER_HOUR}", "hours", HOURS)],
+        description=(
+            "Total runner time spent in each scenario (GitHub `Run <SCENARIO> scenario` steps): duration times runs, "
+            f"where speeding up a scenario saves the most CI time. {scope}\n\nVariables: {variables}."
+        ),
+        limit=20,
+        width=6,
+    )
+
+
+def slowest_scenarios_pr() -> Widget:
+    return _scenario_steps_p90("Slowest scenarios · system-tests PRs", ST_PR_STEPS, scope=_PR_SCOPE, variables="branch")
+
+
+def slowest_scenarios_tracers() -> Widget:
+    return _scenario_steps_p90(
+        "Slowest scenarios · tracer CIs", TRACER_STEPS, scope=_TRACER_SCOPE, variables="tracer_repos"
+    )
+
+
+def scenario_time_pr() -> Widget:
+    return _scenario_steps_total(
+        "CI time per scenario · system-tests PRs", ST_PR_STEPS, scope=_PR_SCOPE, variables="branch"
+    )
+
+
+def scenario_time_tracers() -> Widget:
+    return _scenario_steps_total(
+        "CI time per scenario · tracer CIs", TRACER_STEPS, scope=_TRACER_SCOPE, variables="tracer_repos"
+    )
+
+
+def _weblog_builds(title: str, query: str, *, scope: str, variables: str) -> Widget:
+    return toplist(
+        title,
+        [
+            event_query(
+                "p90",
+                f'{query} @ci.step.name:"Build weblog"',
+                "pc90",
+                "@duration",
+                group_by=["@ci.job.name"],
+                group_limit=20,
+            )
+        ],
+        [formula("p90", "p90", NANOSECONDS)],
+        description=(
+            f"p90 duration of the GitHub `Build weblog` step, per build job (named after the weblog). {scope}\n\n"
+            f"Variables: {variables}."
+        ),
+        limit=20,
+        width=6,
+    )
+
+
+def slowest_weblog_builds_pr() -> Widget:
+    return _weblog_builds("Slowest weblog builds · system-tests PRs", ST_PR_STEPS, scope=_PR_SCOPE, variables="branch")
+
+
+def slowest_weblog_builds_tracers() -> Widget:
+    return _weblog_builds(
+        "Slowest weblog builds · tracer CIs", TRACER_STEPS, scope=_TRACER_SCOPE, variables="tracer_repos"
+    )
+
+
+def slowest_ssi_stages_pr() -> Widget:
+    query = f"{ST_PR_JOBS} @ci.provider.name:gitlab @ci.stage.name:*"
+    return toplist(
+        "Slowest stages · system-tests PRs (GitLab, SSI stages are scenarios)",
         [event_query("p90", query, "pc90", "@duration", group_by=["@ci.stage.name"], group_limit=20)],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            "p90 job duration per GitLab stage. In SSI pipelines, the stage is the scenario.\n\n"
-            "Variables: provider, branch, pipeline."
+            f"p90 job duration per GitLab stage. In SSI pipelines, the stage is the scenario. {_PR_SCOPE}\n\n"
+            "Variables: provider, branch."
         ),
         limit=20,
         width=6,
     )
 
 
-def slowest_weblog_builds() -> Widget:
-    query = f"{ST_JOBS} @system-tests.job_type:build $pipeline"
+def slowest_ssi_stages_tracers() -> Widget:
+    query = f"{TRACER_JOBS} @ci.provider.name:gitlab @ci.stage.name:*"
     return toplist(
-        "Slowest weblog builds (GitLab)",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=20)],
-        [formula("p90", "p90", NANOSECONDS)],
-        description="p90 duration of GitLab weblog build jobs.\n\nVariables: provider, branch, pipeline.",
-        limit=20,
-        width=6,
-    )
-
-
-def slowest_github_jobs() -> Widget:
-    query = f"{ST_JOBS} @ci.provider.name:github $pipeline"
-    return toplist(
-        "Slowest GitHub jobs",
-        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=20)],
+        "Slowest stages · tracer CIs (GitLab, SSI stages are scenarios)",
+        [event_query("p90", query, "pc90", "@duration", group_by=["@ci.stage.name"], group_limit=20)],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            "p90 duration per GitHub job (Nightly, Testing the test...): end-to-end shards run many scenarios.\n\n"
-            "Variables: provider, branch, pipeline."
+            "p90 duration of system-tests jobs per GitLab stage in tracer repositories, all branches. In SSI "
+            "pipelines, the stage is the scenario.\n\nVariables: tracer_repos, provider."
         ),
         limit=20,
         width=6,
     )
 
 
-def slowest_tracer_jobs() -> Widget:
-    return toplist(
-        "Slowest system-tests jobs in tracer CIs",
-        [event_query("p90", TRACER_JOBS, "pc90", "@duration", group_by=["@ci.job.name"], group_limit=20)],
+def tracer_job_duration_by_repo() -> Widget:
+    return timeseries(
+        "system-tests job duration per tracer repository (p90)",
+        [event_query("p90", TRACER_JOBS, "pc90", "@duration", group_by=["@git.repository.id_v2"], group_limit=22)],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            "p90 duration per job tagged `ci.framework.name:system-tests` in tracer repositories, all branches.\n\n"
+            "Daily p90 duration of jobs tagged `ci.framework.name:system-tests` in tracer repositories, all "
+            "branches: a rising line points at a repository whose system-tests jobs got slower.\n\n"
             "Variables: tracer_repos, provider."
         ),
-        limit=20,
         width=12,
     )
 
@@ -223,87 +299,74 @@ ERROR_CLUSTER = "@_dd.ci.job.error_cluster.name"
 _CLUSTER_HELP = "Error cluster: Datadog's grouping of similar job error messages."
 
 
-def infra_failures_by_cause() -> Widget:
+_BRANCH_HELP = (
+    "* Branches: distinct branches hit. A cause hitting one branch usually comes from that branch's change (a "
+    "manifest version, a secret check...); a cause hitting many branches is a real infra problem\n"
+    "* Failed jobs: failed jobs (retries included)"
+)
+
+
+def infra_branches_by_cause() -> Widget:
     return timeseries(
-        "Infra failures per day, by cause (system-tests repo)",
-        [event_query("n", ST_INFRA_FAILURES, interval=DAY_MS, group_by=[ERROR_CLUSTER])],
-        [formula("n", "failed jobs")],
+        "Branches hit by infra failures per day, by cause (system-tests repo)",
+        [event_query("n", ST_INFRA_FAILURES, "cardinality", "@git.branch", interval=DAY_MS, group_by=[ERROR_CLUSTER])],
+        [formula("n", "branches")],
         description=(
-            "Daily system-tests jobs that failed without a test failure, retries included, for the 10 most "
-            f"frequent error clusters. {_CLUSTER_HELP}\n\nVariables: provider, branch."
+            "Daily distinct branches with a system-tests job failing without a test failure, per error cluster (top "
+            f"10): a cause hitting many branches at once is a real infra problem. {_CLUSTER_HELP}\n\n"
+            "Variables: provider, branch."
         ),
         display_type="bars",
         width=12,
     )
 
 
-def _top_causes(title: str, query: str, facet: str, *, description: str, width: int = 4) -> Widget:
-    return toplist(
+def _cause_table(title: str, base: str, group_key: str, *, scope: str, variables: str, width: int = 6) -> Widget:
+    table = Table(group_key)
+    branches = table.add_distinct_count(Query(base), "@git.branch", "Branches")
+    table.add_count(Query(base), "Failed jobs")
+    return table.widget(
         title,
-        [event_query("n", query, group_by=[facet], group_limit=15)],
-        [formula("n", "failed jobs")],
-        description=description,
-        limit=15,
+        sort_column=branches,
+        description=f"{scope}\n\n{_BRANCH_HELP}\n\nVariables: {variables}.",
         width=width,
+        height=5,
     )
 
 
 def infra_failure_causes() -> list[Widget]:
-    st = "system-tests jobs that failed without a test failure, retries included"
+    st = "system-tests jobs failing without a test failure, all branches"
+    tracer = "system-tests jobs in tracer CIs failing without a test failure, all branches"
     return [
-        _top_causes(
-            "Top infra causes · system-tests repo",
+        _cause_table(
+            "Infra causes · system-tests repo",
             ST_INFRA_FAILURES,
             ERROR_CLUSTER,
-            description=f"{st}, per error cluster. {_CLUSTER_HELP}\n\nVariables: provider, branch.",
+            scope=f"{st}, per error cluster. {_CLUSTER_HELP}",
+            variables="provider, branch",
         ),
-        _top_causes(
-            "Top infra causes · error subdomain",
-            ST_INFRA_FAILURES,
-            "@error.subdomain",
-            description=f"{st}, per error subdomain (build, dependencies, setup, timeout...).\n\n"
-            "Variables: provider, branch.",
-        ),
-        _top_causes(
-            "Jobs failing most on infra · system-tests repo",
-            ST_INFRA_FAILURES,
-            "@ci.job.name",
-            description=f"{st}, per job name.\n\nVariables: provider, branch.",
-        ),
-        _top_causes(
-            "Top infra causes · tracer CIs",
+        _cause_table(
+            "Infra causes · tracer CIs",
             TRACER_INFRA_FAILURES,
             ERROR_CLUSTER,
-            description=(
-                "system-tests jobs in tracer CIs that failed without a test failure, retries included, per error "
-                f"cluster. {_CLUSTER_HELP}\n\nVariables: tracer_repos, provider."
-            ),
-            width=6,
+            scope=f"{tracer}, per error cluster. {_CLUSTER_HELP}",
+            variables="tracer_repos, provider",
         ),
-        _top_causes(
-            "Jobs failing most on infra · tracer CIs",
+        _cause_table(
+            "Jobs failing on infra · system-tests repo",
+            ST_INFRA_FAILURES,
+            "@ci.job.name",
+            scope=f"{st}, per job name.",
+            variables="provider, branch",
+        ),
+        _cause_table(
+            "Jobs failing on infra · tracer CIs",
             TRACER_INFRA_FAILURES,
             "@ci.job.name",
-            description=(
-                "system-tests jobs in tracer CIs that failed without a test failure, retries included, per job "
-                "name.\n\nVariables: tracer_repos, provider."
-            ),
-            width=6,
+            scope=f"{tracer}, per job name.",
+            variables="tracer_repos, provider",
         ),
     ]
-
-
-def retried_jobs_by_name() -> Widget:
-    return _top_causes(
-        "Jobs retried most (system-tests repo)",
-        f"{ST_JOBS} @ci.job.last_retry.status:*",
-        "@ci.job.name",
-        description=(
-            "system-tests jobs that needed a retry, per job name: flaky infra or flaky jobs.\n\n"
-            "Variables: provider, branch."
-        ),
-        width=6,
-    )
 
 
 def latest_infra_failures() -> Widget:
@@ -315,6 +378,6 @@ def latest_infra_failures() -> Widget:
             "Latest system-tests jobs that failed without a test failure, with their error, to open and "
             "investigate.\n\nVariables: provider, branch."
         ),
-        width=6,
+        width=12,
         height=5,
     )

@@ -92,11 +92,13 @@ def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p9
     """Chart one elapsed duration per completed root pipeline, then take daily percentiles."""
     tracer = tracer_percentile is not None
     repos = f"({' OR '.join(TRACER_REPOSITORIES)})" if tracer else SYSTEM_TESTS_REPOSITORY
-    event_filter = f"@ci.provider.name:gitlab @git.repository.id_v2:{repos} @ci.status:(success OR error)"
+    # system-tests repo: PR CI only (nobody waits for main pipelines); tracer repos: all branches
+    branches = "" if tracer else " -@git.is_default_branch:true"
+    event_filter = f"@ci.provider.name:gitlab @git.repository.id_v2:{repos} @ci.status:(success OR error){branches}"
     rollup = _ssi_runs(event_filter, tracer=tracer) if ssi else _e2e_runs(event_filter, tracer=tracer)
     sql = f"WITH pipelines AS (\n{_pipelines(event_filter)}\n),\n{rollup}\n{_daily_percentiles(by_repo=tracer)}"
     workload = "SSI" if ssi else "E2E & parametric"
-    repository = f"{tracer_percentile} by repo" if tracer else "system-tests repo"
+    repository = f"{tracer_percentile} by repo" if tracer else "system-tests PRs"
     variables = "branch, provider, tracer_repos" if tracer else "branch, provider"
     percentiles = (tracer_percentile,) if tracer_percentile else ("p50", "p90")
     dimensions: list[JSON] = [{"column": "day", "dimension": "time"}]
@@ -108,6 +110,7 @@ def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p9
         if ssi
         else "Uses the last E2E/parametric job's elapsed measure per root, with the time before setup added back."
     )
+    scope = "Tracer repositories, all branches." if tracer else "system-tests PR CI only (branches other than main)."
     return Widget(
         {
             "type": "timeseries",
@@ -119,7 +122,7 @@ def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p9
             "legend_columns": ["value"],
             "description": (
                 f"Daily {' and '.join(percentiles)} in minutes, one duration per completed GitLab root pipeline. "
-                f"{method}\n\n"
+                f"{method} {scope}\n\n"
                 f"Variables: {variables}."
             ),
             "requests": [
