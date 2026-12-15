@@ -1,4 +1,4 @@
-"""L1: system-tests core-team overview: health and duration of the system-tests CI and of its runs in tracer CIs.
+"""L1: system-tests - Core team: health and duration of the system-tests CI and of its runs in tracer CIs.
 
 Each section links to the L2 investigation dashboards once they exist (failures, duration, tests & ownership,
 tracer integration).
@@ -9,7 +9,7 @@ from ._green_ci import Metric
 from ._registry import TAGS, dashboard_link
 from ._widgets import JSON, dashboard, group, note
 
-TITLE = "system-tests - Core team overview (L1)"
+TITLE = "system-tests - Core team"
 
 DESCRIPTION = """\
 Health and duration of the system-tests CI, for the system-tests core team. Managed as code in DataDog/system-tests \

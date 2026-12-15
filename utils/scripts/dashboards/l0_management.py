@@ -171,7 +171,7 @@ def _methodology() -> JSON:
                 "**Coverage & investigation**\n\n"
                 "Coverage counts distinct test cases on main (test, scenario, weblog, library). "
                 "Unexpected passes are cases that passed despite being marked as expected to fail.\n\n"
-                f"{dashboard_link('l1-core-team', 'Core-team overview (L1)')} · "
+                f"{dashboard_link('l1-core-team', 'system-tests - Core team (L1)')} · "
                 "[Source & definitions](https://github.com/DataDog/system-tests/blob/main/docs/CI/dashboards.md)",
                 width=4,
                 height=3,

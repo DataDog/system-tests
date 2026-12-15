@@ -7,7 +7,7 @@ The Datadog dashboards about system-tests are defined as code in [`utils/scripts
 | Key | Dashboard | Audience | Content |
 |---|---|---|---|
 | `l0-management` | system-tests overview | management | reliability, speed, cost and coverage, KPIs and trends |
-| `l1-core-team` | system-tests - Core team overview (L1) | system-tests core team | health and duration of the system-tests CI and of its runs in tracer CIs |
+| `l1-core-team` | system-tests - Core team | system-tests core team | health and duration of the system-tests CI and of its runs in tracer CIs |
 
 Investigation dashboards (L2: failures, duration, tests & ownership, tracer integration) are planned. They reuse the same indicators.
 
