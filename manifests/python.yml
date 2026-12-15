@@ -3280,6 +3280,9 @@ manifest:
       component_version: <4.15.2
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_capability_sdk_configuration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled: missing_feature (SDK_CONFIGURATION capability not yet implemented)
+  ? tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigServiceTargetRouting::test_remapped_service_adaptive_sampling_rules
+  : bug (APMAPI-1003)
+  tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigServiceTargetRouting::test_remapped_service_sampling_rate: bug (APMAPI-1003)
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Default: v2.20.0
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Ignore: v2.20.0
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart: v2.20.0
