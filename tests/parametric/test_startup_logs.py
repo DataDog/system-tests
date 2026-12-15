@@ -22,7 +22,7 @@ class Test_Startup_Logs:
     def test_startup_logs_default(self, test_library: APMLibrary):
         """Verify default startup log behavior when DD_TRACE_STARTUP_LOGS is not set."""
         with test_library:
-            logs = get_tracer_logs(test_library, include_stdout=False)
+            logs = get_tracer_logs(test_library, include_stdout=True)
 
             match = re.search(STARTUP_LOG_PATTERN, logs, re.IGNORECASE)
             assert match, (
@@ -38,7 +38,7 @@ class Test_Startup_Logs:
     def test_startup_logs_enabled(self, test_library: APMLibrary):
         """Verify startup logs are emitted when DD_TRACE_STARTUP_LOGS=true."""
         with test_library:
-            logs = get_tracer_logs(test_library, include_stdout=False)
+            logs = get_tracer_logs(test_library, include_stdout=True)
 
             match = re.search(STARTUP_LOG_PATTERN, logs, re.IGNORECASE)
             assert match, (
@@ -59,7 +59,7 @@ class Test_Startup_Logs:
     def test_startup_logs_disabled(self, test_library: APMLibrary):
         """Verify startup logs are suppressed when DD_TRACE_STARTUP_LOGS=false."""
         with test_library:
-            logs = get_tracer_logs(test_library, include_stdout=False)
+            logs = get_tracer_logs(test_library, include_stdout=True)
             match = re.search(STARTUP_LOG_PATTERN, logs, re.IGNORECASE)
             if match:
                 logger.error(logs)
