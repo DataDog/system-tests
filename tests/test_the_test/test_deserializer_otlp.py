@@ -56,3 +56,21 @@ def test_otlp_is_decoded_by_interface_without_any_header(
     data = {"headers": [("Content-Type", "application/x-protobuf")], "status_code": 200}
 
     assert deserialize_http_message(path, data, message.SerializeToString(), "open_telemetry", key, None) == expected
+
+
+@scenarios.test_the_test
+def test_otlp_trace_preserves_bytes_value_carrier_distinct_from_string_value() -> None:
+    span = Span(
+        name="GET /waf",
+        attributes=[
+            KeyValue(key="appsec", value=AnyValue(bytes_value=b"\x80")),
+            KeyValue(key="appsec_as_string", value=AnyValue(string_value="gA==")),
+        ],
+    )
+    message = traces.ExportTraceServiceRequest(resource_spans=[ResourceSpans(scope_spans=[ScopeSpans(spans=[span])])])
+    data = {"headers": [("Content-Type", "application/x-protobuf")], "status_code": 200}
+
+    decoded = deserialize_http_message("/v1/traces", data, message.SerializeToString(), "agent", "request", None)
+    attrs = decoded["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["attributes"]
+    assert attrs["appsec"] == {"bytesValue": "gA=="}
+    assert attrs["appsec_as_string"] == "gA=="
