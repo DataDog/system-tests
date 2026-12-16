@@ -222,6 +222,7 @@ class Test_UpdateMirrorImages:
         format_script.write_text('ROOT = "."\nNODEJS_LINT_IMAGE = "lint:only"\nOTHER = ""\n', encoding="utf-8")
         monkeypatch.setattr(update_mirror_images, "FORMAT_SCRIPT", format_script)
         monkeypatch.setattr(update_mirror_images, "get_all_scenarios", list)
+        monkeypatch.setattr(update_mirror_images, "_kind_node_images", lambda: set())
 
         assert update_mirror_images.collect_images(set()) == ["lint:only"]
 
@@ -230,6 +231,15 @@ class Test_UpdateMirrorImages:
         lock = yaml.safe_load(update_mirror_images.LOCK_YAML.read_text(encoding="utf-8"))
 
         assert update_mirror_images._format_images() <= set(lock["images"])
+
+    def test_kind_node_image_is_mirrored(self):
+        """ensure_cluster pulls the kind node through the mirror, so the lock must list it."""
+        lock = yaml.safe_load(update_mirror_images.LOCK_YAML.read_text(encoding="utf-8"))
+
+        assert update_mirror_images._kind_node_images() <= set(lock["images"])
+        assert lock["images"]["kindest/node:v1.25.3"]["digest"] == (
+            "sha256:f52781bc0d7a19fb6c405c2af83abfeb311f130707a0e219175677e366cc45d1"
+        )
 
     def test_library_weblog_pairs_are_the_weblogs(self):
         """Only weblog Dockerfiles: other Dockerfiles of a library folder are not built for a scenario."""

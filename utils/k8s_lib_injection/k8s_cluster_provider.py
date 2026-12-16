@@ -8,9 +8,15 @@ import json
 import base64
 import time
 from pathlib import Path
+from utils._context._image_mirror import mirror_image
 from utils._logger import logger
 from utils.kubernetes import client, config
 from utils.k8s_lib_injection.k8s_command_utils import K8sLibInjectionError, execute_command
+
+# Docker Hub moved the kindest/node:v1.25.3 tag. The K8s scenarios keep this digest.
+# The mirror lock copies this digest, not whatever the tag points at now.
+KINDEST_NODE_IMAGE = "kindest/node:v1.25.3"
+KINDEST_NODE_DIGEST = "sha256:f52781bc0d7a19fb6c405c2af83abfeb311f130707a0e219175677e366cc45d1"
 
 
 class PrivateRegistryConfig:
@@ -378,10 +384,12 @@ class K8sKindClusterProvider(K8sClusterProvider):
 
     def ensure_cluster(self) -> None:
         logger.info("Ensuring kind cluster")
+        node_image = mirror_image(KINDEST_NODE_IMAGE)
+        if node_image == KINDEST_NODE_IMAGE:
+            node_image = f"{KINDEST_NODE_IMAGE}@{KINDEST_NODE_DIGEST}"
         kind_command = (
             "kind create cluster "
-            "--image=kindest/node:v1.25.3"
-            "@sha256:f52781bc0d7a19fb6c405c2af83abfeb311f130707a0e219175677e366cc45d1 "
+            f"--image={node_image} "
             f"--name {self.get_cluster_info().cluster_name} "
             f"--config {self.get_cluster_info().cluster_template} --wait 1m"
         )
