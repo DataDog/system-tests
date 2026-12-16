@@ -55,6 +55,11 @@ class Test_FFE_RC_Client_Lifecycle:
         assert self.response.status_code == 200, self.response.text
         assert json.loads(self.response.text)["value"] == "on"
 
+        # The poll timestamps below cannot tell an eager start apart when the first request
+        # waits in Tie.boot for the first poll, so the weblog also reports the state at boot end.
+        interfaces.library_stdout.assert_presence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=false")
+        interfaces.library_stdout.assert_absence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=true")
+
         first_polls: dict[str, datetime] = {}
         for data in interfaces.library.get_data(path_filters=RC_CONFIG_PATH):
             runtime_id = data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
