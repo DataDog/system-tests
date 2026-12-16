@@ -45,7 +45,7 @@ def _assert_only_serving_processes_poll() -> None:
 @scenarios.feature_flagging_and_experimentation
 @features.feature_flags_dynamic_evaluation
 class Test_FFE_RC_Client_Lifecycle:
-    """A process starts polling Remote Configuration only once it serves a request."""
+    """A Ruby process starts polling Remote Configuration only once it serves a request."""
 
     def setup_polling_starts_with_first_request(self) -> None:
         _set_flags_config()
@@ -77,7 +77,7 @@ class Test_FFE_RC_Client_Lifecycle:
 @scenarios.feature_flagging_and_experimentation
 @features.feature_flags_dynamic_evaluation
 class Test_FFE_RC_Forked_Child:
-    """A process forked by the application polls only once it serves a request."""
+    """A Ruby process forked by the application polls only once it serves a request."""
 
     def setup_forked_child_does_not_poll(self) -> None:
         self.response = weblog.get("/spawn_child", params={"sleep": 3, "crash": "false", "fork": "true"})
@@ -90,7 +90,7 @@ class Test_FFE_RC_Forked_Child:
 @scenarios.feature_flagging_and_experimentation_preload
 @features.feature_flags_dynamic_evaluation
 class Test_FFE_RC_Preforking_Server:
-    """With a preloading server, the parent process never polls; workers poll once they serve requests."""
+    """With a preloading Ruby server, the parent process never polls; workers poll once they serve requests."""
 
     def setup_only_serving_workers_poll(self) -> None:
         _set_flags_config()
