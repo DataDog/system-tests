@@ -2,13 +2,14 @@ name: Testing the test
 on:
   workflow_dispatch: {}
 
-  pull_request:
-    branches:
-    - '**'
-    types:
-    - opened
-    - synchronize
-    - reopened
+  # TEMPORARY (sysctl probe PR): main CI disabled
+  # pull_request:
+  #   branches:
+  #   - '**'
+  #   types:
+  #   - opened
+  #   - synchronize
+  #   - reopened
   # push:
   #   branches:
   #   - main

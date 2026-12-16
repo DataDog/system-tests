@@ -1,0 +1,55 @@
+# TEMPORARY (investigation PR, do not merge): does `sudo sysctl -p` fail on the new
+# ubuntu-26.04 runner image because /etc/sysctl.conf is gone (actions/runner-images#15146)?
+name: TEMP sysctl probe
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  image:
+    name: image ${{ matrix.i }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Probe
+        run: |
+          echo "image: $ImageOS $ImageVersion"
+          ls -l /etc/sysctl.conf /etc/sysctl.d/ || true
+          cat /etc/sysctl.conf 2>/dev/null | grep -v '^#' | grep . || true
+          for k in kernel.perf_event_paranoid fs.inotify.max_user_watches fs.inotify.max_user_instances vm.mmap_rnd_bits vm.max_map_count; do echo "$k=$(sysctl -n $k)"; done
+          set +e
+          sudo sysctl -p; rc=$?
+          echo "| $ImageVersion | $([ -f /etc/sysctl.conf ] && echo yes || echo no) | $rc |" >> "$GITHUB_STEP_SUMMARY"
+
+  profiling:
+    name: PROFILING ${{ matrix.variant }} ${{ matrix.attempt }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [current, without-sysctl-p]
+        attempt: [1, 2, 3, 4]
+    steps:
+      - name: Image
+        run: |
+          echo "image: $ImageOS $ImageVersion"
+          ls -l /etc/sysctl.conf || true
+      - name: Checkout
+        uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+      - name: Disable the containerd image store
+        uses: ./.github/actions/disable_containerd_image_store
+      - name: Install runner
+        uses: ./.github/actions/install_runner
+      - name: Build weblog
+        run: ./build.sh python -i weblog -w flask-poc
+        env:
+          SYSTEM_TEST_BUILD_ATTEMPTS: 3
+      - name: Run PROFILING scenario
+        run: |
+          cat /proc/sys/kernel/perf_event_paranoid
+          sudo sysctl kernel.perf_event_paranoid=1
+          if [ "${{ matrix.variant }}" = current ]; then sudo sysctl -p; fi
+          ./run.sh PROFILING
