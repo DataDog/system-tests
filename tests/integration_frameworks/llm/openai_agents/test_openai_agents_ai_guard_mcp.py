@@ -39,14 +39,14 @@ SERVER_TOOL_NAME = "search_issues"
 PREFIXED_TOOL_NAME = "mcp_atlassian__search_issues"
 # The ID only joins the tool calls of an evaluation to their mcp_servers entry: the only server of its request.
 ATLASSIAN_SERVER_ID = "mcp_1"
-# The mcp_servers entry of the stdio server of the weblog: python -m reports its module as the only arg.
+# The mcp_servers entry of the stdio server of the weblog: python -m reports -m and its module as the args.
 ATLASSIAN_SERVER: dict[str, Any] = {
     "id": ATLASSIAN_SERVER_ID,
     "managed_by": "client",
     "name": "atlassian",
     "transport": "stdio",
     "command": "python",
-    "args": ["integration_frameworks.mcp_issues_server"],
+    "args": ["-m", "integration_frameworks.mcp_issues_server"],
     "tools": {PREFIXED_TOOL_NAME: SERVER_TOOL_NAME},
 }
 
