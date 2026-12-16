@@ -130,6 +130,10 @@ images:
     digest: sha256:4402d880dd4c34bfa7d8705e56a86cd6c88da80a1f6bbbe741f999e76264a090
     target: registry.ddbuild.io/system-tests/mirror/mcr.microsoft.com/mssql/server:2022-latest
     tag: 2022-latest
+  moby/buildkit:buildx-stable-1:
+    digest: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+    target: registry.ddbuild.io/system-tests/mirror/moby/buildkit:buildx-stable-1
+    tag: buildx-stable-1
   mongo:latest:
     digest: sha256:bac22ea7710d774103dcad3ec8ac13cba1eb378f488e3ce8a6b3a1adf2ba9dcc
     target: registry.ddbuild.io/system-tests/mirror/mongo:latest

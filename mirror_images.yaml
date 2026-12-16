@@ -40,6 +40,7 @@
 - "mcr.microsoft.com/dotnet/aspnet:8.0"
 - "mcr.microsoft.com/dotnet/sdk:8.0"
 - "mcr.microsoft.com/mssql/server:2022-latest"
+- "moby/buildkit:buildx-stable-1"
 - "mongo:latest"
 - "mysql/mysql-server:8.0.32"
 - "node:18-alpine"

@@ -223,7 +223,11 @@ class Test_UpdateMirrorImages:
         monkeypatch.setattr(update_mirror_images, "FORMAT_SCRIPT", format_script)
         monkeypatch.setattr(update_mirror_images, "get_all_scenarios", list)
 
-        assert update_mirror_images.collect_images(set()) == ["lint:only"]
+        assert update_mirror_images.collect_images(set()) == ["lint:only", update_mirror_images.BUILDKIT_IMAGE]
+
+    def test_collect_images_includes_the_mirror_builder_buildkit_image(self):
+        """Buildx pulls the buildkit image to start the mirror builder, though no scenario requires it."""
+        assert update_mirror_images.BUILDKIT_IMAGE in update_mirror_images.collect_images(set())
 
     def test_format_sh_lint_image_is_mirrored(self):
         """With USE_IMAGE_MIRROR, format.sh only pulls its lint image from the mirror if the lock file lists it."""
