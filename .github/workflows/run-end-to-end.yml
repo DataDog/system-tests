@@ -428,7 +428,6 @@ jobs:
       run: |
         cat /proc/sys/kernel/perf_event_paranoid
         sudo sysctl kernel.perf_event_paranoid=1
-        sudo sysctl -p
         ./run.sh PROFILING
     - name: Run REMOTE_CONFIG_MOCKED_BACKEND_ASM_DD scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"REMOTE_CONFIG_MOCKED_BACKEND_ASM_DD"')
