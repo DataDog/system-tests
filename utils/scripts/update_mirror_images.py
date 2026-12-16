@@ -40,6 +40,7 @@ from utils._context._scenarios import get_all_scenarios, DockerScenario  # noqa:
 from utils._context._scenarios.parametric import ParametricScenario  # noqa: E402
 from utils._context.containers import dockerfile_image_list  # noqa: E402
 from utils._context.weblog_metadata import WeblogMetaData  # noqa: E402
+from utils.k8s_lib_injection.k8s_cluster_provider import KINDEST_NODE_IMAGE  # noqa: E402
 
 # Pinned dd-repo-tools mirror_images.py (override with $MIRROR_IMAGES_URL).
 MIRROR_IMAGES_URL = os.environ.get(
@@ -54,7 +55,6 @@ MIRROR_YAML = REPO_ROOT / "mirror_images.yaml"
 LOCK_YAML = REPO_ROOT / "mirror_images.lock.yaml"
 BUILDKITD_TOML = REPO_ROOT / "utils" / "build" / "docker" / "buildkitd.toml"
 FORMAT_SCRIPT = REPO_ROOT / "utils" / "format" / "steps.py"
-K8S_CLUSTER_PROVIDER = REPO_ROOT / "utils" / "k8s_lib_injection" / "k8s_cluster_provider.py"
 
 # Canonical header for mirror_images.yaml. The mirror_images.py `add` command
 # rewrites the file through a YAML parser and drops comments, so the script
@@ -136,19 +136,8 @@ def _format_images() -> set[str]:
 
 
 def _kind_node_images() -> set[str]:
-    """Node image kind pulls when creating the lib-injection cluster.
-
-    No scenario Dockerfile names it. ensure_cluster pulls it through mirror_image
-    in CI, so it has to stay in the mirror manifest.
-    """
-    match = re.search(
-        r'^KINDEST_NODE_IMAGE = "([^"]+)"$',
-        K8S_CLUSTER_PROVIDER.read_text(encoding="utf-8"),
-        re.MULTILINE,
-    )
-    if match is None:
-        sys.exit(f"error: no literal KINDEST_NODE_IMAGE assignment found in {K8S_CLUSTER_PROVIDER}")
-    return {match.group(1)}
+    """Node image kind pulls when creating the lib-injection cluster."""
+    return {KINDEST_NODE_IMAGE}
 
 
 def collect_images(excluded: set[str]) -> list[str]:
