@@ -289,11 +289,14 @@
                     "ubuntu20_arm64",
                     "ubuntu20_amd64",
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "rhel_7_amd64",
                     "amazon_linux2",
                     "windows"
                 ],
                 "excluded_os_names": [
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64"
                 ]
@@ -307,7 +310,9 @@
                     "ubuntu20_arm64",
                     "ubuntu20_amd64",
                     "centos_7_amd64",
-                    "debian"
+                    "centos_7_arm64",
+                    "debian",
+                    "debian_10"
                 ],
                 "excluded_os_names": [
                     "Debian_12_amd64",
@@ -363,6 +368,7 @@
                 "name": "test-app-nodejs-16",
                 "excluded_os_branches": [
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "windows"
                 ]
             },
@@ -370,7 +376,8 @@
                 "name": "test-app-nodejs-08",
                 "exact_os_branches": [
                     "ubuntu20_amd64",
-                    "centos_7_amd64"
+                    "centos_7_amd64",
+                    "centos_7_arm64"
                 ]
             }
         ],
@@ -381,6 +388,8 @@
                     "windows"
                 ],
                 "excluded_os_names": [
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64",
                     "Debian_12_amd64",
@@ -392,6 +401,8 @@
                 "excluded_os_names": [
                     "Ubuntu_23_04_arm64",
                     "windows_server_2022_amd64",
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64",
                     "Debian_12_amd64",
@@ -403,6 +414,8 @@
                 "excluded_os_names": [
                     "Ubuntu_23_04_arm64",
                     "windows_server_2022_amd64",
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64",
                     "Debian_12_amd64",
@@ -417,6 +430,8 @@
                 "excluded_os_names": [
                     "Ubuntu_24_10_amd64",
                     "Ubuntu_24_10_arm64",
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64",
                     "Debian_12_amd64",
@@ -431,6 +446,8 @@
                 "excluded_os_names": [
                     "Ubuntu_24_10_amd64",
                     "Ubuntu_24_10_arm64",
+                    "Debian_10_amd64",
+                    "Debian_10_arm64",
                     "Debian_11_amd64",
                     "Debian_11_arm64",
                     "Debian_12_amd64",
@@ -444,6 +461,7 @@
                 "excluded_os_branches": [
                     "amazon_linux2",
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "centos_8_amd64",
                     "rhel_7_amd64",
                     "windows",
@@ -531,6 +549,7 @@
                     "RedHat_8_6_arm64",
                     "RedHat_8_6_amd64",
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "centos_8_amd64",
                     "rhel_7_amd64"
                 ]
@@ -544,7 +563,9 @@
                     "ubuntu20_arm64",
                     "ubuntu21",
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "debian",
+                    "debian_10",
                     "amazon_linux2022",
                     "windows"
                 ],
@@ -610,6 +631,7 @@
                     "fedora",
                     "fedora41",
                     "debian",
+                    "debian_10",
                     "rhel_7_amd64",
                     "windows"
                 ],
@@ -659,6 +681,7 @@
                 "name": "test-app-php",
                 "excluded_os_branches": [
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "rhel_7_amd64",
                     "windows"
                 ]
@@ -667,6 +690,7 @@
                 "name": "test-app-php-alpine",
                 "excluded_os_branches": [
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "rhel_7_amd64",
                     "windows"
                 ]
@@ -682,6 +706,7 @@
                 "excluded_os_branches": [
                     "amazon_linux2",
                     "centos_7_amd64",
+                    "centos_7_arm64",
                     "windows"
                 ]
             },
