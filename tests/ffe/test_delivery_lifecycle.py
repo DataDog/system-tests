@@ -6,33 +6,36 @@ once per serving process, and the flags provider must keep the configuration it 
 """
 
 import json
-from typing import TYPE_CHECKING
 
-from dateutil.parser import isoparse
-
-from utils import features, interfaces, scenarios, weblog
+from utils import HttpResponse, features, interfaces, scenarios, weblog
 from utils import remote_config as rc
 
 from tests.ffe.utils.delivery_lifecycle import (
     FLAGS_CONFIG_PATH,
-    RC_CONFIG_PATH,
     evaluate_flag,
+    first_poll_times,
     first_request_starts,
+    header,
     rc_runtime_ids,
     request_runtime_ids,
+    serving_runtime_id,
 )
 from tests.ffe.utils.fixtures import make_ufc_fixture
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 RC_PATH = "datadog/2/FFE_FLAGS"
 FLAG_KEY = "test-flag"
 UFC_FIXTURE_DATA = make_ufc_fixture(FLAG_KEY, variation_values={"on": "on", "off": "off"})
+# SYSTEM_TESTS_PUMA_WORKERS in FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD
+_PUMA_WORKERS = 2
+_MAX_PRELOAD_EVALUATIONS = 40
 
 
 def _set_flags_config() -> None:
     rc.tracer_rc_state.reset().set_config(f"{RC_PATH}/delivery-lifecycle/config", UFC_FIXTURE_DATA).apply()
+
+
+def _is_conditional_fetch(data: dict) -> bool:
+    return data["path"] == FLAGS_CONFIG_PATH and header(data["request"]["headers"], "if-none-match") is not None
 
 
 def _assert_only_serving_processes_poll() -> None:
@@ -60,13 +63,7 @@ class Test_FFE_RC_Client_Lifecycle:
         interfaces.library_stdout.assert_presence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=false")
         interfaces.library_stdout.assert_absence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=true")
 
-        first_polls: dict[str, datetime] = {}
-        for data in interfaces.library.get_data(path_filters=RC_CONFIG_PATH):
-            runtime_id = data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
-            polled_at = isoparse(data["request"]["timestamp_start"])
-            if runtime_id not in first_polls or polled_at < first_polls[runtime_id]:
-                first_polls[runtime_id] = polled_at
-
+        first_polls = first_poll_times()
         first_requests = first_request_starts()
         serving = first_polls.keys() & first_requests.keys()
         assert serving, f"No process both served a request and polled: {first_polls.keys()} / {first_requests.keys()}"
@@ -99,15 +96,42 @@ class Test_FFE_RC_Preforking_Server:
 
     def setup_only_serving_workers_poll(self) -> None:
         _set_flags_config()
-        self.responses = [evaluate_flag(FLAG_KEY) for _ in range(6)]
+        # The weblog's runtime-ID header only steers this loop toward every worker; the test
+        # attributes each response from the library's own spans.
+        self.responses: list[HttpResponse] = []
+        workers_with_flags: set[str] = set()
+        for _ in range(_MAX_PRELOAD_EVALUATIONS):
+            response = evaluate_flag(FLAG_KEY)
+            self.responses.append(response)
+            runtime_id = response.headers.get("x-system-tests-runtime-id")
+            if response.status_code == 200 and runtime_id and json.loads(response.text)["value"] == "on":
+                workers_with_flags.add(runtime_id)
+            if len(workers_with_flags) == _PUMA_WORKERS:
+                break
 
     def test_only_serving_workers_poll(self) -> None:
+        interfaces.library_stdout.assert_presence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=false")
+        interfaces.library_stdout.assert_absence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=true")
+
         # A worker that starts Remote Configuration on its first request may answer it with the default.
-        values = []
+        values_by_worker: dict[str, list[str]] = {}
         for response in self.responses:
             assert response.status_code == 200, response.text
-            values.append(json.loads(response.text)["value"])
-        assert "on" in values, f"No evaluation received the configuration: {values}"
+            runtime_id = serving_runtime_id(response)
+            assert runtime_id, f"No rack.request span for evaluation {response.get_rid()}"
+            values_by_worker.setdefault(runtime_id, []).append(json.loads(response.text)["value"])
+        assert len(values_by_worker) == _PUMA_WORKERS, f"Evaluations did not reach every worker: {values_by_worker}"
+        for runtime_id, values in values_by_worker.items():
+            assert "on" in values, f"Worker {runtime_id} never received the configuration: {values}"
+
+        first_polls = first_poll_times()
+        first_requests = first_request_starts()
+        for runtime_id in values_by_worker:
+            assert runtime_id in first_polls, f"Worker {runtime_id} never polled Remote Configuration"
+            assert first_polls[runtime_id] >= first_requests[runtime_id], (
+                f"Worker {runtime_id} polled at {first_polls[runtime_id]}, "
+                f"before its first request started at {first_requests[runtime_id]}"
+            )
         _assert_only_serving_processes_poll()
 
 
@@ -118,6 +142,8 @@ class Test_FFE_Agentless_Delivery_Lifecycle:
 
     def setup_one_full_fetch(self) -> None:
         self.response = evaluate_flag("empty-targeting-key-flag")
+        # A revalidation shows which validator the process kept across Rails' second configure.
+        interfaces.mocked_backend.wait_for(_is_conditional_fetch, timeout=10)
 
     def test_one_full_fetch(self) -> None:
         assert self.response.status_code == 200, self.response.text
@@ -133,6 +159,14 @@ class Test_FFE_Agentless_Delivery_Lifecycle:
         assert len(unconditional) == 1, (
             f"{len(unconditional)} fetches without If-None-Match: {[data['log_filename'] for data in unconditional]}"
         )
+
+        etag = header(unconditional[0]["response"]["headers"], "etag")
+        assert etag, f"The full fetch {unconditional[0]['log_filename']} returned no ETag"
+        conditional = [data for data in fetches if data not in unconditional]
+        assert conditional, "The library never revalidated the flags configuration"
+        for data in conditional:
+            validator = header(data["request"]["headers"], "if-none-match")
+            assert validator == etag, f"{data['log_filename']} sent If-None-Match {validator}, expected {etag}"
 
     def setup_provider_survives_boot(self) -> None:
         self.setup_one_full_fetch()

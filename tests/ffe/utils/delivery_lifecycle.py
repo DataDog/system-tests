@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
+from dateutil.parser import isoparse
+
 from utils import HttpResponse, interfaces, weblog
 
 RC_CONFIG_PATH = "/v0.7/config"
@@ -28,6 +30,29 @@ def rc_runtime_ids() -> set[str]:
         data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
         for data in interfaces.library.get_data(path_filters=RC_CONFIG_PATH)
     }
+
+
+def first_poll_times() -> dict[str, datetime]:
+    """Per runtime ID, when the process sent its first Remote Configuration poll."""
+    first_polls: dict[str, datetime] = {}
+    for data in interfaces.library.get_data(path_filters=RC_CONFIG_PATH):
+        runtime_id = data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
+        polled_at = isoparse(data["request"]["timestamp_start"])
+        if runtime_id not in first_polls or polled_at < first_polls[runtime_id]:
+            first_polls[runtime_id] = polled_at
+    return first_polls
+
+
+def serving_runtime_id(response: HttpResponse) -> str | None:
+    """Runtime ID of the process whose `rack.request` span served this response."""
+    for _, span in interfaces.library.get_root_spans(request=response):
+        if span.get("name") == "rack.request" and "runtime-id" in span.get("meta", {}):
+            return span["meta"]["runtime-id"]
+    return None
+
+
+def header(headers: list[list[str]], name: str) -> str | None:
+    return next((value for key, value in headers if key.lower() == name), None)
 
 
 def request_runtime_ids() -> set[str]:

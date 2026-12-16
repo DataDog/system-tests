@@ -15,6 +15,7 @@ class OpenFeatureController < ApplicationController
   end
 
   def evaluate
+    response.set_header('X-System-Tests-Runtime-Id', Datadog::Core::Environment::Identity.id)
     client = OpenFeature::SDK.build_client
 
     payload = JSON.parse(request.body.string)

@@ -1309,6 +1309,10 @@ timing. When the array is absent or empty, evaluate the single `targetingKey`.
 The response must be JSON and include at least `value` and `reason`. Error
 responses should also include `errorCode` and `errorMessage`.
 
+The Ruby `rails72` weblog also sets the `X-System-Tests-Runtime-Id` header to the
+runtime ID of the process that served the request, so that a test can reach every
+worker of a preloading server.
+
 ### POST /ffe/provider-options
 
 This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
