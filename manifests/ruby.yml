@@ -2080,11 +2080,10 @@ manifest:
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets:
     - weblog_declaration:
         "*": irrelevant
-        rails72: missing_feature (feature not implemented)
-        rails80: missing_feature (feature not implemented)
-        uds-rails: missing_feature (feature not implemented)
-  tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_budgets: missing_feature (Not yet implemented)
-  tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_per_trace_budget: missing_feature (per-trace snapshot budget of 1 not implemented)
+        rails72: v2.49.0
+        rails80: v2.49.0
+        uds-rails: v2.49.0
+  tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_span_probe_expression_budgets: missing_feature (span decoration probes are not implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots:
     - weblog_declaration:
         "*": irrelevant
@@ -2159,7 +2158,12 @@ manifest:
         rails72: v2.47.0-dev
         rails80: v2.47.0-dev
         uds-rails: v2.47.0-dev
-  tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: missing_feature (no per-trace coordinated sampling; probabilistic per-trace rate not implemented)
+  tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.49.0
+        rails80: v2.49.0
+        uds-rails: v2.49.0
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
   tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6453)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
@@ -2764,6 +2768,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking: v2.3.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=2.45.0'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v2.0.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_remote_sampling_rules_retention: v2.31.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_env: v2.31.0
@@ -2817,6 +2825,7 @@ manifest:
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
+  tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging: missing_feature (Non-exposure serial ID metadata requires a released provider fix)
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
   tests/parametric/test_ffe/test_span_enrichment.py: missing_feature
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_extract_invalid:  # Easy win for all weblogs and version 2.27.0
@@ -3054,6 +3063,7 @@ manifest:
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature  # Created by easy win activation script
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: missing_feature  # Created by easy win activation script
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v2.18.0
+  tests/parametric/test_profiling_remote_config.py: v2.49.0
   tests/parametric/test_sampling_delegation.py::Test_Decisionless_Extraction: v2.4.0
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: v2.31.0-dev
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_appsec_enabled_sst011: bug (APMAPI-737)

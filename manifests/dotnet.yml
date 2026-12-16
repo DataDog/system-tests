@@ -363,7 +363,16 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:  # TODO: a lower version might be supported
+    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
+      component_version: <3.60.0
+      weblog: [poc, uds]
+    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
+      excluded_weblog: [poc, uds]
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats::test_attack_detection_smoke:
+    - weblog_declaration:
+        uds: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
+        poc: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v3.50.0
   tests/appsec/test_alpha.py::Test_Basic: v1.28.6
   tests/appsec/test_asm_standalone.py::Test_APISecurityStandalone: v3.17.0
@@ -1255,6 +1264,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking: v3.2.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=3.55.2'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_logs_misconfiguration_warning: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_takes_precedence_over_agent_protocol_version: irrelevant (DD_TRACE_AGENT_PROTOCOL_VERSION is not supported, so it cannot conflict with DD_SDK_MODE)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v2.53.2
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_with_tags:
     - declaration: bug (APMRP-360)
@@ -1456,10 +1469,16 @@ manifest:
   tests/parametric/test_otel_logs.py::Test_FR12_Log_Levels: missing_feature  # Created by easy win activation script
   tests/parametric/test_otel_logs.py::Test_FR13_Scope_Fields: missing_feature  # Created by easy win activation script
   tests/parametric/test_otel_metrics.py: v3.29.0
-  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_Meter::test_otel_create_instruments_with_invalid_names: bug (APMAPI-2929)
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_Meter::test_otel_create_instruments_with_invalid_names:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2929)
+      component_version: <3.60.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_MeterProvider::test_otel_get_meter_by_distinct_schema_url: missing_feature (Not supported by .NET's System.Diagnostics.Metrics API)
-  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series::test_asynchronous_counter: bug (APMAPI-2718)
-  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series::test_asynchronous_updowncounter: bug (APMAPI-2718)
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series::test_asynchronous_counter:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2718)
+      component_version: <3.60.0
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series::test_asynchronous_updowncounter:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2718)
+      component_version: <3.60.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Host_Name::test_hostname_from_dd_hostname: missing_feature (DD_HOSTNAME to host.name resource attribute mapping not yet implemented)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Lifecycle: missing_feature (No public Datadog meter-provider shutdown operation)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Resource_Attributes: v3.54.0
@@ -1551,6 +1570,7 @@ manifest:
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature (partial flushing not enabled by default)
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: '>=3.36.0'  # Modified by easy win activation script
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery::test_metadata_content_with_process_tags: '>=3.52.0'  # Created by easy win activation script
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=3.41.0'
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_appsec_enabled_sst011: bug (APMAPI-737)
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_child_dropped_sst001: bug (APMAPI-737)
@@ -1783,6 +1803,7 @@ manifest:
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server::test_http_endpoint_retained_from_resource_renaming: irrelevant (The .NET tracer creates http.endpoint from routed AppSec requests)
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs: v3.56.0
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value: missing_feature (Some configured settings are unsupported or not reported as uppercase startup fields)
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_logs_blrp: irrelevant (The logs batching sink has no export timeout setting)
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_otel_traces_exporter: v3.58.0-dev
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_otlp_exporter: irrelevant (Only effective signal-specific OTLP settings are reported)

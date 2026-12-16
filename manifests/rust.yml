@@ -281,6 +281,29 @@ manifest:
   tests/parametric/test_crashtracking.py: '>=0.5.3-dev+04d96da'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash: missing_feature
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: '>=0.7.0'  # TODO: a lower version might be supported
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_logs_misconfiguration_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_datadog_mode_keeps_datadog_protocol: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_logs_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_metrics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_semantics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_settings_keep_their_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_traces_exporter_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: irrelevant (OpenTelemetry-native SDK without DD_TRACE_OTEL_ENABLED)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_invalid_value_logs_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_semantics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: irrelevant (OpenTelemetry-native SDK without DD_TRACE_OTEL_ENABLED)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_exports_traces_over_otlp: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_defaults_are_reported_with_default_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_takes_precedence_over_agent_protocol_version: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_metrics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_tracing: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_metrics_and_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: irrelevant (OpenTelemetry-native SDK without DD_TRACE_OTEL_ENABLED)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_exports_otel_traces: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_logs_misconfiguration_warning: missing_feature
   tests/parametric/test_dynamic_configuration.py: '>=0.2.1'  # Modified by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_env: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_rate: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
@@ -406,7 +429,9 @@ manifest:
   ? tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_traceparent_trace_flags_randomness_bit_propagation
   : missing_feature (Random trace ID flag propagation is not supported yet)
   ? tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_traceparent_trace_flags_sampling_with_randomness_bit
-  : missing_feature (Rust rejects trace flags 0x03 for traceparent version 00)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (Rust rejects trace flags 0x03 for traceparent version 00)
+      component_version: <0.7.0
   tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_tracestate_empty_header:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rs extractors read only the first header value; DataDog/dd-trace-rs#33)
       component_version: <0.5.3-dev+2349288
@@ -546,6 +571,7 @@ manifest:
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature  # Created by easy win activation script
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: missing_feature  # Created by easy win activation script
   tests/parametric/test_process_discovery.py: missing_feature
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling: '>=0.6.1-dev'  # sampling decision API (datadog-telemetry-api)
   tests/parametric/test_sampling_span_tags.py: '>=0.2.1'  # Modified by easy win activation script
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=0.4.0'
