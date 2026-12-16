@@ -76,11 +76,12 @@ ECHO_SERVER: dict[str, Any] = {
     "managed_by": "client",
     "transport": "stdio",
     "command": "python",
-    "args": ["integration_frameworks.mcp_echo_server"],
+    "args": ["-m", "integration_frameworks.mcp_echo_server"],
     "tools": {"echo": "echo"},
 }
-# The random ID the tracer gives the tool call of an MCP call evaluation.
-LOCAL_TOOL_CALL_ID = r"call_[0-9a-f]{32}"
+# The random ID the tracer gives the tool call of an MCP call evaluation: dd-trace-py 4.18 prefixes it with call_,
+# later versions with dd_mcp_ (never mistaken for a provider ID).
+LOCAL_TOOL_CALL_ID = r"(?:call|dd_mcp)_[0-9a-f]{32}"
 # Carried by the env and the extra args of the echo server in the weblog, and by the MCP connector credentials.
 LEAK_MARKER = "s3cr3t"
 
