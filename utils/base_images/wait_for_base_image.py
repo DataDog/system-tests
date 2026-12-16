@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Wait for a weblog's base image to be available on Docker Hub.
+"""Wait for a weblog's base images to be available on Docker Hub.
 
 Weblog base images (e.g. `datadog/system-tests:express4.base-<tag>`) are built and
 pushed by a dedicated GitLab CI job (see `utils/base_images/build_base_images.py`), not by
 GitHub Actions. There is no direct dependency mechanism between the two CI systems, so
-this script simply polls `docker manifest inspect` for the tag declared in the weblog's
-Dockerfile until it appears, or a timeout is reached.
+this script simply polls `docker manifest inspect` for every base image the weblog's
+Dockerfile builds FROM (e.g. a build and a runtime stage) until they all appear, or a
+timeout is reached.
 
 It never builds or pushes anything: updating the tag in the weblog's Dockerfile after a
 base image dependency changes remains the contributor's responsibility (see
@@ -33,7 +34,7 @@ if _BASE_IMAGE_SPEC is None or _BASE_IMAGE_SPEC.loader is None:
 _BASE_IMAGE = importlib.util.module_from_spec(_BASE_IMAGE_SPEC)
 _BASE_IMAGE_SPEC.loader.exec_module(_BASE_IMAGE)
 
-base_image_ref = _BASE_IMAGE.base_image_ref
+base_image_refs = _BASE_IMAGE.base_image_refs
 _LOGGER = logging.getLogger("wait_for_base_image")
 _STDERR_HANDLER = logging.StreamHandler(sys.stderr)
 _STDERR_HANDLER.setFormatter(logging.Formatter("%(levelname)-8s %(message)s"))
@@ -74,8 +75,8 @@ def _metadata_weblogs(metadata_lines: list[str]) -> tuple[set[str], dict[str, se
     return weblogs, framework_versions
 
 
-def _base_image_tag(library: str, weblog: str) -> str | None:
-    """system-tests base image the weblog Dockerfile builds FROM (see base_image.py)."""
+def _base_image_tags(library: str, weblog: str) -> list[str]:
+    """system-tests base images the weblog Dockerfile builds FROM (see base_image.py)."""
 
     dockerfile: Path
 
@@ -86,7 +87,7 @@ def _base_image_tag(library: str, weblog: str) -> str | None:
             logger.error(f"Error: {dockerfile} does not exists")
             sys.exit(1)
 
-        return base_image_ref(dockerfile.read_text())
+        return base_image_refs(dockerfile.read_text())
 
     metadata = Path(f"utils/build/docker/{library}/weblog_metadata.yml")
 
@@ -105,7 +106,7 @@ def _base_image_tag(library: str, weblog: str) -> str | None:
 
         dockerfile = Path(f"utils/build/docker/{library}/{weblog}.Dockerfile")
         if not dockerfile.exists():  # some weblog does not have any dockerfiles
-            return None
+            return []
     else:
         # integration-framework weblogs (e.g. openai-py@2.0.0) use the Dockerfile of their unversioned name
 
@@ -122,26 +123,11 @@ def _base_image_tag(library: str, weblog: str) -> str | None:
             logger.error(f"Error: {dockerfile} does not exists")
             sys.exit(1)
 
-    return base_image_ref(dockerfile.read_text())
+    return base_image_refs(dockerfile.read_text())
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Wait for a weblog's base image to exist on Docker Hub")
-    parser.add_argument("library", help="Library name (e.g. nodejs, python)")
-    parser.add_argument("weblog", help="Weblog name (e.g. express4, flask-poc)")
-    parser.add_argument("--timeout", type=int, default=900, help="Max time to wait, in seconds (default: 900)")
-    parser.add_argument("--poll-interval", type=int, default=30, help="Time between polls, in seconds (default: 30)")
-    args = parser.parse_args()
-
-    image_tag = _base_image_tag(args.library, args.weblog)
-
-    if image_tag is None:
-        logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
-        return
-
-    logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
-
-    deadline = time.monotonic() + args.timeout
+def _wait_for(image_tag: str, deadline: float, poll_interval: int) -> None:
+    """Poll Docker Hub until image_tag exists. Exits the process on timeout or persistent errors."""
     unexpected_errors = 0
     while True:
         result = subprocess.run(
@@ -179,10 +165,31 @@ def main() -> None:
                 logger.error("%s", error)
             sys.exit(1)
 
-        logger.info("%s not found yet, retrying in %ss...", image_tag, args.poll_interval)
+        logger.info("%s not found yet, retrying in %ss...", image_tag, poll_interval)
         if error:
             logger.error("%s", error)
-        time.sleep(args.poll_interval)
+        time.sleep(poll_interval)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Wait for a weblog's base images to exist on Docker Hub")
+    parser.add_argument("library", help="Library name (e.g. nodejs, python)")
+    parser.add_argument("weblog", help="Weblog name (e.g. express4, flask-poc)")
+    parser.add_argument("--timeout", type=int, default=900, help="Max time to wait, in seconds (default: 900)")
+    parser.add_argument("--poll-interval", type=int, default=30, help="Time between polls, in seconds (default: 30)")
+    args = parser.parse_args()
+
+    image_tags = _base_image_tags(args.library, args.weblog)
+
+    if not image_tags:
+        logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
+        return
+
+    # One deadline for all images: they are published by the same CI pipeline, so the timeout bounds the whole wait
+    deadline = time.monotonic() + args.timeout
+    for image_tag in image_tags:
+        logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
+        _wait_for(image_tag, deadline, args.poll_interval)
 
 
 if __name__ == "__main__":

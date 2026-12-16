@@ -17,6 +17,7 @@ from utils.base_images.base_image import (
     BaseImageLockError,
     base_image_contexts,
     base_image_ref,
+    base_image_refs,
     load_base_image_lock,
     mirror_base_image,
 )
@@ -37,7 +38,7 @@ from utils.base_images.build_base_images import (
     platform_tag,
 )
 from utils.base_images import wait_for_base_image
-from utils.base_images.wait_for_base_image import _base_image_tag
+from utils.base_images.wait_for_base_image import _base_image_tags
 
 
 MIRROR = "registry.ddbuild.io/system-tests/mirror"
@@ -319,6 +320,31 @@ class Test_BaseImageRef:
             "system_tests_base_express4": "datadog/system-tests:express4.base-123456789abc",
             "system_tests_base_fastify": "datadog/system-tests:fastify.base-abcdef123456",
         }
+
+    def test_refs_returns_every_aliased_image_in_from_order(self, tmp_path: Path):
+        lock_path = tmp_path / "lock.json"
+        _write_lock(
+            {
+                "system_tests_base_build": "datadog/system-tests:build.base-123456789abc",
+                "system_tests_base_runtime": "datadog/system-tests:runtime.base-abcdef123456",
+            },
+            lock_path,
+        )
+        dockerfile = textwrap.dedent(
+            """\
+            FROM system_tests_base_build AS build
+            FROM system_tests_base_build AS tool
+            FROM system_tests_base_runtime
+            """
+        )
+        assert base_image_refs(dockerfile, lock_path) == [
+            "datadog/system-tests:build.base-123456789abc",
+            "datadog/system-tests:runtime.base-abcdef123456",
+        ]
+        assert base_image_ref(dockerfile, lock_path) == "datadog/system-tests:build.base-123456789abc"
+
+    def test_refs_without_datadog_base_is_empty(self):
+        assert base_image_refs("FROM node:18-alpine\n") == []
 
     def test_missing_alias_fails_clearly(self, tmp_path: Path):
         lock_path = tmp_path / "lock.json"
@@ -807,45 +833,52 @@ class Test_ImageExists:
 
 @scenarios.test_the_test
 class Test_BaseImageTag:
-    """Unit tests for utils.base_images.wait_for_base_image._base_image_tag, which returns the base image
-    a weblog must wait for, or None if there is nothing to wait for.
+    """Unit tests for utils.base_images.wait_for_base_image._base_image_tags, which returns the base images
+    a weblog must wait for, or an empty list if there is nothing to wait for.
     """
 
     def test_weblog_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "flask-poc") == lock["system_tests_base_python_flask_poc"]
+        assert _base_image_tags("python", "flask-poc") == [lock["system_tests_base_python_flask_poc"]]
 
     def test_weblog_without_base_image(self):
-        assert _base_image_tag("golang", "net-http") is None
+        assert _base_image_tags("golang", "net-http") == []
 
     def test_framework_weblog_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "openai-py@2.0.0") == lock["system_tests_base_python_openai_py"]
+        assert _base_image_tags("python", "openai-py@2.0.0") == [lock["system_tests_base_python_openai_py"]]
 
     def test_framework_weblog_without_base_image(self):
-        assert _base_image_tag("python", "anthropic-py@0.75.0") is None
+        assert _base_image_tags("python", "anthropic-py@0.75.0") == []
 
     def test_weblog_without_dockerfile(self):
-        assert _base_image_tag("golang", "envoy") is None
+        assert _base_image_tags("golang", "envoy") == []
 
     def test_parametric_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "parametric") == lock["system_tests_base_python_python_parametric"]
+        assert _base_image_tags("python", "parametric") == [lock["system_tests_base_python_python_parametric"]]
+
+    def test_parametric_with_several_base_images(self):
+        lock = load_base_image_lock()
+        assert _base_image_tags("dotnet", "parametric") == [
+            lock["system_tests_base_dotnet_dotnet_parametric_build"],
+            lock["system_tests_base_dotnet_dotnet_parametric_runtime"],
+        ]
 
     def test_parametric_without_base_image(self):
-        assert _base_image_tag("golang", "parametric") is None
+        assert _base_image_tags("golang", "parametric") == []
 
     def test_unknown_weblog_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("golang", "unknown")
+            _base_image_tags("golang", "unknown")
 
     def test_unknown_framework_version_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("python", "openai-py@bad")
+            _base_image_tags("python", "openai-py@bad")
 
     def test_unknown_library_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("bogus", "bogus")
+            _base_image_tags("bogus", "bogus")
 
 
 @scenarios.test_the_test
@@ -951,6 +984,60 @@ class Test_WaitForBaseImage:
         assert exit_info.value.code == 1
         # well before the timeout: it's not a missing image
         assert calls == wait_for_base_image._UNEXPECTED_ERROR_ATTEMPTS  # noqa: SLF001
+
+    def test_waits_for_every_base_image(self, monkeypatch: pytest.MonkeyPatch):
+        lock = load_base_image_lock()
+        build = lock["system_tests_base_dotnet_dotnet_parametric_build"]
+        runtime = lock["system_tests_base_dotnet_dotnet_parametric_runtime"]
+        inspected: list[str] = []
+        results = iter(
+            [
+                subprocess.CompletedProcess([], 0, stdout="{}", stderr=""),  # build: published
+                subprocess.CompletedProcess([], 1, stdout="", stderr="no such manifest"),  # runtime: not yet
+                subprocess.CompletedProcess([], 0, stdout="{}", stderr=""),  # runtime: published
+            ]
+        )
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+            inspected.append(cmd[-1])
+            return next(results)
+
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["wait_for_base_image.py", "dotnet", "parametric", "--timeout", "900", "--poll-interval", "30"],
+        )
+
+        wait_for_base_image.main()
+
+        assert inspected == [build, runtime, runtime]
+
+    def test_timeout_on_a_later_base_image_fails(self, monkeypatch: pytest.MonkeyPatch):
+        lock = load_base_image_lock()
+        runtime = lock["system_tests_base_dotnet_dotnet_parametric_runtime"]
+        inspected: list[str] = []
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+            inspected.append(cmd[-1])
+            if cmd[-1] == runtime:
+                return subprocess.CompletedProcess([], 1, stdout="", stderr="no such manifest")
+            return subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["wait_for_base_image.py", "dotnet", "parametric", "--timeout", "0", "--poll-interval", "0"],
+        )
+
+        with pytest.raises(SystemExit) as exit_info:
+            wait_for_base_image.main()
+
+        assert exit_info.value.code == 1
+        assert inspected[-1] == runtime
 
     def test_transient_error_is_retried(self, monkeypatch: pytest.MonkeyPatch):
         results = iter(
