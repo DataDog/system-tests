@@ -1,6 +1,47 @@
 from collections.abc import Iterator
 from typing import Any
 
+from google.protobuf.internal import wire_format
+from google.protobuf.unknown_fields import UnknownFieldSet
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
+from opentelemetry.proto.trace.v1.trace_pb2 import Span
+
+# Relative import: mitmproxy Docker image uses /app/proxy without a top-level ``utils`` package.
+from .._utf8_validation import decode_utf8  # noqa: TID252
+
+# opentelemetry-proto v1.12.0 (PR #884) added `string type = 17;` to `opentelemetry.proto.trace.v1.Span`.
+# PyPI opentelemetry-proto does not yet include field 17, so protobuf keeps it in UnknownFieldSet and
+# MessageToDict drops it.
+_OTLP_SPAN_TYPE_FIELD_NUMBER = 17
+
+
+def _extract_unknown_span_type(pb_span: Span) -> str | None:
+    span_type_bytes: bytes | None = None
+    for unknown_field in UnknownFieldSet(pb_span):
+        if (
+            unknown_field.field_number == _OTLP_SPAN_TYPE_FIELD_NUMBER
+            and unknown_field.wire_type == wire_format.WIRETYPE_LENGTH_DELIMITED
+            and isinstance(unknown_field.data, bytes)
+        ):
+            span_type_bytes = unknown_field.data
+    if not span_type_bytes:
+        return None
+    return decode_utf8(span_type_bytes, "OTLP Span.type")
+
+
+def preserve_otlp_span_type(message: ExportTraceServiceRequest, content: dict[str, Any]) -> None:
+    """Copy OTLP Span.type (protobuf field 17) from unknown fields into the MessageToDict output."""
+    for pb_resource_span, resource_span in zip(message.resource_spans, content.get("resourceSpans", []), strict=True):
+        for pb_scope_span, scope_span in zip(
+            pb_resource_span.scope_spans, resource_span.get("scopeSpans", []), strict=True
+        ):
+            for pb_span, span in zip(pb_scope_span.spans, scope_span.get("spans", []), strict=True):
+                if "type" in span:
+                    continue
+                span_type = _extract_unknown_span_type(pb_span)
+                if span_type is not None:
+                    span["type"] = span_type
+
 
 def _flatten_otlp_attributes(attributes: list[dict]) -> Iterator[tuple[str, Any]]:
     for key_value in attributes:
