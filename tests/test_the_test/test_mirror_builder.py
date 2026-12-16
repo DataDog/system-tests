@@ -1,4 +1,6 @@
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 from utils import pytest
@@ -77,30 +79,40 @@ class Test_MirrorBuilder:
         assert create[create.index("--driver-opt") + 1] == f"image={_MIRRORED}"
         assert create[create.index("--config") + 1].endswith("utils/build/docker/buildkitd.toml")
 
-    def test_reuses_builder_with_mirrored_buildkit(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        docker = _setup(monkeypatch, tmp_path, _LOCK, inspect_output=f'Driver Options:        image="{_MIRRORED}"\n')
+    def test_reuses_existing_builder(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+        """An existing builder is reused as is, even without the mirrored buildkit image: it is never removed"""
+        docker = _setup(monkeypatch, tmp_path, _LOCK, inspect_output="Driver:        docker-container\n")
 
         assert ensure_mirror_builder() == BUILDER
 
         assert [call[1:3] for call in docker.calls] == [["buildx", "inspect"]]
 
-    def test_recreates_builder_without_mirrored_buildkit(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        """A builder created by an older version pulls buildkit from Docker Hub: it is replaced"""
-        docker = _setup(monkeypatch, tmp_path, _LOCK, inspect_output="Driver:        docker-container\n")
-
-        ensure_mirror_builder()
-
-        assert [call[1:3] for call in docker.calls] == [["buildx", "inspect"], ["buildx", "rm"], ["buildx", "create"]]
-        assert f"image={_MIRRORED}" in docker.calls[-1]
-
-    def test_without_mirrored_buildkit(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        """Without the image in the lock file, buildx's default one is used, and any existing builder is reused"""
+    def test_without_mirrored_buildkit(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ):
+        """Without the image in the lock file, buildx's default one is used, with a warning"""
         docker = _setup(monkeypatch, tmp_path, _LOCK_WITHOUT_BUILDKIT, inspect_output=None)
-        ensure_mirror_builder()
-        assert "--driver-opt" not in docker.calls[-1]
 
-        docker = _setup(
-            monkeypatch, tmp_path, _LOCK_WITHOUT_BUILDKIT, inspect_output="Driver:        docker-container\n"
-        )
         ensure_mirror_builder()
-        assert [call[1:3] for call in docker.calls] == [["buildx", "inspect"]]
+
+        assert "--driver-opt" not in docker.calls[-1]
+        assert f"WARNING: {BUILDKIT_IMAGE} is not in mirror_images.lock.yaml" in capsys.readouterr().err
+
+    def test_script_stdout_is_the_builder_name(self, tmp_path: Path):
+        """build.sh reads the builder name from stdout: buildx create's own output must not reach it"""
+        fake_bin = tmp_path / "bin"
+        fake_bin.mkdir()
+        docker = fake_bin / "docker"
+        docker.write_text('#!/usr/bin/env bash\n[ "$2" = inspect ] && exit 1\necho "$4"\n')
+        docker.chmod(0o755)
+
+        result = subprocess.run(
+            [sys.executable, "utils/scripts/ensure-mirror-builder.py"],
+            env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        assert result.stdout == f"{BUILDER}\n"
+        assert BUILDER in result.stderr  # buildx create's output went to stderr

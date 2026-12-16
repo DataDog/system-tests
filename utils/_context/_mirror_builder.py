@@ -9,6 +9,8 @@ Deliberately stdlib-only (no ``utils`` package or venv): build.sh runs it with t
 through utils/scripts/ensure-mirror-builder.py. Prints the builder name.
 """
 
+from __future__ import annotations  # `str | None` with the python3.9 of macOS
+
 import re
 import subprocess
 import sys
@@ -31,19 +33,21 @@ def mirrored_buildkit_image(lock: str) -> str | None:
 
 
 def ensure_mirror_builder(docker_bin: str = "docker") -> str:
-    """Create the builder, or reuse it if it runs the mirrored buildkit image. Return its name."""
-    image = mirrored_buildkit_image(_LOCK_PATH.read_text(encoding="utf-8"))
+    """Create the builder if it doesn't exist, and return its name.
 
-    inspect = subprocess.run([docker_bin, "buildx", "inspect", BUILDER], capture_output=True, text=True, check=False)
+    An existing builder is reused as is, even if it was created without the mirrored buildkit image
+    (by an older system-tests version): CI jobs get a fresh docker daemon, and removing it could
+    kill a local build running on it. Remove it with `docker buildx rm system-tests-mirror`.
+    """
+    inspect = subprocess.run([docker_bin, "buildx", "inspect", BUILDER], capture_output=True, check=False)
     if inspect.returncode == 0:
-        if image is None or f'image="{image}"' in inspect.stdout:
-            return BUILDER
-        # Created without the mirrored buildkit image (by an older system-tests version, or before it
-        # was mirrored): it would pull it from Docker Hub when it starts.
-        subprocess.run([docker_bin, "buildx", "rm", BUILDER], stdout=sys.stderr, check=True)
+        return BUILDER
 
     cmd = [docker_bin, "buildx", "create", "--name", BUILDER, "--config", str(_BUILDKITD_CONFIG)]
-    if image is not None:
+    image = mirrored_buildkit_image(_LOCK_PATH.read_text(encoding="utf-8"))
+    if image is None:
+        sys.stderr.write(f"WARNING: {BUILDKIT_IMAGE} is not in {_LOCK_PATH.name}, buildx pulls it from Docker Hub\n")
+    else:
         cmd += ["--driver-opt", f"image={image}"]
     # buildx create prints the builder name: keep stdout for the caller
     subprocess.run(cmd, stdout=sys.stderr, check=True)
