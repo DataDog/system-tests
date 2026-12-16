@@ -394,22 +394,232 @@ manifest:
         ratpack: v1.66.0  # TODO: a lower version might be supported
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll: incomplete_test_app (/api_security/catch-all not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment: incomplete_test_app (/api_security/multi-params-in-segment, /three-params not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals: incomplete_test_app (/api_security/optional-chain not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText: incomplete_test_app (/api_security/search not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams: incomplete_test_app (/api_security/optional-params not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment: incomplete_test_app (/api_security/optional-segment not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText: incomplete_test_app (/api_security/drafts[/preview] not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames: incomplete_test_app (/api_security/param-names not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:  # TODO: a lower version might be supported
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute::test_static_route:
+    - weblog_declaration:
+        vertx3: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
+        vertx4: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
+    - weblog_declaration:
+        resteasy-netty3: incomplete_test_app (RESTEasy returns 404 for a path with '//')
+        spring-boot: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-jetty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-openliberty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-payara: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-undertow: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-wildfly: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        uds-spring-boot: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        play: incomplete_test_app (parameter names cannot contain '-')
+        ratpack: incomplete_test_app (parameter names cannot contain '-')
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: incomplete_test_app (parameter names cannot contain '-')
+        vertx4: incomplete_test_app (parameter names cannot contain '-')
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:
     - weblog_declaration:
         '*': missing_feature
         akka-http: '>=1.69.1'
-        play: '>=1.69.1'
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: incomplete_test_app (/api_security/encoded not implemented in Java weblogs)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: incomplete_test_app (/api_security/static-text, /version, /files not implemented in Java weblogs)
+        play: v1.70.0-SNAPSHOT
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        uds-spring-boot: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection:
     - weblog_declaration:
         "*": v1.66.0-SNAPSHOT
@@ -3224,7 +3434,12 @@ manifest:
         spring-boot-wildfly: v1.38.0
         uds-spring-boot: v1.38.0
   ? tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error::test_runtime_condition_error_rate_limited
-  : bug (DEBUG-5704)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (DEBUG-5704)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot, spring-boot-wildfly, spring-boot-undertow, spring-boot-jetty, uds-spring-boot]
+    - declaration: bug (DEBUG-5704)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot, spring-boot-wildfly, spring-boot-undertow, spring-boot-jetty, uds-spring-boot]
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay:
     - weblog_declaration:
         "*": missing_feature
@@ -4404,6 +4619,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_telemetry_timeout:
     - declaration: bug (APMLP-302)
       component_version: <1.58.2+06122213c8
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: incomplete_test_app (the test app always sets dd.trace.otel.enabled=true as a system property)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: incomplete_test_app (the test app always enables the OpenTelemetry tracing API with -Ddd.trace.otel.enabled=true)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: incomplete_test_app (the test app always sets dd.trace.otel.enabled=true as a system property)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v1.34.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled: v1.32.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way:
@@ -4667,7 +4886,9 @@ manifest:
       component_version: <=1.23.0
   tests/parametric/test_otel_tracestate_sampling.py::Test_OtelTracestateSampling: v1.67.0-SNAPSHOT  # Easy win for all weblogs and version 1.66.0
   tests/parametric/test_otlp_trace_metrics.py: v1.66.0-SNAPSHOT
-  tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_3_disabled_by_default: missing_feature (OTLP trace metrics are still auto-enabled without OTEL_TRACES_SPAN_METRICS_ENABLED=true)
+  tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_3_disabled_by_default:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTLP trace metrics are still auto-enabled without OTEL_TRACES_SPAN_METRICS_ENABLED=true)
+      component_version: <1.70.0
   tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_6_disabled_when_apm_tracing_disabled: missing_feature (OTLP trace metrics are still emitted when DD_APM_TRACING_ENABLED=false)
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_AdditionalTags::test_fr08_10_dd_tags_tracer_tags_resource_attributes: missing_feature (DD_TAGS is not yet reported as datadog.tracer_tags on the OTLP trace metrics resource)
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_AdditionalTags::test_fr08_11_otel_resource_attributes_env_tracer_tags: missing_feature (OTEL_RESOURCE_ATTRIBUTES is not yet reported as datadog.tracer_tags on the OTLP trace metrics resource)
@@ -4704,6 +4925,7 @@ manifest:
       component_version: <1.66.0
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: v1.65.0-SNAPSHOT+7071ae2ed6
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v1.55.0-SNAPSHOT
+  tests/parametric/test_profiling_remote_config.py: v1.70.0
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling: v1.59.0-SNAPSHOT+419da213f7
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: v1.61.0-SNAPSHOT  # https://github.com/DataDog/dd-trace-java/pull/10802
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate::test_sampling_knuth_sample_rate_trace_sampling_rule: v1.62.0-SNAPSHOT  # https://github.com/DataDog/dd-trace-java/pull/11068
@@ -5256,6 +5478,7 @@ manifest:
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value:
     - weblog_declaration:
         spring-boot-3-native: missing_feature
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_logs:
     - weblog_declaration:
         spring-boot-3-native: missing_feature
