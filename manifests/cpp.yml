@@ -156,6 +156,7 @@ manifest:
   tests/parametric/test_config_consistency.py::Test_Stable_Config_Default::test_extended_configs: missing_feature (extended configs are not supported)
   tests/parametric/test_config_consistency.py::Test_Stable_Config_Rules: missing_feature
   tests/parametric/test_crashtracking.py: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_remote_sampling_rules_retention:
     - declaration: bug (APMAPI-863)
       component_version: <=1.0.0
@@ -388,6 +389,7 @@ manifest:
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery::test_metadata_content_without_process_tags:  # Easy win for all weblogs and version 2.0.0
     - declaration: bug (APMAPI-1772)
       component_version: '>=2.0.0'
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_delegation.py::Test_Decisionless_Extraction: ">1.0.0"
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling:  # Manual keep did not override the upstream drop decision
     - declaration: bug (APMAPI-1720)

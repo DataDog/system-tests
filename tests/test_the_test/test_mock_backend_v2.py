@@ -8,7 +8,9 @@ import threading
 import ssl
 import json
 from collections.abc import Generator
+from typing import Any
 from pathlib import Path
+from unittest import mock
 import subprocess
 import sys
 
@@ -681,3 +683,150 @@ def test_serves_remote_config_by_default(server: MockedBackendServer):
 
     server.client.set_mocked_responses([MockedBackendResponse("/api/v0.1/configurations", b"from a test")])
     assert requests.post(f"{server.base_url}/api/v0.1/configurations", timeout=5).content == b"from a test"
+
+
+def _cws_request(*messages: object) -> list[dict]:
+    """A CWS intake batch: each event is sent as a JSON string in the "message" field of its envelope"""
+    return [
+        {"message": m if isinstance(m, str) else json.dumps(m), "ddsource": "runtime-security-agent"} for m in messages
+    ]
+
+
+def _ingest_cws_request(
+    interface: _MockedBackendInterfaceValidator, index: int, content: object, api_key: str | None = None
+) -> None:
+    """Record one /api/v2/secruntime request, as the mocked backend would"""
+    file = Path(interface.log_folder) / f"{index:03}__api_v2_secruntime.json"
+    data = {
+        "log_filename": str(file),
+        "path": "/api/v2/secruntime",
+        "request": {"headers": [["DD-API-KEY", api_key]] if api_key else [], "content": content},
+        "response": {},
+    }
+    file.write_text(json.dumps(data))
+    interface.ingest_file(str(file))
+
+
+def _mocked_backend_with_cws_requests(tmp_path: Path, batches: list[Any]) -> _MockedBackendInterfaceValidator:
+    interface = _MockedBackendInterfaceValidator()
+    interface.configure(str(tmp_path), replay=False)
+    for i, batch in enumerate(batches):
+        _ingest_cws_request(interface, i, batch)
+    return interface
+
+
+@scenarios.test_the_test
+def test_mocked_backend_get_cws_events_unwraps_the_message_envelope(tmp_path: Path):
+    interface = _mocked_backend_with_cws_requests(
+        tmp_path,
+        [
+            _cws_request({"evt": {"name": "open"}}, "not json", {"evt": {"name": "exec"}}),
+            [{"no_message": True}, "not a dict", {"message": None}, {"message": 42}],
+            {"message": json.dumps({"evt": {"name": "not in a batch"}})},
+        ],
+    )
+
+    events = [event for _, event in interface.get_cws_events()]
+
+    assert events == [{"evt": {"name": "open"}}, {"evt": {"name": "exec"}}]
+
+
+@scenarios.test_the_test
+def test_mocked_backend_ignores_other_paths_for_cws_events(tmp_path: Path):
+    interface = _mocked_backend_with_requests(tmp_path, [("000__agent.json", "agent-key")])
+
+    assert list(interface.get_cws_events()) == []
+    assert not interface.wait_for_cws_event(lambda _: True, timeout=0)
+
+
+@scenarios.test_the_test
+def test_mocked_backend_wait_for_cws_event(tmp_path: Path):
+    interface = _mocked_backend_with_cws_requests(tmp_path, [_cws_request({"file": "/tmp/canary-1"})])
+
+    assert interface.wait_for_cws_event(lambda event: event.get("file") == "/tmp/canary-1", timeout=0)
+    assert not interface.wait_for_cws_event(lambda event: event.get("file") == "/tmp/canary-2", timeout=0)
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("self_test", "expected"),
+    [
+        ({"agent": {"rule_id": "self_test"}, "succeeded_tests": ["open"], "failed_tests": []}, True),
+        ({"agent": {"rule_id": "self_test"}, "succeeded_tests": ["open"], "failed_tests": ["exec"]}, False),
+        ({"agent": {"rule_id": "self_test"}, "succeeded_tests": []}, False),
+        ({"agent": {"rule_id": "another_rule"}, "succeeded_tests": ["open"]}, False),
+    ],
+)
+def test_mocked_backend_wait_for_cws_self_test(tmp_path: Path, self_test: dict, expected: bool):  # noqa: FBT001
+    interface = _mocked_backend_with_cws_requests(tmp_path, [_cws_request({"evt": {"name": "open"}}, self_test)])
+
+    assert interface.wait_for_cws_self_test(timeout=0) is expected
+
+
+_CWS_SELF_TEST_OK = {"agent": {"rule_id": "self_test"}, "succeeded_tests": ["open"], "failed_tests": []}
+_CWS_SELF_TEST_KO = {"agent": {"rule_id": "self_test"}, "succeeded_tests": ["open"], "failed_tests": ["exec"]}
+
+
+@scenarios.test_the_test
+def test_mocked_backend_get_cws_events_with_api_key(tmp_path: Path):
+    interface = _MockedBackendInterfaceValidator()
+    interface.configure(str(tmp_path), replay=False)
+    _ingest_cws_request(interface, 0, _cws_request({"file": "agent"}), api_key="agent-key")
+    _ingest_cws_request(interface, 1, _cws_request({"file": "other"}), api_key="other-key")
+
+    assert [event for _, event in interface.get_cws_events(with_api_key="agent-key")] == [{"file": "agent"}]
+    assert [event for _, event in interface.get_cws_events()] == [{"file": "agent"}, {"file": "other"}]
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("self_tests", "expected"),
+    [((_CWS_SELF_TEST_OK, _CWS_SELF_TEST_KO), True), ((_CWS_SELF_TEST_KO, _CWS_SELF_TEST_OK), False)],
+)
+def test_mocked_backend_wait_for_cws_self_test_uses_the_first_self_test_of_a_request(
+    tmp_path: Path,
+    self_tests: tuple[dict, dict],
+    expected: bool,  # noqa: FBT001
+):
+    interface = _mocked_backend_with_cws_requests(tmp_path, [_cws_request(*self_tests)])
+
+    assert interface.wait_for_cws_self_test(timeout=0) is expected
+
+
+@scenarios.test_the_test
+def test_mocked_backend_wait_for_cws_self_test_succeeds_after_a_failed_one(tmp_path: Path):
+    interface = _mocked_backend_with_cws_requests(
+        tmp_path, [_cws_request(_CWS_SELF_TEST_KO), _cws_request(_CWS_SELF_TEST_OK)]
+    )
+
+    with mock.patch("utils.interfaces._mocked_backend.logger") as logger:
+        assert interface.wait_for_cws_self_test(timeout=0)
+
+    logger.error.assert_called_once()
+    assert "exec" in logger.error.call_args.args[0]
+
+
+@scenarios.test_the_test
+def test_mocked_backend_wait_for_cws_self_test_with_data_received_during_the_wait(tmp_path: Path):
+    interface = _mocked_backend_with_cws_requests(tmp_path, [_cws_request({"evt": {"name": "open"}})])
+
+    timer = threading.Timer(0.2, _ingest_cws_request, args=(interface, 1, _cws_request(_CWS_SELF_TEST_OK)))
+    timer.start()
+    try:
+        assert interface.wait_for_cws_self_test(timeout=10)
+    finally:
+        timer.cancel()
+        timer.join()
+
+
+@scenarios.test_the_test
+def test_mocked_backend_wait_for_cws_event_with_data_received_during_the_wait(tmp_path: Path):
+    interface = _mocked_backend_with_cws_requests(tmp_path, [])
+
+    timer = threading.Timer(0.2, _ingest_cws_request, args=(interface, 0, _cws_request({"file": "/tmp/canary"})))
+    timer.start()
+    try:
+        assert interface.wait_for_cws_event(lambda event: event.get("file") == "/tmp/canary", timeout=10)
+    finally:
+        timer.cancel()
+        timer.join()

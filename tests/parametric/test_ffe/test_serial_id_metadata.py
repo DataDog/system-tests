@@ -20,10 +20,13 @@ This module tests:
    contain the serial ID key.
 4. flagMetadata reflects whichever split targeting actually selected, not always the first one.
 5. Repeated evaluations of the same context return the same serial ID.
+6. Splits sharing a variant across allocations retain their own serial IDs.
 """
 
+from copy import deepcopy
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 from utils import features, pytest, scenarios
@@ -41,6 +44,9 @@ parametrize = pytest.mark.parametrize
 
 
 UFC_SERIAL_ID_METADATA_DATA = load_ufc_fixture_for_cases("test-case-serial-id-metadata.json")
+UFC_SERIAL_ID_METADATA_DATA["flags"].update(
+    json.loads((Path(__file__).parent / "serial-id-metadata-edge-flags.json").read_text())
+)
 
 DEFAULT_ENVVARS = {
     "DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED": "true",
@@ -76,6 +82,10 @@ def _require_flag_metadata(result: dict[str, Any]) -> dict[str, Any]:
     assert flag_metadata is None or isinstance(flag_metadata, dict), (
         f"Expected flagMetadata to be a map or null, got {flag_metadata!r}"
     )
+    for metadata_key in ("__dd_split_serial_id", "dd.serialId"):
+        if flag_metadata and metadata_key in flag_metadata:
+            serial_id = flag_metadata[metadata_key]
+            assert type(serial_id) is int, f"Expected an integer serial ID, got {serial_id!r}"
     return flag_metadata or {}
 
 
@@ -133,6 +143,31 @@ class BaseSerialIdMetadata:
         flag_metadata = _require_flag_metadata(result)
         assert flag_metadata.get(self.metadata_key) == 42, (
             f"Expected flagMetadata['{self.metadata_key}'] == 42 for the selected split, got flagMetadata={flag_metadata}"
+        )
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_serial_id_without_exposure_logging(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """Span enrichment metadata remains available when the allocation does not log exposures."""
+        ufc_data = deepcopy(UFC_SERIAL_ID_METADATA_DATA)
+        for allocation in ufc_data["flags"]["serial-id-basic-flag"]["allocations"]:
+            allocation["doLog"] = False
+        _set_and_wait_ffe_rc(test_agent, ufc_data)
+        assert test_library.ffe_start(), "Failed to start FFE provider"
+
+        result = _ffe_evaluate_with_rc_retry(
+            test_library,
+            flag="serial-id-basic-flag",
+            variation_type="BOOLEAN",
+            default_value=False,
+            targeting_key="user-1",
+        )
+        assert not _is_ffe_waiting_for_rc(result), f"FFE provider did not load RC data; result={result}"
+        assert result.get("value") is True, f"Expected the configured value; result={result}"
+        assert result.get("errorCode") in {None, ""}, f"FFE evaluation failed; result={result}"
+        assert result.get("reason") != "ERROR", f"FFE evaluation failed; result={result}"
+        flag_metadata = _require_flag_metadata(result)
+        assert flag_metadata.get(self.metadata_key) == 42, (
+            f"Expected serial ID 42 without exposure logging, got flagMetadata={flag_metadata}"
         )
 
     @parametrize("library_env", [{**DEFAULT_ENVVARS}])
@@ -254,6 +289,44 @@ class BaseSerialIdMetadata:
         assert first_id == second_id == 42, (
             f"Expected stable serial ID 42 across repeated evaluations, got {first_id} then {second_id}"
         )
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_serial_id_matches_second_split(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """A zero-traffic first split must not supply the selected second split's ID."""
+        _set_and_wait_ffe_rc(test_agent, UFC_SERIAL_ID_METADATA_DATA)
+        assert test_library.ffe_start(), "Failed to start FFE provider"
+
+        result = _ffe_evaluate_with_rc_retry(
+            test_library,
+            flag="serial-id-second-split-flag",
+            variation_type="STRING",
+            default_value="default",
+            targeting_key="user-second-split",
+        )
+        assert result.get("errorCode") in {None, ""}, f"FFE evaluation failed; result={result}"
+        assert result.get("value") == "treatment", f"Expected the second split; result={result}"
+        assert _require_flag_metadata(result).get(self.metadata_key) == 302, result
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_serial_id_distinguishes_allocations_with_same_variant(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        """The same variant in different allocations must retain each allocation's serial ID."""
+        _set_and_wait_ffe_rc(test_agent, UFC_SERIAL_ID_METADATA_DATA)
+        assert test_library.ffe_start(), "Failed to start FFE provider"
+
+        for segment, expected_id in (("vip", 401), ("standard", 402), ("vip", 401)):
+            result = _ffe_evaluate_with_rc_retry(
+                test_library,
+                flag="serial-id-shared-variant-flag",
+                variation_type="STRING",
+                default_value="default",
+                targeting_key="user-shared-variant",
+                attributes={"segment": segment},
+            )
+            assert result.get("errorCode") in {None, ""}, f"FFE evaluation failed; result={result}"
+            assert result.get("value") == "shared", result
+            assert _require_flag_metadata(result).get(self.metadata_key) == expected_id, result
 
 
 @scenarios.parametric
