@@ -1379,17 +1379,11 @@ class WeblogContainer(TestedContainer):
             # The tracer logs to a dedicated file, so that the other loggers of the weblog can't interleave
             # their lines with its multi-line logs. JDK_JAVA_OPTIONS is read by the java launcher only, so it
             # does not replace the JAVA_TOOL_OPTIONS set by the weblogs
-            collect_tracer_coverage = os.environ.get("SYSTEM_TESTS_COLLECT_TRACER_COVERAGE", "").lower() in (
-                "1",
-                "true",
-                "yes",
-            )
+            collect_tracer_coverage = os.environ.get("SYSTEM_TESTS_COLLECT_TRACER_COVERAGE") == "true"
             java_options = [
                 f"-Ddatadog.slf4j.simpleLogger.logFile=/var/log/system-tests/{interfaces.JAVA_TRACER_LOG_FILENAME}"
             ]
             if collect_tracer_coverage:
-                # Opt-in classloading trace written to the already-mounted /var/log/system-tests directory
-                # so extract_tracer_scenario_map.py can map loaded dd-trace-java classes per (scenario, weblog).
                 java_options.append("-Xlog:class+load:file=/var/log/system-tests/classes.log")
 
             existing_options = self.environment.get("JDK_JAVA_OPTIONS")
