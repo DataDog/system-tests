@@ -29,7 +29,7 @@ DAY_MS = 86_400_000
 
 NO_AGGREGATOR_JOBS = f"-@ci.job.name:({' OR '.join(f'"{name}"' for name in AGGREGATOR_JOB_NAMES)})"
 """Jobs that only report other jobs' status (all-jobs-are-green...): never the cause (Green CI's list)."""
-ST_JOBS = (
+ST_RANKED_JOBS = (
     f"ci_level:job {ST_REPO} {NO_DDCI} {NO_HOUSEKEEPING_JOBS} {NO_MAINTENANCE_WORKFLOWS} {NO_AGGREGATOR_JOBS} "
     "$provider $branch"
 )
@@ -143,7 +143,7 @@ def failures_per_day_by_scenario() -> Widget:
 PR_ONLY = "-@git.is_default_branch:true"
 """Durations of the system-tests repo are measured on PR CI (branches other than main): that's where developers wait.
 Pipelines on main (GitLab, Nightly) don't block anyone."""
-ST_PR_JOBS = f"{ST_JOBS} {PR_ONLY}"
+ST_PR_JOBS = f"{ST_RANKED_JOBS} {PR_ONLY}"
 _PR_SCOPE = "On system-tests PR CI (branches other than main)."
 _TRACER_SCOPE = "In tracer CIs, all branches."
 
@@ -218,7 +218,7 @@ def _weblog_builds(title: str, query: str, *, scope: str, variables: str) -> Wid
         [
             event_query(
                 "p90",
-                f'{query} @ci.step.name:"Build weblog"',
+                f'{query} @ci.step.name:"Build weblog" @ci.job.name:*Build*',
                 "pc90",
                 "@duration",
                 group_by=["@ci.job.name"],
@@ -227,7 +227,8 @@ def _weblog_builds(title: str, query: str, *, scope: str, variables: str) -> Wid
         ],
         [formula("p90", "p90", NANOSECONDS)],
         description=(
-            f"p90 duration of the GitHub `Build weblog` step, per build job (named after the weblog). {scope}\n\n"
+            "p90 duration of the GitHub `Build weblog` step of build jobs (`Build end-to-end (<weblog>)`); end-to-end "
+            f"jobs, which also have this step, are left out. {scope}\n\n"
             f"Variables: {variables}."
         ),
         limit=20,
@@ -291,9 +292,14 @@ def tracer_job_duration_by_repo() -> Widget:
 
 # Infra failures -----------------------------------------------------------------------------------------------------
 
-_INFRA = "@ci.status:error -@ci.allowed_to_fail:true -@error.subdomain:test -@_dd.ci.tests.has_failed_runs:true"
+_PR_CHECKS = '-@ci.job.name:("Fail if target branch is specified" OR "lint / lint")'
+"""GitHub PR checks that fail on the PR's content (policy, lint), not on infra."""
+_INFRA = (
+    "@ci.status:error -@ci.allowed_to_fail:true -@error.subdomain:test -@_dd.ci.tests.has_failed_runs:true "
+    f"{_PR_CHECKS}"
+)
 """Failed jobs not caused by a test (Green CI's infra rule, retried attempts included: every failure costs time)."""
-ST_INFRA_FAILURES = f"{ST_JOBS} {_INFRA}"
+ST_INFRA_FAILURES = f"{ST_RANKED_JOBS} {_INFRA}"
 TRACER_INFRA_FAILURES = f"{TRACER_JOBS} {_INFRA}"
 ERROR_CLUSTER = "@_dd.ci.job.error_cluster.name"
 _CLUSTER_HELP = "Error cluster: Datadog's grouping of similar job error messages."

@@ -15,7 +15,7 @@ def _daily_percentiles(*, by_repo: bool) -> str:
                APPROX_PERCENTILE(0.5) WITHIN GROUP (ORDER BY minutes) AS p50,
                APPROX_PERCENTILE(0.9) WITHIN GROUP (ORDER BY minutes) AS p90
         FROM runs
-        WHERE minutes > 0 AND dd.matches('gitlab', $provider)
+        WHERE minutes > 0
         GROUP BY {repo_column}DATE_TRUNC('day', finished_at)
         ORDER BY DATE_TRUNC('day', finished_at){repo_order}
         """).strip()  # noqa: S608
@@ -23,7 +23,6 @@ def _daily_percentiles(*, by_repo: bool) -> str:
 
 def _pipelines(event_filter: str) -> str:
     # These filter fragments come from the fixed repository list and code below.
-    # User-selected dashboard values are bound separately by dd.matches.
     return dedent(f"""\
         SELECT *
         FROM dd.ci_pipelines(
@@ -36,56 +35,31 @@ def _pipelines(event_filter: str) -> str:
         """).strip()  # noqa: S608
 
 
-def _e2e_runs(event_filter: str, *, tracer: bool) -> str:
-    # Each child can report the same parent clock across hundreds of jobs. Recover the setup
-    # clock from their timestamps and measures, then take the last reported completion per root.
-    repo_filter = "AND dd.matches(p.repo, $tracer_repos)" if tracer else ""
+def _child_runs(event_filter: str, child_filter: str) -> str:
+    # Elapsed time per root: from the root pipeline start to the end of its last matching child workflow. Failed
+    # children count too (CI Visibility pipeline events always carry @start and @duration). Tracer CI can nest the SSI
+    # workflow one level deeper than system-tests, hence the optional grandparent.
+    children = _pipelines(f"{event_filter} {child_filter} @gitlab.upstream.pipeline_id:*")
     return dedent(f"""\
-        measured_children AS (
-          SELECT pipeline_id, repo, MAX(finished_at) AS finished_at, MAX(elapsed_s) AS elapsed_s,
-                 MIN(EXTRACT(EPOCH FROM finished_at) - elapsed_s) AS setup_epoch
-          FROM dd.ci_pipelines(
-            columns => ARRAY['timestamp', '@ci.pipeline.id', '@git.repository.id_v2', '@system-tests.total_duration'],
-            event_type => 'job',
-            filter => '{event_filter} @system-tests.total_duration:>0 @ci.job.name:system_tests_run_*'
-          ) AS (finished_at TIMESTAMP, pipeline_id VARCHAR, repo VARCHAR, elapsed_s BIGINT)
-          GROUP BY pipeline_id, repo
-        ),
-        runs AS (
-          SELECT p.repo AS repo, MAX(j.finished_at) AS finished_at,
-                 MAX(j.elapsed_s + j.setup_epoch - CAST(p.start_ns AS BIGINT) / 1000000000.0) / 60.0 AS minutes
-          FROM measured_children j
-          JOIN pipelines c ON j.pipeline_id = c.pipeline_id AND j.repo = c.repo
-          JOIN pipelines p ON c.parent_id = p.pipeline_id AND c.repo = p.repo
-          WHERE p.parent_id IS NULL AND dd.matches(p.branch, $branch)
-            {repo_filter}
-          GROUP BY p.pipeline_id, p.repo
-        )
-        """).strip()  # noqa: S608
-
-
-def _ssi_runs(event_filter: str, *, tracer: bool) -> str:
-    # SSI has no elapsed measure. Its named child workflows finish after the triggering
-    # bridge, and tracer CI can nest the SSI workflow one level deeper than system-tests.
-    repo_filter = "AND dd.matches(p.repo, $tracer_repos)" if tracer else ""
-    children = _pipelines(f"{event_filter} @gitlab.workflow.name:*SSI* @gitlab.upstream.pipeline_id:*")
-    return dedent(f"""\
-        ssi_children AS (
+        children AS (
         {children}
         ),
         runs AS (
           SELECT p.repo AS repo, MAX(c.finished_at) AS finished_at,
                  (MAX(CAST(c.start_ns AS BIGINT) + c.duration_ns)
                   - MIN(CAST(COALESCE(g.start_ns, p.start_ns) AS BIGINT))) / 60000000000.0 AS minutes
-          FROM ssi_children c
+          FROM children c
           JOIN pipelines p ON c.parent_id = p.pipeline_id AND c.repo = p.repo
           LEFT JOIN pipelines g ON p.parent_id = g.pipeline_id AND p.repo = g.repo
-          WHERE (p.parent_id IS NULL OR (g.pipeline_id IS NOT NULL AND g.parent_id IS NULL))
-            AND dd.matches(COALESCE(g.branch, p.branch), $branch)
-            {repo_filter}
+          WHERE p.parent_id IS NULL OR (g.pipeline_id IS NOT NULL AND g.parent_id IS NULL)
           GROUP BY COALESCE(g.pipeline_id, p.pipeline_id), p.repo
         )
         """).strip()  # noqa: S608
+
+
+E2E_CHILDREN = '@gitlab.workflow.name:"System-tests end to end"'
+"""End-to-end child pipelines; "(empty chunk)" children run no job and are left out."""
+SSI_CHILDREN = "@gitlab.workflow.name:*SSI*"
 
 
 def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p90"] | None = None) -> Widget:
@@ -95,20 +69,19 @@ def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p9
     # system-tests repo: PR CI only (nobody waits for main pipelines); tracer repos: all branches
     branches = "" if tracer else " -@git.is_default_branch:true"
     event_filter = f"@ci.provider.name:gitlab @git.repository.id_v2:{repos} @ci.status:(success OR error){branches}"
-    rollup = _ssi_runs(event_filter, tracer=tracer) if ssi else _e2e_runs(event_filter, tracer=tracer)
+    rollup = _child_runs(event_filter, SSI_CHILDREN if ssi else E2E_CHILDREN)
     sql = f"WITH pipelines AS (\n{_pipelines(event_filter)}\n),\n{rollup}\n{_daily_percentiles(by_repo=tracer)}"
     workload = "SSI" if ssi else "E2E & parametric"
     repository = f"{tracer_percentile} by repo" if tracer else "system-tests PRs"
-    variables = "branch, provider, tracer_repos" if tracer else "branch, provider"
     percentiles = (tracer_percentile,) if tracer_percentile else ("p50", "p90")
     dimensions: list[JSON] = [{"column": "day", "dimension": "time"}]
     if tracer:
         dimensions.append({"column": "repo", "dimension": "group"})
     dimensions.extend({"column": p, "dimension": "value", "number_format": MINUTES} for p in percentiles)
     method = (
-        "From the root pipeline start to the last completed SSI child workflow, including nested SSI workflows."
+        "From the root pipeline start to the end of the last SSI child workflow, including nested SSI workflows."
         if ssi
-        else "Uses the last E2E/parametric job's elapsed measure per root, with the time before setup added back."
+        else "From the root pipeline start to the end of the last end-to-end child workflow."
     )
     scope = "Tracer repositories, all branches." if tracer else "system-tests PR CI only (branches other than main)."
     return Widget(
@@ -123,7 +96,7 @@ def gitlab_feedback_duration(*, ssi: bool, tracer_percentile: Literal["p50", "p9
             "description": (
                 f"Daily {' and '.join(percentiles)} in minutes, one duration per completed GitLab root pipeline. "
                 f"{method} {scope}\n\n"
-                f"Variables: {variables}."
+                "Template variables don't apply: DDSQL widgets can't be checked with them outside the UI."
             ),
             "requests": [
                 {

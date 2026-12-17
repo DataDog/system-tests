@@ -86,7 +86,7 @@ def _speed() -> JSON:
         [
             note(
                 "**Elapsed time to feedback** · Daily p50 and p90 in minutes. GitHub measures the full PR workflow. "
-                "GitLab measures the path from the root pipeline start through the last test or SSI child completion.",
+                "GitLab measures from the root pipeline start to the end of the last end-to-end or SSI child pipeline.",
                 height=1,
                 background="transparent",
             ),
