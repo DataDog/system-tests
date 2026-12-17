@@ -880,6 +880,22 @@ class Test_WaitForBaseImage:
         # the token goes through stdin, never on the command line
         assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
 
+    def test_login_with_other_credential_env_vars(self, monkeypatch: pytest.MonkeyPatch):
+        """build_base_images.py reuses the login with the GitLab variable names."""
+        calls: list[tuple[list[str], object]] = []
+
+        def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+            calls.append((cmd, kwargs.get("input")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="Login Succeeded", stderr="")
+
+        monkeypatch.setenv("DOCKER_LOGIN", "user")
+        monkeypatch.setenv("DOCKER_LOGIN_PASS", "token")
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+
+        wait_for_base_image._docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")  # noqa: SLF001
+
+        assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
+
     def test_login_with_wrong_credentials_fails_fast(self, monkeypatch: pytest.MonkeyPatch):
         calls = 0
 
@@ -1253,6 +1269,37 @@ class Test_Main:
     path, the explicit --library check, and the --changed-only library mapping. All docker/git
     calls are mocked; no real image is built.
     """
+
+    @pytest.fixture(autouse=True)
+    def _no_docker_hub_credentials(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DOCKER_LOGIN", raising=False)
+        monkeypatch.delenv("DOCKER_LOGIN_PASS", raising=False)
+
+    def test_no_docker_hub_login_without_targets(self, monkeypatch: pytest.MonkeyPatch):
+        """--changed-only on a commit changing no base image: no call to Docker Hub at all."""
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--platform", "linux/arm64"])
+        monkeypatch.setattr(build_base_images, "_changed_libraries", set)
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
+        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+
+        build_base_images.main()
+
+    def test_docker_hub_login_before_building_targets(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        calls: list[object] = []
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs", "--platform", "linux/amd64"])
+        monkeypatch.setattr(build_base_images, "_bake_file", lambda _library: tmp_path)
+        monkeypatch.setattr(
+            build_base_images,
+            "process_library",
+            lambda library: [(library, tmp_path, "t", "datadog/system-tests:test.base-123456789abc", tmp_path, "df")],
+        )
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *env: calls.append(env))
+        monkeypatch.setattr(build_base_images, "build_platform", lambda *_a, **_k: calls.append("build"))
+
+        build_base_images.main()
+
+        # the GitLab job exports the Docker Hub credentials as DOCKER_LOGIN / DOCKER_LOGIN_PASS
+        assert calls == [("DOCKER_LOGIN", "DOCKER_LOGIN_PASS"), "build"]
 
     def test_failed_target_causes_nonzero_exit(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs"])

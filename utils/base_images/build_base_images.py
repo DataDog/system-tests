@@ -51,8 +51,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # this file is executed directly.
 try:
     from .base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from .wait_for_base_image import _docker_login as docker_login
 except ImportError:  # pragma: no cover - direct script execution
     from base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from wait_for_base_image import _docker_login as docker_login
 
 BUILD_CONTEXT_ROOT = REPO_ROOT / ".base_images_build"
 _LOGGER = logging.getLogger("build_base_images")
@@ -651,6 +653,13 @@ def main() -> None:
             logger.error("The committed lock is stale. Regenerate and commit it:")
             logger.error("  python utils/scripts/update-base-images-lock.py")
         sys.exit(1 if failures or drift else 0)
+
+    # Only log in when there is something to build: most commits change no base image, and then the
+    # job makes no call to Docker Hub at all. The login is retried on transient Docker Hub errors.
+    if targets:
+        docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")
+    else:
+        logger.info("No base image to process: not logging in to Docker Hub")
 
     steps: list[tuple[Callable[..., None], dict[str, str]]]
     if args.platform:
