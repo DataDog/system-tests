@@ -1,14 +1,18 @@
 # ruff: noqa: SLF001
 
 from collections.abc import Generator
+import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 import yaml
 
 from utils import pytest, scenarios
 from utils._context import _image_mirror
-from utils._context._image_mirror import mirror_build_contexts, mirror_image, repository
+from utils._context._image_mirror import mirror_build_contexts, mirror_image, repository, unpinned_images
+from utils.base_images.base_image import dockerfile_image_list
 
 DIGEST = "sha256:" + "a" * 64
 MIRROR = "registry.ddbuild.io/system-tests/mirror"
@@ -60,6 +64,64 @@ class Test_MirrorImage:
         assert mirror_build_contexts(["rockylinux:9", "redis:7", "rockylinux:9"]) == {
             "rockylinux:9": f"docker-image://{MIRROR}/rockylinux@{DIGEST}"
         }
+
+    def test_unpinnable_from_images_are_reported(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("USE_IMAGE_MIRROR", "1")
+        images = [
+            "rockylinux:9",
+            "docker.io/library/rockylinux:9",  # another form than its lock entry: no named context matches
+            "redis:${VERSION}",  # unresolved ARG
+            "system_tests/weblog",
+            "registry.ddbuild.io/images/base:1",
+        ]
+        assert unpinned_images(images) == ["docker.io/library/rockylinux:9", "redis:${VERSION}"]
+
+    def test_unpinned_images_is_empty_without_the_mirror(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("USE_IMAGE_MIRROR", raising=False)
+        assert unpinned_images(["docker.io/library/rockylinux:9"]) == []
+
+
+@scenarios.test_the_test
+class Test_ResolveMirrorContexts:
+    def test_warns_about_unpinned_from_images(self, tmp_path: Path):
+        lock = yaml.safe_load(_image_mirror._LOCK_PATH.read_text(encoding="utf-8"))
+        mirrored = next(iter(lock["images"]))
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text(f"FROM {mirrored} AS build\nFROM docker.io/library/unmirrored-zz9:1\n")
+        script = Path(__file__).resolve().parents[2] / "utils" / "scripts" / "resolve-mirror-contexts.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), str(dockerfile)],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "USE_IMAGE_MIRROR": "1"},
+        )
+
+        assert result.stdout.splitlines() == [f"{mirrored}=docker-image://{_image_mirror._mapping()[mirrored]}"]
+        assert "FROM docker.io/library/unmirrored-zz9:1 is not pinned" in result.stderr
+
+
+@scenarios.test_the_test
+class Test_WeblogFromImagesArePinned:
+    def test_every_weblog_and_parametric_from_image_is_pinned(self, monkeypatch: pytest.MonkeyPatch):
+        """Built with the mirror, an unpinned FROM image would silently resolve a mutable tag (possibly on Docker Hub).
+
+        Base images (*.base.Dockerfile) are built by build_base_images.py, outside the mirror.
+        """
+        monkeypatch.setenv("USE_IMAGE_MIRROR", "1")
+        root = Path(__file__).resolve().parents[2] / "utils" / "build" / "docker"
+        dockerfiles = [
+            *(path for path in root.glob("*/*.Dockerfile") if not path.name.endswith(".base.Dockerfile")),
+            *root.glob("*/parametric/Dockerfile"),
+        ]
+        assert dockerfiles
+        unpinned = {
+            str(path.relative_to(root)): images
+            for path in dockerfiles
+            if (images := unpinned_images(dockerfile_image_list(path)))
+        }
+        assert unpinned == {}
 
 
 @scenarios.test_the_test

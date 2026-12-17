@@ -112,3 +112,29 @@ def mirror_build_contexts(images: Iterable[str]) -> dict[str, str]:
         return {}
     mapping = _mapping()
     return {image: f"docker-image://{mapping[image]}" for image in dict.fromkeys(images) if image in mapping}
+
+
+def unpinned_images(images: Iterable[str]) -> list[str]:
+    """FROM images (see dockerfile_image_list) that mirror_build_contexts can't pin, when the mirror is enabled.
+
+    BuildKit then resolves them by tag through buildkitd.toml: a mutable tag, which falls back to the upstream
+    registry (e.g. Docker Hub) when the mirror lacks it. That is the case of an image missing from the lock, or
+    written in another form than its lock entry (e.g. `docker.io/library/x`, or with an unresolved `$ARG`).
+    Locally built `system_tests/*` images and images already on registry.ddbuild.io are not reported.
+    """
+    if not mirror_enabled():
+        return []
+    mapping = _mapping()
+    return [
+        image
+        for image in dict.fromkeys(images)
+        if image not in mapping and not image.startswith(("system_tests/", "registry.ddbuild.io/"))
+    ]
+
+
+def unpinned_image_warning(image: str, dockerfile: str) -> str:
+    return (
+        f"WARNING: {dockerfile}: FROM {image} is not pinned to a digest of mirror_images.lock.yaml: BuildKit "
+        "resolves its mutable tag, possibly on Docker Hub. Write it as in mirror_images.yaml, and run "
+        "utils/scripts/update_mirror_images.py"
+    )
