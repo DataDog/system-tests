@@ -51,10 +51,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # this file is executed directly.
 try:
     from .base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
-    from .wait_for_base_image import _docker_login as docker_login
+    from .wait_for_base_image import docker_login
 except ImportError:  # pragma: no cover - direct script execution
     from base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
-    from wait_for_base_image import _docker_login as docker_login
+    from wait_for_base_image import docker_login
 
 BUILD_CONTEXT_ROOT = REPO_ROOT / ".base_images_build"
 _LOGGER = logging.getLogger("build_base_images")

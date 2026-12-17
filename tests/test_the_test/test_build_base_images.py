@@ -862,7 +862,7 @@ class Test_WaitForBaseImage:
         monkeypatch.delenv(missing)
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: pytest.fail("must not login"))
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
     def test_login_with_credentials(self, monkeypatch: pytest.MonkeyPatch):
         calls: list[tuple[list[str], object]] = []
@@ -875,7 +875,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
         # the token goes through stdin, never on the command line
         assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
@@ -892,7 +892,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setenv("DOCKER_LOGIN_PASS", "token")
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
 
-        wait_for_base_image._docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")  # noqa: SLF001
+        wait_for_base_image.docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")
 
         assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
 
@@ -910,7 +910,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
 
         with pytest.raises(SystemExit) as exit_info:
-            wait_for_base_image._docker_login()  # noqa: SLF001
+            wait_for_base_image.docker_login()
 
         assert exit_info.value.code == 1
         assert calls == 1
@@ -928,7 +928,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: next(results))
         monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
     def test_script_invocation_uses_repository_as_import_root(self, tmp_path: Path):
         wrapper = Path(__file__).resolve().parents[2] / "utils" / "scripts" / "wait-for-base-images.py"
@@ -1283,6 +1283,30 @@ class Test_Main:
         monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
 
         build_base_images.main()
+
+    def test_no_docker_hub_login_on_merge_without_targets(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--merge"])
+        monkeypatch.setattr(build_base_images, "_changed_libraries", set)
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
+        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+        monkeypatch.setattr(build_base_images, "_lock_drift", lambda *_a, **_k: False)
+
+        build_base_images.main()
+
+    def test_script_runs_directly(self, tmp_path: Path):
+        """CI runs the file as a script: covers the fallback imports (base_image, wait_for_base_image)."""
+        script = Path(__file__).resolve().parents[2] / "utils" / "base_images" / "build_base_images.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            check=False,
+            capture_output=True,
+            text=True,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": ""},
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert "--merge" in result.stdout
 
     def test_docker_hub_login_before_building_targets(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         calls: list[object] = []

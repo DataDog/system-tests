@@ -55,7 +55,7 @@ _UNEXPECTED_ERROR_RETRY_DELAY = 10
 _WRONG_CREDENTIALS_ERROR = "incorrect username or password"
 
 
-def _docker_login(
+def docker_login(
     username_env: str = "DOCKERHUB_USERNAME",
     token_env: str = "DOCKERHUB_TOKEN",  # noqa: S107 - name of the env var holding the token, not a token
 ) -> None:
@@ -188,7 +188,7 @@ def main() -> None:
         logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
         return
 
-    _docker_login()
+    docker_login()
 
     logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
 
