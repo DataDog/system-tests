@@ -10,7 +10,6 @@ class ProfilingScenario(EndToEndScenario):
     ci_commands_before_run = (
         "cat /proc/sys/kernel/perf_event_paranoid",
         "sudo sysctl kernel.perf_event_paranoid=1",
-        "sudo sysctl -p",
     )
 
     def __init__(self) -> None:
