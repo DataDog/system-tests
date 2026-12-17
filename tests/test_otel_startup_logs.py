@@ -49,6 +49,7 @@ _OTLP_EXPORTER_KEYS = (
     "OTEL_EXPORTER_OTLP_HEADERS",
 )
 _STANDALONE_KEYS = (
+    "DD_SDK_MODE",
     "OTEL_TRACES_EXPORTER",
     "OTEL_LOG_LEVEL",
     "OTEL_SERVICE_NAME",
@@ -66,8 +67,15 @@ def _get_startup_configurations() -> list[dict[str, object]]:
     log_interface = {"dotnet": interfaces.library_dotnet_managed, "java": interfaces.library_java_tracer}.get(
         context.library.name, interfaces.library_stdout
     )
-    # Join raw records to also support pretty-printed JSON split by the log interface.
-    logs = "\n".join(record["raw"] for record in log_interface.get_data())
+    marker = "DATADOG TRACER CONFIGURATION"
+    messages = []
+    for record in log_interface.get_data():
+        raw = record["raw"]
+        message = interfaces.get_log_message(raw) if marker in raw else raw
+        if message is not None:
+            messages.append(message)
+    # Join records to also support pretty-printed JSON split by the log interface.
+    logs = "\n".join(messages)
     if context.library == "golang":
         # DD_TRACE_LOG_DIRECTORY redirects recent Go tracers to this captured file.
         # Keep stdout/stderr above for tracer versions that still log there.
@@ -76,7 +84,7 @@ def _get_startup_configurations() -> list[dict[str, object]]:
             if log_file.is_file():
                 logs += "\n" + log_file.read_text(encoding="utf-8")
     # Log prefixes and separators vary by tracer; only the JSON contents matter.
-    pattern = r"\bDATADOG TRACER CONFIGURATION\b[\s:-]*"
+    pattern = rf"\b{marker}\b[\s:-]*"
     configurations = []
     for match in re.finditer(pattern, logs):
         try:
@@ -150,6 +158,9 @@ class Test_OTEL_Startup_Logs:
 
     def test_otlp_exporter(self) -> None:
         _assert_keys(*_OTLP_EXPORTER_KEYS)
+
+    def test_dd_sdk_mode(self) -> None:
+        _assert_keys("DD_SDK_MODE")
 
     def test_otel_traces_exporter(self) -> None:
         _assert_keys("OTEL_TRACES_EXPORTER")

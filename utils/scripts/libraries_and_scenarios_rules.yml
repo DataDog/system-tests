@@ -399,6 +399,8 @@ patterns:
     utils/virtual_machine/*:
         scenario_groups: onboarding
 
+    utils/build/auto_inject.lock:
+        scenario_groups: [ docker_ssi, onboarding ]
     utils/build/ssi/*:
         scenario_groups: docker_ssi
     utils/build/virtual_machine/weblogs/dotnet/*:
