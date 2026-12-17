@@ -1611,6 +1611,11 @@ The last two are omitted when the tracer's SDK does not expose them yet. The 403
 deliberately carries none of them: the abort error reports the outcome, and the messages surface
 on the span only (see `tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionOnBlock`).
 
+#### POST /ai_guard/requestdownstream
+This endpoint tests the propagation of the AI Guard sampling decision. It evaluates the request body
+(a list of AI Guard `Message` objects, as for `/ai_guard/evaluate`) with blocking disabled, then
+calls `/returnheaders` and returns the JSON from `/returnheaders` in its response.
+
 ### POST /stripe/create_checkout_session
 
 This endpoint takes a JSON request body, that must be passed directly to the Stripe SDK method that creates a Checkout Session (`stripe.checkout.sessions.create()` or equivalent).

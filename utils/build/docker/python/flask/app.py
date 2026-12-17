@@ -2338,6 +2338,20 @@ def ai_guard_evaluate():
         return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
 
 
+@app.route("/ai_guard/requestdownstream", methods=["POST"])
+def ai_guard_request_downstream():
+    """Evaluate the messages with AI Guard, then return the headers a downstream service receives."""
+    try:
+        from ddtrace.aiguard import new_ai_guard_client, Options
+    except ImportError:
+        from ddtrace.appsec.ai_guard import new_ai_guard_client, Options
+
+    client = new_ai_guard_client(endpoint=os.environ.get("DD_AI_GUARD_ENDPOINT"))
+    client.evaluate(flask_request.get_json(), Options(block=False))
+    response = urllib3.PoolManager().request("GET", "http://localhost:7777/returnheaders")
+    return Response(response.data)
+
+
 @app.route("/stripe/create_checkout_session", methods=["POST"])
 def stripe_create_checkout_session():
     try:

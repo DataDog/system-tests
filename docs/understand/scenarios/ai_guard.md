@@ -100,6 +100,10 @@ Each language implements a `POST /ai_guard/evaluate` endpoint that:
 3. Calls the AI Guard SDK `evaluate` method
 4. Returns the evaluation result (action, reason, tags, tag probabilities)
 
+`POST /ai_guard/requestdownstream` evaluates the messages, then calls `/returnheaders` and returns
+the headers it received: `Test_SamplingDecisionPropagation` uses it to check the sampling decision
+that downstream services receive.
+
 See [weblogs](../weblogs/README.md) for details on weblog implementations.
 
 ## Environment variables
