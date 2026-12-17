@@ -87,6 +87,19 @@ class Test_SyncMirrorImages:
         assert registry.refs[KEEP_ALIVE] == NEW
         assert not any(c[0] == "ddsign" for c in registry.calls)
 
+    def test_failed_keep_alive_tag_only_warns(self, capsys: pytest.CaptureFixture[str]):
+        """Consumers pull by digest, which is already in the mirror: a failed tag mustn't fail the job."""
+        registry = FakeRegistry({IMAGE.target: NEW})
+
+        def tag_denied(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+            if cmd[:2] == ["crane", "tag"]:
+                return subprocess.CompletedProcess(cmd, 1, "", "DENIED: requested access to the resource is denied")
+            return registry(cmd)
+
+        assert sync(Crane(run=tag_denied), [IMAGE], sign=True, jobs=1, run=tag_denied) == 0
+        assert registry.upstream_calls() == []
+        assert "[warning] crane tag" in capsys.readouterr().err
+
     def test_missing_digest_is_copied_from_upstream_by_digest_and_signed(self):
         registry = FakeRegistry({IMAGE.target: OLD})
         assert _sync(registry) == 0

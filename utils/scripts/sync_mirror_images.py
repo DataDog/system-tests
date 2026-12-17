@@ -20,6 +20,7 @@ digest to exist in the mirror repository. It decides that from the mirror alone:
 
 The keep-alive tag is unique to the digest, so pushing it never changes what another branch
 pulls, and it keeps the digest tagged, in case the registry garbage-collects untagged manifests.
+Consumers don't need it, so failing to add it to a digest already in the mirror is only a warning.
 
 The mutable mirror tag of the lock target (e.g. ``mirror/rockylinux:9``) is no longer used by
 system-tests, and this script never moves it: a branch with an older lock would otherwise point
@@ -222,8 +223,15 @@ def sync(
             return False
         return True
 
+    def add_keep_alive_tag(image: LockedImage) -> None:
+        try:
+            crane.tag(image.pinned, image.keep_alive_tag)
+        except RegistryError as exc:
+            # consumers pull by digest, which is already in the mirror: the tag only guards against garbage collection
+            print(f"  [warning] {exc}", file=sys.stderr, flush=True)
+
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(lambda i: attempt(lambda: crane.tag(i.pinned, i.keep_alive_tag)), todo.to_tag))
+        list(pool.map(add_keep_alive_tag, todo.to_tag))
         copied = [
             image
             for image, ok in zip(
