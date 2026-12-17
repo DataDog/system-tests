@@ -126,6 +126,34 @@ fastify.get('/api_security_sampling/:i', async (request, reply) => {
   return 'OK'
 })
 
+// RFC-1125 routes. find-my-way only allows an optional param at the end of the path,
+// so other optional parts are declared as one route per variant.
+const rfc1125Routes = [
+  '/api_security/multi-params-in-segment/:id.:format',
+  '/api_security/optional-params/:id.:format',
+  '/api_security/optional-params/:id',
+  '/api_security/three-params/:a-:b-:c',
+  '/api_security/static-text/user-:id',
+  '/api_security/version/v:version/items',
+  '/api_security/files/:name.json',
+  '/api_security/optional-segment/:id/:tab?',
+  '/api_security/search',
+  '/api_security/search.:format',
+  '/api_security/optional-chain',
+  '/api_security/optional-chain/:x',
+  '/api_security/optional-chain/:x/:y',
+  '/api_security/catch-all/*',
+  '/api_security/encoded/café',
+  '/api_security/param-names/:user+id/:user_id',
+  '/api_security/drafts',
+  '/api_security/drafts/preview'
+]
+for (const route of rfc1125Routes) {
+  fastify.get(route, async (request, reply) => {
+    return 'ok'
+  })
+}
+
 fastify.get('/params/:value', async (request, reply) => {
   return 'OK'
 })
@@ -237,16 +265,12 @@ fastify.get('/make_distant_call', async (request, reply) => {
   console.log(url)
 
   const parsedUrl = new URL(url)
-
-  const options = {
-    hostname: parsedUrl.hostname,
-    port: parsedUrl.port || 80, // Use default port if not provided
-    path: parsedUrl.pathname,
-    method: 'GET'
-  }
+  const method = request.query.method || 'GET'
 
   return new Promise((resolve, reject) => {
-    const httpRequest = http.request(options, (response) => {
+    // Passing the URL object preserves query strings and credentials. This endpoint is used by
+    // semantic-convention tests that need the tracer to observe the complete outbound request.
+    const httpRequest = http.request(parsedUrl, { method }, (response) => {
       let responseBody = ''
       response.on('data', (chunk) => {
         responseBody += chunk
@@ -256,7 +280,7 @@ fastify.get('/make_distant_call', async (request, reply) => {
         resolve({
           url,
           status_code: response.statusCode,
-          request_headers: response.req._headers,
+          request_headers: response.req.getHeaders(),
           response_headers: response.headers,
           response_body: responseBody
         })
@@ -275,6 +299,24 @@ fastify.get('/make_distant_call', async (request, reply) => {
 
     httpRequest.end()
   })
+})
+
+fastify.get('/security/thread_context_sharing', async (request, reply) => {
+  const path = request.query.path
+  if (typeof path !== 'string' || path === '') {
+    reply.status(400)
+    return 'missing path query parameter'
+  }
+
+  // Synchronous on purpose: async fs opens the file on a libuv worker thread, which does not carry
+  // the request's thread context that the security agent reads.
+  require('fs').writeFileSync(path, 'thread context sharing')
+
+  const context = tracer.scope().active().context()
+  return {
+    trace_id: BigInt(`0x${context.toTraceId(true)}`).toString(),
+    span_id: context.toSpanId()
+  }
 })
 
 fastify.get('/user_login_success_event', async (request, reply) => {
@@ -685,7 +727,7 @@ fastify.get('/otel_drop_in_baggage_api_otel', async (request, reply) => {
           resolve({
             url,
             status_code: response.statusCode,
-            request_headers: response.req._headers,
+            request_headers: response.req.getHeaders(),
             response_headers: response.headers,
             response_body: responseBody
           })
@@ -747,7 +789,7 @@ fastify.get('/otel_drop_in_baggage_api_datadog', async (request, reply) => {
         resolve({
           url,
           status_code: response.statusCode,
-          request_headers: response.req._headers,
+          request_headers: response.req.getHeaders(),
           response_headers: response.headers,
           response_body: responseBody
         })
@@ -803,6 +845,8 @@ fastify.get('/flush', async (request, reply) => {
   tracer.dogstatsd?.flush?.()
   tracer._pluginManager?._pluginsByName?.openai?.metrics?.flush?.()
   tracer._tracer?._processor?._stats?.onInterval()
+  // force FFE exposure events out immediately instead of waiting for the writer's periodic flush
+  require('node:diagnostics_channel').channel('ffe:writers:flush').publish()
 
   // does have a callback :)
   const promises = []

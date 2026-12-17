@@ -1,12 +1,16 @@
 from functools import lru_cache
+import json
 from pathlib import Path
+from unittest.mock import patch
 
-from utils import scenarios, logger
+from utils import scenarios
 from utils.const import COMPONENT_GROUPS
 from utils._context.weblog_metadata import WeblogMetaData
 from utils._context._scenarios import get_all_scenarios, Scenario
 from utils.scripts.ci_orchestrators.workflow_data import (
+    _get_execution_time,
     _get_endtoend_weblogs,
+    get_docker_ssi_matrix,
     get_endtoend_definitions,
 )
 
@@ -42,6 +46,68 @@ def test_get_endtoend_definitions():
 
 
 @scenarios.test_the_test
+def test_execution_time_logs_weblog_fallback() -> None:
+    run_stats = {"SCENARIO": {"ruby": {"*": 42.0}}}
+
+    with patch("utils.scripts.ci_orchestrators.workflow_data.logger.warning") as warning:
+        duration = _get_execution_time("ruby", "sinatra41", "SCENARIO", run_stats)
+
+    assert duration == 42.0
+    warning.assert_called_once_with(
+        "Missing weblog timing for %s/%s/%s; using library fallback %.2fs",
+        "SCENARIO",
+        "ruby",
+        "sinatra41",
+        42.0,
+    )
+
+
+@scenarios.test_the_test
+def test_execution_time_logs_library_fallback() -> None:
+    run_stats = {"SCENARIO": {"*": 42.0}}
+
+    with patch("utils.scripts.ci_orchestrators.workflow_data.logger.warning") as warning:
+        duration = _get_execution_time("ruby", "sinatra41", "SCENARIO", run_stats)
+
+    assert duration == 42.0
+    warning.assert_called_once_with(
+        "Missing library timing for %s/%s/%s; using scenario fallback %.2fs",
+        "SCENARIO",
+        "ruby",
+        "sinatra41",
+        42.0,
+    )
+
+
+@scenarios.test_the_test
+def test_execution_time_logs_scenario_fallback() -> None:
+    run_stats = {"*": 42.0}
+
+    with patch("utils.scripts.ci_orchestrators.workflow_data.logger.warning") as warning:
+        duration = _get_execution_time("ruby", "sinatra41", "SCENARIO", run_stats)
+
+    assert duration == 42.0
+    warning.assert_called_once_with(
+        "Missing scenario timing for %s/%s/%s; using global fallback %.2fs",
+        "SCENARIO",
+        "ruby",
+        "sinatra41",
+        42.0,
+    )
+
+
+@scenarios.test_the_test
+def test_execution_time_does_not_log_exact_match() -> None:
+    run_stats = {"SCENARIO": {"ruby": {"*": 42.0, "sinatra41": 84.0}}}
+
+    with patch("utils.scripts.ci_orchestrators.workflow_data.logger.warning") as warning:
+        duration = _get_execution_time("ruby", "sinatra41", "SCENARIO", run_stats)
+
+    assert duration == 84.0
+    warning.assert_not_called()
+
+
+@scenarios.test_the_test
 def test_ipv6_is_not_supported_for_uds_weblogs():
     def _is_supported(weblog: WeblogMetaData, scenario: Scenario) -> bool:
         return weblog.support_scenario(scenario.name, scenario.weblog_categories)
@@ -49,6 +115,35 @@ def test_ipv6_is_not_supported_for_uds_weblogs():
     assert not _is_supported(get_weblog("dotnet", "uds"), scenarios.ipv6)
     assert not _is_supported(get_weblog("python", "uds-flask"), scenarios.ipv6)
     assert _is_supported(get_weblog("python", "flask-poc"), scenarios.ipv6)
+
+
+@scenarios.test_the_test
+def test_fiber_v2_orchestrion_weblog() -> None:
+    weblog = get_weblog("golang", "fiber-v2-orchestrion")
+    for scenario in (scenarios.default, scenarios.sampling, scenarios.ipv6):
+        assert weblog.support_scenario(scenario.name, scenario.weblog_categories)
+    assert not weblog.support_scenario(scenarios.graphql_appsec.name, scenarios.graphql_appsec.weblog_categories)
+
+    definitions = get_endtoend_definitions(
+        "golang", {"endtoend": [scenarios.default]}, [weblog.name], "dev", 200000, 256, "123", ""
+    )
+    jobs = definitions["endtoend_defs"]["parallel_jobs"]
+    assert len(jobs) == 1
+    assert jobs[0]["weblog"] == weblog.name
+    assert jobs[0]["weblog_build_required"]
+    assert jobs[0]["scenarios"] == ["DEFAULT"]
+
+
+@scenarios.test_the_test
+def test_get_endtoend_definitions_filters_scenarios_by_library():
+    # OTEL_INTEGRATIONS.get_libraries() is {"python_otel", "java_otel"}
+    scenario_map = {"endtoend": [scenarios.otel_integrations]}
+
+    defs = get_endtoend_definitions("python_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert len(defs["endtoend_defs"]["parallel_jobs"]) > 0
+
+    defs = get_endtoend_definitions("nodejs_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert defs["endtoend_defs"]["parallel_jobs"] == []
 
 
 @scenarios.test_the_test
@@ -95,37 +190,6 @@ def test_weblog_build_mode_is_resolved_from_metadata():
 
 
 @scenarios.test_the_test
-def test_nodejs_build_base_image():
-    scenario_map = {"endtoend": [scenarios.default, scenarios.integration_frameworks]}
-    defs = get_endtoend_definitions("nodejs", scenario_map, [], "dev", 200000, 256, "123", "", build_base_images=True)
-
-    assert defs["endtoend_defs"]["parallel_weblogs"] == []
-
-    jobs = {job["weblog"]: job for job in defs["endtoend_defs"]["parallel_jobs"]}
-
-    # express4 is build_mode=local and has a base Dockerfile → should build base image
-    assert jobs["express4"]["build_weblog_base_image"] is True
-
-    # openai-js is build_mode=none and has no base Dockerfile → should not build base image
-    assert jobs["openai-js@6.0.0"]["build_weblog_base_image"] is False
-
-
-@scenarios.test_the_test
-def test_python_build_base_image():
-    scenario_map = {"endtoend": [scenarios.default, scenarios.integration_frameworks]}
-    defs = get_endtoend_definitions("python", scenario_map, [], "dev", 200000, 256, "123", "", build_base_images=True)
-
-    # all python weblog has build_mode=prebuild. build_weblog_base_image
-    # only applies to build_mode=local weblogs → should not build base image inline
-    for job in defs["endtoend_defs"]["parallel_jobs"]:
-        assert job["build_weblog_base_image"] is False, job
-
-    # all python weblog with build_mode=prebuild should rebuild base images in the build job
-    for job in defs["endtoend_defs"]["parallel_weblogs"]:
-        assert job["build_base_images"] is True, job
-
-
-@scenarios.test_the_test
 def test_otel_collector():
     scenario_map = {"endtoend": [scenarios.otel_collector]}
     defs = get_endtoend_definitions("otel_collector", scenario_map, [], "prod", 200000, 256, "123", "")
@@ -133,7 +197,6 @@ def test_otel_collector():
     assert defs["endtoend_defs"]["parallel_jobs"] == [
         {
             "binaries_artifact": "",
-            "build_weblog_base_image": False,
             "expected_job_time": 74.34217318962216,
             "library": "otel_collector",
             "runs_on": "ubuntu-latest",
@@ -143,22 +206,6 @@ def test_otel_collector():
             "weblog_instance": 1,
         }
     ]
-
-
-@scenarios.test_the_test
-def test_legacy_scenario_matrix():
-    has_error = False
-
-    for library in sorted(COMPONENT_GROUPS.all):
-        for weblog in sorted(WeblogMetaData.load(library), key=lambda w: w.name):
-            for scenario in get_all_scenarios():
-                legacy = _is_supported_legacy(weblog, scenario, "")
-                new_value = weblog.support_scenario(scenario.name, scenario.weblog_categories)
-                if legacy is not new_value:
-                    has_error = True
-                    logger.error((library, legacy, new_value, weblog.name, scenario.name, scenario.weblog_categories))
-
-    assert not has_error
 
 
 @scenarios.test_the_test
@@ -193,108 +240,46 @@ def test_all_weblog_has_metadata():
                 )
 
 
-# copy of the old function to test compatibility. To be removed once all good
-def _is_supported_legacy(weblog: WeblogMetaData, scenario: Scenario, _ci_environment: str) -> bool:
-    # this function will remove some couple scenarios/weblog that are not supported
+def _write_docker_ssi_files(folder: Path) -> tuple[str, str, str]:
+    images = {
+        "docker_ssi_images": [{"name": "Ubuntu_22_amd64", "image": "ubuntu:22.04", "architecture": "linux/amd64"}]
+    }
+    runtimes = {
+        "docker_ssi_runtimes": {
+            "python": [
+                {"version_id": "PY314", "version": "3.14.10"},
+                {"version_id": "PY316A2", "version": "3.16.0a2", "expected_ssi_result": "abort"},
+            ]
+        }
+    }
+    docker_ssi = {
+        "scenario_matrix": [{"scenarios": ["DOCKER_SSI"], "weblogs": [{"python": ["py-app", "py-explicit-app"]}]}],
+        "weblogs_spec": {
+            "python": [
+                {
+                    "name": "py-app",
+                    "supported_images": [{"name": "Ubuntu_22_amd64", "allowed_runtime_versions": ["*"]}],
+                },
+                {
+                    "name": "py-explicit-app",
+                    "supported_images": [{"name": "Ubuntu_22_amd64", "allowed_runtime_versions": ["PY314", "PY316A2"]}],
+                },
+            ]
+        },
+    }
+    paths = []
+    for name, content in (("images.json", images), ("runtimes.json", runtimes), ("docker_ssi.json", docker_ssi)):
+        path = folder / name
+        path.write_text(json.dumps(content))
+        paths.append(str(path))
+    return paths[0], paths[1], paths[2]
 
-    def _is_uds_weblog(weblog: str) -> bool:
-        return weblog == "uds" or weblog.startswith("uds-")
 
-    if scenario.github_workflow != "endtoend":
-        return False
+@scenarios.test_the_test
+def test_docker_ssi_matrix_excludes_abort_runtimes(tmp_path: Path) -> None:
+    images, runtimes, docker_ssi = _write_docker_ssi_files(tmp_path)
 
-    library = weblog.library
-    weblog_name = weblog.name
+    matrix: dict = get_docker_ssi_matrix(images, runtimes, docker_ssi, [scenarios.docker_ssi], "python")
 
-    if library == "c":
-        return scenario.name in ("DEFAULT", "IPV6", "SAMPLING")
-
-    # Only Allow Lambda scenarios for the lambda libraries
-    is_lambda_library = library in (
-        "python_lambda",
-        "java_lambda",
-        "nodejs_lambda",
-        "ruby_lambda",
-    )
-    is_lambda_scenario = scenario.name in (
-        "APPSEC_LAMBDA_DEFAULT",
-        "APPSEC_LAMBDA_BLOCKING",
-        "APPSEC_LAMBDA_API_SECURITY",
-        "APPSEC_LAMBDA_RASP",
-        "APPSEC_LAMBDA_INFERRED_SPANS",
-    )
-    if is_lambda_library != is_lambda_scenario:
-        return False
-
-    # open-telemetry-automatic
-    if scenario.name == "OTEL_INTEGRATIONS":
-        possible_values: tuple = (
-            ("java_otel", "spring-boot-otel"),
-            ("nodejs_otel", "express4-otel"),
-            ("python_otel", "flask-poc-otel"),
-        )
-        if (library, weblog_name) not in possible_values:
-            return False
-
-    # open-telemetry-manual
-    if scenario.name in ("OTEL_LOG_E2E", "OTEL_METRIC_E2E", "OTEL_TRACING_E2E"):
-        if (library, weblog_name) != ("java_otel", "spring-boot-native"):
-            return False
-
-    if scenario.name in ("GRAPHQL_APPSEC", "GRAPHQL_ERROR_TRACKING"):
-        possible_values: tuple = (
-            ("golang", "gqlgen"),
-            ("golang", "graph-gophers"),
-            ("golang", "graphql-go"),
-            ("ruby", "graphql23"),
-            ("nodejs", "express4"),
-            ("nodejs", "uds-express4"),
-            ("nodejs", "express4-typescript"),
-            ("nodejs", "express5"),
-        )
-        if (library, weblog_name) not in possible_values:
-            return False
-
-    if scenario.name in ("PERFORMANCES",):
-        return False
-
-    if scenario.name == "IPV6":
-        if library == "ruby" or _is_uds_weblog(weblog_name):
-            return False
-
-    if scenario.name in ("CROSSED_TRACING_LIBRARIES",):
-        if weblog_name in ("python3.12", "django-py3.13", "spring-boot-payara"):
-            # python 3.13 issue : APMAPI-1096
-            return False
-
-    if scenario.name in ("APPSEC_MISSING_RULES", "APPSEC_CORRUPTED_RULES") and library in ("cpp_nginx", "cpp_httpd"):
-        # C++ 1.2.0 freeze when the rules file is missing
-        return False
-
-    if weblog_name in ["gqlgen", "graph-gophers", "graphql-go", "graphql23"]:
-        if scenario.name not in ("GRAPHQL_APPSEC",):
-            return False
-
-    # open-telemetry-manual
-    if weblog_name == "spring-boot-native":
-        if scenario.name not in ("OTEL_LOG_E2E", "OTEL_METRIC_E2E", "OTEL_TRACING_E2E"):
-            return False
-
-    # open-telemetry-automatic
-    if weblog_name in ["express4-otel", "flask-poc-otel", "spring-boot-otel"]:
-        if scenario.name not in ("OTEL_INTEGRATIONS",):
-            return False
-
-    # Go proxies
-    if weblog.name in ("envoy", "haproxy"):
-        if scenario.name not in ("DEFAULT", "APPSEC_BLOCKING"):
-            return False
-
-    # otel collector
-    if weblog_name == "otel_collector" or scenario.name in ("OTEL_COLLECTOR", "OTEL_COLLECTOR_E2E"):
-        return weblog_name == "otel_collector" and scenario.name in ("OTEL_COLLECTOR", "OTEL_COLLECTOR_E2E")
-
-    if "@" in weblog_name or scenario.name == "INTEGRATION_FRAMEWORKS":
-        return "@" in weblog_name and scenario.name == "INTEGRATION_FRAMEWORKS"
-
-    return True
+    assert matrix["DOCKER_SSI"]["py-app"] == [{"ubuntu:22.04": ["3.14.10"], "arch": "linux/amd64"}]
+    assert matrix["DOCKER_SSI"]["py-explicit-app"] == [{"ubuntu:22.04": ["3.14.10"], "arch": "linux/amd64"}]

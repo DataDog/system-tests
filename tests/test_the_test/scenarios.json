@@ -3228,6 +3228,24 @@
   "tests/debugger/test_debugger_expression_language.py::Test_Debugger_Expression_Language::test_expression_language_nulls_false": [
     "DEBUGGER_EXPRESSION_LANGUAGE"
   ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail::test_capture_timeout_reports_reason": [
+    "DEBUGGER_CAPTURE_TIMEOUT"
+  ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe::test_evaluation_timeout_collection_filter": [
+    "DEBUGGER_EVALUATION_TIMEOUT"
+  ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe::test_evaluation_timeout_regex": [
+    "DEBUGGER_EVALUATION_TIMEOUT"
+  ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe::test_evaluation_timeout_collection_filter": [
+    "DEBUGGER_EVALUATION_TIMEOUT"
+  ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe::test_evaluation_timeout_regex": [
+    "DEBUGGER_EVALUATION_TIMEOUT"
+  ],
+  "tests/debugger/test_debugger_guardrails.py::Test_Debugger_Snapshot_Size_Guardrail::test_snapshot_size_cap": [
+    "DEBUGGER_PROBES_SNAPSHOT"
+  ],
   "tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_di": [
     "DEBUGGER_INPRODUCT_ENABLEMENT"
   ],
@@ -3247,6 +3265,21 @@
     "DEBUGGER_PII_REDACTION"
   ],
   "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_excluded_identifiers": [
+    "TRACING_CONFIG_NONDEFAULT_4"
+  ],
+  "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_computed_key": [
+    "TRACING_CONFIG_NONDEFAULT_4"
+  ],
+  "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_identifiers": [
+    "TRACING_CONFIG_NONDEFAULT_4"
+  ],
+  "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_map_key": [
+    "TRACING_CONFIG_NONDEFAULT_4"
+  ],
+  "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_map_rendering": [
+    "TRACING_CONFIG_NONDEFAULT_4"
+  ],
+  "tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_sensitive_type": [
     "TRACING_CONFIG_NONDEFAULT_4"
   ],
   "tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_budgets": [
@@ -3347,6 +3380,15 @@
   ],
   "tests/ffe/test_agentless_configuration.py::Test_FFE_Agentless_Configuration::test_default_agentless_source": [
     "FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS"
+  ],
+  "tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Datadog_Agent::test_exposure_egress": [
+    "FEATURE_FLAGGING_AND_EXPERIMENTATION"
+  ],
+  "tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct::test_exposure_egress": [
+    "FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_DIRECT"
+  ],
+  "tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Sidecar::test_exposure_egress": [
+    "FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS"
   ],
   "tests/integrations/test_cassandra.py::Test_Cassandra::test_main": [
     "INTEGRATIONS"
@@ -3854,15 +3896,6 @@
   ],
   "tests/otel/test_context_propagation.py::Test_Otel_Context_Propagation_Default_Propagator_Api::test_propagation_inject": [
     "APM_TRACING_E2E_OTEL"
-  ],
-  "tests/otel_tracing_e2e/test_e2e.py::Test_OTelTracingE2E::test_main": [
-    "OTEL_TRACING_E2E"
-  ],
-  "tests/otel_tracing_e2e/test_e2e.py::Test_OTelMetricE2E::test_main": [
-    "OTEL_METRIC_E2E"
-  ],
-  "tests/otel_tracing_e2e/test_e2e.py::Test_OTelLogE2E::test_main": [
-    "OTEL_LOG_E2E"
   ],
   "tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_datadog_128_bit_propagation[library_env0]": [
     "PARAMETRIC"
@@ -5656,6 +5689,12 @@
   "tests/test_the_test/test_decorators.py::Test_Skips::test_regular": [
     "TEST_THE_TEST"
   ],
+  "tests/test_the_test/test_decorators.py::Test_PytestProxy::test_exposes_approved_apis": [
+    "TEST_THE_TEST"
+  ],
+  "tests/test_the_test/test_decorators.py::Test_PytestProxy::test_hides_internal_force_skip_marker": [
+    "TEST_THE_TEST"
+  ],
   "tests/test_the_test/test_decorators.py::test_version_range": [
     "TEST_THE_TEST"
   ],
@@ -5749,97 +5788,97 @@
   "tests/test_the_test/test_group_rules.py::test_tracer_release": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_missing_feature": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_missing_feature": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_irrelevant_legacy": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_irrelevant_legacy": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_pass": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_pass": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_clean_test_data": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_clean_test_data": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_context_serialization": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_context_serialization": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_feature_id": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_feature_id": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_skip_reason": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_skip_reason": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_xpassed": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_xpassed": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_released_manifest": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_released_manifest": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_irrelevant": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_irrelevant": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_flaky_in_irrelevant": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_flaky_in_irrelevant": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_bug_in_irrelevant": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_bug_in_irrelevant": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_doubleskip": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_doubleskip": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_flaky": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_flaky": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Json_Report::test_logs": [
+  "tests/test_the_test/test_junit_report.py::Test_Junit_Report::test_logs": [
     "TEST_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Mock::test_mock": [
+  "tests/test_the_test/test_junit_report.py::Test_Mock::test_mock": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Mock::test_missing_feature": [
+  "tests/test_the_test/test_junit_report.py::Test_Mock::test_missing_feature": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Mock::test_irrelevant": [
+  "tests/test_the_test/test_junit_report.py::Test_Mock::test_irrelevant": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Mock2::test_skipped": [
+  "tests/test_the_test/test_junit_report.py::Test_Mock2::test_skipped": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_BugClass::test_xpassed_method": [
+  "tests/test_the_test/test_junit_report.py::Test_BugClass::test_xpassed_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_BugClass::test_xfailed_method": [
+  "tests/test_the_test/test_junit_report.py::Test_BugClass::test_xfailed_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_NotReleased::test_method": [
+  "tests/test_the_test/test_junit_report.py::Test_NotReleased::test_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_IrrelevantClass::test_method": [
+  "tests/test_the_test/test_junit_report.py::Test_IrrelevantClass::test_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_IrrelevantClass::test_flaky_method_in_irrelevant_class": [
+  "tests/test_the_test/test_junit_report.py::Test_IrrelevantClass::test_flaky_method_in_irrelevant_class": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_IrrelevantClass::test_bug_method_in_irrelevant_class": [
+  "tests/test_the_test/test_junit_report.py::Test_IrrelevantClass::test_bug_method_in_irrelevant_class": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Class::test_irrelevant_method": [
+  "tests/test_the_test/test_junit_report.py::Test_Class::test_irrelevant_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Class::test_flaky_method": [
+  "tests/test_the_test/test_junit_report.py::Test_Class::test_flaky_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Class::test_good_method": [
+  "tests/test_the_test/test_junit_report.py::Test_Class::test_good_method": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Class::test_skipping_prio": [
+  "tests/test_the_test/test_junit_report.py::Test_Class::test_skipping_prio": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_Class::test_skipping_prio2": [
+  "tests/test_the_test/test_junit_report.py::Test_Class::test_skipping_prio2": [
     "MOCK_THE_TEST"
   ],
-  "tests/test_the_test/test_json_report.py::Test_FlakyClass::test_method": [
+  "tests/test_the_test/test_junit_report.py::Test_FlakyClass::test_method": [
     "MOCK_THE_TEST"
   ],
   "tests/test_the_test/test_junit.py::Test_Cases::test_pass": [

@@ -1,10 +1,8 @@
-FROM public.ecr.aws/lambda/python:3.13
+FROM system_tests_base_python_lambda_python_lambda_runtime
 
-RUN dnf install -y unzip findutils socat
-
-# Add the Datadog Extension
-RUN mkdir -p /opt/extensions
-COPY --from=public.ecr.aws/datadog/lambda-extension:latest /opt/. /opt/
+# BuildKit's docker-container driver (used in GitLab CI) injects OTEL_TRACES_EXPORTER=otlp and a unix:// gRPC
+# endpoint into RUN steps. Tracers honoring it can fail at build time. ARG only applies at build time.
+ARG OTEL_TRACES_EXPORTER=none
 
 COPY utils/build/docker/python_lambda/install_datadog_lambda.sh binaries* /binaries/
 RUN /binaries/install_datadog_lambda.sh

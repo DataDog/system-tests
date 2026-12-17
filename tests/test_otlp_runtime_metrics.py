@@ -238,15 +238,20 @@ DD_PROPRIETARY_PREFIXES: dict[str, str] = {
     "java": "jvm.heap_memory",
 }
 
+# Hit an endpoint that deliberately throws instead of relying on incidental exceptions that may not happen
+EXCEPTION_TRIGGER_ENDPOINTS: dict[str, str] = {
+    "dotnet": "/exceptionreplay/simple",
+}
+
 
 def get_runtime_metrics_by_name() -> dict[str, list[dict[str, str]]]:
     """Return observed runtime metrics grouped by name.
 
     Each entry maps metric name -> list of tag dicts, one per data point.
-    Tags are parsed from "key:value" strings in the agent series.
+    Tags are parsed from "key:value" strings in the series the agent sent to the mocked backend.
     """
     result: dict[str, list[dict[str, str]]] = {}
-    for _, metric in interfaces.agent.get_metrics():
+    for _, metric in interfaces.mocked_backend.get_metrics():
         name: str = metric["metric"]
         tags: dict[str, str] = dict(tag.split(":", 1) for tag in metric.get("tags", []) if ":" in tag)
         result.setdefault(name, []).append(tags)
@@ -258,12 +263,12 @@ RUNTIME_METRICS_WAIT_TIMEOUT = 60
 
 def wait_for_runtime_metrics(library: str) -> None:
     # OTLP metrics are exported on an interval, so wait (while the weblog is still up) until every expected
-    # metric for this library reaches the agent instead of relying on the fixed collection window.
+    # metric for this library reaches the mocked backend instead of relying on the fixed collection window.
     expected = EXPECTED_METRICS.get(library)
     if not expected:
         return
 
-    interfaces.agent.wait_for(
+    interfaces.mocked_backend.wait_for(
         lambda _: expected.keys() <= get_runtime_metrics_by_name().keys(),
         timeout=RUNTIME_METRICS_WAIT_TIMEOUT,
     )
@@ -276,14 +281,21 @@ class Test_OtlpRuntimeMetrics:
 
     def setup_otel_metrics_are_present_and_attributed(self) -> None:
         self.req = weblog.get("/")
+
+        trigger = EXCEPTION_TRIGGER_ENDPOINTS.get(context.library.name)
+        if trigger is not None:
+            weblog.get(trigger)
+
         wait_for_runtime_metrics(context.library.name)
 
     def test_otel_metrics_are_present_and_attributed(self) -> None:
         assert self.req.status_code == 200
 
         library = context.library.name
-        if library not in EXPECTED_METRICS:
-            return
+        assert library in EXPECTED_METRICS, (
+            f"No expected OTel runtime metrics are declared for {library}: add them to EXPECTED_METRICS, "
+            "or declare the test as missing_feature in the manifest"
+        )
 
         observed = get_runtime_metrics_by_name()
         attribute_values = EXPECTED_METRIC_ATTRIBUTE_VALUES.get(library, {})
@@ -339,9 +351,11 @@ class Test_OtlpRuntimeMetrics:
         assert self.req.status_code == 200
 
         library = context.library.name
-        dd_prefix = DD_PROPRIETARY_PREFIXES.get(library)
-        if not dd_prefix:
-            return
+        assert library in DD_PROPRIETARY_PREFIXES, (
+            f"No DD-proprietary runtime metric prefix is declared for {library}: add it to DD_PROPRIETARY_PREFIXES, "
+            "or declare the test as missing_feature in the manifest"
+        )
+        dd_prefix = DD_PROPRIETARY_PREFIXES[library]
 
         observed = get_runtime_metrics_by_name()
         dd_named_metrics = [n for n in observed if n.startswith(dd_prefix)]

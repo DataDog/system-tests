@@ -18,19 +18,30 @@ SCA_REACHABILITY_RFC = "https://docs.google.com/document/d/1xDw9iG6h41VCEgJGTqoJ
 # Only populate entries once the language's tracer supports SCA reachability
 # and the expected values are confirmed. Missing languages gracefully
 # degrade: structural assertions still run, but value comparisons are skipped.
-# `cve_id` is a list to support retrocompatibility across tracer versions that
-# may emit different identifiers (e.g. CVE id vs GHSA id) for the same advisory.
+# Regular and Lambda scenarios use the same synthetic advisory for each language.
 _LANG_CONFIG: dict[str, dict[str, Any]] = {
     "python": {
-        "cve_id": ["CVE-2024-35195", "GHSA-652x-xj99-gmcc"],
+        "cve_id": ["system-tests-sca"],
         "vulnerable_dep": "requests",
         "path": "app.py",
         "symbol": "sca_requests_vulnerable_call",
     },
     "java": {
-        "cve_id": ["GHSA-hf5p-q87m-crj7"],
+        "cve_id": ["system-tests-sca"],
         "vulnerable_dep": "junrar",
         "path": "com.datadoghq.system_tests.springboot.ScaReachability",
+        "symbol": "junrarHit",
+    },
+    "python_lambda": {
+        "cve_id": ["system-tests-sca"],
+        "vulnerable_dep": "requests",
+        "path": "handler.py",
+        "symbol": "sca_requests_vulnerable_call",
+    },
+    "java_lambda": {
+        "cve_id": ["system-tests-sca"],
+        "vulnerable_dep": "junrar",
+        "path": "com.datadoghq.lambda.ScaReachability",
         "symbol": "junrarHit",
     },
 }
@@ -112,6 +123,7 @@ def _get_deps_with_reachability_metadata() -> set[str]:
 @rfc(SCA_REACHABILITY_RFC)
 @features.runtime_sca_reachability
 @scenarios.runtime_sca_reachability
+@scenarios.appsec_lambda_sca
 class Test_SCA_Reachability_Dependencies_Have_Metadata:
     """When DD_APPSEC_SCA_ENABLED=true, vulnerable dependencies have reachability metadata."""
 
@@ -129,6 +141,7 @@ class Test_SCA_Reachability_Dependencies_Have_Metadata:
 @rfc(SCA_REACHABILITY_RFC)
 @features.runtime_sca_reachability
 @scenarios.runtime_sca_reachability
+@scenarios.appsec_lambda_sca
 class Test_SCA_Reachability_CVE_Registered_At_Load_Time:
     """CVEs are registered at startup with reached=[] before any vulnerable call."""
 
@@ -148,6 +161,7 @@ class Test_SCA_Reachability_CVE_Registered_At_Load_Time:
 @rfc(SCA_REACHABILITY_RFC)
 @features.runtime_sca_reachability
 @scenarios.runtime_sca_reachability
+@scenarios.appsec_lambda_sca
 class Test_SCA_Reachability_CVE_After_Vulnerable_Call:
     """Calling a vulnerable function reports CVE with caller info in reached array."""
 
@@ -156,6 +170,7 @@ class Test_SCA_Reachability_CVE_After_Vulnerable_Call:
         self.r1 = weblog.get("/sca/vulnerable-call")
 
     def test_cve_metadata_after_vulnerable_call(self) -> None:
+        assert self.r1.status_code == 200
         cve_entries = _get_dependency_cve_metadata(_vulnerable_dep(), _cve_id())
         assert len(cve_entries) >= 1, f"{_cve_id()} not found in {_vulnerable_dep()} metadata"
 
@@ -186,6 +201,7 @@ class Test_SCA_Reachability_CVE_After_Vulnerable_Call:
 @rfc(SCA_REACHABILITY_RFC)
 @features.runtime_sca_reachability
 @scenarios.runtime_sca_reachability
+@scenarios.appsec_lambda_sca
 class Test_SCA_Reachability_First_Hit_Wins:
     """Two call sites for same CVE: only first hit is reported (max 1 reached per entry)."""
 
@@ -195,6 +211,8 @@ class Test_SCA_Reachability_First_Hit_Wins:
         self.r2 = weblog.get("/sca/vulnerable-call-alt")
 
     def test_same_cve_first_hit_wins(self) -> None:
+        assert self.r1.status_code == 200
+        assert self.r2.status_code == 200
         cve_entries = _get_dependency_cve_metadata(_vulnerable_dep(), _cve_id())
         assert len(cve_entries) >= 1, f"{_cve_id()} not found in {_vulnerable_dep()} metadata"
 
@@ -234,15 +252,17 @@ class Test_SCA_Reachability_First_Hit_Wins:
 @rfc(SCA_REACHABILITY_RFC)
 @features.runtime_sca_reachability
 @scenarios.runtime_sca_reachability
+@scenarios.appsec_lambda_sca
 class Test_SCA_Reachability_Deduplication:
     """Repeated calls from same site for same CVE: still max 1 reached entry."""
 
     def setup_deduplication_repeated_calls(self) -> None:
         self.r0 = weblog.get("/")
-        for _ in range(5):
-            weblog.get("/sca/vulnerable-call")
+        self.responses = [weblog.get("/sca/vulnerable-call") for _ in range(5)]
 
     def test_deduplication_repeated_calls(self) -> None:
+        for response in self.responses:
+            assert response.status_code == 200
         cve_entries = _get_dependency_cve_metadata(_vulnerable_dep(), _cve_id())
         assert len(cve_entries) >= 1, f"{_cve_id()} not found in {_vulnerable_dep()} metadata"
 

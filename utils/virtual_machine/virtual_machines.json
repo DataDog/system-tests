@@ -147,7 +147,7 @@
             "os_branch": "ubuntu23",
             "os_cpu": "arm64",
             "default_vm": true,
-            "disabled": false
+            "disabled": true
         },
         {
             "name": "Ubuntu_24_amd64",
@@ -259,7 +259,7 @@
             "os_branch": "debian",
             "os_cpu": "arm64",
             "default_vm": false,
-            "disabled": true
+            "disabled": false
         },
         {
             "name": "Debian_11_amd64",

@@ -60,6 +60,15 @@ class VmProvider:
         """Stop and destroy machines"""
         raise NotImplementedError
 
+    def use_created_cache(
+        self, _vm: _VirtualMachine, server: object, server_connection: object, created_cache: object
+    ) -> tuple[object, object, object]:
+        """Keep running on the current server. AWS can override this for a new candidate."""
+        return server, server_connection, created_cache
+
+    def promote_booted_candidate(self, new_state: str | None) -> None:
+        """Providers that boot a candidate apply active or rejected after the tests."""
+
     def install_provision(
         self,
         vm: _VirtualMachine,
@@ -89,6 +98,7 @@ class VmProvider:
             # After cacheable installations, we update the cache
             if vm.datadog_config.update_cache and not vm.datadog_config.skip_cache:
                 last_task = self.commander.create_cache(vm, server, last_task)
+                server, server_connection, last_task = self.use_created_cache(vm, server, server_connection, last_task)
 
         # Then install non cacheable installations
         for installation in provision.installations:
@@ -130,8 +140,14 @@ class VmProvider:
                 last_task = self.commander.remote_command(
                     vm,
                     "checkout_branch",
-                    "cd system-tests && git reset --hard HEAD && git stash && git pull && git stash "
-                    f"&& git checkout {ci_commit_branch}",
+                    # The VM's system-tests clone comes from a cached image and may be stale/dirty
+                    # (eg: CRLF renormalization can make git consider a file locally modified even
+                    # right after a reset). Force-checkout and hard-reset to the remote branch instead
+                    # of reset/stash/pull, so a falsely "dirty" tree never blocks the sync.
+                    "cd system-tests && git fetch origin "
+                    f"&& git checkout -f {ci_commit_branch} "
+                    f"&& git reset --hard origin/{ci_commit_branch} "
+                    "&& git clean -fd",
                     vm.get_command_environment(),
                     server_connection,
                     last_task,

@@ -1,5 +1,4 @@
 # docs/understand/weblogs/weblog-metadata.md
-
 apache-mod-7.0:
   categories: [dd_trace]
 apache-mod-7.1:
@@ -49,6 +48,8 @@ php-fpm-8.1:
 php-fpm-8.2:
   categories: [dd_trace]
 php-fpm-8.5:
+  categories: [dd_trace]
+php-fpm-8.6:
   categories: [dd_trace]
 laravel11x:
   categories: [dd_trace]

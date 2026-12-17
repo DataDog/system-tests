@@ -10,8 +10,11 @@ ENV DD_TRACE_HEADER_TAGS=user-agent
 
 EXPOSE 7777/tcp
 
-ADD binaries* /binaries/
-ADD utils/build/docker/php /tmp/php
+# build.sh only reads from these directories (see apache-mod/build.sh, without argument it installs the plain
+# weblog); keep this list in sync with it, since it drives the base-image content hash.
+COPY apache-mod /tmp/php/apache-mod
+COPY weblogs/plain /tmp/php/weblogs/plain
+COPY common /tmp/php/common
 
 RUN chmod +x /tmp/php/apache-mod/build.sh
 RUN /tmp/php/apache-mod/build.sh

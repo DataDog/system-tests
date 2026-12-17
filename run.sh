@@ -8,6 +8,26 @@ set -e
 set -u
 set -o pipefail
 
+# best-effort telemetry of local runs, see docs/execute/telemetry.md
+phase=args st_scenarios=""
+uuid() { uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null; }  # no uuidgen on some linux hosts
+SYSTEM_TESTS_RUN_ID="${SYSTEM_TESTS_RUN_ID:-$(uuid | tr 'A-F' 'a-f' || true)}"
+export SYSTEM_TESTS_RUN_ID
+
+function send_telemetry() {
+    [[ -z "${CI:-}${GITLAB_CI:-}${GITHUB_ACTIONS:-}${DO_NOT_TRACK:-}" && ! "$(echo "${SYSTEM_TESTS_TELEMETRY:-}" | tr '[:upper:]' '[:lower:]')" =~ ^(0|false)$ ]] || return 0
+    local sha level=error json
+    sha="$(git rev-parse HEAD 2>/dev/null)" || sha=""
+    [[ "$1" != 0 ]] || level=info
+    # only values that can't carry personal data, nor break the JSON
+    [[ "${st_scenarios}" =~ ^[A-Z0-9_\ ]*$ && "${SYSTEM_TESTS_RUN_ID}${sha}" =~ ^[0-9a-f-]*$ ]] || return 0
+    json="$(printf '{"service":"system-tests","level":"%s","msg":"run.sh exited with %s","source":"run.sh","run_id":"%s","exit_code":%s,"phase":"%s","scenarios":"%s","os":"%s","arch":"%s","git_sha":"%s"}' \
+        "${level}" "$1" "${SYSTEM_TESTS_RUN_ID}" "$1" "${phase}" "${st_scenarios}" "$(uname -s)" "$(uname -m)" "${sha}")"
+    if [[ "${SYSTEM_TESTS_TELEMETRY_DEBUG:-}" == 1 ]]; then echo "system-tests telemetry (not sent): ${json}" >&2; return 0; fi
+    curl -s -o /dev/null --connect-timeout 0.5 -m 2 -H 'Content-Type: application/json' -d "${json}" \
+        https://mosaic-telemetry-logs.us1.ddbuild.io >/dev/null 2>&1 </dev/null & disown
+}
+
 function hint() {
     local program="${BASH_SOURCE[0]##*/}"
     echo "see ${program} ++help for documentation"
@@ -129,6 +149,24 @@ function is_using_nix() {
     [[ -n "${IN_NIX_SHELL:-}" ]]
 }
 
+function check_python() {
+    local mode="$1"
+
+    # in docker mode, python runs in the runner image
+    [[ "${mode}" == "direct" ]] || return 0
+
+    local version
+    if ! version="$(python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>&1)"; then
+        die "python can't run: ${version}
+Install python 3.12 (see README.md), then run: rm -rf venv && ./build.sh -i runner"
+    fi
+
+    if [[ "${version}" != "3.12" ]]; then
+        die "system-tests requires python 3.12, but python ${version} is used.
+Install python 3.12 (see README.md), then run: rm -rf venv && ./build.sh -i runner"
+    fi
+}
+
 function activate_venv() {
     # shellcheck disable=SC1091
     source venv/bin/activate
@@ -202,6 +240,7 @@ function run_scenario() {
               -e SYSTEM_TESTS_WEBLOG_PORT=7777
               -e SYSTEM_TESTS_WEBLOG_GRPC_PORT=7778
               -e SYSTEM_TESTS_HOST_PROJECT_DIR="${PWD}"
+              -e SYSTEM_TESTS_RUN_ID -e SYSTEM_TESTS_TELEMETRY -e SYSTEM_TESTS_TELEMETRY_DEBUG -e DO_NOT_TRACK -e CI
               --name system-tests-runner
               system_tests/runner
               venv/bin/pytest
@@ -314,6 +353,9 @@ function main() {
     # capture remainder of arguments to pass as-is for pytest
     pytest_args+=("$@")
 
+    # no telemetry for the framework's own tests (TEST_THE_TEST, MOCK_THE_TEST...), nor for the runs they start
+    [[ " ${scenario_args[*]:-} " != *_THE_TEST* ]] || export SYSTEM_TESTS_TELEMETRY=0
+    phase=venv
     ## prepare commands
 
     # set run mode
@@ -335,16 +377,9 @@ function main() {
         activate_venv
     fi
 
-    local python_version
-    python_version="$(python -V 2>&1 | sed -E 's/Python ([0-9]+)\.([0-9]+).*/\1\2/')"
-    if [[ "$python_version" -lt "312" ]]; then
-        echo "⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️⚠️⚠️️️️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️⚠️⚠️️️️⚠️⚠️⚠️️️️⚠️⚠️⚠️️️️⚠️⚠️⚠️️️️⚠️⚠️⚠️️️️⚠️"
-        echo "DEPRECRATION WARNING: you're using python ${python_version} to run system-tests."
-        echo "This won't be supported soon. Please install python3.12, then run:"
-        echo "> rm -rf venv && ./build.sh -i runner"
-        echo "⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️⚠️⚠️️️️"
-    fi
+    check_python "${run_mode}"
 
+    phase=scenario_resolution
     # process scenario list
     local scenarios=()
 
@@ -463,6 +498,7 @@ function main() {
     if [[ "${run_mode}" == "docker" ]]; then
         ensure_network >/dev/null
     fi
+    phase=pytest st_scenarios="${scenarios[*]}"
 
     for scenario in "${scenarios[@]}"; do
         #TODO SCENARIO WAS REMOVED, TEMPORARY FIX TILL CI IS FIXED
@@ -530,8 +566,10 @@ function main() {
 
         run_scenario "${dry}" "${run_mode}" "${scenario}" "${pytest_args[@]}"
     done
+    phase=finished
 }
 
 if [[ "$0" == "${BASH_SOURCE[0]}" ]]; then
+    trap 'rc=$?; send_telemetry "${rc}" || true; exit "${rc}"' EXIT
     main "$@"
 fi

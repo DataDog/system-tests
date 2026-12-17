@@ -5,9 +5,15 @@ Run from a system-tests checkout, with the runner venv active:
     python utils/scripts/update_mirror_images.py
 
 It unions every Docker image required by the CI-run ``DockerScenario`` instances
-(across the full library x weblog matrix), records them in ``mirror_images.yaml``
-via the dd-repo-tools ``mirror_images.py add`` command, then resolves digests
-into ``mirror_images.lock.yaml`` via ``lock``.
+(across the full library x weblog matrix) and by the ``format.sh`` Node.js linters
+(declared in ``utils/format/steps.py``), plus the buildkit image of the mirror buildx builder
+(``utils/_context/_mirror_builder.py``), records them in ``mirror_images.yaml`` via the
+dd-repo-tools ``mirror_images.py add`` command, then resolves digests into
+``mirror_images.lock.yaml`` via ``lock``.
+
+``mirror_images.yaml`` is rebuilt from scratch on every run: images no longer
+required by any scenario (e.g. an image whose tag was replaced) are
+dropped, and ``lock`` then prunes their entries from ``mirror_images.lock.yaml``.
 
 It never pushes or mirrors anything: commit the updated ``mirror_images.yaml``
 and ``mirror_images.lock.yaml`` yourself.
@@ -20,6 +26,7 @@ docker-free for the enumeration step and covers *all* CI scenarios at once.
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,54 +38,65 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
 from utils._context._scenarios import get_all_scenarios, DockerScenario  # noqa: E402
+from utils._context._scenarios.parametric import ParametricScenario  # noqa: E402
+from utils._context.containers import dockerfile_image_list  # noqa: E402
+from utils._context._mirror_builder import BUILDKIT_IMAGE  # noqa: E402
+from utils._context.weblog_metadata import WeblogMetaData  # noqa: E402
+from utils.k8s_lib_injection.k8s_cluster_provider import KINDEST_NODE_IMAGE  # noqa: E402
 
 # Pinned dd-repo-tools mirror_images.py (override with $MIRROR_IMAGES_URL).
 MIRROR_IMAGES_URL = os.environ.get(
     "MIRROR_IMAGES_URL",
-    "https://binaries.ddbuild.io/dd-repo-tools/default/ca/9d4911e4cf0e0fba6093854cb8bbfe0ae5fd9752/mirror_images.py",
+    "https://binaries.ddbuild.io/dd-repo-tools/default/ca/457b58d8c5ae7dad8ce0cba3c5d99171a843d678/mirror_images.py",
 )
 
 # Destination registry for the mirrored images (override with $MIRROR_DEST_REGISTRY).
 DEFAULT_DEST_REGISTRY = "registry.ddbuild.io/system-tests/mirror"
 
 MIRROR_YAML = REPO_ROOT / "mirror_images.yaml"
+LOCK_YAML = REPO_ROOT / "mirror_images.lock.yaml"
 BUILDKITD_TOML = REPO_ROOT / "utils" / "build" / "docker" / "buildkitd.toml"
+FORMAT_SCRIPT = REPO_ROOT / "utils" / "format" / "steps.py"
 
-# Header written when mirror_images.yaml does not exist yet. The mirror_images.py
-# `add` command preserves existing comments, so this is only used on first run.
+# Canonical header for mirror_images.yaml. The mirror_images.py `add` command
+# rewrites the file through a YAML parser and drops comments, so the script
+# restores this header after every run.
 MIRROR_YAML_HEADER = """\
+---
 # Docker images mirrored into registry.ddbuild.io/system-tests/mirror.
 #
-# Generated: this file lists every image required by the CI scenarios.
+# This file is generated: it lists every image required by the CI scenarios.
 # Regenerate after changing scenarios or weblog Dockerfiles with:
 #
 #   python utils/scripts/update_mirror_images.py
 #
-# The `mirror_images_check` CI job fails if this file is out of date.
+# (also refreshes mirror_images.lock.yaml; commit both). The
+# `mirror_images_check` CI job fails if this file is out of date.
 """
 
 # Scenarios excluded from the GitLab end-to-end pipeline. Mirrors the
 # `excluded_scenarios` input in .gitlab-ci.yml so the mirrored image set matches
 # what actually runs in CI. Override with --exclude when the CI list changes.
-DEFAULT_EXCLUDED = (
-    "DEBUGGER_EXPRESSION_LANGUAGE",
-    "APM_TRACING_E2E_SINGLE_SPAN",
-    "APM_TRACING_E2E_OTEL",
-    "OTEL_COLLECTOR_E2E",
-)
+DEFAULT_EXCLUDED = ("DEBUGGER_EXPRESSION_LANGUAGE",)
 
 
 def _library_weblog_pairs() -> list[tuple[str, str]]:
-    """Every (library, weblog) pair, derived from the weblog Dockerfiles.
+    """Every (library, weblog) pair with a weblog Dockerfile, from the libraries' weblog metadata.
 
-    WeblogContainer.get_image_list reads utils/build/docker/<library>/<weblog>.Dockerfile,
-    so the directory name is the library and the file stem is the weblog. The
-    empty pair captures library-independent images (agent, integrations,
-    buddies) that every get_image_list call returns regardless of arguments.
+    WeblogContainer.get_image_list reads utils/build/docker/<library>/<weblog>.Dockerfile, so
+    weblogs without one (e.g. envoy) need no image. Integration-framework weblogs fan out into
+    <weblog>@<version>, which all build from <weblog>.Dockerfile. The empty pair captures
+    library-independent images (agent, integrations, buddies) that every get_image_list call
+    returns regardless of arguments.
     """
     pairs = {("", "")}
-    for path in Path("utils/build/docker").glob("*/*.Dockerfile"):
-        pairs.add((path.parent.name, path.stem))
+    for library_dir in Path("utils/build/docker").iterdir():
+        if not library_dir.is_dir():
+            continue
+        for weblog in WeblogMetaData.load(library_dir.name):
+            name = weblog.name.partition("@")[0]
+            if (library_dir / f"{name}.Dockerfile").is_file():
+                pairs.add((library_dir.name, name))
     return sorted(pairs)
 
 
@@ -92,11 +110,49 @@ def _is_mirrorable(image: str) -> bool:
     return not image.startswith("registry.ddbuild.io/")
 
 
+def _parametric_images() -> set[str]:
+    """Images the parametric test clients build FROM.
+
+    Parametric is not a DockerScenario and has no get_image_list: its
+    test client is built from utils/build/docker/<library>/parametric/Dockerfile,
+    outside the weblog layout enumerated by _library_weblog_pairs. Like weblogs,
+    the test client is built with the mirror-configured buildx builder (see
+    TestClientFactory.build), so every FROM image is pulled through the mirror.
+    """
+    images: set[str] = set()
+    for path in Path("utils/build/docker").glob("*/parametric/Dockerfile"):
+        images.update(dockerfile_image_list(path))
+    return images
+
+
+def _format_images() -> set[str]:
+    """Image the format.sh Node.js linters run in.
+
+    No scenario requires it, but format.sh pulls it through mirror_image, like the
+    scenarios: it must stay mirrored even once no weblog builds FROM it anymore.
+    """
+    match = re.search(r'^NODEJS_LINT_IMAGE = "([^"]+)"$', FORMAT_SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
+    if match is None:
+        sys.exit(f"error: no literal NODEJS_LINT_IMAGE assignment found in {FORMAT_SCRIPT}")
+    return {match.group(1)}
+
+
+def _kind_node_images() -> set[str]:
+    """Node image kind pulls when creating the lib-injection cluster."""
+    return {KINDEST_NODE_IMAGE}
+
+
 def collect_images(excluded: set[str]) -> list[str]:
     pairs = _library_weblog_pairs()
-    images: set[str] = set()
+    # BUILDKIT_IMAGE: the buildkitd daemon of the builder that builds the weblogs and parametric
+    # test clients through the mirror. No scenario lists it, but buildx pulls it to start the builder.
+    images: set[str] = _format_images() | _kind_node_images() | {BUILDKIT_IMAGE}
     for scenario in get_all_scenarios():
-        if not isinstance(scenario, DockerScenario) or scenario.name in excluded:
+        if scenario.name in excluded:
+            continue
+        if isinstance(scenario, ParametricScenario):
+            images.update(_parametric_images())
+        if not isinstance(scenario, DockerScenario):
             continue
         for library, weblog in pairs:
             images.update(scenario.get_image_list(library, weblog))
@@ -113,6 +169,7 @@ def _run_mirror_images(*args: str) -> None:
         "uv",
         "run",
         "--no-config",
+        "--no-project",
         "--script",
         MIRROR_IMAGES_URL,
         "--mirror-yaml",
@@ -123,19 +180,68 @@ def _run_mirror_images(*args: str) -> None:
     subprocess.run(cmd, check=True, env=env)
 
 
-def main(excluded: set[str], *, skip_lock: bool) -> None:
+def _refresh_lock_file() -> str | None:
+    if not LOCK_YAML.exists():
+        print(f"{LOCK_YAML} does not exist; all images will be resolved.", flush=True)
+        return None
+
+    original_lock = LOCK_YAML.read_text(encoding="utf-8")
+    LOCK_YAML.unlink()
+    print(f"Removed {LOCK_YAML} before refresh; all images will be re-resolved.", flush=True)
+    return original_lock
+
+
+def _restore_yaml_header() -> None:
+    """Apply the canonical header, replacing whatever preamble the file has.
+
+    ``mirror_images.py add`` rewrites the file through a YAML parser and drops
+    comments, but only when it actually adds an image, and its serializer may emit
+    a document-start marker of its own. Replacing the whole preamble rather than
+    just that marker keeps the file a single YAML document and makes repeated runs
+    idempotent, which the mirror_images_check CI job depends on: it runs this
+    script and fails if mirror_images.yaml then differs from what is committed.
+    """
+    lines = MIRROR_YAML.read_text(encoding="utf-8").splitlines(keepends=True)
+    body_starts = next(
+        (i for i, line in enumerate(lines) if line.strip() and not line.startswith(("---", "#"))),
+        len(lines),
+    )
+    MIRROR_YAML.write_text(MIRROR_YAML_HEADER + "".join(lines[body_starts:]), encoding="utf-8")
+
+
+def main(excluded: set[str], *, skip_lock: bool, refresh: bool = False) -> None:
+    if skip_lock and refresh:
+        raise ValueError("refresh cannot be used when skip_lock is true")
+
     # get_image_list reads Dockerfiles relative to the repo root.
     os.chdir(REPO_ROOT)
 
     images = collect_images(excluded)
     print(f"Collected {len(images)} mirrorable image(s) from the CI scenarios.", flush=True)
+    if not images:
+        # The CI scenarios always need images: an empty set means the enumeration
+        # is broken, so fail before the manifest below gets reset.
+        sys.exit("error: no mirrorable images collected from the CI scenarios; refusing to empty mirror_images.yaml")
 
-    if not MIRROR_YAML.exists():
-        MIRROR_YAML.write_text(MIRROR_YAML_HEADER)
+    # Replace the list rather than appending to it: `add` only ever adds, so start
+    # from an empty manifest to drop images that are no longer required. `lock`
+    # keeps only entries still declared in mirror_images.yaml, so stale images
+    # are pruned from the lock file too.
+    MIRROR_YAML.write_text(MIRROR_YAML_HEADER, encoding="utf-8")
 
     _run_mirror_images("add", *images)
+    _restore_yaml_header()
     if not skip_lock:
-        _run_mirror_images("lock")
+        original_lock = _refresh_lock_file() if refresh else None
+        try:
+            _run_mirror_images("lock")
+        except subprocess.CalledProcessError:
+            if refresh:
+                if original_lock is not None:
+                    LOCK_YAML.write_text(original_lock, encoding="utf-8")
+                elif LOCK_YAML.exists():
+                    LOCK_YAML.unlink()
+            raise
         _run_mirror_images("buildkitd", "--output", str(BUILDKITD_TOML))
 
 
@@ -156,5 +262,16 @@ if __name__ == "__main__":
         help="Only update mirror_images.yaml; do not resolve digests into the lock file "
         "(used by the CI drift check, which has no registry credentials)",
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Delete mirror_images.lock.yaml before locking so every image is re-resolved",
+    )
     args = parser.parse_args()
-    main({name.strip() for name in args.exclude.split(",") if name.strip()}, skip_lock=args.skip_lock)
+    if args.skip_lock and args.refresh:
+        parser.error("--refresh cannot be used with --skip-lock")
+    main(
+        {name.strip() for name in args.exclude.split(",") if name.strip()},
+        skip_lock=args.skip_lock,
+        refresh=args.refresh,
+    )

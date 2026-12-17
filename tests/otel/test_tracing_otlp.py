@@ -2,34 +2,50 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2024 Datadog, Inc.
 
-import base64
-import binascii
 import re
+from typing import Any
 
+from tests.otel.utils import (
+    FORWARD_RV,
+    FORWARD_TH,
+    FORWARD_TRACE_ID,
+)
 from utils import context, features, interfaces, scenarios, weblog
-from utils._context._scenarios.endtoend import EndToEndScenario
+from utils._context._scenarios import EndToEndScenario
 from utils.dd_constants import SpanKind, StatusCode
 from utils.docker_fixtures.spec.tracecontext import Tracestate
+from utils.interfaces._open_telemetry import is_otel_span_for_request, otlp_trace_id_to_hex
 
 
-def _trace_id_to_hex(tid: str | None) -> str:
-    """Normalize an OTLP traceId field to a 32-char lowercase hex string.
+type OtelSpanRecord = tuple[Any, Any, Any]
 
-    JSON Protobuf encoding emits the field as a hex string. Binary Protobuf encoding emits
-    16 raw bytes, which the proxy renders as a standard-base64 string. Returns "" if the
-    input is empty or doesn't decode to a 16-byte ID.
+# Must match DD_GIT_REPOSITORY_URL / DD_GIT_COMMIT_SHA in the APM_TRACING_OTLP scenario
+GIT_REPOSITORY_URL = "https://github.com/DataDog/system-tests"
+GIT_COMMIT_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+
+def _server_span_by_request_id(data: list[OtelSpanRecord], request_id: str) -> OtelSpanRecord:
+    matching_server_spans = []
+    for entry in data:
+        span = entry[2]
+        if span.get("kind") == SpanKind.SERVER.value and is_otel_span_for_request(span, request_id):
+            matching_server_spans.append(entry)
+
+    assert len(matching_server_spans) == 1, (
+        f"expected exactly one SERVER span correlated to request {request_id}, found {len(matching_server_spans)}"
+    )
+    return matching_server_spans[0]
+
+
+def _has_git_attribute(resource_attributes: dict, chunk_spans: list[dict], name: str, expected: str) -> bool:
+    """Tell if a git value is set on a trace chunk in one of the layouts the backend reads:
+    `_dd.git.<name>` on the first span, `git.<name>` on every span, or `git.<name>` on the resource.
     """
-    if not tid:
-        return ""
-    if re.fullmatch(r"[0-9a-fA-F]{32}", tid):
-        return tid.lower()
-    try:
-        decoded = base64.b64decode(tid, validate=True)
-    except (ValueError, binascii.Error):
-        return ""
-    if len(decoded) != 16:
-        return ""
-    return decoded.hex()
+    if resource_attributes.get(f"git.{name}") == expected:
+        return True
+    if chunk_spans[0].get("attributes", {}).get(f"_dd.git.{name}") == expected:
+        return True
+    return all(span.get("attributes", {}).get(f"git.{name}") == expected for span in chunk_spans)
 
 
 # @scenarios.apm_tracing_e2e_otel
@@ -47,13 +63,55 @@ class Test_Otel_Tracing_OTLP:
         self.start_time_ns = int(stripped)
         self.req = weblog.get("/")
 
+    def setup_git_span_attributes(self):
+        self.req = weblog.get("/")
+
+    def test_git_span_attributes(self):
+        """DD_GIT_REPOSITORY_URL and DD_GIT_COMMIT_SHA are exported so that the backend can link spans to the source
+        code, as with the Datadog trace protocol (see tests/parametric/test_tracer.py::Test_TracerSCITagging).
+
+        For each value, these layouts are equivalent for the backend, and any of them is accepted:
+        - `_dd.git.<name>` on the first span of each trace chunk;
+        - `git.<name>` on every span of the trace chunk;
+        - `git.<name>` as a resource attribute, which the Agent copies to every span.
+
+        OTLP has no trace chunks. The Agent builds them when converting OTLP to Datadog spans: each resourceSpans
+        of an export request becomes one payload, whose chunks group spans by trace ID in payload order. So the first
+        span of a chunk is the first span of the trace in each resourceSpans.
+        """
+        data = list(interfaces.open_telemetry.get_otel_spans(self.req))
+        _, _, server_span = _server_span_by_request_id(data, self.req.get_rid())
+        trace_id = otlp_trace_id_to_hex(server_span.get("traceId"))
+        assert trace_id, f"invalid traceId on server span: {server_span.get('traceId')}"
+
+        chunk_count = 0
+        for export in interfaces.open_telemetry.get_data(path_filters=["/v1/traces"]):
+            content = export["request"]["content"]
+            for resource_span in content.get("resourceSpans") or []:
+                trace_spans = [
+                    span
+                    for scope_span in resource_span.get("scopeSpans") or []
+                    for span in scope_span.get("spans") or []
+                    if otlp_trace_id_to_hex(span.get("traceId")) == trace_id
+                ]
+                if not trace_spans:
+                    continue
+
+                chunk_count += 1
+                resource_attributes = resource_span.get("resource", {}).get("attributes", {})
+                for name, expected in (("repository_url", GIT_REPOSITORY_URL), ("commit.sha", GIT_COMMIT_SHA)):
+                    assert _has_git_attribute(resource_attributes, trace_spans, name, expected), (
+                        f"git.{name}={expected!r} not found in {export['log_filename']}: "
+                        f"resource attributes: {resource_attributes}, "
+                        f"span attributes: {[span.get('attributes', {}) for span in trace_spans]}"
+                    )
+
+        assert chunk_count > 0, f"no OTLP export request contains trace {trace_id}"
+
     def test_single_server_trace(self):
         """Validates the required elements of the OTLP payload for a single trace"""
         data = list(interfaces.open_telemetry.get_otel_spans(self.req))
-
-        # Assert that there is only one OTLP request containing the desired server span
-        assert len(data) == 1
-        request, content, span = data[0]
+        request, content, span = _server_span_by_request_id(data, self.req.get_rid())
 
         # Determine if JSON Protobuf Encoding was used for the OTLP request (rather than Binary Protobuf)
         # We need to assert that we match the OTLP specification, which has some odd encoding rules when using JSON: https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding
@@ -69,13 +127,10 @@ class Test_Otel_Tracing_OTLP:
         attributes = resource_span.get("resource", {}).get("attributes", {})
 
         # Assert that the resource attributes contain the service-level attributes and tracer-level attributes we expect
-        # TODO: Assert the following attributes: runtime-id, git.commit.sha, git.repository_url
+        # TODO: Assert the following attributes: runtime-id
         assert attributes.get("service.name") == "weblog"
         assert attributes.get("service.version") == "1.0.0"
-        assert (
-            attributes.get("deployment.environment.name") == "system-tests"
-            or attributes.get("deployment.environment") == "system-tests"
-        )
+        assert attributes.get("deployment.environment.name") == "system-tests"
         assert attributes.get("telemetry.sdk.name") == "datadog"
         assert "telemetry.sdk.language" in attributes
         # assert "telemetry.sdk.version" in attributes
@@ -147,12 +202,10 @@ class Test_Otel_Tracing_OTLP:
         """
         data = list(interfaces.open_telemetry.get_otel_spans(self.req))
 
-        # `get_otel_spans` yields the server span, identified by the user-agent header
-        assert len(data) >= 1, f"Expected at least one matching OTLP span, got {data}"
-        _, content, server_span = data[0]
+        _, _, server_span = _server_span_by_request_id(data, self.req.get_rid())
 
         root_span_tid = server_span.get("traceId")
-        root_span_hex_id = _trace_id_to_hex(root_span_tid)
+        root_span_hex_id = otlp_trace_id_to_hex(root_span_tid)
         assert root_span_hex_id, (
             f"server span has unrecognized traceId encoding (expected hex or base64-bytes): {root_span_tid!r}"
         )
@@ -165,16 +218,15 @@ class Test_Otel_Tracing_OTLP:
             f"server traceId upper 64 bits are zero (expected a 128-bit ID): {root_span_tid!r}"
         )
 
-        # Group every span in the OTLP payload by the lower 64 bits of its traceId.
-        # If spans have a matching lower 64 bits, we expect them to have a matching full 128-bit traceId
+        # Group every correlated span by the lower 64 bits of its traceId. Correlated descendants
+        # can be exported in separate OTLP payloads, so inspect every span yielded by the interface.
+        # If spans have matching lower 64 bits, they must have matching full 128-bit trace IDs.
         anchor_lower_hex = root_span_hex_id[16:]
         single_trace_spans = []
-        for resource_span in content.get("resourceSpans", []):
-            for scope_span in resource_span.get("scopeSpans", []):
-                for s in scope_span.get("spans", []):
-                    hex_tid = _trace_id_to_hex(s.get("traceId"))
-                    if hex_tid and hex_tid[16:] == anchor_lower_hex:
-                        single_trace_spans.append((s, hex_tid))
+        for _, _, span in data:
+            hex_tid = otlp_trace_id_to_hex(span.get("traceId"))
+            if hex_tid and hex_tid[16:] == anchor_lower_hex:
+                single_trace_spans.append((span, hex_tid))
 
         # The /make_distant_call trace produces a server entry span plus at least one child span.
         # (the outbound HTTP client span).
@@ -211,11 +263,6 @@ def _parse_ot_from_trace_state(trace_state: str) -> dict[str, str]:
 
 # Trace ID, rv and th match the RFC's own verified worked example (rate 0.1, trace ID 0xfff972474538efff),
 # also used in tests/test_otel_tracestate_sampling.py. rv only depends on the trace ID, not the sample rate.
-OTLP_TRACE_ID = 18444899399302180863
-OTLP_RV = "ef284ace7a91e1"
-OTLP_TH = "e6666666666668"
-
-
 @features.otel_api
 @scenarios.apm_tracing_otlp
 class Test_Otlp_Carries_Ot:
@@ -226,7 +273,7 @@ class Test_Otlp_Carries_Ot:
 
     def setup_otlp_carries_ot(self):
         self.req = weblog.get(
-            "/", headers={"x-datadog-trace-id": str(OTLP_TRACE_ID), "x-datadog-parent-id": str(OTLP_TRACE_ID)}
+            "/", headers={"x-datadog-trace-id": str(FORWARD_TRACE_ID), "x-datadog-parent-id": str(FORWARD_TRACE_ID)}
         )
 
     def test_otlp_carries_ot(self):
@@ -235,7 +282,7 @@ class Test_Otlp_Carries_Ot:
         _, _, span = data[0]
 
         ot = _parse_ot_from_trace_state(span.get("traceState", ""))
-        assert ot.get("rv") == OTLP_RV, f"rv={ot.get('rv')!r}, expected {OTLP_RV!r}"
+        assert ot.get("rv") == FORWARD_RV, f"rv={ot.get('rv')!r}, expected {FORWARD_RV!r}"
         assert "th" in ot, "no th on the exported span's tracestate for a probability sampling decision"
 
 
@@ -251,8 +298,8 @@ class Test_Otlp_Forwards_Inherited_Ot:
         self.req = weblog.get(
             "/",
             headers={
-                "traceparent": f"00-{OTLP_TRACE_ID:032x}-0000000000000001-01",
-                "tracestate": f"dd=s:2;t.dm:-3,ot=rv:{OTLP_RV};th:{OTLP_TH}",
+                "traceparent": f"00-{FORWARD_TRACE_ID:032x}-0000000000000001-01",
+                "tracestate": f"dd=s:2;t.dm:-3,ot=rv:{FORWARD_RV};th:{FORWARD_TH}",
             },
         )
 
@@ -262,5 +309,5 @@ class Test_Otlp_Forwards_Inherited_Ot:
         _, _, span = data[0]
 
         ot = _parse_ot_from_trace_state(span.get("traceState", ""))
-        assert ot.get("rv") == OTLP_RV, "inherited rv was not forwarded unchanged onto the exported OTLP span"
-        assert ot.get("th") == OTLP_TH, "inherited th was not forwarded unchanged onto the exported OTLP span"
+        assert ot.get("rv") == FORWARD_RV, "inherited rv was not forwarded unchanged onto the exported OTLP span"
+        assert ot.get("th") == FORWARD_TH, "inherited th was not forwarded unchanged onto the exported OTLP span"

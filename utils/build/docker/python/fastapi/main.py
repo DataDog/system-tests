@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import logging
@@ -7,8 +8,8 @@ import shlex
 import subprocess
 import sys
 import typing
+from pathlib import Path
 
-import fastapi
 from fastapi import Cookie
 from fastapi import FastAPI
 from fastapi import Form
@@ -32,6 +33,8 @@ import requests
 import stripe
 import urllib3
 import xmltodict
+import yaml
+import anyio
 from packaging.version import Version
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -44,15 +47,10 @@ from ddtrace.openfeature import DataDogProvider
 from openfeature.evaluation_context import EvaluationContext
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
+
 
 ddtrace.patch_all(urllib3=True)
 
@@ -431,6 +429,28 @@ async def stats_unique(code: int = 200):
     return PlainTextResponse("OK, probably", status_code=code)
 
 
+@app.get("/security/thread_context_sharing")
+async def thread_context_sharing(path: str):
+    # Exercise uvloop task restoration before crossing AnyIO's worker-thread boundary.
+    await asyncio.sleep(0)
+
+    return await anyio.to_thread.run_sync(write_thread_context, path)
+
+
+def write_thread_context(path: str):
+    span = tracer.current_span()
+    if span is None:
+        return Response(status_code=500)
+
+    with Path(path).open("w") as f:
+        f.write("system-tests thread context sharing")
+
+    return {
+        "trace_id": str(span.trace_id),
+        "span_id": str(span.span_id),
+    }
+
+
 @app.get("/trace/manual_keep_drop")
 def trace_manual_keep_drop(decision: str = ""):
     if decision not in ("keep", "drop"):
@@ -452,8 +472,10 @@ def trace_manual_keep_drop(decision: str = ""):
 
 
 @app.get("/make_distant_call")
-def make_distant_call(url: str):
-    response = requests.get(url)
+def make_distant_call(url: str, method: str = "GET"):
+    # The method is configurable so semantic-convention tests can drive a non-standard verb
+    # through the client instrumentation. Matches the nodejs express weblog.
+    response = requests.request(method, url)
 
     result = {
         "url": url,
@@ -1266,6 +1288,18 @@ async def view_iast_code_injection_secure(code: typing.Annotated[str, Form()]):
     return "OK"
 
 
+@app.get("/iast/untrusted_deserialization/test_insecure", response_class=PlainTextResponse)
+async def view_iast_untrusted_deserialization_insecure(name: str):
+    _ = yaml.unsafe_load(name)
+    return "OK"
+
+
+@app.get("/iast/untrusted_deserialization/test_secure", response_class=PlainTextResponse)
+async def view_iast_untrusted_deserialization_secure():
+    _ = yaml.unsafe_load("name: example")
+    return "OK"
+
+
 @app.post("/iast/xss/test_insecure", response_class=PlainTextResponse)
 async def view_iast_xss_insecure(param: typing.Annotated[str, Form()]):
     template = Template("<p>{{ param|safe }}</p>")
@@ -1283,7 +1317,7 @@ async def view_iast_xss_secure(param: typing.Annotated[str, Form()]):
 @app.get("/createextraservice", response_class=PlainTextResponse)
 def create_extra_service(serviceName: str = ""):
     if serviceName:
-        Pin.override(fastapi, service=serviceName)
+        tracer.trace("extra.service", service=serviceName).finish()
     return "OK"
 
 

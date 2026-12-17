@@ -1,7 +1,7 @@
 # Unless explicitly stated otherwise all files in this repository are licensed under the the Apache License Version 2.0.
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
-import pytest
+from utils import pytest
 from utils import weblog, interfaces, scenarios, features
 from utils.dd_types import DataDogAgentSpan
 from utils._context.header_tag_vars import (
@@ -389,6 +389,8 @@ class Test_HeaderTags_DynamicConfig:
             "lib_config": header_tags,
         }
         rc_id = hash(json.dumps(config))
+        if rc.library_supports_sdk_configuration():
+            config = rc.to_sdk_config_payload(config)
         return f"datadog/2/APM_TRACING/{rc_id}/config", config
 
 
@@ -403,7 +405,7 @@ class Test_HeaderTags_Wildcard_Request_Headers:
 
     def test_trace_header_tags(self):
         tags = {TAG_SHORT: HEADER_VAL_BASIC}
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1
 
         span = spans[0]
@@ -421,7 +423,7 @@ class Test_HeaderTags_Wildcard_Response_Headers:
 
     def test_trace_header_tags(self):
         response_headers = self.r.headers
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1
 
         span = spans[0]
@@ -451,9 +453,9 @@ class Test_ExtractBehavior_Default:
 
     def test_single_tracecontext(self):
         interfaces.library.assert_trace_exists(self.r)
-        traces = [trace for _, trace in interfaces.agent.get_traces(self.r)]
+        traces = [trace for _, trace in interfaces.mocked_backend.get_traces(self.r)]
         trace_id = traces[0].trace_id_as_int
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context
@@ -488,8 +490,8 @@ class Test_ExtractBehavior_Default:
 
     def test_multiple_tracecontexts(self):
         interfaces.library.assert_trace_exists(self.r)
-        traces = [trace for _, trace in interfaces.agent.get_traces(self.r)]
-        spans = interfaces.agent.get_spans_list(self.r)
+        traces = [trace for _, trace in interfaces.mocked_backend.get_traces(self.r)]
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
         assert len(traces) > 0, "Agent received the incorrect amount of traces"
 
@@ -540,7 +542,7 @@ class Test_ExtractBehavior_Restart:
 
     def test_single_tracecontext(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context
@@ -586,7 +588,7 @@ class Test_ExtractBehavior_Restart:
 
     def test_multiple_tracecontexts(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context
@@ -637,7 +639,7 @@ class Test_ExtractBehavior_Restart:
 
     def test_multiple_tracecontexts_with_overrides(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context
@@ -709,7 +711,7 @@ class Test_ExtractBehavior_Restart_Otel:
 
     def test_single_tracecontext(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
 
         span = self._get_otel_span(spans)
         assert span.get("traceID") != "1"
@@ -747,7 +749,7 @@ class Test_ExtractBehavior_Restart_Otel:
 
     def test_multiple_tracecontexts(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
 
         span = self._get_otel_span(spans)
         assert span.get("traceID") != "1"
@@ -786,7 +788,7 @@ class Test_ExtractBehavior_Restart_Otel:
 
     def test_multiple_tracecontexts_with_overrides(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
 
         span = self._get_otel_span(spans)
         assert span.get("traceID") != "1"
@@ -829,7 +831,7 @@ class Test_ExtractBehavior_Ignore:
 
     def test_single_tracecontext(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the local span context
@@ -864,7 +866,7 @@ class Test_ExtractBehavior_Ignore:
 
     def test_multiple_tracecontexts(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the local span context
@@ -909,7 +911,7 @@ class Test_ExtractBehavior_Restart_With_Extract_First:
 
     def test_single_tracecontext(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context
@@ -955,7 +957,7 @@ class Test_ExtractBehavior_Restart_With_Extract_First:
 
     def test_multiple_tracecontexts(self):
         interfaces.library.assert_trace_exists(self.r)
-        spans = interfaces.agent.get_spans_list(self.r)
+        spans = interfaces.mocked_backend.get_spans_list(self.r)
         assert len(spans) == 1, "Agent received the incorrect amount of spans"
 
         # Test the extracted span context

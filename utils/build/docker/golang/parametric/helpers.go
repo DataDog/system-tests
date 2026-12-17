@@ -283,10 +283,32 @@ type OtelCreateAsynchronousGaugeArgs struct {
 	Attributes  AttributeKeyVals `json:"attributes"`
 }
 
+type OtelAsynchronousObservation struct {
+	Value      float64          `json:"value"`
+	Attributes AttributeKeyVals `json:"attributes"`
+}
+
+type OtelSetAsynchronousObservationsArgs struct {
+	MeterName    string                        `json:"meter_name"`
+	Kind         string                        `json:"kind"`
+	Name         string                        `json:"name"`
+	Unit         string                        `json:"unit"`
+	Description  string                        `json:"description"`
+	Observations []OtelAsynchronousObservation `json:"observations"`
+}
+
 type OtelMetricsForceFlushArgs struct {
 }
 
+type OtelMetricsShutdownArgs struct {
+	Seconds int `json:"seconds"`
+}
+
 type OtelMetricsForceFlushReturn struct {
+	Success bool `json:"success"`
+}
+
+type OtelMetricsShutdownReturn struct {
 	Success bool `json:"success"`
 }
 

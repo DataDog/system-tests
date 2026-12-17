@@ -34,11 +34,14 @@ For troubleshooting check the troubleshooting [page](./troubleshooting.md).
 
 - [Build](./build.md) -- build options, weblog variants, image names
 - [Run](./run.md) -- run options, test selection, scenarios, sleep mode
+- [SSI quick start](./ssi.md) -- choose and run Docker, AWS, or Kubernetes SSI tests
+- [SSI access](./ssi-access.md) -- tools, AWS profiles, network access, registries, and keys
 - [Test outcomes](./test-outcomes.md) -- detailed explanation of test result states
 - [Logs](./logs.md) -- log folder structure and what each file contains
 - [Replay mode](./replay.md) -- re-run tests without rebuilding the environment
 - [Custom tracer versions](./binaries.md) -- testing with local or unmerged tracer builds
 - [Troubleshooting](./troubleshooting.md) -- common issues, debugging tips, and tracer debug output
+- [Telemetry](./telemetry.md) -- what local runs report, and how to turn it off
 
 ## See also
 

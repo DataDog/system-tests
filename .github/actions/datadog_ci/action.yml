@@ -1,0 +1,72 @@
+name: "Interact with datadog-ci CLI"
+description: "Run all datadog-ci command for one job (allow to have only one credential exchange per job)"
+inputs:
+  datadog_site:
+    description: Which DataDog site shoud be used
+    default: datadoghq.com
+  ci_environment:
+    description: "CI environment running the tests (dev/prod/custom), used for Test Optimization tagging"
+    default: ""
+  push_to_test_optimization:
+    description: "true to enable pushing junit.xml files to test optimization"
+    default: "false"
+  _is_official_system_tests_job:
+    description: "Reserved for official system-tests jobs, will tag job in CiViz with ci.framework.name:system-tests"
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Skip for dependabot
+      if: github.event.pull_request.user.login == 'dependabot[bot]'
+      shell: bash
+      run: echo "Skipping datadog-ci for dependabot PRs"
+
+    - name: Install datadog-ci
+      continue-on-error: true
+      if: github.event.pull_request.user.login != 'dependabot[bot]'
+      shell: bash
+      run: npm install -g @datadog/datadog-ci || (sleep 60 && npm install -g @datadog/datadog-ci)
+
+    - name: Checkout owner repo
+      if: github.event.pull_request.user.login != 'dependabot[bot]' && inputs.push_to_test_optimization == 'true'
+      uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+      with:
+        path: repo
+
+    - name: Get Datadog credentials
+      id: dd-wif
+      if: github.event.pull_request.user.login != 'dependabot[bot]'
+      continue-on-error: true
+      uses: DataDog/datadog-workload-identity-federation-github-action/intake@c99aa70b13689969f606ae732c7f9eaaeb44cd70 # v1.1.0
+      with:
+        org_uuid: 8dee7c38-00cb-11ea-a77b-8b5a08d3b091
+        site: ${{ inputs.datadog_site }}
+        exchange_retries: 5
+
+    # https://docs.datadoghq.com/tests/setup/junit_xml/?tab=linux
+    - name: Push results
+      continue-on-error: true
+      if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.dd-wif.outcome == 'success' && inputs.push_to_test_optimization == 'true'
+      shell: bash
+      run: |
+        cd repo
+        datadog-ci junit upload \
+          ../logs*/reportJunit.xml \
+          --service system-tests \
+          --env ci \
+          --verbose \
+          --xpath-tag "test.codeowners=/testcase/properties/property[@name='test.codeowners']"
+      env:
+        DATADOG_SITE: ${{ inputs.datadog_site }}
+        DATADOG_API_KEY: ${{ steps.dd-wif.outputs.api_key }}
+        DD_TAGS: ${{ inputs.ci_environment != '' && format('test.configuration.ci_environment:{0}', inputs.ci_environment) || '' }}
+
+    - name: Tag system-tests workflow
+      continue-on-error: true
+      if: github.event.pull_request.user.login != 'dependabot[bot]' && steps.dd-wif.outcome == 'success' && inputs._is_official_system_tests_job == 'true'
+      shell: bash
+      run: datadog-ci tag --level job --tags ci.framework.name:system-tests
+      env:
+        DATADOG_SITE: ${{ inputs.datadog_site }}
+        DATADOG_API_KEY: ${{ steps.dd-wif.outputs.api_key }}

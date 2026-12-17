@@ -1,14 +1,13 @@
 
-ARG TARGETARCH
-FROM datadog/docker-library:dd-trace-cpp-ci-23768e9-${TARGETARCH} AS build
+FROM system_tests_base_cpp_cpp_parametric AS build
 
-RUN apt-get update && apt-get -y install pkg-config libabsl-dev curl jq
 WORKDIR /usr/app
 COPY utils/build/docker/cpp/parametric/install_ddtrace.sh binaries* /binaries/
 COPY utils/build/docker/github.sh /binaries/github.sh
+COPY utils/build/docker/cpp/parametric/fetchcontent_args.sh /binaries/fetchcontent_args.sh
 RUN --mount=type=secret,id=github_token /binaries/install_ddtrace.sh
 RUN cd /binaries/dd-trace-cpp \
- && cmake -B .build -DCMAKE_BUILD_TYPE=Release -DDD_TRACE_BUILD_TESTING=1 . \
+ && cmake -B .build -DCMAKE_BUILD_TYPE=Release -DDD_TRACE_BUILD_TESTING=1 $(/binaries/fetchcontent_args.sh) . \
  && cmake --build .build -j $(nproc) \
  && cmake --install .build --prefix /usr/app/
 

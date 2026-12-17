@@ -61,7 +61,9 @@ class DebuggerController < ActionController::Base
     customPii = CustomPii.new
     value = pii.test_value
     custom_value = customPii.test_value
-    render inline: "PII #{value}. CustomPII #{custom_value}" # must be line 64
+    password = "DIRECT_SECRET_VALUE"
+    user = { "password" => "MAP_SECRET_VALUE", "_2fa" => "EXCLUDED_IDENTIFIER_VALUE", "name" => "NON_SENSITIVE_VALUE" }
+    render inline: "PII #{value}. CustomPII #{custom_value}. Data size #{password.length + user.length}" # must be line 66
   end
 
   # Padding
@@ -69,8 +71,6 @@ class DebuggerController < ActionController::Base
   def run_expression
     expression(params[:inputValue])
   end
-  # Padding
-  # Padding
   # Padding
 
   def expression(inputValue)
@@ -231,5 +231,41 @@ class DebuggerController < ActionController::Base
     largeCollection = data[:largeCollection]
     longString = data[:longString]
     render inline: 'Capture limits probe' # must be line 233
+  end
+
+  def correlation
+    result = correlation_middle
+    sleep 0.4 # space the probed call sites in time
+    render inline: "Correlation #{result}"
+  end
+
+  def correlation_middle
+    result = correlation_leaf
+    sleep 0.4 # space the probed call sites in time
+    result
+  end
+
+  def correlation_leaf
+    3
+  end
+
+  def correlation_loop
+    loops = params[:loops].to_i
+    total = 0
+    loops.times do |i|
+      total += i # correlation loop body line probe
+      sleep 1
+    end
+    after_loop = total # correlation loop sibling line probe
+    render inline: "Loop #{after_loop}"
+  end
+
+  def budgets
+    loops = params[:loops].to_i
+    total = 0
+    loops.times do |iteration|
+      total += iteration # must be line 267
+    end
+    render inline: "Budgets #{total}"
   end
 end

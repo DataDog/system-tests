@@ -1,13 +1,18 @@
-import copy
-import json
 import os
+import warnings
 from pathlib import Path
 import pytest
 from utils._context.component_version import ComponentVersion
 from utils._logger import logger
+from utils import interfaces
 from utils.onboarding.debug_vm import download_vm_logs
+from utils.virtual_machine.ssh_reverse_tunnel import SSHReverseTunnel
+from utils.virtual_machine.ami_candidate import candidate_result_state
 from utils.virtual_machine.virtual_machines import _VirtualMachine, load_virtual_machines
-from .core import Scenario, ScenarioGroup
+from ._core import CiWorkflow, FakeDatadogKey, Scenario, scenario_groups, ScenarioGroup
+
+# Port the SSH reverse tunnel binds on the VM loopback to expose the mocked backend
+_MOCKED_BACKEND_VM_PORT = 4901
 
 
 class _VirtualMachineScenario(Scenario):
@@ -17,15 +22,19 @@ class _VirtualMachineScenario(Scenario):
         self,
         name: str,
         *,
-        github_workflow: str,
-        doc: str,
+        ci_workflow: CiWorkflow,
         vm_provision: str | None = None,
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
+        mocked_backend: bool = True,
     ) -> None:
-        super().__init__(name, doc=doc, github_workflow=github_workflow, scenario_groups=scenario_groups)
+        super().__init__(name, ci_workflow=ci_workflow, scenario_groups=scenario_groups)
         self.vm_provision_name = vm_provision
+        # When True, the agent on the VM sends its payloads to the mocked backend (running in the pytest
+        # process, reached through an SSH reverse tunnel) instead of the real Datadog backend
+        self.mocked_backend_enabled = mocked_backend
+        self._mocked_backend_tunnel: SSHReverseTunnel | None = None
         self.vm_provider_id: str = "vagrant"
         self.vm_provider = None
         self.required_vms = []
@@ -56,13 +65,44 @@ class _VirtualMachineScenario(Scenario):
         if (
             not apm_library_version or apm_library_version == "0.0.0"
         ) and self.vm_provider.vm.provision_install_error is None:
-            logger.stdout("❌ No datadog-apm-library found ❌ ")
-            logger.stdout("This is not a valid scenario")
-            logger.stdout("Please, check the log file for more details")
-            logger.stdout(f"Log file: {self.host_log_folder}/tests.log")
-            pytest.exit("No datadog-apm-library found", returncode=3)
+            logger.stdout("❌ SSI installer finished, but the tracer library was not installed ❌")
+            logger.stdout("Review the agent + SSI installation provision.")
+            logger.stdout(f"Log file: {self.host_log_folder}/{self.virtual_machine.name}.log")
+            event_sender = getattr(self.vm_provider, "datadog_event_sender", None)
+            if event_sender is not None:
+                try:
+                    event_sender.send_event_to_datadog(
+                        f"[E2E] Stack {self.vm_provider.stack_name} : SSI installer finished without tracer library",
+                        "SSI installer finished without installing the tracer library. "
+                        "Review the agent + SSI installation provision.",
+                        [
+                            "operation:up",
+                            "result:fail",
+                            "failure:ssi_installer_finished_without_library",
+                            f"stack:{self.vm_provider.stack_name}",
+                        ],
+                    )
+                except Exception as error:
+                    logger.warning("Could not send the SSI installer Datadog event: %s", error)
+            pytest.exit(
+                "SSI installer finished without installing the tracer library. "
+                "Review the agent + SSI installation provision.",
+                returncode=3,
+            )
 
     def configure(self, config: pytest.Config):
+        # pytest shows every warning during pytest_configure. Pulumi and the
+        # assertion rewriter are imported here, and only for AWS SSI scenarios.
+        warnings.filterwarnings(
+            "ignore",
+            message=r"^aws\.ec2/getvpciam",
+            category=DeprecationWarning,
+        )
+        warnings.filterwarnings(
+            "ignore",
+            message=r"^ast\.(?:Str|NameConstant) is deprecated",
+            category=DeprecationWarning,
+        )
         from utils.virtual_machine.virtual_machine_provider import VmProviderFactory
         from utils.virtual_machine.virtual_machine_provisioner import provisioner
 
@@ -103,9 +143,24 @@ class _VirtualMachineScenario(Scenario):
         self.virtual_machine.add_agent_env(self.agent_env)
         self.virtual_machine.add_app_env(self.app_env)
 
+        if self.mocked_backend_enabled:
+            interfaces.mocked_backend.configure(self.host_log_folder, replay=False)
+            # The tunnel binds a fixed port on the VM loopback, so the URL is known before provisioning: the
+            # provision configures the agent with it before starting the weblog, no agent restart needed later
+            self.virtual_machine.set_agent_backend_url(f"http://127.0.0.1:{_MOCKED_BACKEND_VM_PORT}")
+            # The agent install script and the agent itself refuse to run without an API key, the mock ignores it.
+            # Never give it the real one: the agent still sends some payloads to the real intake, like the tracer
+            # telemetry, which it only sends over HTTPS, so not through the tunnel. With a fake key, the intake
+            # rejects them instead of storing them in the Datadog organization of the key. Nothing on the VM
+            # needs an app key.
+            self.virtual_machine.datadog_config.dd_api_key = FakeDatadogKey.DEFAULT
+            self.virtual_machine.datadog_config.dd_app_key = None
+
         if self.is_main_worker:
             self.warmups.append(lambda: logger.terminal.write_sep("=", "Provisioning Virtual Machines", bold=True))
             self.warmups.append(self.vm_provider.stack_up)
+            if self.mocked_backend_enabled:
+                self.warmups.append(self._setup_mocked_backend)
 
             self.warmups.append(self.fill_context)
 
@@ -126,8 +181,32 @@ class _VirtualMachineScenario(Scenario):
         provision_file = f"{base_folder}/provisions/{self.vm_provision_name}/provision.yml"
         assert Path(provision_file).is_file(), f"Provision file not found: {provision_file}"
 
-        assert os.getenv("DD_API_KEY_ONBOARDING") is not None, "DD_API_KEY_ONBOARDING is not set"
-        assert os.getenv("DD_APP_KEY_ONBOARDING") is not None, "DD_APP_KEY_ONBOARDING is not set"
+        if not self.mocked_backend_enabled:
+            assert os.getenv("DD_API_KEY_ONBOARDING") is not None, "DD_API_KEY_ONBOARDING is not set"
+            assert os.getenv("DD_APP_KEY_ONBOARDING") is not None, "DD_APP_KEY_ONBOARDING is not set"
+
+    def _setup_mocked_backend(self) -> None:
+        """Start the mocked backend and expose it on the VM through an SSH reverse tunnel. The agent was
+        already pointed to the tunnel URL during the provision.
+        """
+        if self.virtual_machine.provision_install_error is not None:
+            logger.info("VM provisioning failed, skipping the mocked backend setup")
+            return
+
+        logger.terminal.write_sep("=", "Starting mocked backend", bold=True)
+        interfaces.mocked_backend.start_mocked_backend()
+        self._mocked_backend_tunnel = SSHReverseTunnel(
+            self.virtual_machine,
+            remote_port=_MOCKED_BACKEND_VM_PORT,
+            local_port=interfaces.mocked_backend.mocked_backend_port,
+        )
+        self._mocked_backend_tunnel.start()
+
+    def _teardown_mocked_backend(self) -> None:
+        if self._mocked_backend_tunnel is not None:
+            self._mocked_backend_tunnel.stop()
+            self._mocked_backend_tunnel = None
+        interfaces.mocked_backend.stop_mocked_backend()
 
     def fill_context(self):
         for key in self.virtual_machine.tested_components:
@@ -153,17 +232,31 @@ class _VirtualMachineScenario(Scenario):
                 # different version
                 del self.components[key]
 
-    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:  # noqa: ARG002
+    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
+        if self.vm_provider is not None:
+            outcomes = [
+                value
+                for item in session.items
+                for key, value in item.user_properties
+                if key == "dd_tags[systest.case.outcome]"
+            ]
+            provision_failed = self.vm_provider.vm.provision_install_error is not None
+            self.vm_provider.promote_booted_candidate(
+                candidate_result_state(exitstatus, provision_failed=provision_failed, test_outcomes=outcomes)
+            )
         self.close_targets()
 
     def close_targets(self):
         if self.is_main_worker:
-            # Extract logs from the VM before destroy
-            download_vm_logs(
-                vm=self.virtual_machine,
-                remote_folder_paths=["/var/log/datadog", "/var/log/datadog_weblog", "/tmp/datadog/java"],  # noqa: S108
-                local_base_logs_folder=self.host_log_folder,
-            )
+            try:
+                # Extract logs from the VM before destroy
+                download_vm_logs(
+                    vm=self.virtual_machine,
+                    remote_folder_paths=["/var/log/datadog", "/var/log/datadog_weblog", "/tmp/datadog/java"],  # noqa: S108
+                    local_base_logs_folder=self.host_log_folder,
+                )
+            finally:
+                self._teardown_mocked_backend()
             logger.info("Destroying virtual machines")
             self.vm_provider.stack_destroy()
 
@@ -183,57 +276,54 @@ class _VirtualMachineScenario(Scenario):
     def configuration(self):
         return self._os_configurations
 
-    def customize_feature_parity_dashboard(self, result: dict):
-        # Customize the general report
-        for test in result["tests"]:
-            last_index = test["path"].rfind("::") + 2
-            test["description"] = test["path"][last_index:]
+    def get_junit_properties(self) -> dict[str, dict[str, str] | str]:
+        """Machine identity goes in the JUnit report. Component versions use a nested ``version`` key.
 
-        # We are going to split the FPD report in multiple reports, one per VM-runtime
-        vms, vm_ids = self.virtual_machine.get_tested_apps_vms()
-        for i in range(len(vms)):
-            vm = vms[i]
-            vm_id = vm_ids[i]
-            vm_name_clean = vm.name.replace("_amd64", "").replace("_arm64", "")
-            new_result = copy.copy(result)
-            new_tested_deps = result["testedDependencies"].copy()
-            new_result["configuration"] = {"os": vm_name_clean, "arch": vm.os_cpu}
-            new_result["configuration"]["app_type"] = vm.get_deployed_weblog().app_type
-            if (
-                self.virtual_machine.get_deployed_weblog().app_type == "host"
-                and "runtime_version" in self.virtual_machine.tested_components
-            ):
-                new_result["configuration"]["runtime_version"] = (
-                    self.virtual_machine.tested_components["runtime_version"].lstrip(" ").replace(",", "")
-                )
-            else:
-                new_result["configuration"]["runtime_version"] = vm.get_deployed_weblog().runtime_version
+        ``fingerprint_parameters`` drops that key from ``test.parameters`` and the suite context tags keep it.
+        """
+        result = super().get_junit_properties()
+        vm = self.virtual_machine
+        if not vm.name:
+            return result
 
-            if "glibc" in vm.tested_components:
-                new_tested_deps.append({"name": "glibc", "version": vm.tested_components["glibc"]})
-                new_tested_deps.append({"name": "glibc_type", "version": vm.tested_components["glibc_type"]})
-                new_result["testedDependencies"] = new_tested_deps
+        result["os"] = vm.name.removesuffix("_amd64").removesuffix("_arm64")
+        result["arch"] = vm.os_cpu
+        result["weblog_variant"] = self.weblog_variant
+        result["library"] = {"name": self.library.name, "version": str(self.library.version)}
 
-            new_result["tests"] = []
-            for test in result["tests"]:
-                new_test = test.copy()
-                new_test["description"] = new_test["description"]
-                new_test["path"] = new_test["path"]
-                new_result["tests"].append(new_test)
-            with open(f"{self.host_log_folder}/{vm_id}_feature_parity.json", "w", encoding="utf-8") as f:
-                json.dump(new_result, f, indent=2)
+        weblog = vm.get_deployed_weblog() if vm.provision_install_error is None else None
+        runtime = ""
+        if weblog is not None and weblog.app_type:
+            result["app_type"] = weblog.app_type
+            if weblog.app_type == "host":
+                runtime = str(vm.tested_components.get("runtime_version", "")).lstrip(" ").replace(",", "")
+            elif weblog.runtime_version:
+                runtime = str(weblog.runtime_version)
+        if runtime:
+            result["installed_language_runtime"] = runtime
+
+        agent = self.components.get("agent")
+        if agent is not None:
+            result["agent"] = str(agent)
+        if self.components.get("datadog-apm-inject") is not None:
+            result["datadog-apm-inject"] = {"version": self.dd_apm_inject_version}
+        installer = self.components.get("datadog-installer")
+        if installer is not None:
+            result["datadog-installer"] = {"version": str(installer)}
+        return result
 
 
-class InstallerAutoInjectionScenario(_VirtualMachineScenario):
+class _InstallerAutoInjectionScenario(_VirtualMachineScenario):
     def __init__(
         self,
         name: str,
-        doc: str,
         vm_provision: str = "installer-auto-inject",
         agent_env: dict | None = None,
         app_env: dict | None = None,
         scenario_groups: list[ScenarioGroup] | None = None,
-        github_workflow: str | None = None,
+        ci_workflow: CiWorkflow | None = None,
+        *,
+        mocked_backend: bool = True,
     ) -> None:
         # Force full tracing without limits
         app_env_defaults = {
@@ -248,7 +338,212 @@ class InstallerAutoInjectionScenario(_VirtualMachineScenario):
             vm_provision=vm_provision,
             agent_env=agent_env,
             app_env=app_env_defaults,
-            doc=doc,
-            github_workflow=github_workflow,
+            ci_workflow=ci_workflow,
             scenario_groups=scenario_groups,
+            mocked_backend=mocked_backend,
+        )
+
+
+# Single Step Instrumentation scenarios (HOST and CONTAINER)
+class SimpleInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario (minimal test scenario)"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "SIMPLE_INSTALLER_AUTO_INJECTION",
+            scenario_groups=[scenario_groups.simple_onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class MultiInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario for multicontainer apps"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "MULTI_INSTALLER_AUTO_INJECTION",
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class InstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Installer auto injection scenario"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "INSTALLER_AUTO_INJECTION",
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class InstallerNotSupportedAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding host Single Step Instrumentation scenario for not supported languages"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "INSTALLER_NOT_SUPPORTED_AUTO_INJECTION",
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class ChaosInstallerAutoInjection(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario. Machines with previous ld.so.preload entries. Perform
+    chaos testing
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "CHAOS_INSTALLER_AUTO_INJECTION",
+            vm_provision="auto-inject-ld-preload",
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class SimpleAutoInjectionProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Single Step Instrumentation scenario with profiling activated by the stable config
+    (application_monitoring.yaml)
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "SIMPLE_AUTO_INJECTION_PROFILING",
+            agent_env={"DD_PROFILING_ENABLED": "auto"},
+            app_env={
+                "DD_PROFILING_UPLOAD_PERIOD": "5",
+                "DD_INTERNAL_PROFILING_LONG_LIVED_THRESHOLD": "1500",
+                "DD_PROFILING_START_FORCE_FIRST": "true",
+            },
+            scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_profiling],
+            ci_workflow="aws_ssi",
+        )
+
+
+class HostAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script with profiling activating
+    by the installation process
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "HOST_AUTO_INJECTION_INSTALL_SCRIPT_PROFILING",
+            vm_provision="host-auto-inject-install-script",
+            agent_env={"DD_PROFILING_ENABLED": "auto"},
+            app_env={
+                "DD_PROFILING_UPLOAD_PERIOD": "5",
+                "DD_INTERNAL_PROFILING_LONG_LIVED_THRESHOLD": "1500",
+                "DD_PROFILING_START_FORCE_FIRST": "true",
+            },
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+class ContainerAutoInjectionInstallScriptProfiling(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation profiling scenario using agent auto install script"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_PROFILING",
+            vm_provision="container-auto-inject-install-script",
+            agent_env={"DD_PROFILING_ENABLED": "auto"},
+            app_env={
+                "DD_PROFILING_UPLOAD_PERIOD": "5",
+                "DD_INTERNAL_PROFILING_LONG_LIVED_THRESHOLD": "1500",
+                "DD_PROFILING_START_FORCE_FIRST": "true",
+            },
+            scenario_groups=[scenario_groups.all, scenario_groups.onboarding],
+            ci_workflow="aws_ssi",
+        )
+
+
+# Same value the end-to-end appsec scenarios use. The tracer default times out on these VMs.
+_APPSEC_APP_ENV: dict[str, str] = {"DD_APPSEC_WAF_TIMEOUT": "10000000"}
+
+
+class SimpleAutoInjectionAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Single Step Instrumentation scenario with Appsec activated by the stable config
+    (application_monitoring.yaml)
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "SIMPLE_AUTO_INJECTION_APPSEC",
+            agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
+            scenario_groups=[scenario_groups.all, scenario_groups.simple_onboarding_appsec],
+            ci_workflow="aws_ssi",
+        )
+
+
+class HostAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script with Appsec activated by
+    the installation process
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "HOST_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC",
+            vm_provision="host-auto-inject-install-script",
+            agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
+            scenario_groups=[scenario_groups.all],
+            ci_workflow="aws_ssi",
+        )
+
+
+class ContainerAutoInjectionInstallScriptAppsec(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation Appsec scenario using agent auto install script"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT_APPSEC",
+            vm_provision="container-auto-inject-install-script",
+            agent_env={"DD_APPSEC_ENABLED": "true"},
+            app_env=_APPSEC_APP_ENV,
+            scenario_groups=[scenario_groups.all],
+            ci_workflow="aws_ssi",
+        )
+
+
+class HostAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """Onboarding Host Single Step Instrumentation scenario using agent auto install script"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "HOST_AUTO_INJECTION_INSTALL_SCRIPT",
+            vm_provision="host-auto-inject-install-script",
+            scenario_groups=[scenario_groups.all],
+            ci_workflow="aws_ssi",
+        )
+
+
+class ContainerAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """Onboarding Container Single Step Instrumentation scenario using agent auto install script"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "CONTAINER_AUTO_INJECTION_INSTALL_SCRIPT",
+            vm_provision="container-auto-inject-install-script",
+            scenario_groups=[scenario_groups.all],
+            ci_workflow="aws_ssi",
+        )
+
+
+class LocalAutoInjectionInstallScript(_InstallerAutoInjectionScenario):
+    """To be executed locally with krunvm. Installs all the software fron agent installation script, and the replace
+    the apm-library with the uploaded tar file from binaries
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "LOCAL_AUTO_INJECTION_INSTALL_SCRIPT",
+            vm_provision="local-auto-inject-install-script",
+            scenario_groups=[],
+            # krunvm VMs are not reachable through SSH, so the reverse tunnel to the mocked backend can't be opened
+            mocked_backend=False,
+            ci_workflow="aws_ssi",
         )

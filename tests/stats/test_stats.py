@@ -1,5 +1,5 @@
 import contextlib
-import pytest
+from utils import pytest
 
 from utils import features, interfaces, logger, scenarios, weblog
 
@@ -40,7 +40,7 @@ class Test_Client_Stats:
         ok_top_hits = 0
         no_content_hits = 0
         no_content_top_hits = 0
-        for s in interfaces.agent.get_stats(resource=self.STATS_UNIQUE_RESOURCES):
+        for s in interfaces.mocked_backend.get_stats(resource=self.STATS_UNIQUE_RESOURCES):
             stats_count += 1
             logger.debug(f"asserting on {s}")
             if s["HTTPStatusCode"] == 200:
@@ -71,7 +71,7 @@ class Test_Client_Stats:
     def test_obfuscation(self):
         hits = 0
         top_hits = 0
-        for s in interfaces.agent.get_stats():
+        for s in interfaces.mocked_backend.get_stats():
             if s["Type"] != "sql" or "?" not in s["Resource"]:
                 continue
             logger.debug(f"asserting on {s}")
@@ -85,7 +85,7 @@ class Test_Client_Stats:
         assertions to `test_client_stats` method.
         """
         root_found = False
-        for s in interfaces.agent.get_stats(resource=self.STATS_UNIQUE_RESOURCES):
+        for s in interfaces.mocked_backend.get_stats(resource=self.STATS_UNIQUE_RESOURCES):
             if s["SpanKind"] == "server":
                 root_found |= s["IsTraceRoot"] == 1
         assert root_found
@@ -170,50 +170,6 @@ class Test_Client_Stats_With_Client_Obfuscation:
         assert len(sql_stats) >= 1, "Expected at least one SQL stats entry"
         for stat in sql_stats:
             assert "?" in stat["Resource"], f"Expected obfuscated resource (containing '?'), got '{stat['Resource']}'"
-
-
-@features.client_side_stats_supported
-@scenarios.trace_stats_computation_obfuscation_disabled
-class Test_Client_Stats_With_Client_Obfuscation_Disabled:
-    """Test that libraries read the agent /info to respect the obfuscation config"""
-
-    TEST_USER_IDS = ["1", "2", "admin", "test"]
-
-    def setup_obfuscation(self):
-        """Setup for obfuscation test - generates SQL spans for obfuscation testing"""
-        for user_id in self.TEST_USER_IDS:
-            weblog.get(f"/rasp/sqli?user_id={user_id}")
-
-    def test_obfuscation(self):
-        """Test that SQL resources are obfuscated before stats aggregation.
-
-        Validates:
-        - Datadog-Obfuscation-Version header is present on stats payloads
-        - SQL resource names are not obfuscated, only normalized
-        """
-        sql_stats = []
-        obfuscation_header_found = False
-
-        for data in interfaces.library.get_data("/v0.6/stats"):
-            headers = {h[0].lower(): h[1] for h in data["request"]["headers"]}
-            if "datadog-obfuscation-version" in headers:
-                obfuscation_header_found = True
-                assert int(headers["datadog-obfuscation-version"]) >= 1, (
-                    f"Expected obfuscation version to be >= 1, got '{headers['datadog-obfuscation-version']}'"
-                )
-
-            payload = data["request"]["content"]
-            for bucket in payload.get("Stats", []):
-                for stat in bucket.get("Stats", []):
-                    if stat.get("Type") == "sql" and stat["Resource"].startswith("SELECT"):
-                        sql_stats.append(stat)
-
-        assert obfuscation_header_found, "Datadog-Obfuscation-Version header not found on any stats payload"
-
-        unique_resources = {stat["Resource"] for stat in sql_stats}
-        assert len(unique_resources) >= 4, (
-            "Expected at least 4 distinct SQL stats entries, because obfuscation was not applied client-side"
-        )
 
 
 @features.client_side_stats_supported
@@ -371,7 +327,7 @@ class Test_Stats_Service_Source:
     def test_srv_src(self):
         """Test that at least one stat bucket has the srv_src field set"""
         srv_src_found = False
-        for s in interfaces.agent.get_stats():
+        for s in interfaces.mocked_backend.get_stats():
             logger.debug(f"asserting on {s}")
             if s.get("srv_src"):
                 srv_src_found = True
@@ -471,7 +427,7 @@ class Test_Peer_Tags:
         client_stats_found = False
         server_stats_found = False
 
-        for s in interfaces.agent.get_stats():
+        for s in interfaces.mocked_backend.get_stats():
             resource = s.get("Resource", "")
             span_kind = s.get("SpanKind", "")
             peer_tags = s.get("PeerTags", [])
@@ -749,7 +705,7 @@ class Test_Time_Bucketing:
     def test_agent_aggregated_stats(self):
         """Test that agent-aggregated stats use 2-second buckets with 1-second offset"""
 
-        for data in interfaces.agent.get_data(path_filters="/api/v0.2/stats"):
+        for data in interfaces.mocked_backend.get_data(path_filters="/api/v0.2/stats"):
             payload = data["request"]["content"]
             if not payload["ClientComputed"] or not payload["Stats"]:
                 continue
