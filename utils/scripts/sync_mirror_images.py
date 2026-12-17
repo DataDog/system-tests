@@ -46,7 +46,9 @@ from utils._context._image_mirror import repository  # noqa: E402
 LOCK_YAML = REPO_ROOT / "mirror_images.lock.yaml"
 
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
-_NOT_FOUND = re.compile(r"MANIFEST_UNKNOWN|NAME_UNKNOWN|NOT_FOUND|\b404\b|not found", re.IGNORECASE)
+# Only the registry's own not-found error codes: crane prints "HEAD ... 404, falling back on GET" before a GET
+# that may still fail with 401/403, and an auth failure must not be taken for a missing image.
+_NOT_FOUND = re.compile(r"\b(MANIFEST_UNKNOWN|NAME_UNKNOWN)\b")
 # Upstream failures worth retrying: Docker Hub's Cloudflare front answers 403 when it throttles, 429 is the
 # documented rate limit, and 5xx/network errors are transient.
 _RETRYABLE = re.compile(

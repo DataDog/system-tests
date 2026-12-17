@@ -118,6 +118,19 @@ class Test_SyncMirrorImages:
         with pytest.raises(RegistryError):
             sync(Crane(run=failing), [IMAGE], sign=True, jobs=1, run=failing)
 
+    def test_head_404_then_get_401_aborts_before_any_copy(self):
+        def head_404_then_get_401(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+            assert cmd[1] == "digest", cmd
+            stderr = (
+                f"HEAD request failed, falling back on GET: HEAD https://{cmd[2]}: unexpected status code 404 Not "
+                f"Found (HEAD responses have no body, use GET for details)\nError: GET https://{cmd[2]}: "
+                "UNAUTHORIZED: authentication required"
+            )
+            return subprocess.CompletedProcess(cmd, 1, "", stderr)
+
+        with pytest.raises(RegistryError, match="UNAUTHORIZED"):
+            sync(Crane(run=head_404_then_get_401), [IMAGE], sign=True, jobs=1, run=head_404_then_get_401)
+
     @pytest.mark.parametrize(
         "stderr",
         [
@@ -139,6 +152,12 @@ class Test_SyncMirrorImages:
         [
             "UNAUTHORIZED: authentication required",
             "DENIED: requested access to the resource is denied",
+            # crane falls back on GET after a HEAD 404, and the GET fails on auth: not a missing image
+            "HEAD request failed, falling back on GET: HEAD https://registry.ddbuild.io/v2/system-tests/mirror/"
+            "rockylinux/manifests/9: unexpected status code 404 Not Found (HEAD responses have no body, use GET for "
+            "details)\nError: GET https://registry.ddbuild.io/v2/system-tests/mirror/rockylinux/manifests/9: "
+            "UNAUTHORIZED: authentication required; [map[Action:pull Class: Name:system-tests/mirror/rockylinux "
+            "Type:repository]]",
         ],
     )
     def test_auth_errors_are_not_taken_for_a_missing_image(self, stderr: str):
