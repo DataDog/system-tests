@@ -84,7 +84,7 @@ def dockerfile_image_list(dockerfile: Path) -> list[str]:
 
     ARG defaults are substituted, unresolved placeholders are kept as-is. system-tests
     base-image aliases are skipped: they are not pulled by the Dockerfile, build.sh supplies
-    them as named build contexts (see utils/base_images/base_image.py).
+    them as named build contexts (see base_image_contexts).
     """
     result: list[str] = []
     args: dict[str, str] = {}
