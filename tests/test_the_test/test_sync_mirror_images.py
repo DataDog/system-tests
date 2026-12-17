@@ -62,10 +62,8 @@ class FakeRegistry:
         return [c for c in self.calls if c[:2] == ["crane", "copy"]]
 
 
-def _sync(registry: FakeRegistry, *, update_tags: bool = False, sign: bool = True) -> int:
-    return sync(
-        Crane(run=registry, retry_delays=(0, 0)), [IMAGE], sign=sign, update_tags=update_tags, jobs=1, run=registry
-    )
+def _sync(registry: FakeRegistry, *, sign: bool = True) -> int:
+    return sync(Crane(run=registry, retry_delays=(0, 0)), [IMAGE], sign=sign, jobs=1, run=registry)
 
 
 @scenarios.test_the_test
@@ -96,18 +94,6 @@ class Test_SyncMirrorImages:
         assert ["ddsign", "sign", f"{MIRROR}/rockylinux@{NEW}"] in registry.calls
         assert registry.refs[IMAGE.target] == OLD
 
-    def test_default_branch_moves_the_mutable_tag_within_the_mirror(self):
-        registry = FakeRegistry({KEEP_ALIVE: NEW, IMAGE.target: OLD})
-        assert _sync(registry, update_tags=True) == 0
-        assert registry.upstream_calls() == []
-        assert registry.refs[IMAGE.target] == NEW
-
-    def test_mutable_tag_is_not_moved_when_the_copy_failed(self):
-        registry = FakeRegistry({IMAGE.target: OLD}, copy_failures=["UNAUTHORIZED: authentication required"])
-        assert _sync(registry, update_tags=True) == 1
-        assert registry.refs[IMAGE.target] == OLD
-        assert not any(c[0] == "ddsign" for c in registry.calls)
-
     def test_rate_limited_copy_is_retried(self):
         registry = FakeRegistry({}, copy_failures=["unexpected status code 403 Forbidden", "429 Too Many Requests"])
         assert _sync(registry) == 0
@@ -130,7 +116,7 @@ class Test_SyncMirrorImages:
             return subprocess.CompletedProcess(cmd, 1, "", "UNAUTHORIZED: authentication required")
 
         with pytest.raises(RegistryError):
-            sync(Crane(run=failing), [IMAGE], sign=True, update_tags=False, jobs=1, run=failing)
+            sync(Crane(run=failing), [IMAGE], sign=True, jobs=1, run=failing)
 
     @pytest.mark.parametrize(
         "stderr",
@@ -149,7 +135,11 @@ class Test_SyncMirrorImages:
         assert crane.digest(f"{MIRROR}/never-mirrored-zz9:1") is None
 
     @pytest.mark.parametrize(
-        "stderr", ["UNAUTHORIZED: authentication required", "DENIED: requested access to the resource is denied"]
+        "stderr",
+        [
+            "UNAUTHORIZED: authentication required",
+            "DENIED: requested access to the resource is denied",
+        ],
     )
     def test_auth_errors_are_not_taken_for_a_missing_image(self, stderr: str):
         crane = Crane(run=lambda cmd: subprocess.CompletedProcess(cmd, 1, "", stderr))
@@ -158,7 +148,7 @@ class Test_SyncMirrorImages:
 
     def test_dry_run_only_reads_the_mirror(self):
         registry = FakeRegistry({IMAGE.target: OLD})
-        assert sync(Crane(run=registry), [IMAGE], sign=True, update_tags=True, dry_run=True, jobs=1, run=registry) == 0
+        assert sync(Crane(run=registry), [IMAGE], sign=True, dry_run=True, jobs=1, run=registry) == 0
         assert all(c[:2] == ["crane", "digest"] for c in registry.calls)
 
 

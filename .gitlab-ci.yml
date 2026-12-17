@@ -511,8 +511,8 @@ build_ci_image:
 #     already-mirrored images are not needlessly re-signed on every push.
 #
 # Consumers pull mirrored images by digest (utils/_context/_image_mirror.py), so
-# mirroring in a branch has no effect outside it. Only the default branch moves
-# the mutable mirror tags (`--update-tags`), which system-tests doesn't pull.
+# mirroring in a branch has no effect outside it. The script never moves the
+# mutable mirror tags (system-tests doesn't pull them).
 #
 # Weblog base images are not part of it: the build_base_images job pushes (and
 # signs) them in the mirror itself, see below.
@@ -572,12 +572,7 @@ mirror_images:
       fi
     # Copy any locked digest missing from the mirror (checked in the mirror only, by digest),
     # then sign the images copied during this run with ddsign.
-    - |
-      UPDATE_TAGS=""
-      if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
-        UPDATE_TAGS="--update-tags"
-      fi
-      python utils/scripts/sync_mirror_images.py --sign $UPDATE_TAGS
+    - python utils/scripts/sync_mirror_images.py --sign
   rules:
     - if: '$SCHEDULED_JOB == "" || $SCHEDULED_JOB == null'
 

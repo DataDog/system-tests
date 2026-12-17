@@ -3,7 +3,7 @@
 Run by the ``mirror_images`` CI job, on every branch, with crane on PATH and logged in to
 both the mirror and the upstream registries:
 
-    python utils/scripts/sync_mirror_images.py --sign [--update-tags]
+    python utils/scripts/sync_mirror_images.py --sign
 
 Consumers pull mirrored images by digest (``<mirror repository>@sha256:...``, see
 utils/_context/_image_mirror.py), never by tag, so this script only needs each locked
@@ -22,9 +22,8 @@ The keep-alive tag is unique to the digest, so pushing it never changes what ano
 pulls, and it keeps the digest tagged, in case the registry garbage-collects untagged manifests.
 
 The mutable mirror tag of the lock target (e.g. ``mirror/rockylinux:9``) is no longer used by
-system-tests. With ``--update-tags`` (passed on the default branch only), it is pointed at the
-locked digest, in the mirror only, for humans and external users. Branches never move it: a
-branch with an older lock would otherwise point it back at an older digest.
+system-tests, and this script never moves it: a branch with an older lock would otherwise point
+it back at an older digest.
 """
 
 import argparse
@@ -160,35 +159,29 @@ class Plan:
     present: list[LockedImage]
     to_tag: list[LockedImage]
     to_copy: list[LockedImage]
-    to_move: list[LockedImage]
 
 
-def plan(crane: Crane, images: list[LockedImage], *, update_tags: bool, jobs: int) -> Plan:
+def plan(crane: Crane, images: list[LockedImage], *, jobs: int) -> Plan:
     """Decide what to do for each image, from the mirror alone."""
 
-    def check(image: LockedImage) -> tuple[LockedImage, str, bool]:
+    def check(image: LockedImage) -> tuple[LockedImage, str]:
         if crane.digest(image.keep_alive) == image.digest:
-            state = "present"
-        elif crane.digest(image.pinned) == image.digest:
-            state = "tag"
-        else:
-            state = "copy"
-        move = update_tags and crane.digest(image.target) != image.digest
-        return image, state, move
+            return image, "present"
+        if crane.digest(image.pinned) == image.digest:
+            return image, "tag"
+        return image, "copy"
 
-    result = Plan(present=[], to_tag=[], to_copy=[], to_move=[])
+    result = Plan(present=[], to_tag=[], to_copy=[])
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = [pool.submit(check, image) for image in images]
         for future in futures:
             try:
-                image, state, move = future.result()
+                image, state = future.result()
             except RegistryError as exc:
                 errors.append(str(exc))
                 continue
             {"present": result.present, "tag": result.to_tag, "copy": result.to_copy}[state].append(image)
-            if move:
-                result.to_move.append(image)
 
     if errors:
         # auth, network or registry failure, not a 404: copying would hide it behind a flood of upstream calls
@@ -201,15 +194,14 @@ def sync(
     images: list[LockedImage],
     *,
     sign: bool,
-    update_tags: bool,
     dry_run: bool = False,
     jobs: int = 16,
     run: Runner = _run,
 ) -> int:
-    todo = plan(crane, images, update_tags=update_tags, jobs=jobs)
+    todo = plan(crane, images, jobs=jobs)
     print(
         f"{len(images)} locked image(s): {len(todo.present)} in the mirror, {len(todo.to_tag)} to tag in the mirror, "
-        f"{len(todo.to_copy)} to copy from upstream, {len(todo.to_move)} mutable tag(s) to update.",
+        f"{len(todo.to_copy)} to copy from upstream.",
         flush=True,
     )
     for image in todo.to_copy:
@@ -239,9 +231,6 @@ def sync(
             )
             if ok
         ]
-        # only once the digest is in the mirror
-        movable = [i for i in todo.to_move if i not in todo.to_copy or i in copied]
-        list(pool.map(lambda i: attempt(lambda: crane.tag(i.pinned, i.target_tag)), movable))
 
     if sign:
         for image in copied:
@@ -262,11 +251,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lock-yaml", type=Path, default=LOCK_YAML)
     parser.add_argument("--sign", action="store_true", help="Sign the images copied by this run with ddsign")
-    parser.add_argument(
-        "--update-tags",
-        action="store_true",
-        help="Also point the mutable mirror tags at the locked digests (default branch only)",
-    )
     parser.add_argument("--dry-run", action="store_true", help="Only print what would be done (registry reads only)")
     parser.add_argument("--jobs", type=int, default=16)
     args = parser.parse_args()
@@ -276,7 +260,6 @@ def main() -> int:
             Crane(),
             load_lock(args.lock_yaml),
             sign=args.sign,
-            update_tags=args.update_tags,
             dry_run=args.dry_run,
             jobs=args.jobs,
         )
