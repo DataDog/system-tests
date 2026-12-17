@@ -44,7 +44,6 @@
       "X-Content-Type-Options": "nosniff",
       "access-control-expose-headers": "X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason, CF-Ray, CF-Ray",
       "openai-processing-ms": "1248",
-      "openai-project": "proj_gt6TQZPRbZfoY2J9AQlEJMpd",
       "openai-version": "2020-10-01",
       "x-ratelimit-limit-requests": "10000",
       "x-ratelimit-limit-tokens": "30000000",
@@ -53,7 +52,6 @@
       "x-ratelimit-reset-requests": "6ms",
       "x-ratelimit-reset-tokens": "0s",
       "x-request-id": "req_ca38e30cf881469bacf4e442a80ff3a6",
-      "set-cookie": "__cf_bm=tl_08fFDOVhIRagH8B5plJgO0x9LE01R4Kt646iisLU-1796995719.1850197-1.0.1.1-FwSXKUc0CpGWLfGx6JSWqT5AJZUgWZmI3.6h5d_jhD58L7ArF.pWm5FBeH0uqCemsgmRMK2dCN1j_SQHG5WLqu5SrIiPjblPCoSGN8xn0yNzHN1Twn1v8QscPX5NKkyb; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=api.openai.com; Expires=Fri, 11 Dec 2026 13:58:41 GMT",
       "Content-Encoding": "gzip",
       "alt-svc": "h3=\":443\"; ma=86400"
     },
