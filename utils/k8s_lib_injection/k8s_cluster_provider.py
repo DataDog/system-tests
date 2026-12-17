@@ -8,9 +8,12 @@ import json
 import base64
 import time
 from pathlib import Path
+from utils._context._image_mirror import mirror_image
 from utils._logger import logger
 from utils.kubernetes import client, config
 from utils.k8s_lib_injection.k8s_command_utils import K8sLibInjectionError, execute_command
+
+KINDEST_NODE_IMAGE = "kindest/node:v1.25.3"
 
 
 class PrivateRegistryConfig:
@@ -380,8 +383,7 @@ class K8sKindClusterProvider(K8sClusterProvider):
         logger.info("Ensuring kind cluster")
         kind_command = (
             "kind create cluster "
-            "--image=kindest/node:v1.25.3"
-            "@sha256:f52781bc0d7a19fb6c405c2af83abfeb311f130707a0e219175677e366cc45d1 "
+            f"--image={mirror_image(KINDEST_NODE_IMAGE)} "
             f"--name {self.get_cluster_info().cluster_name} "
             f"--config {self.get_cluster_info().cluster_template} --wait 1m"
         )
