@@ -4,6 +4,7 @@ from pathlib import Path
 import yaml
 
 from utils import pytest, scenarios
+from utils._context._image_mirror import repository
 from utils.scripts import sync_mirror_images
 from utils.scripts.sync_mirror_images import Crane, LockedImage, RegistryError, load_lock, sync
 
@@ -25,7 +26,7 @@ class FakeRegistry:
     def _resolve(self, ref: str) -> str | None:
         if "@" in ref:
             repo, digest = ref.split("@")
-            return digest if any(r.startswith(repo) and d == digest for r, d in self.refs.items()) else None
+            return digest if any(repository(r) == repo and d == digest for r, d in self.refs.items()) else None
         return self.refs.get(ref)
 
     def __call__(self, cmd: list[str]) -> subprocess.CompletedProcess[str]:
