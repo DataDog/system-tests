@@ -2,7 +2,7 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2026 Datadog, Inc.
 
-from utils import context_propagation as cp
+from tests.integrations.crossed_integrations import utils as cp
 from utils import pytest, scenarios
 
 

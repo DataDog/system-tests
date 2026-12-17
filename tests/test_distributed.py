@@ -3,7 +3,8 @@
 # Copyright 2022 Datadog, Inc.
 
 import json
-from utils import context_propagation as cp, features, interfaces, scenarios, slow, weblog
+from tests.integrations.crossed_integrations import utils as cp
+from utils import features, interfaces, scenarios, slow, weblog
 from utils.dd_types import DataDogSpanLink
 
 

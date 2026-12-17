@@ -1,6 +1,7 @@
 import json
 
-from utils import context_propagation as cp, interfaces, scenarios, weblog, features, logger, HttpResponse
+from tests.integrations.crossed_integrations import utils as cp
+from utils import interfaces, scenarios, weblog, features, logger, HttpResponse
 from utils.buddies import java_buddy, _Weblog as Weblog
 from utils.dd_types import DataDogLibrarySpan
 

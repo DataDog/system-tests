@@ -367,9 +367,6 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
-    utils/_context_propagation.py:
-        scenario_groups: null
-        scenarios: [DEFAULT, CROSSED_TRACING_LIBRARIES, TEST_THE_TEST]
 
     utils/format/*:  # format.sh, run by the lint workflow
         scenario_groups: null
@@ -746,5 +743,9 @@ patterns:
         scenario_groups: [ end_to_end, open_telemetry]
     manifests/*:
         scenario_groups: null  # already handled by the manifest comparison
+    tests/integrations/crossed_integrations/utils.py:
+        scenario_groups: null
+        scenarios: [DEFAULT, CROSSED_TRACING_LIBRARIES, TEST_THE_TEST]
+
     tests/*:
         scenario_groups: null # dynamic selection
