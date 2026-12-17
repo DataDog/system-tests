@@ -157,6 +157,19 @@ class Test_ComputeLibrariesAndScenarios:
             "docker_ssi",
         )
 
+    def test_auto_inject_lock(self):
+        inputs = build_inputs(["utils/build/auto_inject.lock"])
+
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "docker_ssi,onboarding",
+        )
+
     @pytest.mark.parametrize("orchestrator", ["aws_ssi", "docker_ssi", "k8s_injector_dev", "k8s_ssi"])
     def test_ssi_orchestrator_file_selects_only_its_scenarios(self, orchestrator: str):
         """Editing the matrix of a family of SSI scenarios selects those scenarios, and not every scenario"""

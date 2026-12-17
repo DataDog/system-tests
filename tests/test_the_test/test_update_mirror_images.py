@@ -222,6 +222,7 @@ class Test_UpdateMirrorImages:
         format_script.write_text('ROOT = "."\nNODEJS_LINT_IMAGE = "lint:only"\nOTHER = ""\n', encoding="utf-8")
         monkeypatch.setattr(update_mirror_images, "FORMAT_SCRIPT", format_script)
         monkeypatch.setattr(update_mirror_images, "get_all_scenarios", list)
+        monkeypatch.setattr(update_mirror_images, "_kind_node_images", lambda: set())
 
         assert update_mirror_images.collect_images(set()) == ["lint:only", update_mirror_images.BUILDKIT_IMAGE]
 
