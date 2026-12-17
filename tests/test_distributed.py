@@ -347,7 +347,7 @@ class Test_ContextPropagation_Grpc:
         case = cp.make_propagation_case(seed)
         metadata = case.datadog_headers() if datadog_inbound else case.w3c_headers()
         payload = json.dumps({"action": "context_propagation", "downstream_url": self.DOWNSTREAM_HTTP_URL})
-        self.grpc_r = weblog.grpc(payload, metadata=metadata)
+        self.grpc_r = weblog.grpc(payload, metadata=metadata, timeout=10)
 
     def _http_to_grpc_headers(self) -> dict[str, list[str]]:
         assert self.r.status_code == 200, self.r.text

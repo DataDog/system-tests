@@ -315,6 +315,7 @@ class _Weblog:
         *,
         streaming: bool = False,
         metadata: dict[str, str] | list[tuple[str, str]] | None = None,
+        timeout: float | None = None,
     ):
         rid = "".join(random.choices(string.ascii_uppercase, k=36))
 
@@ -338,10 +339,10 @@ class _Weblog:
 
         try:
             if streaming:
-                for response in _grpc_client.ServerStream(request, metadata=grpc_metadata):
+                for response in _grpc_client.ServerStream(request, metadata=grpc_metadata, timeout=timeout):
                     response_data = response.string_value
             else:
-                response = _grpc_client.Unary(request, metadata=grpc_metadata)
+                response = _grpc_client.Unary(request, metadata=grpc_metadata, timeout=timeout)
                 response_data = response.string_value
 
         except Exception as e:
