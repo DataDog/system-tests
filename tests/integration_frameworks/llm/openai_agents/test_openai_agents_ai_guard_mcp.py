@@ -16,8 +16,7 @@ them, the test agent answers with an HTTP 500 and AI Guard fails open, leaving t
 import json
 from typing import Any
 
-from utils import features, pytest, scenarios
-from utils.docker_fixtures import FrameworkTestClientApi, TestAgentAPI
+from utils import FrameworkTestClientApi, TestAgentAPI, features, pytest, scenarios
 
 from tests.integration_frameworks.llm.utils import (
     AI_GUARD_LIBRARY_ENV,
@@ -27,7 +26,6 @@ from tests.integration_frameworks.llm.utils import (
     ai_guard_tool_calls,
     wait_for_ai_guard_spans,
 )
-from .utils import BaseOpenaiAgentsTest
 
 
 # The cassettes were recorded for these requests: changing them makes the cassettes miss.
@@ -63,7 +61,7 @@ def _search_issues_output(query: str) -> str:
 
 @features.ai_guard
 @scenarios.integration_frameworks
-class Test_OpenAiAgentsAiGuardMcp(BaseOpenaiAgentsTest):
+class Test_OpenAiAgentsAiGuardMcp:
     """openai-agents MCP tool calls are evaluated with the name the model sees, mapped to the MCP server's own name."""
 
     def test_ai_guard_openai_agents_mcp_prefixed_tool_name(
