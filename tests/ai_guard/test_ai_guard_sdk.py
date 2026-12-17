@@ -550,8 +550,10 @@ def _assert_mcp_evaluation(response: HttpResponse, scenario: dict[str, Any]) -> 
     assert body["action"] == scenario["action"]
     # A generated cassette answers with a reason unique to its scenario, so another reason means another cassette
     # answered. The recorded ones share the reason of the real backend: their match rests on the status above, as no
-    # other cassette holds their messages.
-    assert body["reason"] == scenario["reason"], f"not the reason of the scenario cassette: {body['reason']}"
+    # other cassette holds their messages. A recorded scenario has no reason before its first recording: the run that
+    # records it must not fail on it, or generate-ai-guard-cassettes.sh stops before it copies the recording.
+    if scenario["reason"] is not None:
+        assert body["reason"] == scenario["reason"], f"not the reason of the scenario cassette: {body['reason']}"
 
     def validate(span: DataDogLibrarySpan) -> bool:
         if span["resource"] != "ai_guard":
