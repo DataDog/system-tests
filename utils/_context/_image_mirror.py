@@ -30,6 +30,13 @@ image to its locked digest instead.
 
 Anything not listed in the lock file (locally built `system_tests/*` images,
 unmirrored refs) is left untouched.
+
+Run directly, it prints the named build contexts pinning a Dockerfile's mirrored FROM
+images, for build.sh (through utils/scripts/resolve-mirror-contexts.py):
+
+    python utils/_context/_image_mirror.py utils/build/docker/<library>/<weblog>.Dockerfile
+
+Only yaml is needed: it doesn't import the `utils` package, so it runs outside the venv.
 """
 
 from collections.abc import Iterable
@@ -37,6 +44,7 @@ import functools
 import os
 from pathlib import Path
 import re
+import sys
 
 import yaml
 
@@ -130,3 +138,20 @@ def unpinned_images(images: Iterable[str]) -> list[str]:
         for image in dict.fromkeys(images)
         if image not in mapping and not image.startswith(("system_tests/", "registry.ddbuild.io/"))
     ]
+
+
+def main(dockerfile: Path) -> None:
+    """Print one `<FROM image>=docker-image://<mirror repository>@sha256:...` line per mirrored FROM image."""
+    # base_image.py is stdlib-only: import it by its directory, not through the `utils` package
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "base_images"))
+    from base_image import dockerfile_image_list  # noqa: PLC0415
+
+    for image, context in mirror_build_contexts(dockerfile_image_list(dockerfile)).items():
+        # docker buildx parses this command's stdout as machine-readable context metadata
+        sys.stdout.write(f"{image}={context}\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:  # noqa: PLR2004
+        sys.exit(f"usage: {sys.argv[0]} DOCKERFILE")
+    main(Path(sys.argv[1]))
