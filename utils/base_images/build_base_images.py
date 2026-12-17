@@ -505,19 +505,6 @@ def _push_missing(tag: str, destinations: list[str], missing_destinations: list[
     create_manifest_list(missing_destinations, sources)
 
 
-def docker_hub_login() -> None:
-    """Log in to Docker Hub with $DOCKER_LOGIN / $DOCKER_LOGIN_PASS (set by CI), retrying with backoff.
-
-    Only called when there are base images to process: most commits change none, and then the job
-    makes no call to Docker Hub at all. Without credentials (e.g. a developer machine), the current
-    docker login is used.
-    """
-    if not os.environ.get("DOCKER_LOGIN") or not os.environ.get("DOCKER_LOGIN_PASS"):
-        logger.info("No DOCKER_LOGIN/DOCKER_LOGIN_PASS: using the current Docker Hub login")
-        return
-    _run_streaming([str(REPO_ROOT / "utils" / "scripts" / "docker-hub-login.sh")])
-
-
 def _run_for_targets(action: Callable[..., None], targets: list[tuple], **kwargs: str) -> list[str]:
     """Run ``action`` on every target in parallel and return the targets that failed."""
     failures = []
@@ -664,11 +651,6 @@ def main() -> None:
             logger.error("The committed lock is stale. Regenerate and commit it:")
             logger.error("  python utils/scripts/update-base-images-lock.py")
         sys.exit(1 if failures or drift else 0)
-
-    if targets:
-        docker_hub_login()
-    else:
-        logger.info("No base image to process: not logging in to Docker Hub")
 
     steps: list[tuple[Callable[..., None], dict[str, str]]]
     if args.platform:
