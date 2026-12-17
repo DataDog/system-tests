@@ -1,5 +1,9 @@
 """Per-subject opt-out suppresses evaluation telemetry, not flag results or exposures.
 
+Opt-out suppresses EVP evaluation events and trace annotations. The aggregate
+`feature_flag.evaluations` metric has no subject identifiers, so opt-out does
+not suppress it.
+
 Run the same assertions with support disabled (the default) and
 enabled. Each signal has its own class so manifests can describe SDK support.
 Validation reads the final captures after the scenario flushes and stops its
@@ -141,8 +145,8 @@ class _TelemetryContract:
         per_evaluation_allocations[0]["rules"] = [
             {"conditions": [{"attribute": ATTRIBUTE, "operator": "ONE_OF", "value": ["true"]}]}
         ]
-        # Separate allocation tags keep the later positive control from hiding
-        # metric leakage during the first phase. Both phases return the same value.
+        # Separate allocation tags keep each phase observable on its own in
+        # aggregate metrics. Both phases return the same value.
         per_evaluation_allocations.extend(
             make_ufc_fixture(per_evaluation_flag, allocation_key="resumed", serial_id=121)["flags"][
                 per_evaluation_flag
@@ -234,19 +238,16 @@ class Test_FFE_Evaluation_Telemetry_Opt_Out_EVP(_TelemetryContract):
 @features.feature_flags_evaluation_telemetry_opt_out
 @rfc(RFC)
 class Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics(_TelemetryContract):
+    """The aggregate evaluation metric has no subject identifiers, so opt-out keeps it."""
+
     def setup_counts(self) -> None:
         self.prepare("metrics")
 
     def test_counts(self) -> None:
         self.assert_evaluations()
         metrics = [metric for _, metric in interfaces.mocked_backend.get_metrics()]
-        for (flag, allocation_key), expected_count in self.expected_totals("allocation_key").items():
-            assert_metric_activity(
-                metrics,
-                flag,
-                allocation_key=allocation_key,
-                suppressed=expected_count == 0,
-            )
+        for flag, allocation_key in self.expected_totals("allocation_key"):
+            assert_metric_activity(metrics, flag, allocation_key=allocation_key, suppressed=False)
 
 
 @scenarios.feature_flagging_evaluation_telemetry_opt_out_disabled
