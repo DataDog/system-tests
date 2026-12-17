@@ -23,6 +23,8 @@ def main(scenarios: list[str], library: str, weblog: str, output: str | None = N
     existing_tags = []
     for image in get_docker_client().images.list():
         existing_tags.extend(image.tags)
+        # mirrored images are pulled by digest (see utils/_context/_image_mirror.py)
+        existing_tags.extend(image.attrs.get("RepoDigests") or [])
 
     # remove images that will be built locally
     images = {image for image in images if not image.startswith("system_tests/")}

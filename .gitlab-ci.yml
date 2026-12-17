@@ -20,8 +20,9 @@ stages:
 
 variables:
     TEST: 1
-    # dd-repo-tools mirror_images.py (pinned). Used by the mirror_images_* jobs, and
-    # picked up by update_mirror_images.py, which reads it from the environment.
+    # dd-repo-tools mirror_images.py (pinned). Picked up by update_mirror_images.py (in
+    # the mirror_images job), which reads it from the environment. The copy to the mirror
+    # is done by utils/scripts/sync_mirror_images.py, not by this tool's `mirror` command.
     # Keep in sync with the default in utils/scripts/update_mirror_images.py.
     MIRROR_IMAGES_URL: "https://binaries.ddbuild.io/dd-repo-tools/default/ca/457b58d8c5ae7dad8ce0cba3c5d99171a843d678/mirror_images.py"
     # Destination registry for mirrored CI images.
@@ -502,11 +503,16 @@ build_ci_image:
 #     mirror_images.yaml is out of date (regenerate + commit it with
 #     utils/scripts/update_mirror_images.py whenever scenarios or weblog
 #     Dockerfiles change);
-#   * pushes any image from the committed mirror_images.lock.yaml that is not yet
-#     present in MIRROR_DEST_REGISTRY. `mirror` checks the destination first and
-#     only copies what is missing, so re-running it is cheap and idempotent;
+#   * copies into MIRROR_DEST_REGISTRY every digest of the committed
+#     mirror_images.lock.yaml that the mirror lacks (utils/scripts/sync_mirror_images.py).
+#     It checks the mirror by digest, so when the lock didn't change it makes no
+#     call to Docker Hub (or any other upstream registry) at all;
 #   * signs every image copied during that run with ddsign (`--sign`), so
 #     already-mirrored images are not needlessly re-signed on every push.
+#
+# Consumers pull mirrored images by digest (utils/_context/_image_mirror.py), so
+# mirroring in a branch has no effect outside it. Only the default branch moves
+# the mutable mirror tags (`--update-tags`), which system-tests doesn't pull.
 #
 # Weblog base images are not part of it: the build_base_images job pushes (and
 # signs) them in the mirror itself, see below.
@@ -563,9 +569,14 @@ mirror_images:
         echo "   python utils/scripts/update_mirror_images.py"
         exit 1
       fi
-    # Push any locked image missing from the mirror (already-present images are skipped),
+    # Copy any locked digest missing from the mirror (checked in the mirror only, by digest),
     # then sign the images copied during this run with ddsign.
-    - uv run --no-config --no-project --script "$MIRROR_IMAGES_URL" mirror --sign
+    - |
+      UPDATE_TAGS=""
+      if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
+        UPDATE_TAGS="--update-tags"
+      fi
+      python utils/scripts/sync_mirror_images.py --sign $UPDATE_TAGS
   rules:
     - if: '$SCHEDULED_JOB == "" || $SCHEDULED_JOB == null'
 

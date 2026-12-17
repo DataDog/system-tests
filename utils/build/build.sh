@@ -320,6 +320,8 @@ build() {
                 # When the image mirror is enabled, create (or reuse) a buildx
                 # builder whose buildkitd daemon is configured to redirect all
                 # FROM pulls through registry.ddbuild.io/system-tests/mirror.
+                # That redirection resolves tags, so the mirrored FROM images are also
+                # pinned to their locked digest in the mirror, as named build contexts.
                 MIRROR_BUILDER_ARG=""
                 if [[ "${USE_IMAGE_MIRROR:-}" =~ ^(1|true|yes)$ ]]; then
                     if ! docker buildx inspect system-tests-mirror &>/dev/null 2>&1; then
@@ -328,6 +330,13 @@ build() {
                             --config "${SCRIPT_DIR}/docker/buildkitd.toml"
                     fi
                     MIRROR_BUILDER_ARG="--builder system-tests-mirror"
+
+                    MIRROR_CONTEXTS=$(python3 utils/scripts/resolve-mirror-contexts.py "$DOCKERFILE")
+                    if [[ -n "$MIRROR_CONTEXTS" ]]; then
+                        while IFS= read -r mirror_context; do
+                            BASE_IMAGE_CONTEXT_ARGS+=(--build-context "$mirror_context")
+                        done <<< "$MIRROR_CONTEXTS"
+                    fi
                 fi
 
                 GITHUB_TOKEN_SECRET_ARG=""
