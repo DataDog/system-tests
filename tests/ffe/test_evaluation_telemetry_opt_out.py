@@ -1,8 +1,8 @@
-"""Per-subject opt-out suppresses evaluation telemetry, not flag results or exposures.
+"""Per-subject opt-out suppresses subject-level evaluation telemetry only.
 
-Opt-out suppresses EVP evaluation events and trace annotations. The aggregate
-`feature_flag.evaluations` metric has no subject identifiers, so opt-out does
-not suppress it.
+Opt-out suppresses EVP evaluation events and trace annotations. It does not
+change flag results or exposures. The aggregate `feature_flag.evaluations`
+metric has no subject identifiers, so opt-out does not suppress it either.
 
 Run the same assertions with support disabled (the default) and
 enabled. Each signal has its own class so manifests can describe SDK support.
