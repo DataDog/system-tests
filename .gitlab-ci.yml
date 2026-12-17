@@ -102,7 +102,9 @@ compute_pipeline:
         git diff --name-only "$BASE_COMMIT" "$CI_COMMIT_SHA" >> modified_files.txt # List modified files
         cat modified_files.txt
         if grep -qx "utils/virtual_machine/virtual_machines.json" modified_files.txt; then
-          export SYSTEM_TESTS_FORCE_VMS=$(python -m utils.scripts.ci_orchestrators.gitlab_exporter "$BASE_COMMIT")
+          # export hides a failing command substitution, so assign first and stop on error.
+          SYSTEM_TESTS_FORCE_VMS=$(python -m utils.scripts.ci_orchestrators.gitlab_exporter "$BASE_COMMIT") || exit 1
+          export SYSTEM_TESTS_FORCE_VMS
           echo "Forcing modified VMs to run automatically: ${SYSTEM_TESTS_FORCE_VMS}"
         fi
         # Deliberate AWS SSI opt-in; shared callers keep the full matrix on main.
