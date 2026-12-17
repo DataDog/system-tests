@@ -397,7 +397,8 @@ generate_system_tests_lambda_proxy_image:
   before_script:
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
-    - echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    # pushes to Docker Hub: the login is needed, retried on Cloudflare challenges
+    - ./utils/scripts/docker-hub-login.sh
   script:
       - SYSTEM_TEST_BUILD_ATTEMPTS=3 SYSTEM_TEST_BUILD_TIMEOUT=240 ./build.sh -i lambda-proxy
       - docker push datadog/system-tests:lambda-proxy-v1
@@ -546,6 +547,7 @@ mirror_images:
     - tar -xzf /tmp/crane.tar.gz -C /usr/local/bin crane
     # This is the only job that pulls from Docker Hub (the mirror sources), so it
     # is the only one that needs Docker Hub auth (avoids unauthenticated rate limits).
+    # `crane auth login` only writes the local config, it never contacts Docker Hub: no retry needed.
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - echo "$DOCKER_LOGIN_PASS" | crane auth login index.docker.io --username "$DOCKER_LOGIN" --password-stdin
@@ -610,7 +612,8 @@ mirror_images:
   before_script:
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
-    - echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    # No `docker login` here: build_base_images.py logs in to Docker Hub (with retries) only when
+    # there are base images to process, so commits changing none make no call to Docker Hub.
     # Needed by --changed-only for the merge-base (CI clones are shallow); fails open if missing.
     - git fetch origin main
   rules:

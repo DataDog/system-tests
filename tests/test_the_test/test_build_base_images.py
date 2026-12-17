@@ -1254,6 +1254,51 @@ class Test_Main:
     calls are mocked; no real image is built.
     """
 
+    @pytest.fixture(autouse=True)
+    def _no_docker_hub_credentials(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DOCKER_LOGIN", raising=False)
+        monkeypatch.delenv("DOCKER_LOGIN_PASS", raising=False)
+
+    def test_no_docker_hub_login_without_base_image_to_process(self, monkeypatch: pytest.MonkeyPatch):
+        """--changed-only on a commit changing no base image: no call to Docker Hub at all."""
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--platform", "linux/arm64"])
+        monkeypatch.setattr(build_base_images, "_changed_libraries", set)
+        monkeypatch.setattr(build_base_images, "docker_hub_login", lambda: pytest.fail("must not log in"))
+        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+
+        build_base_images.main()
+
+    def test_docker_hub_login_before_processing_targets(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        calls: list[str] = []
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs", "--platform", "linux/amd64"])
+        monkeypatch.setattr(build_base_images, "_bake_file", lambda _library: tmp_path)
+        monkeypatch.setattr(
+            build_base_images,
+            "process_library",
+            lambda library: [(library, tmp_path, "t", "datadog/system-tests:test.base-123456789abc", tmp_path, "df")],
+        )
+        monkeypatch.setattr(build_base_images, "docker_hub_login", lambda: calls.append("login"))
+        monkeypatch.setattr(build_base_images, "build_platform", lambda *_a, **_k: calls.append("build"))
+
+        build_base_images.main()
+
+        assert calls == ["login", "build"]
+
+    def test_docker_hub_login_runs_the_retrying_script(self, monkeypatch: pytest.MonkeyPatch):
+        commands: list[list[str]] = []
+        monkeypatch.setenv("DOCKER_LOGIN", "user")
+        monkeypatch.setenv("DOCKER_LOGIN_PASS", "token")
+        monkeypatch.setattr(build_base_images, "_run_streaming", lambda cmd, **_k: commands.append(cmd))
+
+        build_base_images.docker_hub_login()
+
+        assert commands == [[str(Path("utils/scripts/docker-hub-login.sh").resolve())]]
+
+    def test_docker_hub_login_without_credentials_keeps_the_current_login(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(build_base_images, "_run_streaming", lambda *_a, **_k: pytest.fail("must not log in"))
+
+        build_base_images.docker_hub_login()
+
     def test_failed_target_causes_nonzero_exit(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs"])
         monkeypatch.setattr(build_base_images, "_bake_file", lambda _library: tmp_path)

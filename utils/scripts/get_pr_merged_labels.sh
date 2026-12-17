@@ -30,7 +30,7 @@ if [[ $CI_COMMIT_MESSAGE =~ ($PR_PATTERN) ]]; then
         echo "The PR $PR_NUMBER doesn't contain any docker build label "
         exit 0
     fi
-     echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    ./utils/scripts/docker-hub-login.sh
 
     #BUILD BUDDIES IMAGES
     if [ -z "$is_build_buddies" ]
