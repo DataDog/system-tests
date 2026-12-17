@@ -110,6 +110,10 @@ images:
     digest: sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95
     target: registry.ddbuild.io/system-tests/mirror/golang:1.26-alpine
     tag: 1.26-alpine
+  kindest/node:v1.25.3:
+    digest: sha256:f52781bc0d7a19fb6c405c2af83abfeb311f130707a0e219175677e366cc45d1
+    target: registry.ddbuild.io/system-tests/mirror/kindest/node:v1.25.3
+    tag: v1.25.3
   localstack/localstack:4.1:
     digest: sha256:97ccc65daec3542bd2cb3160d7355f11e89ad8027fd3c834b9d1197d197d866f
     target: registry.ddbuild.io/system-tests/mirror/localstack/localstack:4.1
