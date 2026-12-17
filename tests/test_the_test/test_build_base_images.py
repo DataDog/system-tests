@@ -850,6 +850,70 @@ class Test_BaseImageTag:
 
 @scenarios.test_the_test
 class Test_WaitForBaseImage:
+    @pytest.fixture(autouse=True)
+    def _no_docker_hub_credentials(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DOCKERHUB_USERNAME", raising=False)
+        monkeypatch.delenv("DOCKERHUB_TOKEN", raising=False)
+
+    @pytest.mark.parametrize("missing", ["DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN"])
+    def test_no_login_without_credentials(self, missing: str, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("DOCKERHUB_USERNAME", "user")
+        monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
+        monkeypatch.delenv(missing)
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: pytest.fail("must not login"))
+
+        wait_for_base_image._docker_login()  # noqa: SLF001
+
+    def test_login_with_credentials(self, monkeypatch: pytest.MonkeyPatch):
+        calls: list[tuple[list[str], object]] = []
+
+        def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+            calls.append((cmd, kwargs.get("input")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="Login Succeeded", stderr="")
+
+        monkeypatch.setenv("DOCKERHUB_USERNAME", "user")
+        monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+
+        wait_for_base_image._docker_login()  # noqa: SLF001
+
+        # the token goes through stdin, never on the command line
+        assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
+
+    def test_login_with_wrong_credentials_fails_fast(self, monkeypatch: pytest.MonkeyPatch):
+        calls = 0
+
+        def wrong_credentials(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess:
+            nonlocal calls
+            calls += 1
+            return subprocess.CompletedProcess([], 1, stdout="", stderr="incorrect username or password")
+
+        monkeypatch.setenv("DOCKERHUB_USERNAME", "user")
+        monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", wrong_credentials)
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+
+        with pytest.raises(SystemExit) as exit_info:
+            wait_for_base_image._docker_login()  # noqa: SLF001
+
+        assert exit_info.value.code == 1
+        assert calls == 1
+
+    def test_login_transient_error_is_retried(self, monkeypatch: pytest.MonkeyPatch):
+        results = iter(
+            [
+                subprocess.CompletedProcess([], 1, stdout="", stderr="net/http: TLS handshake timeout"),
+                subprocess.CompletedProcess([], 0, stdout="Login Succeeded", stderr=""),
+            ]
+        )
+
+        monkeypatch.setenv("DOCKERHUB_USERNAME", "user")
+        monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: next(results))
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+
+        wait_for_base_image._docker_login()  # noqa: SLF001
+
     def test_script_invocation_uses_repository_as_import_root(self, tmp_path: Path):
         wrapper = Path(__file__).resolve().parents[2] / "utils" / "scripts" / "wait-for-base-images.py"
         result = subprocess.run(
