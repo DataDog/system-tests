@@ -130,11 +130,3 @@ def unpinned_images(images: Iterable[str]) -> list[str]:
         for image in dict.fromkeys(images)
         if image not in mapping and not image.startswith(("system_tests/", "registry.ddbuild.io/"))
     ]
-
-
-def unpinned_image_warning(image: str, dockerfile: str) -> str:
-    return (
-        f"WARNING: {dockerfile}: FROM {image} is not pinned to a digest of mirror_images.lock.yaml: BuildKit "
-        "resolves its mutable tag, possibly on Docker Hub. Write it as in mirror_images.yaml, and run "
-        "utils/scripts/update_mirror_images.py"
-    )

@@ -83,7 +83,7 @@ class Test_MirrorImage:
 
 @scenarios.test_the_test
 class Test_ResolveMirrorContexts:
-    def test_warns_about_unpinned_from_images(self, tmp_path: Path):
+    def test_prints_the_contexts_of_mirrored_from_images(self, tmp_path: Path):
         lock = yaml.safe_load(_image_mirror._LOCK_PATH.read_text(encoding="utf-8"))
         mirrored = next(iter(lock["images"]))
         dockerfile = tmp_path / "Dockerfile"
@@ -99,7 +99,6 @@ class Test_ResolveMirrorContexts:
         )
 
         assert result.stdout.splitlines() == [f"{mirrored}=docker-image://{_image_mirror._mapping()[mirrored]}"]
-        assert "FROM docker.io/library/unmirrored-zz9:1 is not pinned" in result.stderr
 
 
 @scenarios.test_the_test
