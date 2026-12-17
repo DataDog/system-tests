@@ -6,6 +6,7 @@ once per serving process, and the flags provider must keep the configuration it 
 """
 
 import json
+import time
 
 from utils import HttpResponse, features, interfaces, scenarios, weblog
 from utils import remote_config as rc
@@ -27,7 +28,10 @@ FLAG_KEY = "test-flag"
 UFC_FIXTURE_DATA = make_ufc_fixture(FLAG_KEY, variation_values={"on": "on", "off": "off"})
 # SYSTEM_TESTS_PUMA_WORKERS in FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD
 _PUMA_WORKERS = 2
-_MAX_PRELOAD_EVALUATIONS = 40
+# A worker starts Remote Configuration on its first request and needs a few seconds to
+# acknowledge the flags, so the preload setup paces its evaluations up to a deadline.
+_PRELOAD_DEADLINE_SECONDS = 30
+_PRELOAD_EVALUATION_INTERVAL_SECONDS = 0.5
 
 
 def _set_flags_config() -> None:
@@ -100,14 +104,15 @@ class Test_FFE_RC_Preforking_Server:
         # attributes each response from the library's own spans.
         self.responses: list[HttpResponse] = []
         workers_with_flags: set[str] = set()
-        for _ in range(_MAX_PRELOAD_EVALUATIONS):
+        deadline = time.monotonic() + _PRELOAD_DEADLINE_SECONDS
+        while len(workers_with_flags) < _PUMA_WORKERS and time.monotonic() < deadline:
+            if self.responses:
+                time.sleep(_PRELOAD_EVALUATION_INTERVAL_SECONDS)
             response = evaluate_flag(FLAG_KEY)
             self.responses.append(response)
             runtime_id = response.headers.get("x-system-tests-runtime-id")
             if response.status_code == 200 and runtime_id and json.loads(response.text)["value"] == "on":
                 workers_with_flags.add(runtime_id)
-            if len(workers_with_flags) == _PUMA_WORKERS:
-                break
 
     def test_only_serving_workers_poll(self) -> None:
         interfaces.library_stdout.assert_presence(r"SYSTEM_TESTS_RC_STARTED_AT_BOOT=false")
