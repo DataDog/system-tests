@@ -5,6 +5,7 @@ EXPOSE 7777
 # Refresh the application route and dependencies baked into the base image.
 COPY utils/build/docker/nodejs/nextjs/package.json utils/build/docker/nodejs/nextjs/bun.lock ./
 COPY utils/build/docker/nodejs/nextjs/src/app/ffe ./src/app/ffe
+COPY utils/build/docker/nodejs/nextjs/src/app/make_distant_call ./src/app/make_distant_call
 COPY utils/build/docker/nodejs/nextjs/src/app/security ./src/app/security
 COPY utils/build/docker/nodejs/nextjs/src/instrumentation.js ./src/instrumentation.js
 RUN rm -rf node_modules \
