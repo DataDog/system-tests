@@ -38,7 +38,8 @@ class FakeRegistry:
                     raise AssertionError(f"upstream registry called: {cmd}")
                 digest = self._resolve(ref)
                 if digest is None:
-                    err, code = "MANIFEST_UNKNOWN: manifest unknown", 1
+                    # what registry.ddbuild.io answers, for a missing tag, digest or repository alike
+                    err, code = f"Error: GET https://{ref}: MANIFEST_UNKNOWN: manifest unknown; unknown tag=x", 1
                 else:
                     out = digest
             case ["crane", "tag", ref, tag]:
@@ -130,6 +131,30 @@ class Test_SyncMirrorImages:
 
         with pytest.raises(RegistryError):
             sync(Crane(run=failing), [IMAGE], sign=True, update_tags=False, jobs=1, run=failing)
+
+    @pytest.mark.parametrize(
+        "stderr",
+        [
+            # captured from registry.ddbuild.io on 2026-12-17: never-mirrored repository, missing digest
+            "HEAD request failed, falling back on GET: HEAD https://registry.ddbuild.io/v2/system-tests/mirror/"
+            "never-mirrored-zz9/manifests/1: unexpected status code 404 Not Found (HEAD responses have no body, "
+            "use GET for details)\nError: GET https://registry.ddbuild.io/v2/system-tests/mirror/never-mirrored-zz9/"
+            "manifests/1: MANIFEST_UNKNOWN: manifest unknown; unknown tag=1",
+            "Error: GET https://registry.ddbuild.io/v2/system-tests/mirror/golang/manifests/sha256:0000: "
+            "MANIFEST_UNKNOWN: manifest unknown; unknown manifest name=system-tests/mirror/golang revision=sha256:0000",
+        ],
+    )
+    def test_registry_not_found_answers(self, stderr: str):
+        crane = Crane(run=lambda cmd: subprocess.CompletedProcess(cmd, 1, "", stderr))
+        assert crane.digest(f"{MIRROR}/never-mirrored-zz9:1") is None
+
+    @pytest.mark.parametrize(
+        "stderr", ["UNAUTHORIZED: authentication required", "DENIED: requested access to the resource is denied"]
+    )
+    def test_auth_errors_are_not_taken_for_a_missing_image(self, stderr: str):
+        crane = Crane(run=lambda cmd: subprocess.CompletedProcess(cmd, 1, "", stderr))
+        with pytest.raises(RegistryError):
+            crane.digest(f"{MIRROR}/rockylinux:9")
 
     def test_dry_run_only_reads_the_mirror(self):
         registry = FakeRegistry({IMAGE.target: OLD})

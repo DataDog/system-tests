@@ -14,19 +14,19 @@ It is off by default: with the flag unset (local runs, or any environment where
 the mirror is not reachable) every reference is returned unchanged.
 
 The source -> target mapping is read from mirror_images.lock.yaml, which holds
-the exact target and digest for each mirrored image.  Mirror paths are laid out
-so that BuildKit's per-registry mirror protocol (utils/build/docker/buildkitd.toml)
-works without Dockerfile rewriting:
+the exact target and digest for each mirrored image, e.g.:
 
-  docker.io official images  -> mirror/library/<image>   (e.g. library/node:22-alpine)
+  docker.io official images  -> mirror/<image>           (e.g. mirror/golang, no library/)
   docker.io namespaced       -> mirror/<org>/<image>
   ghcr.io                    -> mirror/ghcr.io/<path>
   mcr.microsoft.com          -> mirror/mcr.microsoft.com/<path>
   public.ecr.aws             -> mirror/public.ecr.aws/<path>
 
-That protocol resolves tags, so weblog and parametric builds don't rely on it for
-mirrored images: `mirror_build_contexts` gives them named build contexts pinning
-each mirrored FROM image to its locked digest.
+Weblog and parametric builds don't rely on BuildKit's per-registry mirror
+(utils/build/docker/buildkitd.toml) for mirrored images: it resolves tags, and it
+looks official images up under mirror/library/<image>, where they are not.
+`mirror_build_contexts` gives them named build contexts pinning each mirrored FROM
+image to its locked digest instead.
 
 Anything not listed in the lock file (locally built `system_tests/*` images,
 unmirrored refs) is left untouched.
