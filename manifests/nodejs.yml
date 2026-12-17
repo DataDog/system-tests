@@ -231,7 +231,7 @@ manifest:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         express5: *ref_5_90_0
-  tests/ai_guard/test_ai_guard_sdk.py::Test_SamplingDecisionPropagation: incomplete_test_app (The weblog does not implement /ai_guard/requestdownstream)
+  tests/ai_guard/test_ai_guard_sdk.py::Test_SamplingDecisionPropagation: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
   tests/ai_guard/test_ai_guard_sdk.py::Test_SensitiveDataScanning:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)

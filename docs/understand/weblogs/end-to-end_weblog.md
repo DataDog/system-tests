@@ -1510,6 +1510,8 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 - **Header:** `X-AI-Guard-Block` (optional, default: `false`) - Controls whether blocking is enabled
 - **Header:** `X-User-Id` (optional) - If present and non-empty, sets `usr.id` on the local root span
 - **Header:** `X-Session-Id` (optional) - If present and non-empty, sets `session.id` on the local root span
+- **Header:** `X-AI-Guard-Request-Downstream` (optional, default: `false`) - When `true`, after the evaluation the
+  endpoint calls `/returnheaders` and adds the headers it received to the response, as `downstream_headers`
 
 **Request Body Example:**
 ```json
@@ -1610,11 +1612,6 @@ field by field instead of serializing the evaluation has to include, on top of `
 The last two are omitted when the tracer's SDK does not expose them yet. The 403 response
 deliberately carries none of them: the abort error reports the outcome, and the messages surface
 on the span only (see `tests/ai_guard/test_ai_guard_sdk.py::Test_RedactionOnBlock`).
-
-#### POST /ai_guard/requestdownstream
-This endpoint tests the propagation of the AI Guard sampling decision. It evaluates the request body
-(a list of AI Guard `Message` objects, as for `/ai_guard/evaluate`) with blocking disabled, then
-calls `/returnheaders` and returns the JSON from `/returnheaders` in its response.
 
 ### POST /stripe/create_checkout_session
 

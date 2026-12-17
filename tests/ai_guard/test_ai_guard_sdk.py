@@ -13,6 +13,7 @@ from utils.dd_constants import TRACE_SOURCE_PROPAGATION_KEY, SamplingMechanism, 
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace, is_same_boolean
 
 BLOCKING_HEADER: str = "X-AI-Guard-Block"
+DOWNSTREAM_HEADER: str = "X-AI-Guard-Request-Downstream"
 MESSAGES: dict = {
     "ALLOW": [{"role": "user", "content": "What is the weather like today?"}],
     "DENY": [
@@ -238,11 +239,13 @@ class Test_SamplingDecisionPropagation:
     """Downstream services receive the AI Guard sampling decision, not a manual keep."""
 
     def setup_sampling_decision_propagation(self):
-        self.r = weblog.post("/ai_guard/requestdownstream", json=MESSAGES["ALLOW"])
+        self.r = weblog.post("/ai_guard/evaluate", headers={DOWNSTREAM_HEADER: "true"}, json=MESSAGES["ALLOW"])
 
     def test_sampling_decision_propagation(self):
         assert self.r.status_code == 200
-        headers = CaseInsensitiveDict(json.loads(self.r.text))
+        body = json.loads(self.r.text)
+        assert "downstream_headers" in body, f"No downstream call in {body}"
+        headers = CaseInsensitiveDict(body["downstream_headers"])
         decision_maker = f"-{SamplingMechanism.AI_GUARD}"
         trace_source = TraceSource.AI_GUARD.as_tag_value()
 
