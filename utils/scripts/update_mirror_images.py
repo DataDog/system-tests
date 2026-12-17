@@ -40,6 +40,7 @@ from utils._context._scenarios import get_all_scenarios, DockerScenario  # noqa:
 from utils._context._scenarios.parametric import ParametricScenario  # noqa: E402
 from utils._context.containers import dockerfile_image_list  # noqa: E402
 from utils._context.weblog_metadata import WeblogMetaData  # noqa: E402
+from utils.k8s_lib_injection.k8s_cluster_provider import KINDEST_NODE_IMAGE  # noqa: E402
 
 # Pinned dd-repo-tools mirror_images.py (override with $MIRROR_IMAGES_URL).
 MIRROR_IMAGES_URL = os.environ.get(
@@ -134,9 +135,14 @@ def _format_images() -> set[str]:
     return {match.group(1)}
 
 
+def _kind_node_images() -> set[str]:
+    """Node image kind pulls when creating the lib-injection cluster."""
+    return {KINDEST_NODE_IMAGE}
+
+
 def collect_images(excluded: set[str]) -> list[str]:
     pairs = _library_weblog_pairs()
-    images: set[str] = _format_images()
+    images: set[str] = _format_images() | _kind_node_images()
     for scenario in get_all_scenarios():
         if scenario.name in excluded:
             continue

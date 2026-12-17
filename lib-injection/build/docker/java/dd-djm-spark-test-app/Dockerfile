@@ -1,4 +1,4 @@
-FROM apache/spark:3.4.4
+FROM 235494822917.dkr.ecr.us-east-1.amazonaws.com/system-tests/third-party/docker.io/apache/spark:3.4.4@sha256:1a506cfa2b24428d635194dacc97fb043092b61fa9f4543ffc2a67f864c308cf
 
 WORKDIR /opt/spark/work-dir
 

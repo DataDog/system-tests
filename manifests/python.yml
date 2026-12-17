@@ -2494,6 +2494,8 @@ manifest:
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard.py::TestAnthropicAiGuard: v4.11.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for anthropic-py@0.84.0 and version 4.17.1
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp:
+    - declaration: "missing_feature (requires the stdio args of dd-trace-py#22642, on main only until its backport dd-trace-py#22700 ships)"
+      component_version: '<4.19.0-dev'
     - weblog_declaration:
         anthropic-py@0.75.0: "irrelevant (anthropic<0.84.0 has no MCP tool helpers)"
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcpDisabled:
@@ -3306,6 +3308,7 @@ manifest:
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v4.15.2
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
