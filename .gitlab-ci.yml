@@ -605,7 +605,7 @@ mirror_images:
   before_script:
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
-    - echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    # No `docker login` here: build_base_images.py logs in (with retries) only when it has targets to build.
     # Needed by --changed-only for the merge-base (CI clones are shallow); fails open if missing.
     - git fetch origin main
   rules:
