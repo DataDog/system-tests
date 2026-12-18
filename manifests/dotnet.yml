@@ -373,6 +373,7 @@ manifest:
     - weblog_declaration:
         uds: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
         poc: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: v3.60.0
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v3.50.0
   tests/appsec/test_alpha.py::Test_Basic: v1.28.6
   tests/appsec/test_asm_standalone.py::Test_APISecurityStandalone: v3.17.0

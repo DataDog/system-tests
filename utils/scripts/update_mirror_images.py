@@ -6,7 +6,8 @@ Run from a system-tests checkout, with the runner venv active:
 
 It unions every Docker image required by the CI-run ``DockerScenario`` instances
 (across the full library x weblog matrix) and by the ``format.sh`` Node.js linters
-(declared in ``utils/format/steps.py``), records them in ``mirror_images.yaml`` via the
+(declared in ``utils/format/steps.py``), plus the buildkit image of the mirror buildx builder
+(``utils/_context/_mirror_builder.py``), records them in ``mirror_images.yaml`` via the
 dd-repo-tools ``mirror_images.py add`` command, then resolves digests into
 ``mirror_images.lock.yaml`` via ``lock``.
 
@@ -39,6 +40,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from utils._context._scenarios import get_all_scenarios, DockerScenario  # noqa: E402
 from utils._context._scenarios.parametric import ParametricScenario  # noqa: E402
 from utils._context.containers import dockerfile_image_list  # noqa: E402
+from utils._context._mirror_builder import BUILDKIT_IMAGE  # noqa: E402
 from utils._context.weblog_metadata import WeblogMetaData  # noqa: E402
 from utils.k8s_lib_injection.k8s_cluster_provider import KINDEST_NODE_IMAGE  # noqa: E402
 
@@ -142,7 +144,9 @@ def _kind_node_images() -> set[str]:
 
 def collect_images(excluded: set[str]) -> list[str]:
     pairs = _library_weblog_pairs()
-    images: set[str] = _format_images() | _kind_node_images()
+    # BUILDKIT_IMAGE: the buildkitd daemon of the builder that builds the weblogs and parametric
+    # test clients through the mirror. No scenario lists it, but buildx pulls it to start the builder.
+    images: set[str] = _format_images() | _kind_node_images() | {BUILDKIT_IMAGE}
     for scenario in get_all_scenarios():
         if scenario.name in excluded:
             continue

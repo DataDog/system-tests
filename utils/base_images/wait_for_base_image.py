@@ -55,14 +55,20 @@ _UNEXPECTED_ERROR_RETRY_DELAY = 10
 _WRONG_CREDENTIALS_ERROR = "incorrect username or password"
 
 
-def _docker_login() -> None:
-    """Log in to Docker Hub if DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are set, else do nothing."""
+def docker_login(
+    username_env: str = "DOCKERHUB_USERNAME",
+    token_env: str = "DOCKERHUB_TOKEN",  # noqa: S107 - name of the env var holding the token, not a token
+) -> None:
+    """Log in to Docker Hub if the username and token env vars are set, else do nothing.
 
-    username = os.environ.get("DOCKERHUB_USERNAME", "")
-    token = os.environ.get("DOCKERHUB_TOKEN", "")
+    Transient errors (e.g. Cloudflare challenges from Docker Hub) are retried; wrong credentials fail fast.
+    """
+
+    username = os.environ.get(username_env, "")
+    token = os.environ.get(token_env, "")
 
     if not username or not token:
-        logger.info("No Docker Hub credentials, inspecting images anonymously")
+        logger.info("No Docker Hub credentials (%s/%s), using the current Docker Hub login", username_env, token_env)
         return
 
     for attempt in range(1, _UNEXPECTED_ERROR_ATTEMPTS + 1):
@@ -182,7 +188,7 @@ def main() -> None:
         logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
         return
 
-    _docker_login()
+    docker_login()
 
     logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
 

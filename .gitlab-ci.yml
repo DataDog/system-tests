@@ -102,6 +102,12 @@ compute_pipeline:
         git archive "$BASE_COMMIT" -- manifests/ | tar -xC original/
         git diff --name-only "$BASE_COMMIT" "$CI_COMMIT_SHA" >> modified_files.txt # List modified files
         cat modified_files.txt
+        if grep -qx "utils/virtual_machine/virtual_machines.json" modified_files.txt; then
+          # export hides a failing command substitution, so assign first and stop on error.
+          SYSTEM_TESTS_FORCE_VMS=$(python -m utils.scripts.ci_orchestrators.gitlab_exporter "$BASE_COMMIT") || exit 1
+          export SYSTEM_TESTS_FORCE_VMS
+          echo "Forcing modified VMs to run automatically: ${SYSTEM_TESTS_FORCE_VMS}"
+        fi
         # Deliberate AWS SSI opt-in; shared callers keep the full matrix on main.
         python utils/scripts/compute_libraries_and_scenarios.py --select-main-push-from-diff >> impacted_scenarios.txt
         cat impacted_scenarios.txt
@@ -606,7 +612,7 @@ mirror_images:
   before_script:
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
-    - echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    # No `docker login` here: build_base_images.py logs in (with retries) only when it has targets to build.
     # Needed by --changed-only for the merge-base (CI clones are shallow); fails open if missing.
     - git fetch origin main
   rules:
