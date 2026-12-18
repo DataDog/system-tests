@@ -174,10 +174,7 @@ def _uncompress_values(trace_payload: dict, strings: list[str]) -> dict:
         if k == V1TracePayloadKeys.chunks.name:
             uncompressed_payload[k] = _uncompress_chunks_values(v, strings)
         else:
-            value = v
-            if k in _trace_key_strings and isinstance(value, int):
-                value = strings[value]
-            uncompressed_payload[k] = value
+            uncompressed_payload[k] = v
 
     return uncompressed_payload
 
@@ -356,13 +353,10 @@ def _uncompress_chunks_values(chunks: list, strings: list[str]) -> list:
     for chunk in chunks:
         uncompressed_chunk = {}
         for k, v in chunk.items():
-            value = v
-            if k in _chunk_key_strings and isinstance(value, int):
-                value = strings[value]
             if k == V1ChunkKeys.spans.name:
-                uncompressed_chunk[k] = _uncompress_spans_values(value, strings)
+                uncompressed_chunk[k] = _uncompress_spans_values(v, strings)
             else:
-                uncompressed_chunk[k] = value
+                uncompressed_chunk[k] = v
         uncompressed_chunks.append(uncompressed_chunk)
     return uncompressed_chunks
 
@@ -512,12 +506,10 @@ def _uncompress_span_links_list(span_links: list | None, strings: list[str]) -> 
                     # If attributes can't be uncompressed, keep as-is
                     uncompressed_link["attributes"] = _uncompress_attributes(attrs, strings)
 
-        # Resolve tracestateRef to tracestate (if present as integer key)
+        # Field 4 is a streaming string: an inline string or an index in the string table
         if "trace_state" in uncompressed_link:
-            trace_state = uncompressed_link["trace_state"]
-            # If trace_state is an integer, it might be a reference to strings array
-            if isinstance(trace_state, int) and trace_state < len(strings):
-                uncompressed_link["tracestate"] = strings[trace_state]
+            trace_state = uncompressed_link.pop("trace_state")
+            uncompressed_link["tracestate"] = strings[trace_state] if isinstance(trace_state, int) else trace_state
 
         uncompressed_links.append(uncompressed_link)
     return uncompressed_links

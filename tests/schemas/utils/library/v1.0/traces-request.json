@@ -1,6 +1,6 @@
 {
   "$id": "/library/v1.0/traces-request.json",
-  "description": "ETP/v1 (efficient trace payload) sent by tracers to /v1.0/traces. It describes the payload as deserialized by deserialize_v1_trace (utils/proxy/traces/trace_v1.py): msgpack integer keys are replaced by their name, string references are resolved against the payload string table, attribute lists are flattened into objects, and trace ids are hex encoded",
+  "description": "ETP/v1 (efficient trace payload) sent by tracers to /v1.0/traces. Any field may be omitted, and then takes its zero value, so only the chunk trace id is required (the deserializer needs it). It describes the payload as deserialized by deserialize_v1_trace (utils/proxy/traces/trace_v1.py): msgpack integer keys are replaced by their name, string references are resolved against the payload string table, attribute lists are flattened into objects, and trace ids are hex encoded",
   "type": "object",
   "properties": {
     "strings": {
@@ -26,12 +26,12 @@
   "definitions": {
     "chunk": {
       "type": "object",
-      "required": ["trace_id", "spans"],
+      "required": ["trace_id"],
       "properties": {
         "trace_id": { "$ref": "#/definitions/trace-id" },
         "spans": { "type": "array", "items": { "$ref": "#/definitions/span" } },
         "priority": { "type": "integer", "description": "Sampling priority (SamplingPriority), from -1 to 2" },
-        "sampling_mechanism": { "type": "integer", "description": "Mechanism that made the sampling decision (SamplingMechanism)" },
+        "sampling_mechanism": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Mechanism that made the sampling decision (SamplingMechanism)" },
         "origin": { "type": "string", "description": "Trace origin (e.g., 'rum', 'synthetics')" },
         "dropped_trace": { "type": "boolean", "description": "True when the chunk was dropped by the tracer sampler, and is only sent for stats computation" },
         "attributes": { "$ref": "#/definitions/attributes" }
@@ -39,7 +39,6 @@
     },
     "span": {
       "type": "object",
-      "required": ["name"],
       "properties": {
         "service": { "type": "string" },
         "name": { "type": "string" },
@@ -48,8 +47,8 @@
         "env": { "type": "string", "description": "v1 promotes env out of the attributes into a span field" },
         "version": { "type": "string", "description": "v1 promotes version out of the attributes into a span field" },
         "component": { "type": "string", "description": "v1 promotes the integration name out of the attributes into a span field" },
-        "span_id": { "type": "integer" },
-        "parent_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
+        "span_id": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+        "parent_id": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }, { "type": "null" }] },
         "start": { "type": "integer", "minimum": 0, "description": "Span start time in nanoseconds" },
         "duration": { "type": "integer", "minimum": 0, "description": "Span duration in nanoseconds" },
         "error": { "type": "boolean", "description": "v1 carries the error flag as a boolean, and not as an integer like v0.4 and v0.5" },
@@ -61,22 +60,16 @@
     },
     "span-link": {
       "type": "object",
-      "required": ["trace_id", "span_id"],
       "properties": {
         "trace_id": { "$ref": "#/definitions/trace-id" },
-        "span_id": { "type": "integer" },
+        "span_id": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
         "attributes": { "$ref": "#/definitions/attributes" },
-        "trace_state": {
-          "anyOf": [{ "type": "string" }, { "type": "integer" }],
-          "description": "W3C tracestate, either inlined or as an index in the string table. In the latter case, the deserializer adds the resolved value in tracestate"
-        },
-        "tracestate": { "type": "string", "description": "Resolved trace_state, added by the deserializer" },
-        "flags": { "type": "integer", "description": "W3C trace flags, with the bit 31 set when they are known" }
+        "tracestate": { "type": "string", "description": "W3C tracestate (field 4, a streaming string resolved by the deserializer)" },
+        "flags": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "W3C trace flags, with the bit 31 set when they are known" }
       }
     },
     "span-event": {
       "type": "object",
-      "required": ["name", "time_unix_nano"],
       "properties": {
         "name": { "type": "string" },
         "time_unix_nano": { "type": "integer", "minimum": 0, "description": "Event timestamp in nanoseconds" },

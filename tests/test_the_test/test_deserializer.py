@@ -11,6 +11,7 @@ import base64
 import json
 import msgpack
 from utils.proxy._deserializer import deserialize
+from utils.proxy._flow_writer import ObjectDumpEncoder
 from utils.proxy._utf8_validation import check_lone_surrogates, collect_invalid_utf8, unpackb
 from utils.proxy.trace_bytes_decoding import decode_v1_bytes_value_attribute
 from utils import pytest
@@ -369,9 +370,9 @@ def test_deserialize_v1_trace_key_value_list_attribute():
 def test_deserialize_v1_trace_validates_against_schema():
     """A full featured v1 payload must validate against /library/v1.0/traces-request.json.
 
-    /v1.0/traces is only used by the APM_TRACING_EFFICIENT_PAYLOAD scenario, and SchemaValidator
-    silently skips endpoints without a schema file. This test keeps the schema in sync with what
-    deserialize_v1_trace produces, without requiring an end-to-end run.
+    SchemaValidator silently skips endpoints without a schema file, and Test_DdtraceSchemas only
+    validates the payloads that tracers send during an end-to-end run. This test keeps the schema in
+    sync with what deserialize_v1_trace produces, without requiring an end-to-end run.
     """
     trace_id = bytes(range(16))
     content = msgpack.packb(
@@ -407,15 +408,15 @@ def test_deserialize_v1_trace_validates_against_schema():
                                     1: bytes(range(16, 32)),
                                     2: 987654321,
                                     3: ["link-key", 1, "link-value"],
-                                    # tracestate as an index in the string table: the deserializer
-                                    # keeps trace_state, and adds the resolved value in tracestate
-                                    4: 1,
+                                    4: "dd=s:2;t.dm:-3",
                                     5: 2147483649,
                                 }
                             ],
                             12: [{1: 1700000000000000001, 2: "exception", 3: ["type", 1, "RuntimeException"]}],
-                            13: "system-tests",
-                            14: "1.0.0",
+                            # each string is sent inline at most once per payload: env and version
+                            # repeat the payload env (7) and app_version (9), so they are indexes
+                            13: 6,
+                            14: 8,
                             15: "servlet",
                             16: 2,
                         }
@@ -428,15 +429,69 @@ def test_deserialize_v1_trace_validates_against_schema():
         }
     )
 
-    payload = deserialize_v1_trace(content)
+    # The schema sees the payload as persisted by the proxy, after a JSON round trip
+    payload = json.loads(json.dumps(deserialize_v1_trace(content), cls=ObjectDumpEncoder))
+    span = payload["chunks"][0]["spans"][0]
+    assert span["env"] == "system-tests"
+    assert span["version"] == "1.0.0"
+    assert span["span_links"][0]["tracestate"] == "dd=s:2;t.dm:-3"
+
     data = {"path": "/v1.0/traces", "log_filename": "v1.0_traces.json", "request": {"content": payload}}
     validator = SchemaValidator("library")
 
     assert [error.message for error in validator.get_errors(data)] == []
 
     # a tracer keeping the v0.4 integer error flag must be reported, and not silently ignored
-    payload["chunks"][0]["spans"][0]["error"] = 1
+    span["error"] = 1
     assert [error.data_path for error in validator.get_errors(data)] == ["$.chunks[].spans[].error"]
+
+
+@scenarios.test_the_test
+def test_deserialize_v1_trace_resolves_payload_and_chunk_string_refs():
+    """TracerPayload fields 2-9, the chunk origin and the span link tracestate are streaming strings.
+
+    When a tracer sends them as indexes in the string table, they must be resolved, and index 0 is
+    the empty string.
+    """
+    content = msgpack.packb(
+        {
+            1: ["php", "8.3.0", "1.28.0", "runtime-id", "prod", "weblog-host", "2.0.0", "rum", "svc", "op", "dd=s:1"],
+            2: 0,
+            3: 1,
+            4: 2,
+            5: 3,
+            6: 4,
+            7: 5,
+            8: 6,
+            9: 7,
+            11: [
+                {
+                    2: 8,
+                    4: [{1: 9, 2: 10, 4: 1, 11: [{1: bytes(16), 2: 2, 4: 11}]}],
+                    6: bytes(range(16)),
+                }
+            ],
+        }
+    )
+
+    payload = deserialize_v1_trace(content)
+
+    assert {k: v for k, v in payload.items() if k not in ("strings", "chunks")} == {
+        "container_id": "",
+        "language_name": "php",
+        "language_version": "8.3.0",
+        "tracer_version": "1.28.0",
+        "runtime_id": "runtime-id",
+        "env": "prod",
+        "hostname": "weblog-host",
+        "app_version": "2.0.0",
+    }
+    chunk = payload["chunks"][0]
+    assert chunk["origin"] == "rum"
+    span = chunk["spans"][0]
+    assert (span["service"], span["name"]) == ("svc", "op")
+    assert span["span_links"][0]["tracestate"] == "dd=s:1"
+    assert "trace_state" not in span["span_links"][0]
 
 
 @scenarios.test_the_test
