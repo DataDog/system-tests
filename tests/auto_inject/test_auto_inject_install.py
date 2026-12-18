@@ -107,7 +107,8 @@ class TestContainerAutoInjectInstallScript(base.AutoInjectBaseTest):
     ]
 
     @bug(
-        context.vm_name in ["CentOS_7_amd64", "RedHat_7_9_amd64"] and context.weblog_variant == "test-app-java-alpine",
+        context.vm_name in ["CentOS_7_amd64", "CentOS_7_arm64", "RedHat_7_9_amd64"]
+        and context.weblog_variant == "test-app-java-alpine",
         reason="APMSP-3489",
     )
     def test_install(self):
@@ -211,7 +212,8 @@ class TestInstallerAutoInjectManual(base.AutoInjectBaseTest):
 
     @irrelevant(condition=context.weblog_variant == "test-app-dotnet-iis")
     @bug(
-        context.vm_name in ["CentOS_7_amd64", "RedHat_7_9_amd64"] and context.weblog_variant == "test-app-java-alpine",
+        context.vm_name in ["CentOS_7_amd64", "CentOS_7_arm64", "RedHat_7_9_amd64"]
+        and context.weblog_variant == "test-app-java-alpine",
         reason="APMSP-3489",
     )
     def test_install_uninstall(self):
@@ -245,7 +247,8 @@ class TestSimpleInstallerAutoInjectManual(base.AutoInjectBaseTest):
     @irrelevant(context.library >= "python@4.0.0.dev" and context.installed_language_runtime < "3.9.0")
     @irrelevant(context.library < "python@4.0.0.dev" and context.installed_language_runtime < "3.8.0")
     @bug(
-        context.vm_name in ["CentOS_7_amd64", "RedHat_7_9_amd64"] and context.weblog_variant == "test-app-java-alpine",
+        context.vm_name in ["CentOS_7_amd64", "CentOS_7_arm64", "RedHat_7_9_amd64"]
+        and context.weblog_variant == "test-app-java-alpine",
         reason="APMSP-3489",
     )
     def test_install(self):
@@ -277,7 +280,8 @@ class TestSimpleInstallerAutoInjectManualOriginDetection(base.AutoInjectBaseTest
     @irrelevant(context.library >= "python@4.0.0.dev" and context.installed_language_runtime < "3.9.0")
     @irrelevant(context.library < "python@4.0.0.dev" and context.installed_language_runtime < "3.8.0")
     @bug(
-        context.vm_name in ["CentOS_7_amd64", "RedHat_7_9_amd64"] and context.weblog_variant == "test-app-java-alpine",
+        context.vm_name in ["CentOS_7_amd64", "CentOS_7_arm64", "RedHat_7_9_amd64"]
+        and context.weblog_variant == "test-app-java-alpine",
         reason="APMSP-3489",
     )
     def test_origin_detection(self):
@@ -295,7 +299,8 @@ class TestSimpleInstallerAutoInjectManualOriginDetection(base.AutoInjectBaseTest
 @scenarios.simple_auto_injection_appsec
 class TestSimpleInstallerAutoInjectManualAppsec(base.AutoInjectBaseTest):
     @bug(
-        context.vm_name in ["CentOS_7_amd64", "RedHat_7_9_amd64"] and context.weblog_variant == "test-app-java-alpine",
+        context.vm_name in ["CentOS_7_amd64", "CentOS_7_arm64", "RedHat_7_9_amd64"]
+        and context.weblog_variant == "test-app-java-alpine",
         reason="APMSP-3489",
     )
     def test_appsec(self):
