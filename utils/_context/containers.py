@@ -1088,15 +1088,17 @@ class AgentContainer(TestedContainer):
             return super().get_image_list(library, weblog)
 
         # the images that ADP_AGENT_IMAGE is built from
-        return [self.adp_base_image, ADP_IMAGE]
+        return [self.adp_base_image, mirror_image(ADP_IMAGE)]
 
     def _build_adp_agent_image(self) -> None:
         assert self.adp_base_image is not None
-        logger.stdout(f"Build {ADP_AGENT_IMAGE} from {self.adp_base_image} and {ADP_IMAGE}")
+        # like the base image, ADP comes from the image mirror when it is enabled (USE_IMAGE_MIRROR)
+        adp_image = mirror_image(ADP_IMAGE)
+        logger.stdout(f"Build {ADP_AGENT_IMAGE} from {self.adp_base_image} and {adp_image}")
         get_docker_client().images.build(
             path="utils/build/docker/agent/adp",
             tag=ADP_AGENT_IMAGE,
-            buildargs={"AGENT_IMAGE": self.adp_base_image, "ADP_IMAGE": ADP_IMAGE},
+            buildargs={"AGENT_IMAGE": self.adp_base_image, "ADP_IMAGE": adp_image},
             rm=True,
         )
 
