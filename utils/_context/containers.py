@@ -1379,12 +1379,17 @@ class WeblogContainer(TestedContainer):
             # The tracer logs to a dedicated file, so that the other loggers of the weblog can't interleave
             # their lines with its multi-line logs. JDK_JAVA_OPTIONS is read by the java launcher only, so it
             # does not replace the JAVA_TOOL_OPTIONS set by the weblogs
-            log_file_option = (
+            collect_tracer_coverage = os.environ.get("SYSTEM_TESTS_COLLECT_TRACER_COVERAGE") == "true"
+            java_options = [
                 f"-Ddatadog.slf4j.simpleLogger.logFile=/var/log/system-tests/{interfaces.JAVA_TRACER_LOG_FILENAME}"
-            )
+            ]
+            if collect_tracer_coverage:
+                java_options.append("-Xlog:class+load:file=/var/log/system-tests/classes.log")
+
             existing_options = self.environment.get("JDK_JAVA_OPTIONS")
+            combined_options = " ".join(java_options)
             self.environment["JDK_JAVA_OPTIONS"] = (
-                f"{existing_options} {log_file_option}" if existing_options else log_file_option
+                f"{existing_options} {combined_options}" if existing_options else combined_options
             )
 
             if not replay:
@@ -1394,6 +1399,11 @@ class WeblogContainer(TestedContainer):
                 log_file.unlink(missing_ok=True)
                 log_file.touch()
                 log_file.chmod(0o666)
+                if collect_tracer_coverage:
+                    classes_log_file = Path(f"{self.log_folder_path}/logs/classes.log")
+                    classes_log_file.unlink(missing_ok=True)
+                    classes_log_file.touch()
+                    classes_log_file.chmod(0o666)
 
         if library == "ruby" and "rails" in self.weblog_variant:
             # Ensure ruby on rails apps log to stdout
