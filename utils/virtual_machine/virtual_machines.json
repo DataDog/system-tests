@@ -431,7 +431,8 @@
             "aws_config": {
                 "ami_id": "ami-0cb7a00afccf30559",
                 "ami_instance_type": "t4g.medium",
-                "user": "centos"
+                "user": "centos",
+                "volume_size": 200
             },
             "os_type": "linux",
             "os_distro": "rpm",
