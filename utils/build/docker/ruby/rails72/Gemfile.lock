@@ -72,6 +72,7 @@ GEM
       minitest (>= 5.1)
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
+    amq-protocol (2.10.0)
     base64 (0.3.0)
     bcrypt (3.1.20)
     benchmark (0.4.1)
@@ -79,6 +80,9 @@ GEM
     bootsnap (1.18.6)
       msgpack (~> 1.2)
     builder (3.3.0)
+    bunny (2.24.0)
+      amq-protocol (~> 2.3)
+      sorted_set (~> 1, >= 1.0.2)
     byebug (12.0.0)
     coderay (1.1.3)
     concurrent-ruby (1.3.5)
@@ -258,6 +262,7 @@ GEM
       thor (~> 1.0, >= 1.2.2)
       zeitwerk (~> 2.6)
     rake (13.3.0)
+    rbtree (0.4.7)
     rdoc (6.14.2)
       erb
       psych (>= 4.0.0)
@@ -269,6 +274,8 @@ GEM
     ruby-kafka (1.5.0)
       digest-crc
     securerandom (0.4.1)
+    sorted_set (1.1.0)
+      rbtree
     sqlite3 (1.7.3)
       mini_portile2 (~> 2.8.0)
     stringio (3.1.7)
@@ -293,6 +300,7 @@ PLATFORMS
 
 DEPENDENCIES
   bootsnap
+  bunny (~> 2.24)
   datadog (~> 2.0)
   devise (~> 4.9)
   dogstatsd-ruby

@@ -72,6 +72,7 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
+    amq-protocol (2.10.0)
     base64 (0.3.0)
     bcrypt (3.1.20)
     benchmark (0.4.1)
@@ -79,6 +80,9 @@ GEM
     bootsnap (1.18.6)
       msgpack (~> 1.2)
     builder (3.3.0)
+    bunny (2.24.0)
+      amq-protocol (~> 2.3)
+      sorted_set (~> 1, >= 1.0.2)
     byebug (12.0.0)
     coderay (1.1.3)
     concurrent-ruby (1.3.5)
@@ -106,6 +110,8 @@ GEM
       faraday-net_http (>= 2.0, < 3.5)
       json
       logger
+    faraday-follow_redirects (0.5.0)
+      faraday (>= 1, < 3)
     faraday-net_http (3.4.1)
       net-http (>= 0.5.0)
     ffi (1.17.2)
@@ -134,13 +140,19 @@ GEM
     libdatadog (18.1.0.1.0-x86_64-linux)
     libddwaf (1.24.1.0.0)
       ffi (~> 1.0)
-    libddwaf (1.24.1.0.0-aarch64-linux)
+    libddwaf (1.24.1.0.0-aarch64-linux-gnu)
+      ffi (~> 1.0)
+    libddwaf (1.24.1.0.0-aarch64-linux-musl)
       ffi (~> 1.0)
     libddwaf (1.24.1.0.0-arm64-darwin)
       ffi (~> 1.0)
     libddwaf (1.24.1.0.0-x86_64-darwin)
       ffi (~> 1.0)
     libddwaf (1.24.1.0.0-x86_64-linux)
+      ffi (~> 1.0)
+    libddwaf (1.24.1.0.0-x86_64-linux-gnu)
+      ffi (~> 1.0)
+    libddwaf (1.24.1.0.0-x86_64-linux-musl)
       ffi (~> 1.0)
     logger (1.7.0)
     loofah (2.24.1)
@@ -242,6 +254,7 @@ GEM
       thor (~> 1.0, >= 1.2.2)
       zeitwerk (~> 2.6)
     rake (13.3.0)
+    rbtree (0.4.7)
     rdkafka (0.21.0)
       ffi (~> 1.15)
       mini_portile2 (~> 2.6)
@@ -255,6 +268,8 @@ GEM
       actionpack (>= 5.2)
       railties (>= 5.2)
     securerandom (0.4.1)
+    sorted_set (1.1.0)
+      rbtree
     sqlite3 (2.7.2)
       mini_portile2 (~> 2.8.0)
     sqlite3 (2.7.2-aarch64-linux-gnu)
@@ -298,10 +313,12 @@ PLATFORMS
 
 DEPENDENCIES
   bootsnap
+  bunny (~> 2.24)
   datadog (~> 2.0)
   devise (~> 4.9)
   dogstatsd-ruby
   faraday (~> 2.13.0)
+  faraday-follow_redirects (~> 0.3)
   pry-byebug
   puma (~> 6.0)
   rails (~> 8.0.0)

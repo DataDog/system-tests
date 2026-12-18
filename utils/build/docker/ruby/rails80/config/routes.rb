@@ -24,6 +24,8 @@ Rails.application.routes.draw do
 
   get '/kafka/produce' => 'system_test#kafka_produce'
   get '/kafka/consume' => 'system_test#kafka_consume'
+  get '/rabbitmq/produce' => 'system_test#rabbitmq_produce'
+  get '/rabbitmq/consume' => 'system_test#rabbitmq_consume'
 
   get '/params/:value' => 'system_test#handle_path_params'
   get '/spans' => 'system_test#generate_spans'

@@ -8,6 +8,7 @@ gem 'puma', '~> 6.0'
 gem 'bootsnap', require: false
 # Tracing related dependencies
 gem 'ruby-kafka', '~> 1.5.0'
+gem 'bunny', '~> 2.24'
 gem 'opentelemetry-api', '~> 1.5.0'
 gem 'opentelemetry-sdk', '~> 1.13.0'
 gem 'opentelemetry-common', '>= 0.23.0'

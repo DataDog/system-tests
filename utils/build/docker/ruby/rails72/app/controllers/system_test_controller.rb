@@ -1,4 +1,5 @@
 require "json"
+require "bunny"
 require "kafka"
 require "opentelemetry"
 
@@ -187,10 +188,12 @@ class SystemTestController < ApplicationController
     )
     producer = kafka.producer
     topic = request.params["topic"] || "DistributedTracing"
+    custom_headers = request.params["headers"].present? ? JSON.parse(request.params["headers"]) : {}
     begin
       producer.produce(
         "Hello, world!",
-        topic: topic
+        topic: topic,
+        headers: custom_headers
       )
       producer.deliver_messages
       producer.shutdown
@@ -207,17 +210,96 @@ class SystemTestController < ApplicationController
       socket_timeout: 20
     )
     topic = request.params["topic"] || "DistributedTracing"
+    downstream_url = request.params["downstream_url"]
+    result = nil
     begin
       kafka.each_message(topic: topic) do |message|
         if !message.nil?
           puts "Received message: #{message.value}"
+          raw_headers = {}
+          (message.headers || {}).each do |k, v|
+            raw_headers[k.to_s] = v.to_s unless v.nil?
+          end
+          result = { message: message.value, headers: raw_headers }
+          if downstream_url.present?
+            ext_response = Net::HTTP.get_response(URI(downstream_url))
+            result[:downstream_headers] = JSON.parse(ext_response.body)
+          end
           break
         end
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
     end
-    render plain: "Done"
+
+    if result
+      render json: JSON.generate(result), content_type: "application/json"
+    else
+      render plain: "Done", status: 500
+    end
+  end
+
+  def rabbitmq_produce
+    queue = request.params["queue"] || "DistributedTracingContextPropagation"
+    exchange = request.params["exchange"] || "DistributedTracingContextPropagation"
+    routing_key = request.params["routing_key"] || "DistributedTracingContextPropagationRoutingKey"
+    custom_headers = request.params["headers"].present? ? JSON.parse(request.params["headers"]) : {}
+
+    connection = Bunny.new("amqp://rabbitmq:5672")
+    connection.start
+    begin
+      channel = connection.create_channel
+      amqp_exchange = channel.direct(exchange, durable: true)
+      channel.queue(queue, durable: true).bind(amqp_exchange, routing_key: routing_key)
+      amqp_exchange.publish("Hello from Ruby RabbitMQ Context Propagation Test", routing_key: routing_key, headers: custom_headers)
+    ensure
+      connection.close
+    end
+
+    render json: JSON.generate({ result: "ok" }), content_type: "application/json"
+  end
+
+  def rabbitmq_consume
+    queue = request.params["queue"] || "DistributedTracingContextPropagation"
+    exchange = request.params["exchange"] || "DistributedTracingContextPropagation"
+    routing_key = request.params["routing_key"] || "DistributedTracingContextPropagationRoutingKey"
+    timeout = (request.params["timeout"] || 60).to_i
+    downstream_url = request.params["downstream_url"]
+
+    result = nil
+    connection = Bunny.new("amqp://rabbitmq:5672")
+    connection.start
+    begin
+      channel = connection.create_channel
+      amqp_exchange = channel.direct(exchange, durable: true)
+      amqp_queue = channel.queue(queue, durable: true).bind(amqp_exchange, routing_key: routing_key)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      while result.nil? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+        _delivery_info, properties, payload = amqp_queue.pop
+        if payload.nil?
+          sleep 0.1
+          next
+        end
+
+        raw_headers = {}
+        (properties.headers || {}).each do |k, v|
+          raw_headers[k.to_s] = v.to_s unless v.nil?
+        end
+        result = { message: payload, headers: raw_headers }
+        if downstream_url.present?
+          ext_response = Net::HTTP.get_response(URI(downstream_url))
+          result[:downstream_headers] = JSON.parse(ext_response.body)
+        end
+      end
+    ensure
+      connection.close
+    end
+
+    if result
+      render json: JSON.generate(result), content_type: "application/json"
+    else
+      render json: JSON.generate({ error: "Message not received" }), content_type: "application/json", status: 400
+    end
   end
 
   def request_downstream
