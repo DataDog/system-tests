@@ -117,6 +117,8 @@ class Test_TraceHeaders:
 
 
 @features.trace_data_integrity
+@scenarios.default
+@scenarios.apm_tracing_efficient_payload
 class Test_LibraryHeaders:
     """Misc test around headers sent by libraries"""
 
@@ -233,6 +235,20 @@ class Test_ValidUTF8:
 @scenarios.sampling
 @scenarios.default
 class Test_Agent:
+    def test_agent_info_lists_v1_traces(self):
+        """Agent /info lists the /v1.0/traces endpoint, so tracers can opt in to the efficient trace payload"""
+
+        info_responses = [
+            data for data in interfaces.library.get_data("/info") if data["response"]["status_code"] == 200
+        ]
+        assert info_responses, "No successful /info response from the agent has been captured"
+
+        for data in info_responses:
+            endpoints = data["response"]["content"]["endpoints"]
+            assert "/v1.0/traces" in endpoints, (
+                f"/v1.0/traces is missing from /info endpoints in {data['log_filename']}"
+            )
+
     def test_agent_do_not_drop_traces(self):
         """Agent does not drop traces"""
 
