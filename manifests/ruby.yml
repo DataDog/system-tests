@@ -2302,10 +2302,13 @@ manifest:
         "*": irrelevant
         rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
         rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        uds-rails: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
         rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        uds-rails: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)

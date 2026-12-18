@@ -186,6 +186,7 @@ manifest:
   tests/test_distributed.py::Test_ContextPropagation_Http::test_canary_not_leaked: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_distributed.py::Test_ContextPropagation_Http::test_datadog_inbound_headers: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_tracestate: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_distributed.py::Test_DistributedHttp: missing_feature
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts:  # Modified by easy win activation script
