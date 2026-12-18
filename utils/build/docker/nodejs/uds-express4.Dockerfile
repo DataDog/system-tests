@@ -6,6 +6,8 @@ COPY utils/build/docker/nodejs/express/app.js app.js
 COPY utils/build/docker/nodejs/express/fork_child.js fork_child.js
 COPY utils/build/docker/nodejs/express/debugger debugger
 COPY utils/build/docker/nodejs/express/integrations/messaging integrations/messaging
+COPY utils/build/docker/nodejs/express/integrations/grpc integrations/grpc
+COPY utils/grpc/weblog.proto integrations/grpc/weblog.proto
 
 EXPOSE 7777
 
