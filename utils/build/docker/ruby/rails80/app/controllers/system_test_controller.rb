@@ -1,4 +1,6 @@
 require 'json'
+require_relative '../../lib/grpc_weblog'
+require_relative '../../lib/rabbitmq_weblog'
 
 require 'datadog/kit/appsec/events'
 require 'rdkafka'
@@ -232,6 +234,16 @@ class SystemTestController < ApplicationController
     end
   end
 
+  def rabbitmq_produce
+    status, body = RabbitmqWeblog.produce(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
+  end
+
+  def rabbitmq_consume
+    status, body = RabbitmqWeblog.consume(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
+  end
+
   def request_downstream
     uri = URI('http://localhost:7777/returnheaders')
     ext_request = nil
@@ -244,6 +256,12 @@ class SystemTestController < ApplicationController
     end
 
     render json: ext_response.body, content_type: 'application/json'
+  end
+
+  def grpc_call
+    target = params[:target].presence || "localhost:#{GrpcWeblog::PORT}"
+    result = GrpcWeblog.call(target: target, downstream_url: params[:downstream_url].presence)
+    render json: result, content_type: 'application/json'
   end
 
   def return_headers

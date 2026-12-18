@@ -27,6 +27,7 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use integration::DatadogClientSpanBackend;
 
+mod grpc;
 mod integration;
 
 const VERSION_FILE: &str = "/binaries/SYSTEM_TESTS_LIBRARY_VERSION";
@@ -113,6 +114,8 @@ async fn main() {
     })
     .into_make_service_with_connect_info::<SocketAddr>();
 
+    tokio::spawn(grpc::serve());
+
     let listener = tokio::net::TcpListener::bind("0.0.0.0:7777").await.unwrap();
     println!("Listening on port 7777");
     axum::serve(listener, app).await.unwrap();
@@ -169,6 +172,7 @@ fn app(state: AppState) -> Router {
         )
         .route("/rasp/sqli", get(rasp_sqli))
         .route("/make_distant_call", get(make_distant_call))
+        .route("/grpc/call", get(grpc::grpc_call))
         .route(
             "/otel_drop_in_baggage_api_otel",
             get(otel_drop_in_baggage_api),

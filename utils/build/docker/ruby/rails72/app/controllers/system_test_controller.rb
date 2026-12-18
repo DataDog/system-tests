@@ -1,4 +1,6 @@
 require "json"
+require_relative "../../lib/rabbitmq_weblog"
+require_relative "../../lib/grpc_weblog"
 require "kafka"
 require "opentelemetry"
 
@@ -187,10 +189,12 @@ class SystemTestController < ApplicationController
     )
     producer = kafka.producer
     topic = request.params["topic"] || "DistributedTracing"
+    custom_headers = request.params["headers"].present? ? JSON.parse(request.params["headers"]) : {}
     begin
       producer.produce(
         "Hello, world!",
-        topic: topic
+        topic: topic,
+        headers: custom_headers
       )
       producer.deliver_messages
       producer.shutdown
@@ -207,17 +211,43 @@ class SystemTestController < ApplicationController
       socket_timeout: 20
     )
     topic = request.params["topic"] || "DistributedTracing"
+    downstream_url = request.params["downstream_url"]
+    result = nil
     begin
       kafka.each_message(topic: topic) do |message|
         if !message.nil?
           puts "Received message: #{message.value}"
+          raw_headers = {}
+          (message.headers || {}).each do |k, v|
+            raw_headers[k.to_s] = v.to_s unless v.nil?
+          end
+          result = { message: message.value, headers: raw_headers }
+          if downstream_url.present?
+            ext_response = Net::HTTP.get_response(URI(downstream_url))
+            result[:downstream_headers] = JSON.parse(ext_response.body)
+          end
           break
         end
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
     end
-    render plain: "Done"
+
+    if result
+      render json: JSON.generate(result), content_type: "application/json"
+    else
+      render plain: "Done", status: 500
+    end
+  end
+
+  def rabbitmq_produce
+    status, body = RabbitmqWeblog.produce(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
+  end
+
+  def rabbitmq_consume
+    status, body = RabbitmqWeblog.consume(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
   end
 
   def request_downstream
@@ -232,6 +262,12 @@ class SystemTestController < ApplicationController
     end
 
     render json: ext_response.body, content_type: "application/json"
+  end
+
+  def grpc_call
+    target = params[:target].presence || "localhost:#{GrpcWeblog::PORT}"
+    result = GrpcWeblog.call(target: target, downstream_url: params[:downstream_url].presence)
+    render json: result, content_type: "application/json"
   end
 
   def return_headers

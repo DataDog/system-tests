@@ -27,11 +27,15 @@ http = "1"
 opentelemetry = { version = "0.32", features = ["logs"] }
 opentelemetry-http = "0.32"
 opentelemetry_sdk = "0.32"
+prost = "0.14"
+prost-types = "0.14"
 reqwest = "0.13.4"
 reqwest-middleware = "0.5.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.150"
 tokio = { version = "1.52.3", features = ["macros", "process", "rt-multi-thread"] }
+tonic = "0.14"
+tonic-prost = "0.14"
 tracing = "0.1.44"
 # Version overridden by install_ddtrace.sh: tracing-opentelemetry 0.N depends on
 # opentelemetry 0.(N-1), so it is repinned to ~0.(otel_minor + 1) to track
@@ -58,3 +62,7 @@ tracing-subscriber = "0.3"
 # checkouts). Keep this rev on an OpenTelemetry minor that matches the pins above
 # so local builds resolve cleanly.
 datadog-opentelemetry = { git = "https://github.com/DataDog/dd-trace-rs", rev = "e2d2e95", package = "datadog-opentelemetry" }
+
+[build-dependencies]
+protoc-bin-vendored = "3"
+tonic-prost-build = "0.14"

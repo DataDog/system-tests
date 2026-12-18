@@ -42,6 +42,7 @@ const { snsPublish, snsConsume } = require('./integrations/messaging/aws/sns')
 const { sqsProduce, sqsConsume } = require('./integrations/messaging/aws/sqs')
 const { kafkaProduce, kafkaConsume } = require('./integrations/messaging/kafka/kafka')
 const { rabbitmqProduce, rabbitmqConsume } = require('./integrations/messaging/rabbitmq/rabbitmq')
+const { startGrpcServer, callGrpc } = require('./integrations/grpc')
 
 // Unstructured logging (plain text)
 const plainLogger = console
@@ -778,6 +779,16 @@ app.get('/returnheaders', (req, res) => {
   res.json({ ...req.headers })
 })
 
+app.get('/grpc/call', async (req, res) => {
+  try {
+    const target = req.query.target || '127.0.0.1:7778'
+    const result = await callGrpc(target, req.query.downstream_url)
+    res.type('application/json').send(result)
+  } catch (e) {
+    res.status(500).json({ error: String(e) })
+  }
+})
+
 app.get('/set_cookie', (req, res) => {
   const name = req.query.name
   const value = req.query.value
@@ -1013,6 +1024,8 @@ const initGraphQL = () => {
 }
 
 const startServer = () => {
+  const grpcServer = startGrpcServer()
+
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       if (req.url.startsWith('/resource_renaming')) {
@@ -1029,6 +1042,7 @@ const startServer = () => {
     // scenarios retain the weblog's historical signal behavior.
     if (process.env.SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED === 'true') {
       process.once('SIGTERM', () => {
+        grpcServer.forceShutdown()
         server.close(error => {
           if (error) {
             console.error('Failed to close server during SIGTERM:', error)

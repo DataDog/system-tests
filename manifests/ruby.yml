@@ -2283,7 +2283,7 @@ manifest:
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: incomplete_test_app (/kafka/produce and /kafka/consume do not support headers/downstream_url params or JSON header output)
+        rails72: missing_feature (ruby-kafka integration does not inject or extract trace context in message headers)
         rails80: missing_feature (rdkafka auto-instrumentation does not propagate context without karafka/waterdrop)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_consume_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_produce_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
@@ -2300,12 +2300,15 @@ manifest:
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: incomplete_test_app (Endpoint not implemented)
-        rails80: incomplete_test_app (Endpoint not implemented)
+        rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        uds-rails: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: missing_feature (Endpoint not implemented)
+        rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        uds-rails: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
@@ -3408,7 +3411,14 @@ manifest:
         sinatra41: missing_feature (Missing endpoint)
         uds-rails: v2.30.0  # TODO: a lower version might be supported
         uds-sinatra: missing_feature (Missing endpoint)
-  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on rails72, rails80 and uds-rails)
+        rails72: v2.50.0
+        rails80: v2.50.0
+        uds-rails: v2.50.0
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.23.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
