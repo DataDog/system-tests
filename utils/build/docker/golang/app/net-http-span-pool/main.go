@@ -19,6 +19,7 @@ import (
 	"systemtests.weblog/_shared/common"
 	"systemtests.weblog/_shared/dbm"
 	"systemtests.weblog/_shared/grpc"
+	"systemtests.weblog/_shared/rabbitmq"
 	"systemtests.weblog/_shared/rasp"
 
 	saramatrace "github.com/DataDog/dd-trace-go/contrib/IBM/sarama/v2"
@@ -310,6 +311,9 @@ func main() {
 		w.WriteHeader(status)
 		w.Write([]byte(message))
 	})
+
+	mux.HandleFunc("/rabbitmq/produce", rabbitmq.ProduceHandler)
+	mux.HandleFunc("/rabbitmq/consume", rabbitmq.ConsumeHandler)
 
 	mux.HandleFunc("/user_login_success_event", func(w http.ResponseWriter, r *http.Request) {
 		uquery := r.URL.Query()
