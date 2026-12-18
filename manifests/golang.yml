@@ -2487,7 +2487,7 @@ manifest:
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_migrated_single_key_propagate_valid: missing_feature (Need to remove b3=b3multi alias)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage: '>=2.5.0'  # Modified by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_header_D005: missing_feature  # Created by easy win activation script
-  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_percent_literal_D018: missing_feature
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_percent_literal_D018: incomplete_test_app (parametric app does not implement /trace/span/get_baggage)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_D008: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_all_D009: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_inject_header_D004: missing_feature  # Created by easy win activation script
