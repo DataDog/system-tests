@@ -1962,7 +1962,7 @@ manifest:
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_known_elements_not_duplicated
   : bug (APMAPI-2295)
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_member_max_length_with_long_origin
-  : bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
+  : bug (APMAPI-3089)
   tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_propagate_propagatedtags:
     - declaration: bug (APMAPI-1539)
       component_version: '>=1.11.0'
