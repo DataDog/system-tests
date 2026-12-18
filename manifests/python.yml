@@ -1240,6 +1240,10 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:
     - weblog_declaration:
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp_direct.py:
+    - weblog_declaration:
+        "*": v4.11.0
+        aiohttp: v4.17.0-rc1
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v4.13.0rc1
   tests/appsec/test_alpha.py:
     - weblog_declaration:

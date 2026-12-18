@@ -8,13 +8,16 @@ For each library with a `utils/build/docker/<library>/docker-bake.hcl` and each 
   3. Hardlinks those files + the Dockerfile into an isolated build context.
   4. Hashes normalized build arguments, the target platforms + that context.
   5. Appends "-<hash12>" to the base tag (e.g. `datadog/system-tests:express4.base-<hash12>`).
-  6. Skips if that tag already exists on both Docker Hub and the system-tests mirror
-     (``MIRROR_REGISTRY``, where CI pulls it from); otherwise publishes it as a multi-arch image:
-     each platform in ``PLATFORMS`` is built natively and pushed to Docker Hub as ``<tag>-<arch>``
-     (``--platform``, one CI job per architecture), then ``--merge`` combines those into a
-     manifest list under ``<tag>`` on Docker Hub and in the mirror, and signs the mirror copy with
-     ddsign. Each registry missing the tag gets it, copied from the other one if it has it already.
-     Without either flag, both steps run in sequence.
+  6. Skips if that tag already exists in the system-tests mirror (``MIRROR_REGISTRY``, where CI
+     pulls it from); otherwise publishes it as a multi-arch image: each platform in ``PLATFORMS``
+     is built natively and pushed to Docker Hub as ``<tag>-<arch>`` (``--platform``, one CI job
+     per architecture), then ``--merge`` combines those into a manifest list under ``<tag>`` on
+     Docker Hub, copies it to the mirror, and signs the mirror copy with ddsign. Without either
+     flag, both steps run in sequence.
+
+The mirror copy is only written once the Docker Hub copy exists, so a tag in the mirror is on
+Docker Hub too: an already published image is detected without any Docker Hub call, which keeps
+these jobs working when Docker Hub throttles or challenges the CI egress.
 
 Idempotent: never overwrites an existing tag. The prospective aliases and tags are compared with
 ``utils/build/docker/base-images.lock.json`` on every run. Use ``--update-lock`` to atomically
@@ -51,8 +54,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # this file is executed directly.
 try:
     from .base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from .wait_for_base_image import docker_login
 except ImportError:  # pragma: no cover - direct script execution
     from base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from wait_for_base_image import docker_login
 
 BUILD_CONTEXT_ROOT = REPO_ROOT / ".base_images_build"
 _LOGGER = logging.getLogger("build_base_images")
@@ -84,8 +89,12 @@ def platform_tag(tag: str, platform: str) -> str:
 
 
 def published_tags(tag: str) -> list[str]:
-    """Return every reference ``tag`` is published under: Docker Hub, then the system-tests mirror."""
-    return [tag, mirror_base_image(tag)]
+    """Return every reference ``tag`` is published under: the system-tests mirror, then Docker Hub.
+
+    The mirror comes first: it is only written after Docker Hub (see ``_push_missing``), so when it has
+    the tag, Docker Hub has it too and is not called.
+    """
+    return [mirror_base_image(tag), tag]
 
 
 def _bake_file(library: str) -> Path:
@@ -460,7 +469,8 @@ def build_platform(
     _library: str, bake_file: Path, target: str, tag: str, build_dir: Path, dockerfile: str, *, platform: str
 ) -> None:
     """Build and push the single-platform image that --merge later folds into ``tag``."""
-    # --merge copies the multi-arch image to the other registry when one of them already has it
+    # Mirror first: when it has the tag, Docker Hub is not called. When only Docker Hub has it,
+    # --merge copies it to the mirror.
     for published in published_tags(tag):
         if image_exists(published):
             logger.info("%s already exists, skipping", published)
@@ -478,22 +488,22 @@ def merge_platforms(
     _library: str, _bake_file: Path, _target: str, tag: str, _build_dir: Path, _dockerfile: str
 ) -> None:
     """Publish ``tag`` on Docker Hub and in the mirror, as a manifest list of its single-platform images."""
-    destinations = published_tags(tag)
-    missing_destinations = [destination for destination in destinations if not image_exists(destination)]
-    if missing_destinations:
-        _push_missing(tag, destinations, missing_destinations)
+    mirror_tag = mirror_base_image(tag)
+    if image_exists(mirror_tag):
+        # the mirror is written after Docker Hub: no need to check Docker Hub
+        logger.info("%s already exists, skipping the push", mirror_tag)
     else:
-        logger.info("%s already exists, skipping the push", ", ".join(destinations))
+        _push_missing(tag)
 
-    ensure_signed(mirror_base_image(tag))
+    ensure_signed(mirror_tag)
 
 
-def _push_missing(tag: str, destinations: list[str], missing_destinations: list[str]) -> None:
-    present = [destination for destination in destinations if destination not in missing_destinations]
-    if present:
-        # copy the existing multi-arch image as is, so both registries serve the same digest
-        sources = present[:1]
-    else:
+def _push_missing(tag: str) -> None:
+    """Publish ``tag`` on Docker Hub if it is missing there, then copy it to the mirror.
+
+    Never the other way around: a tag in the mirror must be on Docker Hub too (see ``published_tags``).
+    """
+    if not image_exists(tag):
         sources = [platform_tag(tag, platform) for platform in PLATFORMS]
         missing = [source for source in sources if not image_exists(source)]
         if missing:
@@ -501,8 +511,10 @@ def _push_missing(tag: str, destinations: list[str], missing_destinations: list[
                 f"Cannot create {tag}, single-platform image(s) not published: {', '.join(missing)} "
                 "(did every build_base_images_<arch> job succeed?)"
             )
+        create_manifest_list([tag], sources)
 
-    create_manifest_list(missing_destinations, sources)
+    # copy the multi-arch image as is, so both registries serve the same digest
+    create_manifest_list([mirror_base_image(tag)], [tag])
 
 
 def _run_for_targets(action: Callable[..., None], targets: list[tuple], **kwargs: str) -> list[str]:
@@ -651,6 +663,13 @@ def main() -> None:
             logger.error("The committed lock is stale. Regenerate and commit it:")
             logger.error("  python utils/scripts/update-base-images-lock.py")
         sys.exit(1 if failures or drift else 0)
+
+    # Only log in when there is something to build: most commits change no base image, and then the
+    # job makes no call to Docker Hub at all. The login is retried on transient Docker Hub errors.
+    if targets:
+        docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")
+    else:
+        logger.info("No base image to process: not logging in to Docker Hub")
 
     steps: list[tuple[Callable[..., None], dict[str, str]]]
     if args.platform:
