@@ -536,11 +536,8 @@ def _uncompress_span_events_list(span_events: list | None, strings: list[str]) -
                 if enum_key == V1SpanEventKeys.time:
                     uncompressed_event["time_unix_nano"] = value
                 elif enum_key == V1SpanEventKeys.name_value:
-                    # Resolve name_value from strings array if it's an integer
-                    if isinstance(value, int) and value < len(strings):
-                        uncompressed_event["name"] = strings[value]
-                    else:
-                        uncompressed_event["name"] = value
+                    # Field 2 is a streaming string: an inline string or an index in the string table
+                    uncompressed_event["name"] = strings[value] if isinstance(value, int) else value
                 else:
                     uncompressed_event[enum_key.name] = value
             except ValueError:

@@ -30,10 +30,10 @@
       "properties": {
         "trace_id": { "$ref": "#/definitions/trace-id" },
         "spans": { "type": "array", "items": { "$ref": "#/definitions/span" } },
-        "priority": { "type": "integer", "description": "Sampling priority (SamplingPriority), from -1 to 2" },
+        "priority": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647, "description": "Sampling priority (SamplingPriority), from -1 to 2" },
         "sampling_mechanism": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Mechanism that made the sampling decision (SamplingMechanism)" },
         "origin": { "type": "string", "description": "Trace origin (e.g., 'rum', 'synthetics')" },
-        "dropped_trace": { "type": "boolean", "description": "True when the chunk was dropped by the tracer sampler, and is only sent for stats computation" },
+        "dropped_trace": { "type": "boolean", "description": "Set by the agent from its own sampling decision. Tracers normally omit it" },
         "attributes": { "$ref": "#/definitions/attributes" }
       }
     },
@@ -43,12 +43,12 @@
         "service": { "type": "string" },
         "name": { "type": "string" },
         "resource": { "type": "string" },
-        "type": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "type": { "type": "string" },
         "env": { "type": "string", "description": "v1 promotes env out of the attributes into a span field" },
         "version": { "type": "string", "description": "v1 promotes version out of the attributes into a span field" },
         "component": { "type": "string", "description": "v1 promotes the integration name out of the attributes into a span field" },
         "span_id": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
-        "parent_id": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }, { "type": "null" }] },
+        "parent_id": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
         "start": { "type": "integer", "minimum": 0, "description": "Span start time in nanoseconds" },
         "duration": { "type": "integer", "minimum": 0, "description": "Span duration in nanoseconds" },
         "error": { "type": "boolean", "description": "v1 carries the error flag as a boolean, and not as an integer like v0.4 and v0.5" },

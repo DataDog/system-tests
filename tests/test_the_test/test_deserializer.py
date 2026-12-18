@@ -495,6 +495,66 @@ def test_deserialize_v1_trace_resolves_payload_and_chunk_string_refs():
 
 
 @scenarios.test_the_test
+def test_deserialize_v1_trace_resolves_streamed_back_references():
+    """Tracers don't send an explicit string table: they inline each string on first use, then send its index.
+
+    libdatadog writes the chunks (field 11) before the payload fields 2-9, and the chunk origin after
+    the spans, so payload fields often arrive as indexes of strings first seen in a span. dd-trace-go
+    sends the origin of every chunk after the first one with the same origin as an index.
+    """
+    content = msgpack.packb(
+        {
+            11: [
+                {
+                    6: bytes(range(16)),
+                    4: [{1: "svc", 2: "op", 3: "res", 13: "prod", 14: "2.0.0", 15: "net/http"}],
+                    2: "rum",  # 7
+                },
+                {
+                    6: bytes(range(16, 32)),
+                    4: [{1: 1, 2: "op2", 3: 3, 13: 4, 14: 5}],
+                    2: 7,
+                },
+            ],
+            2: 0,
+            3: "go",
+            4: "go1.23",
+            5: "v2.10.1",
+            6: "runtime-id",
+            7: 4,
+            8: 0,
+            9: 5,
+        }
+    )
+
+    payload = deserialize_v1_trace(content)
+
+    assert {k: v for k, v in payload.items() if k != "chunks"} == {
+        "container_id": "",
+        "language_name": "go",
+        "language_version": "go1.23",
+        "tracer_version": "v2.10.1",
+        "runtime_id": "runtime-id",
+        "env": "prod",
+        "hostname": "",
+        "app_version": "2.0.0",
+    }
+    first, second = payload["chunks"]
+    assert first["origin"] == second["origin"] == "rum"
+    span = second["spans"][0]
+    assert (span["service"], span["name"], span["resource"], span["env"], span["version"]) == (
+        "svc",
+        "op2",
+        "res",
+        "prod",
+        "2.0.0",
+    )
+
+    data = {"path": "/v1.0/traces", "log_filename": "v1.0_traces.json", "request": {"content": payload}}
+    assert [error.message for error in SchemaValidator("library").get_errors(data)] == []
+
+
+@scenarios.test_the_test
 def test_decode_appsec_s_value_accepts_bytes():
     """Test that _dd.appsec.s.* values arriving as bytes (e.g. MessagePack bin) are decoded.
 
