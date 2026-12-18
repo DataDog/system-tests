@@ -962,8 +962,8 @@ def _add_environment_extra_hosts(container: TestedContainer) -> None:
     } or None
 
 
-ADP_IMAGE = "datadog/agent-data-plane-dev:v158583361-7eae5c1d"
-"""Agent Data Plane (ADP) from an unmerged Saluki build: DataDog/saluki#3295, on the Saluki pipeline 158583361"""
+ADP_IMAGE = "datadog/agent-data-plane-dev:v162656583-6c557460"
+"""Agent Data Plane (ADP) from DataDog/saluki main at 6c557460357, on the Saluki pipeline 162656583"""
 
 ADP_AGENT_IMAGE = "system-tests/agent-adp:local"
 """The classic agent image with ADP_IMAGE in it, built from utils/build/docker/agent/adp"""
