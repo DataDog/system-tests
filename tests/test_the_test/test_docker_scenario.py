@@ -5,7 +5,7 @@ from utils import pytest
 
 from utils import interfaces, scenarios
 from utils._context._scenarios._core import FakeDatadogKey
-from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario
+from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario, EndToEndScenario
 from utils._context._scenarios.aws_lambda import _LambdaScenario
 from utils._context._scenarios.open_telemetry import _OpenTelemetryScenario
 from utils._context.containers import MsSqlServerContainer, ProxyContainer, TestedContainer as _TestedContainer
@@ -220,3 +220,26 @@ def test_lambda_extension_sends_to_the_mocked_backend_container() -> None:
     # removed in reverse order: the weblog stops before the mocked backend, that receives all it sends
     containers = scenario._containers  # noqa: SLF001
     assert containers.index(scenario.mocked_backend_container) < containers.index(weblog)
+
+
+@scenarios.test_the_test
+def test_uds_scenario_wires_proxy_and_weblog_without_tcp_agent_env() -> None:
+    scenario = DdTraceEndToEndScenario("FAKE_UDS", use_uds=True)
+
+    assert scenario.use_uds is True
+    assert scenario.uds_mode is True
+    assert scenario.uds_socket == "/var/run/datadog/apm.socket"
+    assert scenario.proxy_container.environment["SYSTEM_TESTS_UDS"] == "True"
+    assert scenario.weblog_container.environment["DD_APM_RECEIVER_SOCKET"] == "/var/run/datadog/apm.socket"
+    assert scenario.weblog_container.environment["DD_DOGSTATSD_SOCKET"] == "/var/run/datadog/dsd.socket"
+    for env_var in ("DD_AGENT_HOST", "DD_TRACE_AGENT_PORT", "DD_DOGSTATSD_HOST"):
+        assert env_var not in scenario.weblog_container.environment
+
+
+@scenarios.test_the_test
+def test_uds_scenario_rejects_incompatible_options() -> None:
+    with pytest.raises(ValueError, match="use_uds requires use_proxy"):
+        DdTraceEndToEndScenario("FAKE_UDS_NO_PROXY", use_uds=True, use_proxy_for_weblog=False)
+
+    with pytest.raises(ValueError, match="use_uds is incompatible with enable_ipv6"):
+        EndToEndScenario("FAKE_UDS_IPV6", weblog_categories=[], use_uds=True, enable_ipv6=True)

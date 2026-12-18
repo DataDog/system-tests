@@ -1722,7 +1722,6 @@ ENV DD_DATA_STREAMS_ENABLED=true
 
 * Framework + Version: rails70, spring-boot-3-native, express4.
 * Special Variants:
-  * uds-\<framework> for Unix Domain Sockets
   * \<framework>-<server> for specific servers (e.g., spring-boot-undertow).
   * \<framework>-otel for OpenTelemetry variants.
 * Language Consistency: Follow existing patterns in your language folder.
