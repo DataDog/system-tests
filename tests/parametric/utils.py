@@ -1,3 +1,5 @@
+from typing import Final
+
 from utils import pytest
 
 from utils import context, logger
@@ -7,6 +9,9 @@ parametrize = pytest.mark.parametrize
 
 # Minimum test agent version that supports client-side stats according to the spec
 MIN_AGENT_VERSION_FOR_CSS = "7.65.0"
+
+# Where the .NET SDK writes its logs on Linux when DD_TRACE_LOG_DIRECTORY isn't set
+DOTNET_DEFAULT_LOG_DIRECTORY: Final = "/var/log/datadog/dotnet"
 
 
 def enable_tracestats(
@@ -197,6 +202,27 @@ def find_log_components(
                         if record_message == log_message:
                             return log_record, scope_log, resource_log
     return None, None, None
+
+
+def get_tracer_logs(
+    test_library: APMLibrary, *, dotnet_log_directory: str = DOTNET_DEFAULT_LOG_DIRECTORY, include_stdout: bool = True
+) -> str:
+    """The logs that the SDK writes, such as its startup logs and configuration warnings.
+
+    The .NET SDK writes them to its dotnet-tracer-managed* files: pass dotnet_log_directory when the test sets
+    DD_TRACE_LOG_DIRECTORY. The other SDKs write them to the container output, read from stderr and stdout, or only
+    from stderr with include_stdout=False.
+    """
+    if test_library.lang == "dotnet":
+        success, logs = test_library.container_exec_run(
+            f"sh -c 'for log in {dotnet_log_directory}/dotnet-tracer-managed*; do "
+            '[ -f "$log" ] || continue; cat "$log" || exit 1; done\''
+        )
+        assert success, f"Could not read the .NET log files in {dotnet_log_directory}: {logs}"
+        return logs
+    if include_stdout:
+        return test_library.get_logs()
+    return test_library.container.logs(stderr=True, stdout=False).decode("utf-8")
 
 
 def find_log_record(log_payloads: list[dict], logger_name: str, log_message: str) -> dict | None:

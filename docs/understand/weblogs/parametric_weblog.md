@@ -1026,6 +1026,74 @@ Response: not declared by the reference server. It contains `value`, `reason`, `
 and `exposureHooks` when requested. Evaluation details expose `flagMetadata` as an object
 or `null`; adapters preserve the SDK metadata values and their types.
 
+#### `POST /ffe/core-provider`
+
+Called by `ParametricTestClientApi.ffe_core_provider()`. Node.js-only fresh-process
+portable-provider probe; it loads the `@datadog/openfeature-node-server/rules-based`
+bundle that `dd-trace` ships under `vendor/dist`, without importing or initializing
+the tracer. It does not require a separately installed Node provider package or
+public tracer wrapper exports.
+
+The request contains `operation` (`bootstrap`, `overlap`, `refresh`, `tracking`, `roundtrip`, or `invalid-codec`),
+portable `wire`, and an array of evaluation `contexts`. `refresh` additionally takes
+`replacementWire` and server-channel `fetchOptions`. The custom Fetch transport
+uses `SYSTEM_TESTS_FFE_RULES_BASE_URL`, as for the standalone rules helper.
+For `roundtrip`, `format: "rules"` retains the rules snapshot; any other value
+precomputes it for `contexts[0]`. Hashed (version 2) keys require a `clientFingerprint`
+advertising `assignment-encoding-flag-key-256-v1`; `format: "encoded"` alone does
+not select key encoding. The response includes serialized/restored snapshots and evaluations.
+`invalid-codec` accepts `invalidWires` and returns codec `diagnostics` values
+(strings or `null`), replacement `errorName` and `errorMessage`, and evaluations
+from the retained configuration.
+Each rejected input also reports the observed provider `status`, `errorEvents`,
+and `configurationChangedEvents`. Rejection must leave the provider ready without
+emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidStatus`
+before the final valid replacement, so later recovery cannot hide an error state.
+
+The response reports actual OpenFeature startup/final status, operation results,
+configuration-change notifications or explicit sink records, and tracer/runtime
+versions. Its top-level error/configuration-change, HTTP, and exposure-channel counts
+are read when the child process exits, so deferred activity is included.
+An unexpected failure, process timeout, or invalid child output returns HTTP 500.
+The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
+This does not test tracer hook attachment or delivery to an intake.
+
+#### `POST /ffe/fetch-precomputed-configuration`
+
+Called by `ParametricTestClientApi.ffe_fetch_precomputed_configuration()`. Node.js-only
+fresh-process probe of `fetchPrecomputedConfiguration()` from the Node SDK bundles
+vendored in the tracer package, not a standalone development dependency. The
+request has `options` using the SDK's public fields, optional
+`entryPoint` (`root` or `rules-based`), `abort`, `abortAfterMs`, `mutateContext`,
+`evaluate` (defaults to true), `trackExposures` (defaults to false), and optional evaluation `contexts`.
+
+The custom Fetch transport routes to `SYSTEM_TESTS_FFE_RULES_BASE_URL` without
+changing the generated path, query, headers, body, or request options. `requestUrl`
+records the SDK's original URL before this rewrite, and is absent when validation
+or cancellation prevents the Fetch call. The response contains a portable `wire`,
+codec `restored` wire, and `diagnostics`. When evaluation is enabled,
+`providerStatus`, `results`, and `nullable` contain the actual OpenFeature status,
+boolean evaluation details, and object evaluation details. `httpRequests` and
+`exposureEvents` count HTTP requests and exposure-channel events. A typed fetch
+failure instead returns `error` with
+`name`, `code`, `message`, and optional HTTP `status`. HTTP and exposure-channel
+counts are observed through process exit. Unexpected errors/timeouts are HTTP 500.
+`responseHeadersReceived` records whether the custom Fetch transport received the
+response headers before the SDK succeeded or failed. The deadline/cancellation
+tests use it to distinguish waiting for headers from reading the response body.
+`exposuresBeforeTracking` records the count after fetching/serialization and before
+provider registration. The explicit tracking control proves this adapter's capture
+path using the same channel; it does not create an uploader.
+No tracer or uploader is initialized. Future-only opt-out is checked with
+`evaluate: false` because the Node provider does not implement that policy.
+
+The shared mock accepts `POST /precompute-assignments`. Configure its independent
+timeline with `ffe_set_response(..., response_format="precomputed")`; `ffe_reset()`
+resets all three formats. `ffe_get_requests()` includes a detached parsed `body`
+for these POST requests, in addition to their path and headers. Encoding, selection,
+and opt-out results are scripted response cases, not an origin evaluator or rollout
+simulator. The encoded cases test response acceptance, not live negotiation.
+
 #### `POST /ffe/fetch-rules-configuration`
 
 Called by `ParametricTestClientApi.ffe_fetch_rules_configuration()`. Fetch and serialize portable rules in a process without tracer/provider initialization.

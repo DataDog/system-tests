@@ -1140,8 +1140,8 @@ manifest:
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery:
     - weblog_declaration:
         "*": *ref_5_20_0
-        express5: *ref_5_29_0
-        fastify: *ref_5_66_0
+        express5: 'v6.29.0'  # TODO: a lower version might be supported
+        fastify: 'v6.29.0'  # TODO: a lower version might be supported
         nextjs: *ref_6_26_0
     - declaration: bug (APPSEC-72098)
       component_version: *ref_6_28_0
@@ -1212,6 +1212,8 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: '>=5.139.0 <6.0.0 || >=6.28.0'
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
@@ -2130,7 +2132,7 @@ manifest:
       weblog: [anthropic-js@0.71.0]
     - declaration: missing_feature (APPSEC-69630, AI Guard/Anthropic integration not yet wired into INTEGRATION_FRAMEWORKS)
       excluded_weblog: [anthropic-js@0.71.0]
-  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: incomplete_test_app (anthropic-js weblog is missing the /mcp/create endpoint)
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: incomplete_test_app (anthropic-js weblog is missing the /mcp/create and /beta/create endpoints)
   tests/integration_frameworks/llm/anthropic/test_anthropic_apm.py::TestAnthropicApmMessages: *ref_5_71_0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages: *ref_5_71_0
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create:  # ephemeral cache TTL metrics not yet released
@@ -2809,6 +2811,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking: *ref_5_27_0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=6.21.0'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: incomplete_test_app (the test app always registers the Datadog OpenTelemetry TracerProvider)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: incomplete_test_app (the test app always registers the Datadog OpenTelemetry TracerProvider)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: incomplete_test_app (the test app always registers the Datadog OpenTelemetry TracerProvider)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: *ref_5_16_0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_with_tags:
     - declaration: missing_feature
@@ -2848,6 +2854,7 @@ manifest:
   :  # TODO: a lower version might be supported
     - declaration: missing_feature (Requires a release containing dd-trace-js#11111)
       component_version: <6.25.0
+  tests/parametric/test_ffe/test_core_provider.py: 'missing_feature (Requires a dd-trace-js release whose vendored openfeature-node-server bundle contains DatadogCoreProvider, openfeature-js-client#469)'
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: *ref_5_75_0
@@ -2855,6 +2862,7 @@ manifest:
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: *ref_6_25_0
+  tests/parametric/test_ffe/test_precomputed_configuration.py: 'missing_feature (Requires a dd-trace-js release whose vendored openfeature-node-server bundles contain fetchPrecomputedConfiguration and DatadogCoreProvider, openfeature-js-client#462 and #469)'
   tests/parametric/test_ffe/test_rules_configuration.py: 7.0.0-pre  # Exact development version until the first containing release is confirmed.
   tests/parametric/test_ffe/test_rules_configuration.py::Test_FFE_Rules_Configuration_Selection: missing_feature (FFL-3364 requires the Node flag-selection dependency update in dd-trace-js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v6.18.0
@@ -2952,7 +2960,9 @@ manifest:
   tests/parametric/test_library_tracestats.py::Test_Library_Tracestats::test_successes_errors_recorded_separately_TS006:  # TODO: a lower version might be supported
     - declaration: 'missing_feature (CSS v1.2.0: dd-trace-js groups error and success spans into the same aggregation bucket; ErrorSummary distinct from OkSummary is not produced)'
       component_version: <6.8.0
-  tests/parametric/test_library_tracestats.py::Test_Library_Tracestats::test_top_level_TS005: "missing_feature (CSS v1.2.0: dd-trace-js does not produce stats for nested top-level (service-entry) child spans when parent and child are in different services; only the outer span yields a stats entry)"
+  tests/parametric/test_library_tracestats.py::Test_Library_Tracestats::test_top_level_TS005:  # TODO: a lower version might be supported
+    - declaration: 'missing_feature (CSS v1.2.0: dd-trace-js does not produce stats for nested top-level (service-entry) child spans when parent and child are in different services; only the outer span yields a stats entry)'
+      component_version: <6.28.0
   tests/parametric/test_llm_observability/test_llm_observability.py::Test_CostTags:  # TODO: a lower version might be supported
     - declaration: missing_feature (cost_tags not yet supported in Node.js LLMObs SDK)
       component_version: <6.8.0
@@ -3052,9 +3062,13 @@ manifest:
   tests/parametric/test_otlp_trace_metrics.py::Test_FR06_Otel_Resource_Attributes::test_fr06_10_hostname: irrelevant (DD_HOSTNAME is only supported in Python)
   tests/parametric/test_otlp_trace_metrics.py::Test_FR06_Otel_Resource_Attributes::test_fr06_9_service_env_version: *ref_5_125_0
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_AdditionalTags::test_fr08_12_stats_additional_tags: missing_feature (DD_TRACE_STATS_ADDITIONAL_TAGS is not forwarded to the native OTLP trace-metrics exporter)
-  tests/parametric/test_otlp_trace_metrics.py::Test_FR08_Datadog_Attributes::test_fr08_13_is_trace_root: missing_feature (different-service child spans are not aggregated into OTLP trace-metric data points)
+  tests/parametric/test_otlp_trace_metrics.py::Test_FR08_Datadog_Attributes::test_fr08_13_is_trace_root:  # TODO: a lower version might be supported
+    - declaration: missing_feature (different-service child spans are not aggregated into OTLP trace-metric data points)
+      component_version: <6.28.0
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_Datadog_Attributes::test_fr08_14_peer_tags: missing_feature (Blocked on test-agent support for advertising a peer_tags allowlist in /info)
-  tests/parametric/test_otlp_trace_metrics.py::Test_FR08_Datadog_Attributes::test_fr08_5_top_level_child_different_service: missing_feature (different-service child spans are not aggregated into OTLP trace-metric data points)
+  tests/parametric/test_otlp_trace_metrics.py::Test_FR08_Datadog_Attributes::test_fr08_5_top_level_child_different_service:  # TODO: a lower version might be supported
+    - declaration: missing_feature (different-service child spans are not aggregated into OTLP trace-metric data points)
+      component_version: <6.28.0
   tests/parametric/test_parametric_endpoints.py::TestRemoteConfigApplyEndpoint: incomplete_test_app (POST /trace/remote-config/apply only implemented in the python parametric app)
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDSpan_Set_Resource: incomplete_test_app (set_resource endpoint is not implemented)
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDSpan_Start:  # The resource name of the child span is overidden by the parent span.
@@ -3084,6 +3098,7 @@ manifest:
       component_version: <6.8.0
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_disabled: bug (APMLP-270)
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v5.93.0
+  tests/parametric/test_profiling_remote_config.py: *ref_6_26_0
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling:  # Manual keep did not override the upstream drop decision
     - declaration: bug (APMAPI-1720)
       component_version: <6.20.0
@@ -3206,7 +3221,7 @@ manifest:
   tests/stats/test_stats.py::Test_Agent_Info_Endpoint:
     - weblog_declaration:
         express4: missing_feature
-        express5: missing_feature
+        express5: v6.28.0  # TODO: a lower version might be supported
         uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
@@ -3294,7 +3309,7 @@ manifest:
   tests/stats/test_stats.py::Test_Peer_Tags:
     - weblog_declaration:
         express4: missing_feature
-        express5: missing_feature
+        express5: v6.28.0  # TODO: a lower version might be supported
         uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
@@ -3339,7 +3354,7 @@ manifest:
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_400:
     - weblog_declaration:
         fastify: v6.16.0  # TODO: a lower version might be supported
-        nextjs: missing_feature
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_500:
     - weblog_declaration:
         express5: v6.16.0  # TODO: a lower version might be supported
@@ -3463,60 +3478,8 @@ manifest:
   tests/test_library_logs.py::Test_NoExceptions::test_dotnet: irrelevant (only for .NET)
   tests/test_library_logs.py::Test_NoExceptions::test_java_logs: irrelevant (only for Java)
   tests/test_library_logs.py::Test_NoExceptions::test_java_telemetry_logs: irrelevant (only for Java)
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration:  # TODO: a lower version might be supported
-    - declaration: missing_feature (dd-trace-js has no HTTP status environment configuration for these client or server override tests)
-      component_version: <6.25.0
-      weblog: [express5]
-    - declaration: missing_feature (dd-trace-js has no HTTP status environment configuration for these client or server override tests)
-      excluded_weblog: [express5]
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics:
-    - weblog_declaration:
-        "*": missing_feature
-        express5: *ref_6_0_0
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics::test_trace_metric_agrees_with_client_success:  # TODO: a lower version might be supported
-    - declaration: missing_feature (successful client trace metrics still report OTel error status)
-      component_version: <6.19.0
-      weblog: [express5]
-    - declaration: missing_feature (successful client trace metrics still report OTel error status)
-      excluded_weblog: [express5]
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics::test_trace_metric_agrees_with_server_success:  # TODO: a lower version might be supported
-    - declaration: missing_feature (successful server trace metrics still report OTel error status)
-      component_version: <6.19.0
-      weblog: [express5]
-    - declaration: missing_feature (successful server trace metrics still report OTel error status)
-      excluded_weblog: [express5]
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_SamplingRules:
-    - weblog_declaration:
-        "*": missing_feature
-        express4: missing_feature (OTel semantic resource names are not available when sampling decisions occur)
-        express5: v6.25.0  # TODO: a lower version might be supported
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client:
-    - weblog_declaration:
-        "*": missing_feature
-        express5: *ref_6_0_0
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client::test_peer_service_suppressed:  # TODO: a lower version might be supported
-    - declaration: missing_feature (peer.service default derivation remains enabled under OTel semantics)
-      component_version: <6.24.0
-      weblog: [express5]
-    - declaration: missing_feature (peer.service default derivation remains enabled under OTel semantics)
-      excluded_weblog: [express5]
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client::test_status_500_is_error:  # TODO: a lower version might be supported
-    - declaration: missing_feature (OTel status description includes the HTTP status code)
-      component_version: <6.25.0
-      weblog: [express5]
-    - declaration: missing_feature (OTel status description includes the HTTP status code)
-      excluded_weblog: [express5]
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server:
-    - weblog_declaration:
-        "*": missing_feature
-        express5: *ref_6_0_0
+  tests/test_otel_http_semantics.py: v6.25.0
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server::test_http_endpoint_retained_from_appsec: irrelevant (The AppSec endpoint retention request is specific to .NET)
-  tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server::test_http_endpoint_retained_from_resource_renaming:  # TODO: a lower version might be supported
-    - declaration: missing_feature (http.endpoint is not retained under OTel semantics)
-      component_version: <6.24.0
-      weblog: [express5]
-    - declaration: missing_feature (http.endpoint is not retained under OTel semantics)
-      excluded_weblog: [express5]
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
@@ -3524,6 +3487,7 @@ manifest:
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value:
     - weblog_declaration:
         express5: missing_feature
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_logs_blrp:
     - weblog_declaration:
         express5: missing_feature

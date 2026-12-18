@@ -212,6 +212,8 @@ patterns:
         scenario_groups: docker_ssi
     .github/workflows/run-end-to-end.yml:
         scenario_groups: end_to_end
+    .github/workflows/run-end-to-end.template:
+        scenario_groups: end_to_end
     .github/workflows/run-graphql.yml:
         scenario_groups: graphql
     .github/workflows/run-open-telemetry.yml:
@@ -289,6 +291,9 @@ patterns:
     utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh:
         scenario_groups: null
         libraries: null
+    utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py:
+        scenario_groups: null
+        libraries: null
     utils/scripts/ci_orchestrators/compute-time-stats.py:
         scenario_groups: null
         libraries: null
@@ -296,6 +301,12 @@ patterns:
         scenario_groups: null
         libraries: null
     utils/scripts/compute_libraries_and_scenarios.py:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/delete_stale_branches.sh:
+        scenario_groups: null
+        libraries: null
+    utils/scripts/gen_aiguard_mcp_sdk_cassettes.py:
         scenario_groups: null
         libraries: null
     utils/scripts/get-change-log.py:
@@ -360,6 +371,8 @@ patterns:
         scenario_groups: null
     utils/_features.py:
         scenarios: DEFAULT
+    utils/k8s/*:
+        scenario_groups: [lib_injection, lib_injection_appsec, lib_injection_profiling]
     utils/k8s_lib_injection*:
         scenario_groups: lib_injection
     utils/manifest/_internal/format.py:
@@ -386,6 +399,8 @@ patterns:
     utils/virtual_machine/*:
         scenario_groups: onboarding
 
+    utils/build/auto_inject.lock:
+        scenario_groups: [ docker_ssi, onboarding ]
     utils/build/ssi/*:
         scenario_groups: docker_ssi
     utils/build/virtual_machine/weblogs/dotnet/*:

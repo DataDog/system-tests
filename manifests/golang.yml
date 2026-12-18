@@ -814,6 +814,14 @@ manifest:
     - declaration: "missing_feature (Go does not export the AppSec JSON fallback over OTLP; dd-trace-go#5678)"
       component_version: '<2.13.0-dev.1'
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents: incomplete_test_app (The Go weblogs do not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_lfi_smoke:
+    - weblog_declaration:
+        '*': irrelevant (LFI detection requires Orchestrion)
+        fiber-v2-orchestrion: missing_feature (The Fiber weblog does not report the LFI rule match)
+        net-http-orchestrion: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_shi_smoke: irrelevant (there is no equivalent to system(3) in go)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding:
     - weblog_declaration:
         "*": v2.11.0-dev
@@ -2417,6 +2425,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash: irrelevant (Go crashtracking reports through Error Tracking EVP, not telemetry logs)
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: v2.11.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_telemetry_timeout: irrelevant (Go crashtracking reports through Error Tracking EVP, not telemetry logs)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v1.64.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled: v1.61.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way: irrelevant
@@ -2448,6 +2460,7 @@ manifest:
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart: incomplete_test_app (The parametric test app does not emit restart span links or preserve baggage)
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart_With_Extract_First: missing_feature (DD_TRACE_PROPAGATION_EXTRACT_FIRST=true is unsupported; dd-trace-go panics when extraction fails)
   tests/parametric/test_ffe/test_configuration_sources.py: v2.11.0-dev  # Easy win for all weblogs and version 2.10.1
+  tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: v2.5.0-dev
@@ -2456,6 +2469,7 @@ manifest:
   tests/parametric/test_ffe/test_exposure_hooks.py: v2.13.0-dev  # Easy win for all weblogs and version 2.12.0
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_evaluation_feature_aggregation: missing_feature (Test agent needs EVP flagevaluation capture)
   tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v2.10.1
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata:
@@ -2639,6 +2653,7 @@ manifest:
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_Write_Log: v2.10.1
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature (partial flushing not enabled by default)
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v2.2.3
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=2.8.0'
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_appsec_enabled_sst011: bug (APMAPI-737)
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_child_dropped_sst001: bug (APMAPI-737)
@@ -3203,6 +3218,7 @@ manifest:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs: v2.12.0-dev
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value: irrelevant (DD_TRACE_OTEL_ENABLED and the shared OTLP settings are not reported)
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_metrics:
     - declaration: incomplete_test_app (weblog does not import ddtrace/opentelemetry/metric)
       weblog: [net-http-span-pool]

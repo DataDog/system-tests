@@ -26,6 +26,7 @@ from utils._context.containers import (
 from utils._context.weblog_infrastructure import EndToEndWeblogInfra
 from utils._context.constants import WeblogCategory
 from utils._logger import logger
+from utils import usage_telemetry
 
 from .fake_datadog_keys import FakeDatadogKey
 from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups as all_scenario_groups
@@ -182,6 +183,7 @@ class DockerScenario(Scenario):
 
         for container in self._containers:
             if container.healthy is False:
+                usage_telemetry.run.container = container.name
                 pytest.exit(f"Container {container.name} can't be started", 1)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int):  # noqa: ARG002
@@ -374,13 +376,11 @@ class EndToEndScenario(DockerScenario):
                 self.library_interface_timeout = 25
             elif library in ("golang",):
                 self.library_interface_timeout = 10
-            elif library in ("nodejs", "ruby"):
+            elif library in ("nodejs", "python", "ruby"):
                 self.library_interface_timeout = 0
             elif library in ("php",):
                 # possibly something weird on obfuscator, let increase the delay for now
                 self.library_interface_timeout = 10
-            elif library in ("python",):
-                self.library_interface_timeout = 5
             else:
                 self.library_interface_timeout = 40
         else:

@@ -11,6 +11,9 @@ It never builds or pushes anything: updating the tag in the weblog's Dockerfile 
 base image dependency changes remains the contributor's responsibility (see
 docs/edit/update-docker-images.md).
 
+If `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are set, it logs in to Docker Hub first,
+to avoid the anonymous rate limit. They are optional: secrets are not available to PRs from forks.
+
 Deliberately depends only on the standard library (no `utils` package, no venv) so it
 can run as a plain CI step before the runner virtualenv is built.
 """
@@ -18,6 +21,7 @@ can run as a plain CI step before the runner virtualenv is built.
 import argparse
 import importlib.util
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -46,6 +50,51 @@ _MISSING_MANIFEST_ERRORS = ("manifest unknown", "no such manifest")
 # Other errors fail fast (e.g. unauthorized), unless they are transient (e.g. Docker Hub CDN): retried a few times
 _UNEXPECTED_ERROR_ATTEMPTS = 3
 _UNEXPECTED_ERROR_RETRY_DELAY = 10
+
+# Docker Hub's answer to `docker login` with a wrong username/token: a retry can't fix it
+_WRONG_CREDENTIALS_ERROR = "incorrect username or password"
+
+
+def docker_login(
+    username_env: str = "DOCKERHUB_USERNAME",
+    token_env: str = "DOCKERHUB_TOKEN",  # noqa: S107 - name of the env var holding the token, not a token
+) -> None:
+    """Log in to Docker Hub if the username and token env vars are set, else do nothing.
+
+    Transient errors (e.g. Cloudflare challenges from Docker Hub) are retried; wrong credentials fail fast.
+    """
+
+    username = os.environ.get(username_env, "")
+    token = os.environ.get(token_env, "")
+
+    if not username or not token:
+        logger.info("No Docker Hub credentials (%s/%s), using the current Docker Hub login", username_env, token_env)
+        return
+
+    for attempt in range(1, _UNEXPECTED_ERROR_ATTEMPTS + 1):
+        result = subprocess.run(
+            ["docker", "login", "--username", username, "--password-stdin"],
+            input=token,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            logger.info("Logged in to Docker Hub")
+            return
+
+        error = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
+        logger.error("Error: failed to log in to Docker Hub")
+        if error:
+            logger.error("%s", error)
+
+        if _WRONG_CREDENTIALS_ERROR in error.lower() or attempt >= _UNEXPECTED_ERROR_ATTEMPTS:
+            sys.exit(1)
+
+        logger.info(
+            "Retrying in %ss (%s/%s)...", _UNEXPECTED_ERROR_RETRY_DELAY, attempt, _UNEXPECTED_ERROR_ATTEMPTS - 1
+        )
+        time.sleep(_UNEXPECTED_ERROR_RETRY_DELAY)
 
 
 def _metadata_weblogs(metadata_lines: list[str]) -> tuple[set[str], dict[str, set[str]]]:
@@ -138,6 +187,8 @@ def main() -> None:
     if image_tag is None:
         logger.info("%s has no Dockerfile, nothing to wait for", args.weblog)
         return
+
+    docker_login()
 
     logger.info("Waiting for %s to be available on Docker Hub (timeout: %ss)", image_tag, args.timeout)
 
