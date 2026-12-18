@@ -2322,6 +2322,9 @@ def ai_guard_evaluate():
         # mcp_servers is only passed when sent, so tracers without the argument keep working.
         kwargs = {"mcp_servers": mcp_servers} if mcp_servers is not None else {}
         evaluation = client.evaluate(messages, Options(block=should_block), **kwargs)
+        if flask_request.headers.get("X-AI-Guard-Request-Downstream", "false").lower() == "true":
+            downstream = urllib3.PoolManager().request("GET", "http://localhost:7777/returnheaders")
+            return jsonify({**evaluation, "downstream_headers": json.loads(downstream.data)}), 200
         return jsonify(evaluation), 200
 
     except AIGuardAbortError as e:

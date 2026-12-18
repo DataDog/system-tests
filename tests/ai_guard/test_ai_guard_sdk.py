@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from requests.structures import CaseInsensitiveDict
+
 from tests.appsec.utils import assert_all_spans_have_apm_disabled_marker
 from utils import context, interfaces, scenarios, weblog, features, rfc
 from utils._weblog import HttpResponse
@@ -11,6 +13,7 @@ from utils.dd_constants import TRACE_SOURCE_PROPAGATION_KEY, SamplingMechanism, 
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace, is_same_boolean
 
 BLOCKING_HEADER: str = "X-AI-Guard-Block"
+DOWNSTREAM_HEADER: str = "X-AI-Guard-Request-Downstream"
 MESSAGES: dict = {
     "ALLOW": [{"role": "user", "content": "What is the weather like today?"}],
     "DENY": [
@@ -228,6 +231,36 @@ class Test_RootSpanUserKeep:
             assert root_span.get("meta", {}).get("_dd.p.dm") == "-" + str(SamplingMechanism.AI_GUARD), (
                 "Decision maker (_dd.p.dm) must match AI_GUARD sampling mechanism"
             )
+
+
+@features.ai_guard
+@scenarios.ai_guard
+class Test_SamplingDecisionPropagation:
+    """Downstream services receive the AI Guard sampling decision, not a manual keep."""
+
+    def setup_sampling_decision_propagation(self):
+        self.r = weblog.post("/ai_guard/evaluate", headers={DOWNSTREAM_HEADER: "true"}, json=MESSAGES["ALLOW"])
+
+    def test_sampling_decision_propagation(self):
+        assert self.r.status_code == 200
+        body = json.loads(self.r.text)
+        assert "downstream_headers" in body, f"No downstream call in {body}"
+        headers = CaseInsensitiveDict(body["downstream_headers"])
+        decision_maker = f"-{SamplingMechanism.AI_GUARD}"
+        trace_source = TraceSource.AI_GUARD.as_tag_value()
+
+        assert headers.get("x-datadog-sampling-priority") == str(SamplingPriority.USER_KEEP), headers
+        datadog_tags = dict(tag.split("=", 1) for tag in headers.get("x-datadog-tags", "").split(",") if tag)
+        assert datadog_tags.get("_dd.p.dm") == decision_maker, f"Wrong decision maker in {datadog_tags}"
+        assert datadog_tags.get(TRACE_SOURCE_PROPAGATION_KEY) == trace_source, f"Wrong trace source in {datadog_tags}"
+
+        # W3C carries the same decision in the dd list member of tracestate, e.g. dd=s:2;t.dm:-13;t.ts:20
+        members = [member.strip() for member in headers.get("tracestate", "").split(",")]
+        dd_member = next((member.removeprefix("dd=") for member in members if member.startswith("dd=")), "")
+        dd_fields = dict(field.split(":", 1) for field in dd_member.split(";") if field)
+        assert dd_fields.get("s") == str(SamplingPriority.USER_KEEP), f"Wrong sampling priority in {dd_fields}"
+        assert dd_fields.get("t.dm") == decision_maker, f"Wrong decision maker in {dd_fields}"
+        assert dd_fields.get("t.ts") == trace_source, f"Wrong trace source in {dd_fields}"
 
 
 @rfc("https://datadoghq.atlassian.net/wiki/x/x4DVhAE")

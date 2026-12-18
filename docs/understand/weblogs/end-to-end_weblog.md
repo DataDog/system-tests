@@ -1510,6 +1510,8 @@ This endpoint triggers AI Guard SDK evaluations using the `evaluate()` method fr
 - **Header:** `X-AI-Guard-Block` (optional, default: `false`) - Controls whether blocking is enabled
 - **Header:** `X-User-Id` (optional) - If present and non-empty, sets `usr.id` on the local root span
 - **Header:** `X-Session-Id` (optional) - If present and non-empty, sets `session.id` on the local root span
+- **Header:** `X-AI-Guard-Request-Downstream` (optional, default: `false`) - When `true`, after the evaluation the
+  endpoint calls `/returnheaders` and adds the headers it received to the response, as `downstream_headers`
 
 **Request Body Example:**
 ```json
