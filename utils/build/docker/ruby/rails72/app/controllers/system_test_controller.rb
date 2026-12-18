@@ -1,5 +1,6 @@
 require "json"
 require "bunny"
+require_relative "../../lib/grpc_weblog"
 require "kafka"
 require "opentelemetry"
 
@@ -314,6 +315,12 @@ class SystemTestController < ApplicationController
     end
 
     render json: ext_response.body, content_type: "application/json"
+  end
+
+  def grpc_call
+    target = params[:target].presence || "localhost:#{GrpcWeblog::PORT}"
+    result = GrpcWeblog.call(target: target, downstream_url: params[:downstream_url].presence)
+    render json: result, content_type: "application/json"
   end
 
   def return_headers
