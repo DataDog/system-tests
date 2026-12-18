@@ -3352,7 +3352,7 @@ manifest:
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_400:
     - weblog_declaration:
         fastify: v6.16.0  # TODO: a lower version might be supported
-        nextjs: missing_feature
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_500:
     - weblog_declaration:
         express5: v6.16.0  # TODO: a lower version might be supported
