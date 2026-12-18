@@ -554,6 +554,29 @@ jobs:
         path: artifact.tar.gz
         retention-days: ${{ inputs.artifact_retention_days }}
 
+    - name: Collect raw trace payloads
+      id: collect_raw_traces
+      if: steps.compress_logs.outcome == 'success' && !cancelled()
+      run: |
+        shopt -s nullglob
+        logs_folders=(logs*/)
+        if [ ${#logs_folders[@]} -eq 0 ]; then
+          echo "No logs*/ found; skipping."
+          exit 0
+        fi
+        python3 utils/scripts/collect_raw_traces.py --library "${LIBRARY}" --weblog "${WEBLOG}" --output raw-traces "${logs_folders[@]}"
+        tar -czf raw-traces.tar.gz raw-traces
+      env:
+        LIBRARY: ${{ inputs.library }}
+        WEBLOG: ${{ inputs.weblog }}
+    - name: Upload raw trace payloads
+      if: steps.collect_raw_traces.outcome == 'success' && hashFiles('raw-traces.tar.gz') != '' && !cancelled()
+      uses: ./.github/actions/upload_artifact
+      with:
+        name: traces_${{ inputs.logs_artifact_name }}
+        path: raw-traces.tar.gz
+        retention-days: ${{ inputs.artifact_retention_days }}
+
     - name: Send data to datadog CI
       if: "!cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
       continue-on-error: true

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Start the trace-agent, as the run script of the agent image does.
+#
+# The trace-agent reads each TRACE_AGENT_DD_* variable as the DD_* variable of the same name, so that it can listen
+# behind Agent Data Plane (ADP) while the core agent and ADP keep the receiver settings of the container.
+
+while IFS='=' read -r key value; do
+    export "${key#TRACE_AGENT_}=${value}"
+done < <(env | grep '^TRACE_AGENT_DD_')
+
+/initlog.sh "starting trace-agent"
+trace_agent_path="$(command -v trace-agent)"
+exec trace-loader /etc/datadog-agent/datadog.yaml "${trace_agent_path}" --config=/etc/datadog-agent/datadog.yaml

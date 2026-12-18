@@ -139,3 +139,27 @@ def test_failed_write_does_not_stop_the_writer(
     writer.close()
 
     assert json.loads((tmp_path / "00001__v0.7_config.json").read_text())["path"] == "/v0.7/config"
+
+
+@scenarios.test_the_test
+def test_raw_trace_payloads_are_saved(writer: FlowWriter, tmp_path: Path) -> None:
+    # a v0.4 trace payload: [[{"name": "span"}]], as MessagePack
+    body = b"\x91\x91\x81\xa4name\xa4span"
+
+    def submit(name: str, path: str, interface: _flow_writer.Interface) -> None:
+        data = _data(tmp_path, name, path)
+        data["request"]["headers"] = [("content-type", "application/msgpack")]
+        writer.submit("flow-id", data, interface, body, b'{"ok": true}', str(tmp_path / "files"), response_killed=False)
+
+    submit("00000__v0.4_traces.json", "/v0.4/traces", "library")
+    submit("00001__v0.7_config.json", "/v0.7/config", "library")
+    submit("00002__v0.4_traces.json", "/v0.4/traces", "python_buddy")
+    submit("00003__api_v0.2_traces.json", "/api/v0.2/traces", "agent")
+    writer.close()
+
+    raw_traces = tmp_path / _flow_writer.RAW_TRACES_FOLDER
+    assert sorted(p.name for p in raw_traces.iterdir()) == ["00000__v0.4_traces.bin", "00002__v0.4_traces.bin"]
+    assert _flow_writer.raw_trace_path(str(tmp_path / "00000__v0.4_traces.json")).read_bytes() == body
+
+    # the interface reads each file of its folder as JSON: the bodies are not among them
+    assert all(p.suffix == ".json" for p in tmp_path.iterdir() if p.is_file())
