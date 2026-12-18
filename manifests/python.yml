@@ -3383,7 +3383,7 @@ manifest:
     - declaration: bug (APMAPI-914)
       component_version: <4.15.2
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_preserves_other_vendor_keys_ending_in_dd
-  : bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
+  : bug (APMAPI-3094)
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_propagate_propagatedtags_change_sampling_reset_dm
   : "missing_feature (\"Issue: Does not reset dm to DEFAULT\")"
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_propagate_propagatedtags_change_sampling_same_dm
