@@ -3836,6 +3836,7 @@ manifest:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_data_integrity.py::Test_LibraryHeaders: v2.7.0
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         tornado: missing_feature

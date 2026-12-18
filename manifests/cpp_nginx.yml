@@ -465,6 +465,7 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_headers:  # Modified by easy win activation script
     - declaration: missing_feature (Trace are not reported)
       component_version: <1.12.0
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
   tests/test_distributed.py::Test_DistributedHttp: missing_feature
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)

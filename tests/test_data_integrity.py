@@ -4,6 +4,7 @@
 
 """Misc checks around data integrity during components' lifetime"""
 
+import json
 import string
 from typing import Any
 from utils import weblog, interfaces, rfc, features, scenarios, logger
@@ -116,10 +117,7 @@ class Test_TraceHeaders:
         interfaces.library.validate_all_traces(validator, allow_no_trace=True)
 
 
-@features.trace_data_integrity
-@scenarios.default
-@scenarios.apm_tracing_efficient_payload
-class Test_LibraryHeaders:
+class BaseLibraryHeaders:
     """Misc test around headers sent by libraries"""
 
     def test_datadog_container_id(self):
@@ -213,6 +211,29 @@ class Test_LibraryHeaders:
 
 
 @features.trace_data_integrity
+class Test_LibraryHeaders(BaseLibraryHeaders):
+    """Misc test around headers sent by libraries"""
+
+
+@features.efficient_trace_payload
+@scenarios.apm_tracing_efficient_payload
+class Test_LibraryHeaders_V1(BaseLibraryHeaders):
+    """Same checks as Test_LibraryHeaders, on a tracer sending V1 (/v1.0/traces) trace payloads"""
+
+    def test_v1_traces_accepted(self):
+        """The agent accepts every V1 trace payload, and at least one carries trace chunks
+
+        Without it, the inherited checks could pass on V1 requests the agent rejected,
+        whose content is not decoded
+        """
+
+        requests = list(interfaces.library.get_data("/v1.0/traces"))
+        rejected = [data["log_filename"] for data in requests if data["response"]["status_code"] != 200]
+        assert not rejected, f"The agent rejected V1 trace payloads: {rejected}"
+        assert any(_trace_count(data) > 0 for data in requests), "No V1 trace payload with trace chunks was sent"
+
+
+@features.trace_data_integrity
 class Test_ValidUTF8:
     """All strings sent by the library are valid UTF-8
 
@@ -235,19 +256,15 @@ class Test_ValidUTF8:
 @scenarios.sampling
 @scenarios.default
 class Test_Agent:
+    @scenarios.default
     def test_agent_info_lists_v1_traces(self):
         """Agent /info lists the /v1.0/traces endpoint, so tracers can opt in to the efficient trace payload"""
 
-        info_responses = [
-            data for data in interfaces.library.get_data("/info") if data["response"]["status_code"] == 200
-        ]
-        assert info_responses, "No successful /info response from the agent has been captured"
+        # The agent healthcheck is a request to /info, its output is the /info response
+        with open(scenarios.default.agent_container.healthcheck_log_file, encoding="utf-8") as f:
+            info = json.load(f)
 
-        for data in info_responses:
-            endpoints = data["response"]["content"]["endpoints"]
-            assert "/v1.0/traces" in endpoints, (
-                f"/v1.0/traces is missing from /info endpoints in {data['log_filename']}"
-            )
+        assert "/v1.0/traces" in info["endpoints"], f"/v1.0/traces is missing from /info endpoints {info['endpoints']}"
 
     def test_agent_do_not_drop_traces(self):
         """Agent does not drop traces"""
@@ -310,4 +327,7 @@ def _trace_count(data: dict[str, Any]) -> int:
 
 
 def _empty_request(data: dict):
-    return "content" not in data["request"] or not data["request"]["content"]
+    if "content" not in data["request"] or not data["request"]["content"]:
+        return True
+    # a V1 payload is a map even when it carries no trace
+    return data["path"] == "/v1.0/traces" and _trace_count(data) == 0
