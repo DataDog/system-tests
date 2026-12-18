@@ -100,18 +100,18 @@ manifest:
         uds: '>=3.58.0'
         poc: '>=3.58.0'
   tests/appsec/api_security_testing/test_headers_collection.py::Test_SecurityTestingHeaders: v3.45.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: v3.60.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: v3.60.0
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: v3.61.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: v3.61.0-dev
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_StackTrace: missing_feature
