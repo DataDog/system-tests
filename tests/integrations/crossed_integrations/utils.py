@@ -2,18 +2,15 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2026 Datadog, Inc.
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 import hashlib
 import json
 import re
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
-if TYPE_CHECKING:
-    from utils import HttpResponse
+from utils import HttpResponse
 
 _TRACEPARENT_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
 _ZERO_TRACE_ID = "0" * 32
