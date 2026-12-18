@@ -2524,6 +2524,9 @@ manifest:
   tests/integration_frameworks/llm/litellm/test_litellm_llmobs.py::TestLitellmLlmObsGateway::test_not_streamed:
     - declaration: bug (APPSEC-71787)
       excluded_weblog: [litellm-py@1.78.5]
+  tests/integration_frameworks/llm/openai:
+    - declaration: irrelevant (the OpenAI tests need an openai weblog, which openai_agents is not)
+      weblog: [openai_agents-py@0.24.0]
   tests/integration_frameworks/llm/openai/test_openai_ai_guard.py::TestOpenAiAiGuard: v4.10.0
   tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for openai-py@2.0.0 and version 4.17.0
   tests/integration_frameworks/llm/openai/test_openai_apm.py::TestOpenAiApmChatCompletions: v3.13.0
@@ -2534,6 +2537,10 @@ manifest:
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiLlmInteractions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiPromptTracking: v4.1.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses: v4.1.0
+  tests/integration_frameworks/llm/openai_agents:
+    - declaration: irrelevant (the openai-agents tests need the openai_agents weblog)
+      excluded_weblog: [openai_agents-py@0.24.0]
+  tests/integration_frameworks/llm/openai_agents/test_openai_agents_ai_guard_mcp.py::Test_OpenAiAgentsAiGuardMcp: v4.19.0-dev  # dd-trace-py#22228 is on main only, 4.18 releases do not have it
   tests/integrations:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
