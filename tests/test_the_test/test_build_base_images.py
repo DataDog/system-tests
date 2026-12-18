@@ -1088,21 +1088,67 @@ class Test_MultiArch:
 
         build_platform(*self._target(tmp_path), platform="linux/arm64")
 
-    def _mock_merge(self, monkeypatch: pytest.MonkeyPatch, existing: set[str]) -> tuple[list[tuple], list[str]]:
+    def test_build_platform_checks_the_mirror_first(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        """A tag in the mirror is on Docker Hub too: Docker Hub is not called (it may challenge CI's egress)."""
+        checked: list[str] = []
+
+        def image_exists(tag: str) -> bool:
+            checked.append(tag)
+            return tag == self.mirror_tag
+
+        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
+        monkeypatch.setattr(build_base_images, "build_and_push", lambda *_a: pytest.fail("must not build"))
+
+        build_platform(*self._target(tmp_path), platform="linux/arm64")
+
+        assert checked == [self.mirror_tag]
+
+    def _mock_merge(
+        self, monkeypatch: pytest.MonkeyPatch, existing: set[str], checked: list[str] | None = None
+    ) -> tuple[list[tuple], list[str]]:
         merges: list[tuple] = []
         signed: list[str] = []
-        monkeypatch.setattr(build_base_images, "image_exists", lambda tag: tag in existing)
+
+        def image_exists(tag: str) -> bool:
+            if checked is not None:
+                checked.append(tag)
+            return tag in existing
+
+        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
         monkeypatch.setattr(build_base_images, "create_manifest_list", lambda *args: merges.append(args))
         monkeypatch.setattr(build_base_images, "ensure_signed", signed.append)
         return merges, signed
 
-    def test_merge_pushes_the_manifest_list_to_both_registries(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_merge_pushes_to_docker_hub_then_copies_to_the_mirror(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
         merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64", f"{self.tag}-arm64"})
 
         merge_platforms(*self._target(tmp_path))
 
-        assert merges == [([self.tag, self.mirror_tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])]
+        assert merges == [
+            ([self.tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"]),
+            ([self.mirror_tag], [self.tag]),
+        ]
         assert signed == [self.mirror_tag]
+
+    def test_merge_leaves_the_mirror_alone_when_the_docker_hub_push_fails(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Otherwise the mirror could have a tag Docker Hub lacks, which no later run would notice."""
+        merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64", f"{self.tag}-arm64"})
+
+        def failing_push(tags: list[str], sources: list[str]) -> None:
+            merges.append((tags, sources))
+            raise subprocess.CalledProcessError(1, ["docker", "buildx", "imagetools", "create"])
+
+        monkeypatch.setattr(build_base_images, "create_manifest_list", failing_push)
+
+        with pytest.raises(subprocess.CalledProcessError):
+            merge_platforms(*self._target(tmp_path))
+
+        assert merges == [([self.tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])]
+        assert signed == []
 
     def test_merge_copies_docker_hub_image_to_the_mirror(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         merges, signed = self._mock_merge(monkeypatch, {self.tag})
@@ -1112,23 +1158,19 @@ class Test_MultiArch:
         assert merges == [([self.mirror_tag], [self.tag])]
         assert signed == [self.mirror_tag]
 
-    def test_merge_copies_mirror_image_to_docker_hub(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        merges, signed = self._mock_merge(monkeypatch, {self.mirror_tag})
-
-        merge_platforms(*self._target(tmp_path))
-
-        assert merges == [([self.tag], [self.mirror_tag])]
-        assert signed == [self.mirror_tag]  # the mirror copy may have been left unsigned by the failed run
-
+    @pytest.mark.parametrize("existing", [{f"{MIRROR}/{tag}"}, {tag, f"{MIRROR}/{tag}"}])
     def test_merge_skips_the_push_of_published_image_but_checks_its_signature(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, existing: set[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        merges, signed = self._mock_merge(monkeypatch, {self.tag, self.mirror_tag})
+        """The mirror is written after Docker Hub: when it has the tag, Docker Hub is not called."""
+        checked: list[str] = []
+        merges, signed = self._mock_merge(monkeypatch, existing, checked)
 
         merge_platforms(*self._target(tmp_path))
 
+        assert checked == [self.mirror_tag]
         assert merges == []
-        assert signed == [self.mirror_tag]
+        assert signed == [self.mirror_tag]  # the mirror copy may have been left unsigned by a failed run
 
     def test_merge_fails_when_a_platform_is_missing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64"})
@@ -1174,12 +1216,13 @@ class Test_MultiArch:
     def test_rerun_after_a_partial_push_completes_it_and_signs_the_mirror_copy(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        mutations = self._fake_registry(monkeypatch, {self.mirror_tag})
+        """A run that pushed to Docker Hub but failed before the mirror copy."""
+        mutations = self._fake_registry(monkeypatch, {self.tag})
 
         merge_platforms(*self._target(tmp_path))
 
         assert mutations == [
-            ["docker", "buildx", "imagetools", "create", "--tag", self.tag, self.mirror_tag],
+            ["docker", "buildx", "imagetools", "create", "--tag", self.mirror_tag, self.tag],
             ["ddsign", "sign", f"{MIRROR}/datadog/system-tests@{self.digest}"],
         ]
 
@@ -1228,7 +1271,7 @@ class Test_MultiArch:
 
         build_base_images.report_target(*self._target(tmp_path))
 
-        assert messages == [f"nodejs/t: {self.tag} ({self.tag}: exists, {self.mirror_tag}: unknown)"]
+        assert messages == [f"nodejs/t: {self.tag} ({self.mirror_tag}: unknown, {self.tag}: exists)"]
 
 
 @scenarios.test_the_test
