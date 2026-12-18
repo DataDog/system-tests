@@ -1751,6 +1751,7 @@ manifest:
       weblog: [uds, poc]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [uds, poc]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_distributed.py::Test_DistributedHttp: v3.26.3
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: v3.26.3
