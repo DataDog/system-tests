@@ -391,7 +391,8 @@ class EndToEndScenario(DockerScenario):
             self.warmups.append(self.weblog_infra.get_weblog_system_info)
             self.warmups.append(self._wait_for_app_readiness)
             self.warmups.append(self._set_weblog_domain)
-        self.warmups.append(self._set_components)
+        # All library containers resolve their versions from image metadata during configuration.
+        self._set_components()
 
     def _stop_mocked_backend(self) -> None:
         """Called once the agent and the weblog are stopped. Subclasses can extend it to read the mocked backend

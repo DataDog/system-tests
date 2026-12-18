@@ -2044,7 +2044,29 @@ class EnvoyContainer(TestedContainer):
 
 
 class GoProcessorContainer(TestedContainer, ABC):
+    """Use the processor's advertised version: DD_VERSION, or its compiled tracer version."""
+
     library: ComponentVersion
+
+    def configure(self, *, host_log_folder: str, replay: bool) -> None:
+        super().configure(host_log_folder=host_log_folder, replay=replay)
+
+        version = self.image.labels.get("org.opencontainers.image.version", "")
+        if not version:
+            pytest.exit(
+                f"The processor image {self.image.name} has no org.opencontainers.image.version label, "
+                "so its library version can't be known before it starts. Add this label to the image.",
+                1,
+            )
+        try:
+            self.library = ComponentVersion("golang", version)
+        except ValueError:
+            pytest.exit(
+                f"The processor image {self.image.name} has an invalid org.opencontainers.image.version label: "
+                f"{version!r}. Rebuild the image with this label set to its healthcheck version "
+                "(DD_VERSION, or the compiled tracer version).",
+                1,
+            )
 
     def post_start(self):
         with open(self.healthcheck_log_file, encoding="utf-8") as f:
@@ -2052,7 +2074,12 @@ class GoProcessorContainer(TestedContainer, ABC):
             lib = data["library"]
 
         assert lib["language"] == "golang"
-        self.library = ComponentVersion("golang", lib["version"])
+        reported_library = ComponentVersion("golang", lib["version"])
+        if reported_library.version != self.library.version:
+            pytest.exit(
+                f"The processor runs {reported_library}, but its image {self.image.name} is labeled {self.library}",
+                1,
+            )
 
         logger.stdout(f"Library: {self.library}")
         logger.stdout(f"Processor image: {self.image.name}")
