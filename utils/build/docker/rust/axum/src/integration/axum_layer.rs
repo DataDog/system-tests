@@ -1,7 +1,9 @@
 //! Axum server-side span enrichment.
 
+use std::net::SocketAddr;
+
 use axum::{
-    extract::{MatchedPath, Request},
+    extract::{ConnectInfo, MatchedPath, Request},
     middleware::{self, Next},
     response::Response,
     Router,
@@ -63,7 +65,7 @@ async fn datadog_specific_axum_layer(request: Request, next: Next) -> Response {
     let mut attributes = vec![
         KeyValue::new("http.request.method", method.clone()),
         KeyValue::new("url.path", path),
-        KeyValue::new("url.full", request.uri().to_string()),
+        KeyValue::new("url.full", url.clone()),
     ];
     if let Some(user_agent) = request
         .headers()
@@ -75,6 +77,26 @@ async fn datadog_specific_axum_layer(request: Request, next: Next) -> Response {
     if let Some(route) = &route {
         attributes.push(KeyValue::new("http.route", route.clone()));
     }
+    attributes.push(KeyValue::new("url.scheme", "http"));
+    if let Some(query) = request.uri().query() {
+        attributes.push(KeyValue::new("url.query", query.to_owned()));
+    }
+    if let Some(client) = request
+        .headers()
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+    {
+        attributes.push(KeyValue::new("client.address", client.trim().to_owned()));
+    }
+    if let Some(ConnectInfo(peer)) = request.extensions().get::<ConnectInfo<SocketAddr>>() {
+        attributes.push(KeyValue::new("network.peer.address", peer.ip().to_string()));
+    }
+    let server_port = host
+        .split_once(':')
+        .and_then(|(_, port)| port.parse::<i64>().ok())
+        .unwrap_or(7777);
+    attributes.push(KeyValue::new("server.port", server_port));
     // ... plus the Datadog-specific attributes.
     attributes.extend(dd_tags());
     attributes.push(KeyValue::new("http.url", url));

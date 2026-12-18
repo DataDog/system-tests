@@ -211,6 +211,7 @@ pub struct ConfigResult {
     pub otel_metrics_initialized: Option<String>,
     pub otel_exporter_otlp_metrics_timeout_ms: Option<String>,
     pub otel_exporter_otlp_logs_timeout_ms: Option<String>,
+    pub otel_exporter_otlp_traces_timeout_ms: Option<String>,
     pub dd_tags: Option<String>,
     pub dd_trace_propagation_style: Option<String>,
     pub dd_trace_debug: Option<String>,
@@ -282,6 +283,10 @@ impl From<Config> for ConfigResult {
                     .map_or(config.otlp_timeout(), std::num::NonZeroU32::get)
                     .to_string(),
             ),
+            #[cfg(feature = "otlp-traces-timeout")]
+            otel_exporter_otlp_traces_timeout_ms: Some(config.otlp_traces_timeout().to_string()),
+            #[cfg(not(feature = "otlp-traces-timeout"))]
+            otel_exporter_otlp_traces_timeout_ms: None,
             dd_tags: Some(format_global_tags(&config)),
             dd_trace_propagation_style: Some(format_trace_propagation_extract(&config)),
             dd_trace_debug: Some(bool_str(dd_trace_debug)),

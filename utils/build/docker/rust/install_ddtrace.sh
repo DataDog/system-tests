@@ -215,6 +215,23 @@ install_datadog_telemetry_api() {
 }
 install_datadog_telemetry_api
 
+# Enables the parametric app's `otlp-traces-timeout` feature (a no-op for apps
+# without it) when the installed datadog-opentelemetry has the getter, so the
+# same app sources build against released and unreleased versions.
+enable_otlp_traces_timeout() {
+    local metadata manifest_path
+    if ! metadata=$(cargo metadata --format-version 1); then
+        fail "could not inspect the dependency graph to look for otlp_traces_timeout."
+    fi
+    manifest_path=$(jq -r '[.packages[] | select(.name == "datadog-opentelemetry") | .manifest_path] | if length == 1 then .[0] else empty end' <<<"$metadata")
+    [[ -n "$manifest_path" ]] || fail "could not locate the datadog-opentelemetry sources."
+    if grep -q '^otlp-traces-timeout = \[\]$' /usr/app/Cargo.toml \
+        && grep -rq 'fn otlp_traces_timeout' "$(dirname "$manifest_path")/src"; then
+        sed -i -E -e 's/^default = \[\]$/default = ["otlp-traces-timeout"]/' -e t -e 's/^(default = \[.*)\]$/\1, "otlp-traces-timeout"]/' /usr/app/Cargo.toml
+    fi
+}
+enable_otlp_traces_timeout
+
 # Fails the build if more than one version of `opentelemetry` resolves in the
 # dependency graph, since duplicate versions link as distinct types with
 # separate `global::*` state, silently producing no-op tracers/propagators.
