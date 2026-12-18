@@ -104,6 +104,7 @@ if os.environ.get("CONFIG_CHAINING_TEST", "").lower() == "true":
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.constants import MANUAL_DROP_KEY
 from ddtrace.constants import MANUAL_KEEP_KEY
+from ddtrace.internal import telemetry
 from ddtrace.internal.datastreams import data_streams_processor
 from ddtrace.internal.datastreams.processor import DsmPathwayCodec
 from ddtrace.data_streams import set_consume_checkpoint
@@ -2417,3 +2418,18 @@ def sca_requests_vulnerable_call_alt():
     except Exception:
         pass
     return "OK"
+
+
+@app.route("/flush")
+def flush():
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return Response("OK")

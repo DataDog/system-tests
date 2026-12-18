@@ -395,7 +395,12 @@ def send_state(
     return current_states
 
 
-def send_sequential_commands(commands: list[dict], *, wait_for_all_command: bool = True) -> None:
+def send_sequential_commands(
+    commands: list[dict],
+    *,
+    wait_for_all_command: bool = True,
+    expected_requests: list[dict] | None = None,
+) -> None:
     """DEPRECATED"""
 
     if len(commands) == 0:
@@ -406,34 +411,41 @@ def send_sequential_commands(commands: list[dict], *, wait_for_all_command: bool
     if not wait_for_all_command:
         return
 
+    # Wait for all commands to be sent + 1 ACK poll, or for all expected_requests
+    # when the test asserts additional trailing polls.
+    expected_count = len(commands) + 1
+    if expected_requests is not None:
+        expected_count = max(expected_count, len(expected_requests))
+
     counts_by_runtime_id: dict[str, int] = {}
+    max_index_by_runtime_id: dict[str, int] = {}
 
     def all_payload_sent(data: dict) -> bool:
         if data["path"] != "/v0.7/config":
             return False
 
-        # wait for N successful responses, +1 for the ACK request from the lib
-        for count in counts_by_runtime_id.values():
-            if count >= len(commands):
-                return True
-
         runtime_id = data["request"]["content"]["client"]["client_tracer"]["runtime_id"]
-
-        if runtime_id not in counts_by_runtime_id:
-            counts_by_runtime_id[runtime_id] = 0
 
         for name, value in data["response"]["headers"]:
             if name == "st-proxy-overwrite-rc-response":
-                counts_by_runtime_id[runtime_id] = int(value) + 1
-                logger.debug(f"Response {int(value) + 1}/{len(commands)} for {runtime_id}")
+                idx = int(value)
+                counts_by_runtime_id[runtime_id] = counts_by_runtime_id.get(runtime_id, 0) + 1
+                max_index_by_runtime_id[runtime_id] = max(max_index_by_runtime_id.get(runtime_id, -1), idx)
+                logger.debug(
+                    f"Response {idx + 1}/{len(commands)} "
+                    f"(request {counts_by_runtime_id[runtime_id]}/{expected_count}) for {runtime_id}"
+                )
                 break
 
-        return False
+        return (
+            counts_by_runtime_id.get(runtime_id, 0) >= expected_count
+            and max_index_by_runtime_id.get(runtime_id, -1) >= len(commands) - 1
+        )
 
     rc_poll_interval = 5  # seconds
     extra_timeout = 10  # give more room for startup
-    timeout = len(commands) * rc_poll_interval + extra_timeout
-    logger.debug(f"Waiting for {timeout}s to see {len(commands)} responses")
+    timeout = max(len(commands), expected_count - 1) * rc_poll_interval + extra_timeout
+    logger.debug(f"Waiting for {timeout}s to see {expected_count} overwritten responses")
     wait_started = time.monotonic()
     completed = library.wait_for(all_payload_sent, timeout=timeout)
     elapsed = time.monotonic() - wait_started
