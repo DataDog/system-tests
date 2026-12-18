@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y openssh-client git jq && rm -rf /var/li
 
 WORKDIR /usr/app
 COPY utils/build/docker/rust/axum .
+COPY utils/grpc/weblog.proto proto/weblog.proto
 COPY utils/build/docker/rust/install_ddtrace.sh /binaries/install_ddtrace.sh
 
 # Copy optional local tracer binary
@@ -27,5 +28,5 @@ COPY utils/build/docker/rust/axum/app.sh /app/app.sh
 RUN chmod +x /app/app.sh
 
 WORKDIR /app
-EXPOSE 7777
+EXPOSE 7777 7778
 CMD ["./app.sh"]

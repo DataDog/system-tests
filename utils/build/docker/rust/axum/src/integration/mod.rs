@@ -1,7 +1,7 @@
 //! Tracing and span-enrichment utilities for Datadog compatibility.
 //!
 //! This module adds Datadog-specific semantic-convention attributes to both
-//! inbound (server) and outgoing (client) HTTP spans so they satisfy the
+//! inbound (server) and outgoing (client) HTTP and gRPC spans so they satisfy the
 //! system-tests' `validate_all_spans` checks.
 //!
 //! Future work: If a proper datadog integration for axum gets implemented,
@@ -9,10 +9,15 @@
 
 mod axum_layer;
 mod reqwest_backend;
+mod tonic_grpc;
 
 pub use axum_layer::install_middleware;
 pub use reqwest_backend::{
     header_map_to_string_map, CaptureRequestHeaders, DatadogClientSpanBackend,
+};
+pub use tonic_grpc::{
+    end_span as end_grpc_span, start_client_span as start_grpc_client_span,
+    start_server_span as start_grpc_server_span,
 };
 
 use opentelemetry::{trace::TracerProvider, KeyValue};
