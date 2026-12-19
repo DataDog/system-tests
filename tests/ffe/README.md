@@ -7,6 +7,7 @@ This directory contains system tests for the Feature Flags & Experimentation (FF
 | File | Description |
 |------|-------------|
 | `test_dynamic_evaluation.py` | Dynamic flag evaluation via Remote Config |
+| `test_delivery_lifecycle.py` | Ruby: Remote Configuration polling starts with the first served request, across boot, fork, and preloading servers. Agentless: one full configuration fetch per process |
 | `test_exposure_egress.py` | Shared exposure cache and payload contract across Agent, sidecar, and direct egress |
 | `test_exposures_datadog_agent.py` | Flag exposure tracking and reporting through the Datadog Agent |
 | `test_flag_eval_metrics.py` | Evaluation metrics (OTel counter) |
@@ -129,6 +130,21 @@ The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `ope
 
 ```bash
 ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION --library <language>
+```
+
+## Delivery across boot and fork
+
+`test_delivery_lifecycle.py` checks that a Ruby process starts polling Remote
+Configuration only once it serves a request, and that forked or preloading parent
+processes do not poll. Other SDKs start Remote Configuration with the tracer, so these
+classes apply only to Ruby. The agentless class checks that a process fetches the full
+configuration once, and that the Ruby provider keeps the configuration it receives
+during boot. `Test_FFE_RC_Preforking_Server` runs in
+`FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD`, where the Ruby `rails72` weblog
+starts Puma with `preload_app!` and two workers:
+
+```bash
+./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD --library ruby
 ```
 
 ## SDK identity through the Agent
