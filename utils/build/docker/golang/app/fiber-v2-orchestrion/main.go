@@ -215,6 +215,7 @@ func newApp() *fiber.App {
 	app.All("/returnheaders", httpHandler(common.Returnheaders))
 	app.All("/grpc/call", httpHandler(grpc.CallHandler))
 	app.All("/ffe", httpHandler(common.FFeEval()))
+	app.All("/ffe/provider-options", httpHandler(common.FFeProviderOptionsEval()))
 
 	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
 	// Fiber matches routes in registration order, so the longer optional-params route

@@ -396,6 +396,7 @@ func main() {
 	mux.HandleFunc("/returnheaders", common.Returnheaders)
 	mux.HandleFunc("/grpc/call", grpc.CallHandler)
 	mux.HandleFunc("/ffe", common.FFeEval())
+	mux.HandleFunc("/ffe/provider-options", common.FFeProviderOptionsEval())
 
 	mux.HandleFunc("/inferred-proxy/span-creation", func(w http.ResponseWriter, r *http.Request) {
 		statusCodeStr := r.URL.Query().Get("status_code")
