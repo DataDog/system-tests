@@ -5327,8 +5327,18 @@ manifest:
         spring-boot-undertow: v1.58.2
         spring-boot-wildfly: v1.58.2
         uds-spring-boot: v1.58.2
-  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
-  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_baggage: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+    - declaration: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+    - declaration: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-undertow]
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
