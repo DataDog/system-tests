@@ -3351,6 +3351,7 @@ manifest:
       component_version: '>2.20.0'
   tests/parametric/test_headers_b3multi.py::Test_Headers_B3multi: v2.8.0
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage: v2.16.0
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_propagate_percent_literal_D019: bug (APMAPI-3088)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage_Span_Tags: v3.7.0
   tests/parametric/test_headers_datadog.py::Test_Headers_Datadog: v2.8.0
   tests/parametric/test_headers_none.py::Test_Headers_None: v2.8.0
