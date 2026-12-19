@@ -1,4 +1,4 @@
-from utils import weblog, scenarios, interfaces, features
+from utils import context, weblog, scenarios, interfaces, features
 from utils.dd_types import DataDogAgentSpan
 
 
@@ -68,7 +68,18 @@ class Test_Otel_Span:
 
         # Assert the Handler function child span sent by the agent.
         handler_span = _get_span_by_name(spans, "http.server.request")
-        assert handler_span.get_span_resource() == "testOperation"
+        # dd-trace-go 2.14.0 requires otelhttp v0.69.0+, which names server spans after the HTTP method instead of
+        # the operation passed to otelhttp.NewHandler. 2.14.0-dev builds can come from before or after that bump.
+
+        expected_handler_resources: tuple[str, ...]
+        if context.library >= "golang@2.14.0":
+            expected_handler_resources = ("GET",)
+        elif context.library >= "golang@2.14.0-dev":
+            expected_handler_resources = ("testOperation", "GET")
+        else:
+            expected_handler_resources = ("testOperation",)
+
+        assert handler_span.get_span_resource() in expected_handler_resources
         assert handler_span.get("parentID") == roundtrip_span.get("spanID")
 
 
