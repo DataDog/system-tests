@@ -2493,7 +2493,7 @@ manifest:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard.py::TestAnthropicAiGuard: v4.11.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: v4.18.0-rc1  # Easy win for anthropic-py@0.84.0 and version 4.17.1
-  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp:
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py::Test_AnthropicAiGuardMcp:  # Easy win for anthropic-py@0.84.0 and version 4.18.0
     - declaration: "missing_feature (requires the stdio args of dd-trace-py#22642, on main only until its backport dd-trace-py#22700 ships)"
       component_version: '<4.19.0-dev'
     - weblog_declaration:
@@ -4208,7 +4208,7 @@ manifest:
   tests/test_standard_tags.py::Test_StandardTagsNetworkClientIp:
     - weblog_declaration:
         '*': '>=4.12.0-rc1'
-        aiohttp: v4.17.3  # TODO: a lower version might be supported
+        aiohttp: v4.18.0  # TODO: a lower version might be supported
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
   tests/test_standard_tags.py::Test_StandardTagsReferrerHostname: v3.4.0
