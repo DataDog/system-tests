@@ -321,10 +321,19 @@ build() {
                 # builder whose buildkitd daemon is configured to redirect all
                 # FROM pulls through registry.ddbuild.io/system-tests/mirror, and
                 # runs from the mirrored buildkit image (see utils/_context/_mirror_builder.py).
+                # That redirection resolves tags, so the mirrored FROM images are also
+                # pinned to their locked digest in the mirror, as named build contexts.
                 MIRROR_BUILDER_ARG=""
                 if [[ "${USE_IMAGE_MIRROR:-}" =~ ^(1|true|yes)$ ]]; then
                     MIRROR_BUILDER=$(python3 utils/scripts/ensure-mirror-builder.py)
                     MIRROR_BUILDER_ARG="--builder ${MIRROR_BUILDER}"
+
+                    MIRROR_CONTEXTS=$(python3 utils/scripts/resolve-mirror-contexts.py "$DOCKERFILE")
+                    if [[ -n "$MIRROR_CONTEXTS" ]]; then
+                        while IFS= read -r mirror_context; do
+                            BASE_IMAGE_CONTEXT_ARGS+=(--build-context "$mirror_context")
+                        done <<< "$MIRROR_CONTEXTS"
+                    fi
                 fi
 
                 GITHUB_TOKEN_SECRET_ARG=""

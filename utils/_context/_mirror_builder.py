@@ -1,7 +1,8 @@
 """The buildx builder that builds images through the system-tests image mirror (USE_IMAGE_MIRROR).
 
 Its buildkitd daemon redirects FROM pulls to the mirror (utils/build/docker/buildkitd.toml), and the
-daemon image itself is pulled from the mirror too: by default, buildx pulls BUILDKIT_IMAGE from
+daemon image itself is pulled from the mirror too, pinned by its locked digest like every mirrored
+image (see utils/_context/_image_mirror.py): by default, buildx pulls BUILDKIT_IMAGE from
 Docker Hub, which CI must not depend on. BUILDKIT_IMAGE is mirrored like the scenario images (see
 utils/scripts/update_mirror_images.py).
 
@@ -24,12 +25,26 @@ BUILDKIT_IMAGE = "moby/buildkit:buildx-stable-1"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _BUILDKITD_CONFIG = _REPO_ROOT / "utils" / "build" / "docker" / "buildkitd.toml"
 _LOCK_PATH = _REPO_ROOT / "mirror_images.lock.yaml"
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 def mirrored_buildkit_image(lock: str) -> str | None:
-    """Mirror target of BUILDKIT_IMAGE in the content of mirror_images.lock.yaml, None if not listed."""
-    match = re.search(rf"^  {re.escape(BUILDKIT_IMAGE)}:\n(?:    .*\n)*?    target: (\S+)$", lock, re.MULTILINE)
-    return match.group(1) if match else None
+    """`<mirror repository>@<digest>` of BUILDKIT_IMAGE in the content of mirror_images.lock.yaml.
+
+    None if it isn't listed with a target and a sha256 digest. Pinned by digest, never by the mirror tag,
+    which other branches can move.
+    """
+    entry = re.search(rf"^  {re.escape(BUILDKIT_IMAGE)}:\n((?:    .*(?:\n|$))*)", lock, re.MULTILINE)
+    if not entry:
+        return None
+    fields = dict(re.findall(r"^    (\w+): (\S+)$", entry.group(1), re.MULTILINE))
+    target, digest = fields.get("target"), fields.get("digest")
+    if not target or not digest or not _DIGEST.fullmatch(digest):
+        return None
+    repository = target.split("@", 1)[0]
+    if ":" in repository.rsplit("/", 1)[-1]:
+        repository = repository.rsplit(":", 1)[0]
+    return f"{repository}@{digest}"
 
 
 def ensure_mirror_builder(docker_bin: str = "docker") -> str:
