@@ -1631,6 +1631,7 @@ manifest:
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Resource: v2.46.0
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags: v2.46.0
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags_Feb2024_Revision: v2.48.0
+  tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags_Feb2024_Revision::test_metric_matching_integer_beyond_int32: bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_With_W3C: v2.46.0
   tests/parametric/test_tracer.py::Test_ProcessTags_ServiceName: v3.40.0
   tests/parametric/test_tracer.py::Test_TracerSCITagging: v2.48.0
