@@ -3449,7 +3449,7 @@ manifest:
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": *ref_5_56_0
-        nextjs: incomplete_test_app (Missing endpoint)
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_distributed.py::Test_DistributedHttp: *ref_3_0_0
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: *ref_5_27_0
