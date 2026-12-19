@@ -2764,7 +2764,9 @@ manifest:
   tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_agent_host_ipv6:  # Modified by easy win activation script
     - declaration: missing_feature (does not support ipv6 hostname)
       component_version: <2.27.0
-  tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_trace_agent_http_url_ipv6: missing_feature (does not support ipv6)
+  tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_trace_agent_http_url_ipv6:  # TODO: a lower version might be supported
+    - declaration: missing_feature (does not support ipv6)
+      component_version: <2.50.0
   tests/parametric/test_config_consistency.py::Test_Config_TraceEnabled: v2.0.0
   tests/parametric/test_config_consistency.py::Test_Config_TraceLogDirectory: missing_feature
   tests/parametric/test_config_consistency.py::Test_Config_UnifiedServiceTagging: v2.5.0
@@ -3386,7 +3388,12 @@ manifest:
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled_WithRuntimeId: missing_feature
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_CustomService: v2.0.0
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v2.0.0
-  tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_entity_id: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_entity_id:  # TODO: a lower version might be supported
+    - declaration: missing_feature (not implemented yet)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, sinatra22, rails61, rails80, rails52, sinatra32, sinatra41, rails42, uds-sinatra, sinatra14, rack]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [uds-rails, rails72, sinatra22, rails61, rails80, rails52, sinatra32, sinatra41, rails42, uds-sinatra, sinatra14, rack]
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:  # Modified by easy win activation script
     - declaration: missing_feature (not implemented yet)
       component_version: <2.27.0
