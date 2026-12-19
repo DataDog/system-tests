@@ -88,8 +88,25 @@ manifest:
         sinatra32: irrelevant
         sinatra41: irrelevant
         uds-sinatra: irrelevant
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags:  # TODO: a lower version might be supported
+    - declaration: missing_feature (APPSEC-70724)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, rails61, rails80, rails52]
+    - declaration: missing_feature (APPSEC-70724)
+      excluded_weblog: [uds-rails, rails72, rails61, rails80, rails52]
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe:  # TODO: a lower version might be supported
+    - declaration: missing_feature (APPSEC-70724)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, rails61, rails80, rails52]
+    - declaration: missing_feature (APPSEC-70724)
+      excluded_weblog: [uds-rails, rails72, rails61, rails80, rails52]
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe::test_malformed_entries:
+    - weblog_declaration:
+        rails52: missing_feature (APPSEC-70724)
+        uds-rails: missing_feature (APPSEC-70724)
+        rails61: missing_feature (APPSEC-70724)
+        rails72: missing_feature (APPSEC-70724)
+        rails80: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags:
     - weblog_declaration:
         "*": v2.25.0-dev
