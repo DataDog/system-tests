@@ -35,6 +35,12 @@ manifest:
         "*": missing_feature (missing /e2e_otel_span endpoint on weblog)
         net-http: v0.1  # real version not known
         net-http-span-pool: v0.1  # real version not known
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace:
+    - declaration: missing_feature (otelhttp v0.69.0+ names server spans after the HTTP method)
+      component_version: <=2.14.0-dev
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy:
+    - declaration: irrelevant (otelhttp v0.69.0+ names server spans after the HTTP method)
+      component_version: '>=2.14.0-dev'
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
