@@ -3889,8 +3889,18 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.69.1
-  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
-  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_baggage: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
+      excluded_weblog: [spring-boot]
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
+      excluded_weblog: [spring-boot]
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
@@ -3905,8 +3915,18 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.69.1
-  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_baggage: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
-  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_baggage: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
+      excluded_weblog: [spring-boot]
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
+      excluded_weblog: [spring-boot]
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
