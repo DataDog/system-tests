@@ -2784,6 +2784,9 @@ manifest:
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled:  # TODO: a lower version might be supported
     - declaration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
       component_version: <6.17.0
+  tests/parametric/test_ephyra.py::Test_Ephyra::test_baggage: incomplete_test_app (parametric app get_all_baggage reads OpenTracing baggage items, not the extracted W3C baggage)
+  tests/parametric/test_ephyra.py::Test_Ephyra::test_sampling: bug (APMAPI-0)  # an all-* tag rule matches a span without the tag (#8884); TODO: placeholder, replace with the Jira ticket once filed
+  tests/parametric/test_ephyra.py::Test_Ephyra::test_tid: bug (APMAPI-0)  # a t.tid that disagrees with the traceparent is forwarded in tracestate (#8900); TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Default:  # TODO: a lower version might be supported
     - declaration: incomplete_test_app (The parametric test app does not reinject the extracted Datadog context)
       component_version: <6.20.0
