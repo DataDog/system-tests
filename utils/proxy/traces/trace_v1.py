@@ -323,9 +323,9 @@ def _uncompress_chunks(chunks: list, strings: list[str]) -> list:
             try:
                 # Check if k is a valid enum value by trying to create the enum
                 enum_key = V1ChunkKeys(k)
+                if enum_key.name in _chunk_key_strings and isinstance(value, int):
+                    value = strings[v]
                 if k == V1ChunkKeys.spans:
-                    if enum_key.name in _chunk_key_strings and isinstance(value, int):
-                        value = strings[v]
                     uncompressed_chunk[V1ChunkKeys.spans.name] = _uncompress_spans(value, strings)
                 else:
                     uncompressed_chunk[enum_key.name] = value
