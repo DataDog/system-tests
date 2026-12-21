@@ -271,7 +271,8 @@ def _assert_evaluation_cases(
     telemetry_drain_case = _find_telemetry_drain_case(ufc_data) if telemetry_cases else None
 
     _set_and_wait_ffe_rc(test_agent, ufc_data)
-    assert test_library.ffe_start(ufc_data), "Failed to start FFE provider"
+    startup_config = ufc_data if ufc_override is None else None
+    assert test_library.ffe_start(startup_config), "Failed to start FFE provider"
     if telemetry_cases:
         assert telemetry_drain_case is not None
         _prepare_telemetry_capture(test_agent, test_library, telemetry_drain_case)
