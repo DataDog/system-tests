@@ -99,6 +99,8 @@ Each language implements a `POST /ai_guard/evaluate` endpoint that:
 2. Reads the `X-AI-Guard-Block` header to determine blocking behavior
 3. Calls the AI Guard SDK `evaluate` method
 4. Returns the evaluation result (action, reason, tags, tag probabilities)
+5. With `X-AI-Guard-Request-Downstream: true`, also calls `/returnheaders` after the evaluation and
+   adds the headers it received to the response, which `Test_SamplingDecisionPropagation` checks
 
 See [weblogs](../weblogs/README.md) for details on weblog implementations.
 

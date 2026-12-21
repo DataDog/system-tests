@@ -925,7 +925,11 @@ app.post('/ai_guard/evaluate', async (req, res) => {
   }
   try {
     const evaluation = await tracer.aiguard.evaluate(messages, mcpServers ? { block, mcpServers } : { block })
-    res.status(200).json(renameAttrs(evaluation))
+    const response = renameAttrs(evaluation)
+    if (req.headers['x-ai-guard-request-downstream'] === 'true') {
+      response.downstream_headers = (await axios.get('http://127.0.0.1:7777/returnheaders')).data
+    }
+    res.status(200).json(response)
   } catch (e) {
     if (e.name === 'AIGuardAbortError') {
       res.status(403).json(renameAttrs(e))
