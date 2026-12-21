@@ -596,3 +596,19 @@ def test_json_with_utf8_bom_is_accepted():
 
     assert data["request"]["content"] == {"a": "café"}
     assert "invalid_utf8" not in data["request"]
+
+
+@scenarios.test_the_test
+def test_deserialize_v1_trace_chunk_origin_string_reference():
+    """A chunk origin is a string the first time, then a reference to the string table."""
+    trace_id = bytes([0x00] * 15 + [0x01])
+    content = msgpack.packb(
+        {
+            11: [
+                {1: 1, 2: "rum", 4: [], 6: trace_id, 7: 0},
+                {1: 1, 2: 1, 4: [], 6: trace_id, 7: 0},
+            ],
+        }
+    )
+    result = deserialize_v1_trace(content)
+    assert [chunk["origin"] for chunk in result["chunks"]] == ["rum", "rum"]
