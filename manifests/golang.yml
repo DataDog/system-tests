@@ -814,6 +814,14 @@ manifest:
     - declaration: "missing_feature (Go does not export the AppSec JSON fallback over OTLP; dd-trace-go#5678)"
       component_version: '<2.13.0-dev.1'
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents: incomplete_test_app (The Go weblogs do not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_lfi_smoke:
+    - weblog_declaration:
+        '*': irrelevant (LFI detection requires Orchestrion)
+        fiber-v2-orchestrion: missing_feature (The Fiber weblog does not report the LFI rule match)
+        net-http-orchestrion: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_shi_smoke: irrelevant (there is no equivalent to system(3) in go)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding:
     - weblog_declaration:
         "*": v2.11.0-dev
@@ -2031,6 +2039,12 @@ manifest:
         "*": irrelevant
         net-http: v0.1  # real version not known
         net-http-span-pool: v0.1  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": incomplete_test_app (Kafka propagation endpoints are not implemented)
+        net-http: v2.9.1
+        net-http-orchestrion: missing_feature (orchestrion sarama instrumentation does not propagate context across SendMessage/ConsumePartition)
+        net-http-span-pool: v2.9.1
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
@@ -2043,6 +2057,12 @@ manifest:
   : missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": incomplete_test_app (RabbitMQ propagation endpoints are not implemented)
+        net-http: incomplete_test_app (Endpoint not implemented)
+        net-http-orchestrion: incomplete_test_app (Endpoint not implemented)
+        net-http-span-pool: incomplete_test_app (Endpoint not implemented)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -2876,6 +2896,28 @@ manifest:
     - declaration: missing_feature (Implemented in v1.72.0)
       component_version: <1.73.0-dev
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: v1.38.0 (APMRP-360)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (Endpoint not implemented)
+        chi: v2.9.1
+        echo: v2.9.1
+        fiber-v2-orchestrion: v2.10.1
+        gin: v2.9.1
+        net-http: v2.9.1
+        net-http-orchestrion: v2.9.1
+        net-http-span-pool: v2.9.1
+        uds-echo: v2.9.1
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": incomplete_test_app (Endpoint not implemented)
+        chi: ">=2.9.1"
+        echo: ">=2.9.1"
+        fiber-v2-orchestrion: ">=2.10.1"
+        gin: ">=2.9.1"
+        net-http: ">=2.9.1"
+        net-http-orchestrion: ">=2.9.1"
+        net-http-span-pool: ">=2.9.1"
+        uds-echo: ">=2.9.1"
   tests/test_distributed.py::Test_DistributedHttp:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature

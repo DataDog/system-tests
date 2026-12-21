@@ -959,3 +959,53 @@ class Test_Headers_Tracestate_DD:
         assert "foo=1" in members
         # Parsing raises on any malformed list-member
         get_tracecontext(headers)
+
+    @temporary_enable_propagationstyle_default()
+    def test_headers_tracestate_dd_preserves_other_vendor_keys_ending_in_dd(self, test_library: APMLibrary):
+        """List-members of other vendors whose key ends in 'dd' (e.g. 'odd', 'o@dd') are not the
+        Datadog list-member: they must be propagated unchanged, and the output tracestate must
+        contain exactly one 'dd' list-member.
+        """
+        with test_library:
+            # 1) Multi-tenant key ending in 'dd' after the 'dd' list-member
+            headers1 = test_library.dd_make_child_span_and_get_headers(
+                [
+                    ("traceparent", "00-12345678901234567890123456789012-1234567890123456-01"),
+                    ("tracestate", "dd=s:1,o@dd=a"),
+                ],
+            )
+
+            # 2) Simple key ending in 'dd' before the 'dd' list-member
+            headers2 = test_library.dd_make_child_span_and_get_headers(
+                [
+                    ("traceparent", "00-12345678901234567890123456789012-1234567890123456-01"),
+                    ("tracestate", "odd=1,dd=s:1"),
+                ],
+            )
+
+            # 3) Keys ending in 'dd' and no 'dd' list-member
+            headers3 = test_library.dd_make_child_span_and_get_headers(
+                [
+                    ("traceparent", "00-12345678901234567890123456789012-1234567890123456-01"),
+                    ("tracestate", "odd=1,o@dd=a"),
+                ],
+            )
+
+        def list_members(headers: dict[str, str]) -> list[str]:
+            return [member.strip(" \t") for member in headers["tracestate"].split(",") if member.strip(" \t")]
+
+        # 1) Multi-tenant key ending in 'dd' after the 'dd' list-member
+        members1 = list_members(headers1)
+        assert "o@dd=a" in members1
+        assert sum(1 for member in members1 if member.startswith("dd=")) == 1
+
+        # 2) Simple key ending in 'dd' before the 'dd' list-member
+        members2 = list_members(headers2)
+        assert "odd=1" in members2
+        assert sum(1 for member in members2 if member.startswith("dd=")) == 1
+
+        # 3) Keys ending in 'dd' and no 'dd' list-member
+        members3 = list_members(headers3)
+        assert "odd=1" in members3
+        assert "o@dd=a" in members3
+        assert sum(1 for member in members3 if member.startswith("dd=")) == 1
