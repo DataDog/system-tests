@@ -2334,7 +2334,14 @@ manifest:
       weblog: [php-fpm-8.5, php-fpm-8.6]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
-  tests/test_distributed.py::Test_ContextPropagation_Grpc: missing_feature (dd-trace-php has no gRPC integration)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (PHP weblogs have no /grpc/call; dd-trace-php also has no gRPC integration)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_canary_not_leaked: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_inbound_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_traceparent: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_tracestate: irrelevant (PHP has no native gRPC server)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.0.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_DistributedHttp: v1.17.0
