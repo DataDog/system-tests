@@ -2787,8 +2787,7 @@ manifest:
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_datadog_128_bit_propagation_tid_short:
     - declaration: missing_feature (Implemented in 5.38.0)
       component_version: <5.38.0
-  ? tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_datadog_128_bit_propagation_uppercase_tid
-  : bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
+  tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_datadog_128_bit_propagation_uppercase_tid: bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_consistent:
     - declaration: missing_feature (implemented in 5.7.0 & 4.31.0)
       component_version: <5.7.0
@@ -2798,10 +2797,8 @@ manifest:
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_malformed:
     - declaration: missing_feature (Implemented in 5.38.0)
       component_version: <5.38.0
-  ? tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_not_forwarded_in_tracestate
-  : bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
-  ? tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_uppercase_traceparent
-  : bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
+  tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_not_forwarded_in_tracestate: bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
+  tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_uppercase_traceparent: bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_config_consistency.py::Test_Config_Dogstatsd: *ref_5_29_0
   tests/parametric/test_config_consistency.py::Test_Config_RateLimit: *ref_5_25_0
   tests/parametric/test_config_consistency.py::Test_Config_Tags: *ref_5_41_0
