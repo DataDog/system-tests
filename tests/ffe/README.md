@@ -95,7 +95,21 @@ PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC \
 
 Fixture provenance and deterministic expected behavior are documented in
 [`core-provider-rules-wire.md`](../parametric/test_ffe/core-provider-rules-wire.md).
-Standalone precomputation helper coverage is a separate change in [#8267](https://github.com/DataDog/system-tests/pull/8267).
+Local rules-to-precomputed conversion with `precomputeConfiguration()` is covered
+separately in [#8267](https://github.com/DataDog/system-tests/pull/8267); it is not
+part of the precomputed-fetch coverage below.
+
+`tests/parametric/test_ffe/test_precomputed_configuration.py` covers the standalone
+Node `fetchPrecomputedConfiguration()` helper: JSON:API request fields,
+context binding and codec round-trips, fingerprint query mapping and response
+encoding checks, selection diagnostics, opt-out acknowledgments, transport failures,
+deadlines/cancellation, and invalid options without a request. It uses the shared
+mock's `precomputed` response timeline and loads the tracer's vendored Node SDK
+bundles. It remains gated pending a tracer release containing both the fetch helper
+and `DatadogCoreProvider`. Use the same command above with this file selected and forced.
+The request/context-binding case runs through both the root and `/rules-based`
+entry points; the other cases use the root entry point. These tests validate
+scripted responses, not live Datadog selection or encoding rollout.
 
 `Test_FFE_Rules_Configuration_Selection` covers tag/key-pattern query parameters on both distribution channels, invalid/URL-overflow selections dropped with diagnostics, quiet empty-selection omission, and retention of the full response when the backend ignores selection. It also checks diagnostics for nonempty `DD-Flag-Selection-Ignored` response headers, including unknown reasons. The mock does not implement backend filtering. These cases require [openfeature-js-client #445](https://github.com/DataDog/openfeature-js-client/pull/445) in the `dd-trace` dependency and remain gated in the Node manifest until a containing build is available. Other SDKs retain the existing file-level gate.
 
@@ -157,7 +171,7 @@ The disabled scenario leaves the setting absent. Both use the same requests.
 
 | Context value | Enabled | Disabled |
 | --- | --- | --- |
-| Boolean `true` | No evaluation telemetry | Evaluation telemetry remains |
+| Boolean `true` | No EVP evaluation events or trace annotations; aggregate metric remains | Evaluation telemetry remains |
 | Boolean `false`, missing, `null`, string `"true"`, or number `1` | Evaluation telemetry remains | Evaluation telemetry remains |
 | Wrong-case key or legacy `dd_telemetry_opt_out` key | Evaluation telemetry remains | Evaluation telemetry remains |
 
@@ -166,7 +180,8 @@ Set the attribute in the context supplied to the evaluation call.
 These tests do not cover opt-outs added by application hooks; SDK behavior differs for those hooks.
 
 Separate tests check exact EVP counts, evaluation metric presence, and automatic trace annotations.
-Metric checks accept delta exports and repeated cumulative exports. Opted-out flags must have no nonzero metric points.
+Metric checks accept delta exports and repeated cumulative exports. Opted-out flags keep the aggregate
+`feature_flag.evaluations` metric, which has no subject identifiers, so every flag must have nonzero metric points.
 Each test includes allowed subjects as positive controls.
 Mixed subjects evaluate the same flag to detect a flag-scoped opt-out decision.
 EVP counts match both the flag and the subject's raw or hashed targeting key.
@@ -174,7 +189,7 @@ Shared-flag subjects receive the same value from distinct fixture allocations.
 Metric assertions use the allocation tags to check each subject separately, without adding subject tags to metrics.
 One rule targets the opt-out attribute to verify that it remains available for evaluation.
 One subject opts out, then removes the attribute; later evaluations must emit telemetry again.
-Those two phases use distinct allocation tags with the same flag value, so resumed metrics cannot hide an earlier leak.
+Those two phases use distinct allocation tags with the same flag value, so metrics check each phase separately.
 Missing flags test suppression on the error path, return the application default, and produce no exposures.
 Configured flags must return the same flag value for every request.
 Exposures must retain their context attributes and ordinary deduplication for an unchanged context.

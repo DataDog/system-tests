@@ -43,7 +43,6 @@ reason, so the test asserts that each evaluation has a verdict, which a cassette
 """
 
 import json
-import re
 from typing import Any
 
 import requests
@@ -76,11 +75,13 @@ ECHO_SERVER: dict[str, Any] = {
     "managed_by": "client",
     "transport": "stdio",
     "command": "python",
-    "args": ["integration_frameworks.mcp_echo_server"],
+    "args": ["-m", "integration_frameworks.mcp_echo_server"],
     "tools": {"echo": "echo"},
 }
-# The random ID the tracer gives the tool call of an MCP call evaluation.
-LOCAL_TOOL_CALL_ID = r"call_[0-9a-f]{32}"
+# The tracer gives the tool call of an MCP call evaluation a random ID, of any format: the RFC only suggests one.
+# This matches it by position, the first tool call of a messages list that starts with an assistant message, which
+# only an MCP call evaluation has. The test agent splits VCR_BODY_REGEX_NORMALIZERS on commas, hence \x2c.
+LOCAL_TOOL_CALL_ID_NORMALIZER = r'(?<=\[\{"role": "assistant"\x2c "tool_calls": \[\{"id": ")[^"]+'
 # Carried by the env and the extra args of the echo server in the weblog, and by the MCP connector credentials.
 LEAK_MARKER = "s3cr3t"
 
@@ -107,7 +108,7 @@ def library_env() -> dict[str, str]:
 @pytest.fixture
 def agent_env() -> dict[str, str]:
     # Hash the request bodies without the random tool call ID, so the MCP call evaluations match their cassettes.
-    return {"VCR_BODY_REGEX_NORMALIZERS": rf"\b{LOCAL_TOOL_CALL_ID}\b"}
+    return {"VCR_BODY_REGEX_NORMALIZERS": LOCAL_TOOL_CALL_ID_NORMALIZER}
 
 
 def _mcp_create(
@@ -180,10 +181,10 @@ def _assert_echo_call(span: dict[str, Any], text: str = ECHO_TEXT) -> None:
     (message,) = ai_guard_messages(span)
     assert message["role"] == "assistant"
     (tool_call,) = message["tool_calls"]
-    assert re.fullmatch(LOCAL_TOOL_CALL_ID, tool_call["id"]), tool_call["id"]
     assert tool_call["function"]["name"] == "echo"
     assert json.loads(tool_call["function"]["arguments"]) == {"text": text}
-    assert tool_call["mcp"] == {"server_id": ECHO_SERVER_ID}
+    (server,) = ai_guard_mcp_servers(span) or []
+    assert tool_call["mcp"] == {"server_id": server["id"]}, "mcp.server_id must be the id of its mcp_servers entry"
 
 
 def _assert_echo_ran(response: dict[str, Any]) -> None:

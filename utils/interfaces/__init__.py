@@ -13,6 +13,7 @@ from ._logs import (
     _PostgresStdout,
     _LibraryStdout as LibraryStdoutInterface,
     _StdoutLogsInterfaceValidator as StdoutLogsInterface,
+    get_log_message,
 )
 from ._open_telemetry import OpenTelemetryInterfaceValidator, otlp_trace_id_to_hex
 from ._test_agent import _TestAgentInterfaceValidator
@@ -39,6 +40,7 @@ __all__ = [
     "LibraryStdoutInterface",
     "StdoutLogsInterface",
     "agent_stdout",
+    "get_log_message",
     "golang_buddy",
     "java_buddy",
     "library",

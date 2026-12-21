@@ -101,6 +101,12 @@ compute_pipeline:
         git archive "$BASE_COMMIT" -- manifests/ | tar -xC original/
         git diff --name-only "$BASE_COMMIT" "$CI_COMMIT_SHA" >> modified_files.txt # List modified files
         cat modified_files.txt
+        if grep -qx "utils/virtual_machine/virtual_machines.json" modified_files.txt; then
+          # export hides a failing command substitution, so assign first and stop on error.
+          SYSTEM_TESTS_FORCE_VMS=$(python -m utils.scripts.ci_orchestrators.gitlab_exporter "$BASE_COMMIT") || exit 1
+          export SYSTEM_TESTS_FORCE_VMS
+          echo "Forcing modified VMs to run automatically: ${SYSTEM_TESTS_FORCE_VMS}"
+        fi
         # Deliberate AWS SSI opt-in; shared callers keep the full matrix on main.
         python utils/scripts/compute_libraries_and_scenarios.py --select-main-push-from-diff >> impacted_scenarios.txt
         cat impacted_scenarios.txt
@@ -573,8 +579,9 @@ mirror_images:
 # Rebuild weblog base images whose content changed.
 #
 # For every changed library with a docker-bake.hcl, computes a deterministic content-hash
-# tag per target and pushes it if missing from Docker Hub or from the mirror, where CI pulls
-# it from (see utils/base_images/build_base_images.py). Downstream jobs needing the
+# tag per target and pushes it if missing from the mirror, where CI pulls it from (see
+# utils/base_images/build_base_images.py). The mirror is written after Docker Hub, so an image
+# already in the mirror needs no Docker Hub call. Downstream jobs needing the
 # base images in the mirror must wait for build_base_images, not mirror_images.
 # Runs on every push, on every branch: it is idempotent (only pushes new tags, never
 # overwrites existing ones), so it is safe to build ahead of merge. Since new tags never
@@ -585,7 +592,7 @@ mirror_images:
 # so they also run natively on Apple Silicon. docker-in-docker runners cannot build
 # multi-platform images, so each architecture is built natively on its own runner and
 # pushed to Docker Hub as <tag>-<arch>; build_base_images then merges them into the multi-arch
-# <tag>, on Docker Hub and in the mirror, and signs the mirror copy with ddsign (like mirror_images
+# <tag> on Docker Hub, copies it to the mirror, and signs the mirror copy with ddsign (like mirror_images
 # does). The image's docker credential helper authenticates registry.ddbuild.io pushes.
 # build_base_images.py is stdlib-only, so these jobs use the multi-arch docker image from
 # DataDog/images (docker/29.4.0-noble-py3: docker, buildx, python3, git, ddsign) instead of the
@@ -599,7 +606,7 @@ mirror_images:
   before_script:
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
     - export DOCKER_LOGIN_PASS=$(vault kv get -field=password "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
-    - echo "$DOCKER_LOGIN_PASS" | docker login --username "$DOCKER_LOGIN" --password-stdin
+    # No `docker login` here: build_base_images.py logs in (with retries) only when it has targets to build.
     # Needed by --changed-only for the merge-base (CI clones are shallow); fails open if missing.
     - git fetch origin main
   rules:

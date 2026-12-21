@@ -3,7 +3,12 @@ from typing import Any
 from utils import irrelevant, context
 
 
-@irrelevant("openai" not in context.weblog_variant)
+# The framework of the weblog, without its version and language: openai-py@2.0.0 -> openai, and
+# openai_agents-py@0.24.0 -> openai_agents. An exact match, as the manifests can only name a weblog at one version.
+@irrelevant(
+    context.weblog_variant.split("@")[0].rsplit("-", 1)[0] != "openai",
+    reason="the OpenAI tests need an openai weblog, at any version",
+)
 class BaseOpenaiTest: ...
 
 

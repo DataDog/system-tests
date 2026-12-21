@@ -14,6 +14,7 @@ from utils.docker_fixtures import TestAgentAPI, ParametricTestClientApi as APMLi
 from utils.docker_fixtures._test_agent import DEFAULT_OTLP_HTTP_PORT, DEFAULT_OTLP_GRPC_PORT
 from utils.docker_fixtures._core import get_host_port
 from utils.docker_fixtures._test_agent_pool import WorkerAgentPool
+from utils.interfaces import get_log_message
 from utils.mocked_backend import MockedBackendServer
 
 
@@ -309,8 +310,8 @@ def nodejs_startup_config(test_library: APMLibrary) -> dict[str, object]:
     for line in test_library.get_logs().splitlines():
         if marker not in line:
             continue
-        message = json.loads(line).get("message") if line.startswith("{") else line
-        if not isinstance(message, str):
+        message = get_log_message(line)
+        if message is None:
             continue
         _, separator, configuration = message.partition(marker)
         if separator:
