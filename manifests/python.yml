@@ -2524,6 +2524,14 @@ manifest:
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiLlmInteractions: v3.13.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiPromptTracking: v4.1.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses: v4.1.0
+  # Only the openai_agents-py weblog installs the openai-agents SDK these tests drive: on every other weblog
+  # (openai-py, anthropic-py, ...) they are irrelevant. Manifests match the exact weblog name, version included:
+  # bump this pin with framework_versions of openai_agents-py in utils/build/docker/python/weblog_metadata.yml,
+  # or these tests are skipped as irrelevant on the new version.
+  tests/integration_frameworks/llm/openai_agents:
+    - declaration: irrelevant (only the openai_agents-py weblog runs the openai-agents SDK)
+      excluded_weblog: [openai_agents-py@0.24.0]
+  tests/integration_frameworks/llm/openai_agents/test_openai_agents_ai_guard_mcp.py::Test_OpenAiAgentsAiGuardMcp: v4.19.0-dev  # dd-trace-py#22228 is on main only, 4.18 releases do not have it
   tests/integrations:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
