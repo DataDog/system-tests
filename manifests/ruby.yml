@@ -88,8 +88,25 @@ manifest:
         sinatra32: irrelevant
         sinatra41: irrelevant
         uds-sinatra: irrelevant
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags:  # TODO: a lower version might be supported
+    - declaration: missing_feature (APPSEC-70724)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, rails61, rails80, rails52]
+    - declaration: missing_feature (APPSEC-70724)
+      excluded_weblog: [uds-rails, rails72, rails61, rails80, rails52]
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe:  # TODO: a lower version might be supported
+    - declaration: missing_feature (APPSEC-70724)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, rails61, rails80, rails52]
+    - declaration: missing_feature (APPSEC-70724)
+      excluded_weblog: [uds-rails, rails72, rails61, rails80, rails52]
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe::test_malformed_entries:
+    - weblog_declaration:
+        rails52: missing_feature (APPSEC-70724)
+        uds-rails: missing_feature (APPSEC-70724)
+        rails61: missing_feature (APPSEC-70724)
+        rails72: missing_feature (APPSEC-70724)
+        rails80: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags:
     - weblog_declaration:
         "*": v2.25.0-dev
@@ -1331,6 +1348,7 @@ manifest:
         sinatra41: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
         uds-sinatra: missing_feature (no instrumentation of authentication frameworks that work with sinatra or rack)
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v2.40.0-dev
   tests/appsec/test_asm_standalone.py::Test_APISecurityStandalone: v2.18.0
   tests/appsec/test_asm_standalone.py::Test_AppSecStandalone_APMDisabledMarker:  # TODO: a lower version might be supported
@@ -2279,6 +2297,11 @@ manifest:
         rails72: missing_feature (ruby-kafka does not set the kafka topic on spans)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: incomplete_test_app (/kafka/produce and /kafka/consume do not support headers/downstream_url params or JSON header output)
+        rails80: missing_feature (rdkafka auto-instrumentation does not propagate context without karafka/waterdrop)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_consume_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_produce_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
@@ -2291,6 +2314,11 @@ manifest:
   : missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: incomplete_test_app (Endpoint not implemented)
+        rails80: incomplete_test_app (Endpoint not implemented)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -2753,7 +2781,9 @@ manifest:
   tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_agent_host_ipv6:  # Modified by easy win activation script
     - declaration: missing_feature (does not support ipv6 hostname)
       component_version: <2.27.0
-  tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_trace_agent_http_url_ipv6: missing_feature (does not support ipv6)
+  tests/parametric/test_config_consistency.py::Test_Config_TraceAgentURL::test_dd_trace_agent_http_url_ipv6:  # TODO: a lower version might be supported
+    - declaration: missing_feature (does not support ipv6)
+      component_version: <2.50.0
   tests/parametric/test_config_consistency.py::Test_Config_TraceEnabled: v2.0.0
   tests/parametric/test_config_consistency.py::Test_Config_TraceLogDirectory: missing_feature
   tests/parametric/test_config_consistency.py::Test_Config_UnifiedServiceTagging: v2.5.0
@@ -2768,6 +2798,34 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking: v2.3.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=2.45.0'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: '>=2.49.0'  # TODO: a lower version might be supported
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_logs_misconfiguration_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_datadog_mode_keeps_datadog_protocol: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_logs_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_metrics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_semantics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_settings_keep_their_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence:
+    - declaration: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
+    - declaration: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_invalid_value_logs_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_semantics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api:
+    - declaration: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
+    - declaration: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_exports_traces_over_otlp: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_defaults_are_reported_with_default_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_takes_precedence_over_agent_protocol_version: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_metrics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_tracing: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_metrics_and_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api:
+    - declaration: incomplete_test_app (the test app always enables the OpenTelemetry tracing API)
+    - declaration: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_exports_otel_traces: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_logs_misconfiguration_warning: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v2.0.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_remote_sampling_rules_retention: v2.31.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_env: v2.31.0
@@ -2818,6 +2876,7 @@ manifest:
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging: missing_feature (Non-exposure serial ID metadata requires a released provider fix)
@@ -3346,7 +3405,12 @@ manifest:
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled_WithRuntimeId: missing_feature
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_CustomService: v2.0.0
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v2.0.0
-  tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_entity_id: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_entity_id:  # TODO: a lower version might be supported
+    - declaration: missing_feature (not implemented yet)
+      component_version: <2.50.0
+      weblog: [uds-rails, rails72, sinatra22, rails61, rails80, rails52, sinatra32, sinatra41, rails42, uds-sinatra, sinatra14, rack]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [uds-rails, rails72, sinatra22, rails61, rails80, rails52, sinatra32, sinatra41, rails42, uds-sinatra, sinatra14, rack]
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:  # Modified by easy win activation script
     - declaration: missing_feature (not implemented yet)
       component_version: <2.27.0
@@ -3368,6 +3432,9 @@ manifest:
         sinatra41: missing_feature (Missing endpoint)
         uds-rails: v2.30.0  # TODO: a lower version might be supported
         uds-sinatra: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http: v2.23.0
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: missing_feature
