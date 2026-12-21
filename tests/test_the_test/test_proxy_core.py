@@ -63,7 +63,7 @@ def test_uds_apm_receiver_forwards_stream_including_half_close() -> None:
         received_requests: list[bytes] = []
 
         async def _echo_http(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-            data = await reader.read()
+            data = await asyncio.wait_for(reader.read(), timeout=5)
             received_requests.append(data)
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
             await writer.drain()
@@ -88,7 +88,7 @@ def test_uds_apm_receiver_forwards_stream_including_half_close() -> None:
                 await writer.drain()
                 writer.write_eof()
 
-                response = await reader.read()
+                response = await asyncio.wait_for(reader.read(), timeout=5)
                 writer.close()
                 await writer.wait_closed()
 
