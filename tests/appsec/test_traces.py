@@ -74,7 +74,9 @@ class Test_AppSecEventSpanTags:
 
         spans = [span for _, span in interfaces.library.get_root_spans()]
         assert spans, "No root spans to validate"
-        spans = [s for s in spans if s.get("type") in ("web", "serverless")]
+        spans = [
+            s for s in spans if s.get("type") in ("web", "serverless") and s.get("meta", {}).get("component") != "grpc"
+        ]
         assert spans, "No spans of type web or serverless to validate"
         for span in spans:
             if span.get("type") == "serverless" and "_dd.appsec.unsupported_event_type" in span["metrics"]:

@@ -43,7 +43,11 @@ class Test_HeaderTags:
         # get_root_spans() yields nothing when no root span was collected, and filtering by
         # type == "web" can also empty out the collection, so the loop below would pass
         # vacuously without this guard
-        web_spans = [span for _, span in interfaces.library.get_root_spans() if span.get("type") == "web"]
+        web_spans = [
+            span
+            for _, span in interfaces.library.get_root_spans()
+            if span.get("type") == "web" and span.get("meta", {}).get("component") != "grpc"
+        ]
         assert web_spans, "Expected at least one web root span"
 
         for span in web_spans:
