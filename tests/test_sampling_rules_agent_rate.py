@@ -72,3 +72,13 @@ class Test_SamplingRulesAgentRate:
             f"rule-miss spans, but only saw: {sorted(agent_psr_values)}. The fallback sampler used for "
             "spans that don't match any DD_TRACE_SAMPLING_RULES entry must still receive agent rates."
         )
+
+        backend_agent_psr_values = {
+            round(agent_psr, 4)
+            for _, span in interfaces.mocked_backend.get_spans()
+            if (agent_psr := span.metrics.get("_dd.agent_psr")) is not None
+        }
+        assert any(abs(v - AGENT_RATE) < 0.01 for v in backend_agent_psr_values), (
+            f"Expected trace-agent to preserve _dd.agent_psr (~{AGENT_RATE}) on forwarded spans, "
+            f"but mocked_backend only saw: {sorted(backend_agent_psr_values)}"
+        )

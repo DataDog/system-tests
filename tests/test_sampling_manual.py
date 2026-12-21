@@ -103,6 +103,18 @@ class Test_Manual_Sampling:
         assert _get_sampling_priority(self.r_keep) == SamplingPriority.USER_KEEP
         _assert_decision_propagated_downstream(self.r_keep, SamplingPriority.USER_KEEP)
 
+        expected_trace_id, _ = _upstream_ids(SamplingPriority.AUTO_REJECT)
+        agent_traces = [trace for _, trace in interfaces.mocked_backend.get_traces(request=self.r_keep)]
+        assert agent_traces, f"Expected trace-agent to forward manually kept trace for {self.r_keep.get_rid()}"
+        assert any(
+            trace.trace_id_as_int == expected_trace_id
+            and any(span.get_sampling_priority() == SamplingPriority.USER_KEEP for span in trace.spans)
+            for trace in agent_traces
+        ), (
+            f"Expected trace-agent to forward trace {expected_trace_id} with USER_KEEP priority, "
+            f"got {[trace.trace_id for trace in agent_traces]}"
+        )
+
     def setup_manual_drop_overrides_upstream_keep(self):
         self.r_drop = weblog.get(
             "/trace/manual_keep_drop",
@@ -115,3 +127,9 @@ class Test_Manual_Sampling:
         _assert_upstream_trace_continued(self.r_drop, SamplingPriority.USER_KEEP)
         assert _get_sampling_priority(self.r_drop) == SamplingPriority.USER_REJECT
         _assert_decision_propagated_downstream(self.r_drop, SamplingPriority.USER_REJECT)
+
+        agent_traces = list(interfaces.mocked_backend.get_traces(request=self.r_drop))
+        assert not agent_traces, (
+            f"Expected trace-agent to drop manually rejected trace for {self.r_drop.get_rid()}, "
+            f"but forwarded {[trace.trace_id for _, trace in agent_traces]}"
+        )

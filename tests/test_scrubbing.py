@@ -43,6 +43,7 @@ class Test_UrlQuery:
 
     def test_main(self):
         interfaces.library.validate_all(validate_no_leak("leak-url-main"), allow_no_data=True)
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-url-main"), allow_no_data=True)
 
     def setup_multiple_matching_substring(self):
         weblog.get(
@@ -60,6 +61,7 @@ class Test_UrlQuery:
 
     def test_multiple_matching_substring(self):
         interfaces.library.validate_all(validate_no_leak("leak-url-multiple"), allow_no_data=True)
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-url-multiple"), allow_no_data=True)
 
 
 @features.library_scrubbing
@@ -97,6 +99,15 @@ class Test_UrlField:
 
         interfaces.library.validate_all(validate_no_leak("leak-password-url", whitelist_pattern), allow_no_data=True)
         interfaces.library.validate_all(validate_no_leak("leak-name-url", whitelist_pattern), allow_no_data=True)
+
+        assert any(
+            span.get_span_type() == "http" and "agent:8127" in (span.get_tag("http.url") or "")
+            for _, span in interfaces.mocked_backend.get_spans(self.r)
+        ), "Expected trace-agent to forward the scrubbed HTTP client span to mocked_backend"
+        interfaces.mocked_backend.validate_all(
+            validate_no_leak("leak-password-url", whitelist_pattern), allow_no_data=True
+        )
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-name-url", whitelist_pattern), allow_no_data=True)
 
 
 @features.library_scrubbing

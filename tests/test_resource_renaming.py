@@ -10,6 +10,14 @@ def get_endpoint_tag(response: HttpResponse) -> str | None:
     return None
 
 
+def get_agent_endpoint_tag(response: HttpResponse) -> str | None:
+    for _, span in interfaces.mocked_backend.get_spans(response):
+        endpoint = span.get_tag("http.endpoint")
+        if endpoint is not None:
+            return endpoint
+    return None
+
+
 @features.resource_renaming
 @scenarios.tracing_config_nondefault_3
 @scenarios.appsec_blocking
@@ -28,13 +36,18 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
 
     def test_http_endpoint_basic(self):
         """Test basic endpoint extraction without parameters"""
-        assert get_endpoint_tag(self.r_basic) == "/resource_renaming/some/url"
-        assert get_endpoint_tag(self.r_param_int) == "/resource_renaming/int/{param:int}"
-        assert get_endpoint_tag(self.r_param_int_id) == "/resource_renaming/int_id/{param:int_id}"
-        assert get_endpoint_tag(self.r_param_hex) == "/resource_renaming/hex/{param:hex}"
-        assert get_endpoint_tag(self.r_param_hex_id) == "/resource_renaming/hex_id/{param:hex_id}"
-        assert get_endpoint_tag(self.r_param_str) == "/resource_renaming/files/{param:str}"
-        assert get_endpoint_tag(self.r_param_str_2) == "/resource_renaming/files/{param:str}"
+        expected = [
+            (self.r_basic, "/resource_renaming/some/url"),
+            (self.r_param_int, "/resource_renaming/int/{param:int}"),
+            (self.r_param_int_id, "/resource_renaming/int_id/{param:int_id}"),
+            (self.r_param_hex, "/resource_renaming/hex/{param:hex}"),
+            (self.r_param_hex_id, "/resource_renaming/hex_id/{param:hex_id}"),
+            (self.r_param_str, "/resource_renaming/files/{param:str}"),
+            (self.r_param_str_2, "/resource_renaming/files/{param:str}"),
+        ]
+        for response, endpoint in expected:
+            assert get_endpoint_tag(response) == endpoint
+            assert get_agent_endpoint_tag(response) == endpoint
 
     def setup_http_endpoint_root(self):
         """Setup requests for root endpoint testing"""
@@ -43,6 +56,7 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
     def test_http_endpoint_root(self):
         """Test that root endpoint is handled correctly"""
         assert get_endpoint_tag(self.r_root) == "/"
+        assert get_agent_endpoint_tag(self.r_root) == "/"
 
     def setup_http_endpoint_edge_cases(self):
         """Setup requests for edge case testing"""
@@ -52,7 +66,9 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
     def test_http_endpoint_edge_cases(self):
         """Test that edge cases are handled correctly"""
         assert get_endpoint_tag(self.r_long_path) == "/resource_renaming/a/b/c/d/e/f/g"
+        assert get_agent_endpoint_tag(self.r_long_path) == "/resource_renaming/a/b/c/d/e/f/g"
         assert get_endpoint_tag(self.r_empty_segments) == "/resource_renaming/double/slash"
+        assert get_agent_endpoint_tag(self.r_empty_segments) == "/resource_renaming/double/slash"
 
 
 @features.resource_renaming
@@ -100,4 +116,22 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
             actual_count = actual_hits[(method, endpoint)]
             assert actual_count == expected_count, (
                 f"Expected {expected_count} hits for {method} {endpoint}, got {actual_count}"
+            )
+
+        actual_agent_hits: dict[tuple[str, str], int] = {}
+        for point in interfaces.mocked_backend.get_stats():
+            method = point.get("HTTPMethod", "")
+            endpoint = point.get("HTTPEndpoint", "")
+            hits = point.get("TopLevelHits", 0)
+
+            if (method, endpoint) in expected_hits:
+                actual_agent_hits[(method, endpoint)] = actual_agent_hits.get((method, endpoint), 0) + hits
+
+        for (method, endpoint), expected_count in expected_hits.items():
+            assert (method, endpoint) in actual_agent_hits, (
+                f"Missing trace-agent stats in mocked_backend for {method} {endpoint}"
+            )
+            actual_count = actual_agent_hits[(method, endpoint)]
+            assert actual_count == expected_count, (
+                f"Expected {expected_count} mocked_backend hits for {method} {endpoint}, got {actual_count}"
             )

@@ -106,3 +106,22 @@ class Test_SamplingRateCappedIncrease:
             f"but only saw: {sorted(agent_psr_values)}. "
             "The tracer should cap sampling rate increases to 2x per interval, not jump directly."
         )
+
+        backend_agent_psr_values = {
+            round(agent_psr, 4)
+            for _, span in interfaces.mocked_backend.get_spans()
+            if (agent_psr := span.metrics.get("_dd.agent_psr")) is not None
+        }
+        backend_intermediate_values = [v for v in backend_agent_psr_values if LOW_RATE + 0.01 < v < HIGH_RATE - 0.01]
+        assert any(abs(v - LOW_RATE) < 0.01 for v in backend_agent_psr_values), (
+            f"Expected trace-agent to preserve low rate ({LOW_RATE}) in mocked_backend _dd.agent_psr values: "
+            f"{sorted(backend_agent_psr_values)}"
+        )
+        assert any(abs(v - HIGH_RATE) < 0.01 for v in backend_agent_psr_values), (
+            f"Expected trace-agent to preserve high rate ({HIGH_RATE}) in mocked_backend _dd.agent_psr values: "
+            f"{sorted(backend_agent_psr_values)}"
+        )
+        assert len(backend_intermediate_values) > 0, (
+            f"Expected trace-agent to preserve intermediate _dd.agent_psr values between {LOW_RATE} and {HIGH_RATE}, "
+            f"but mocked_backend only saw: {sorted(backend_agent_psr_values)}"
+        )

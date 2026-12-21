@@ -25,6 +25,13 @@ class Test_V1PayloadByDefault:
         downgraded = [data["log_filename"] for data in requests[first_v1:] if data["path"] != "/v1.0/traces"]
         assert not downgraded, f"Legacy trace payloads sent after the first V1 payload: {downgraded}"
 
+        agent_traces = list(interfaces.mocked_backend.get_traces(self.r))
+        assert agent_traces, "Expected trace-agent to forward V1 trace to mocked_backend"
+        library_trace_ids = {trace.trace_id_as_int for _, trace in traces}
+        for _, agent_trace in agent_traces:
+            assert agent_trace.format == AgentTraceFormat.efficient_trace_payload_format
+            assert agent_trace.trace_id_as_int in library_trace_ids
+
 
 @scenarios.apm_tracing_efficient_payload
 @features.efficient_trace_payload
@@ -101,6 +108,21 @@ class Test_V1SpanLinks:
         assert link.data["trace_id"].startswith("0x")
         assert isinstance(link.data["span_id"], int)
 
+        agent_spans_with_links = [
+            span for _, span in interfaces.mocked_backend.get_spans(self.r) if span.get_span_links()
+        ]
+        assert agent_spans_with_links, "Expected trace-agent to forward span links to mocked_backend"
+        assert all(
+            span.trace.format == AgentTraceFormat.efficient_trace_payload_format for span in agent_spans_with_links
+        )
+        agent_links = [agent_link for span in agent_spans_with_links for agent_link in span.get_span_links()]
+        assert any(
+            agent_link.trace_id_low == link.trace_id_low
+            and agent_link.trace_id_high == link.trace_id_high
+            and agent_link.span_id == link.span_id
+            for agent_link in agent_links
+        ), f"Expected trace-agent to preserve span link {link}, got {agent_links}"
+
 
 @scenarios.apm_tracing_efficient_payload
 @features.efficient_trace_payload
@@ -130,6 +152,18 @@ class Test_V1SpanEvents:
         if "attributes" in event:
             assert isinstance(event["attributes"], dict)
 
+        agent_spans_with_events = [
+            span for span in interfaces.mocked_backend.get_spans_list(self.r) if span.get_span_events()
+        ]
+        assert agent_spans_with_events, "Expected trace-agent to forward V1 span events to mocked_backend"
+        assert all(
+            span.trace.format == AgentTraceFormat.efficient_trace_payload_format for span in agent_spans_with_events
+        )
+        agent_events = [ev for span in agent_spans_with_events for ev in span.get_span_events()]
+        assert any(ev["name"] == event["name"] and ev["time_unix_nano"] > 0 for ev in agent_events), (
+            f"Expected trace-agent to preserve span event {event['name']!r}, got {agent_events}"
+        )
+
 
 @scenarios.apm_tracing_efficient_payload
 @features.efficient_trace_payload
@@ -149,3 +183,10 @@ class Test_V1TopLevelSpans:
             assert attrs.get("_dd.top_level") == 1 or attrs.get("_dd.top_level") == 1.0, (
                 f"Root span must have _dd.top_level=1 in attributes, got: {attrs.get('_dd.top_level')}"
             )
+
+        agent_spans = interfaces.mocked_backend.get_spans_list(self.r)
+        assert agent_spans, "Expected trace-agent to forward top-level spans to mocked_backend"
+        assert all(span.trace.format == AgentTraceFormat.efficient_trace_payload_format for span in agent_spans)
+        assert any(span.metrics.get("_dd.top_level") in (1, 1.0) for span in agent_spans), (
+            "Expected trace-agent to preserve _dd.top_level=1 on forwarded spans"
+        )
