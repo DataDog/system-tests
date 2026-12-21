@@ -4281,9 +4281,6 @@ manifest:
       weblog: [ratpack, akka-http, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
     - declaration: missing_feature (APMAPI-2172)
       excluded_weblog: [ratpack, akka-http, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
-  tests/parametric/ephyra/test_baggage.py::Test_Ephyra_Baggage: incomplete_test_app (parametric app get_all_baggage reads OpenTracing baggage items, not the extracted W3C baggage)
-  tests/parametric/ephyra/test_sampling.py::Test_Ephyra_Sampling: bug (APMAPI-0)  # an integer metric beyond 32 bits is not matched (#8885); TODO: placeholder, replace with the Jira ticket once filed
-  tests/parametric/ephyra/test_tracestate.py::Test_Ephyra_Tracestate: bug (APMAPI-3093)
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT: v1.62.0
   tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE::test_invalid_value_is_ignored
