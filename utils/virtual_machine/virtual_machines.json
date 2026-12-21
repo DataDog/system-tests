@@ -429,7 +429,7 @@
         {
             "name": "CentOS_7_arm64",
             "aws_config": {
-                "ami_id": "ami-0cb7a00afccf30559",
+                "ami_id": "ami-0fcef2c2c294b07ff",
                 "ami_instance_type": "t4g.medium",
                 "user": "centos"
             },
