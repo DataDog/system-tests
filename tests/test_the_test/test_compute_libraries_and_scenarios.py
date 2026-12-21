@@ -199,17 +199,6 @@ class Test_ComputeLibrariesAndScenarios:
         }
         assert listed <= selected, f"Not selected: {sorted(listed - selected)}"
 
-    def test_ephyra_cases_select_the_tests_next_to_them(self) -> None:
-        inputs = build_inputs(["tests/parametric/ephyra/dm_cases.json"])
-        assert inputs.scenario_map is not None
-        inputs.scenario_map["tests/parametric/ephyra/test_dm.py::Test_Ephyra_Dm::test_dm[library_env0]"] = [
-            "PARAMETRIC"
-        ]
-
-        output = process(inputs)
-
-        assert output[4] == 'scenarios="DEFAULT,PARAMETRIC"'
-
     def test_gitlab_ssi_title_resolver_file_does_not_select_scenarios(self):
         inputs = build_inputs(["utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh"])
 

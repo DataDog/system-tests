@@ -2936,7 +2936,6 @@ manifest:
   tests/parametric:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
-  tests/parametric/ephyra/test_dm.py::Test_Ephyra_Dm: v4.14.0
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT: '>=4.16.0'  # TODO: a lower version might be supported
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT::test_invalid_value_is_ignored: missing_feature
   tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: '>=4.16.0'  # TODO: a lower version might be supported
