@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from enum import IntEnum
 import gzip
 import json
+import re
 from typing import Any, TypedDict
 import warnings
 
@@ -264,15 +265,22 @@ _LIST_ITEM_FIELDS: dict[str, tuple[_Fields, str]] = {
 }
 
 
-def _is_escaped(char: str) -> bool:
+_ESCAPED_BYTE = re.compile("[\udc80-\udcff]")
+
+
+def _needs_repair(raw: str) -> bool:
     # with the surrogateescape error handler, each byte of an invalid UTF-8 sequence is decoded as
-    # U+DC80..U+DCFF. A valid UTF-8 str can't hold a surrogate, so it's always an invalid byte
-    return "\udc80" <= char <= "\udcff"
+    # U+DC80..U+DCFF. A valid UTF-8 str can't hold a surrogate, so only those can't be encoded back
+    try:
+        raw.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
 
 
 def _repair_utf8(raw: str) -> str:
     """Replace each invalid byte by U+FFFD, like repairUTF8 in the agent"""
-    return "".join("\ufffd" if _is_escaped(char) else char for char in raw)
+    return _ESCAPED_BYTE.sub("\ufffd", raw) if _needs_repair(raw) else raw
 
 
 def _type_name(value: object) -> str:
@@ -314,8 +322,8 @@ class _V1Decoder:
     def add_inline(self, raw: str, path: str) -> str:
         """Append an inline string to the table, checking that it is sent inline only once"""
         wire = len(self.strings)
-        repaired = any(_is_escaped(char) for char in raw)
-        string = _repair_utf8(raw) if repaired else raw
+        repaired = _needs_repair(raw)
+        string = _ESCAPED_BYTE.sub("\ufffd", raw) if repaired else raw
         self.strings.append(string)  # even when invalid: the encoder counts it, so later indexes stay aligned
 
         if raw == "":
