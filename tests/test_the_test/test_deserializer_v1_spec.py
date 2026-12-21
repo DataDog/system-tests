@@ -419,6 +419,24 @@ def test_arrays_nested_too_deep():
     assert rules == ["nesting_too_deep"]
 
 
+def nested_key_value_lists(levels: int) -> list:
+    value: list = ["leaf", 4, 1]
+    for level in range(levels - 1):
+        value = [f"k{level}", 7, value]
+    return value
+
+
+def test_key_value_lists_nested_32_levels_deep():
+    # a keyValueList counts as two levels: the list, and its values
+    _, rules = decode(with_spans({9: ["k", 7, nested_key_value_lists(32)]}))
+    assert rules == []
+
+
+def test_key_value_lists_nested_too_deep():
+    _, rules = decode(with_spans({9: ["k", 7, nested_key_value_lists(33)]}))
+    assert rules == ["nesting_too_deep"]
+
+
 @pytest.mark.parametrize("value", [1.5, "not-bin"], ids=["float", "str"])
 def test_attribute_value_of_the_wrong_type(value: object):
     _, rules = decode(with_spans({9: ["k", 5, value]}))  # 5 is bytes
@@ -516,6 +534,46 @@ def test_violations_are_stored_in_the_request():
 def test_valid_payload_stores_no_violations():
     data = _deserialize_v1_request(msgpack.packb(with_spans({1: "svc"}, {1: 1})))
     assert "v1_violations" not in data["request"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        msgpack.packb({1: [["not-a-str"]]}),
+        msgpack.packb({1: ["svc", {"k": "v"}]}),
+        msgpack.packb({2: msgpack.Timestamp(0)}),
+        msgpack.packb(with_spans({1: msgpack.ExtType(42, b"x")})),
+    ],
+    ids=["array-in-string-table", "map-in-string-table", "timestamp-field", "ext-type-field"],
+)
+def test_wrong_type_values_can_be_dumped_to_json(content: bytes):
+    data = _deserialize_v1_request(content)
+    assert "traceback" not in data["request"]
+    assert "invalid_field_type" in [violation["rule"] for violation in data["request"]["v1_violations"]]
+    json.dumps(data, cls=ObjectDumpEncoder)  # the proxy persists it as JSON
+
+
+def test_field_number_larger_than_uint32():
+    result, rules = decode({2**32: "x", 7: "env"})
+    assert result == {"env": "env"}
+    assert rules == ["invalid_field_key"]
+
+
+def test_any_value_type_tag_larger_than_uint32():
+    _, rules = decode(with_spans({9: ["k", 2**32, 1]}))
+    assert rules == ["invalid_field_type"]
+
+
+def test_chunk_trace_id_of_the_wrong_type_is_recorded_once():
+    _, rules = decode({11: [{6: []}]})
+    assert rules == ["invalid_field_type"]
+
+
+def test_invalid_field_key_message_is_truncated():
+    with collect_v1_violations() as violations:
+        deserialize_v1_trace(msgpack.packb(with_spans({"x" * 1000: 1})))
+    assert [violation["rule"] for violation in violations] == ["invalid_field_key"]
+    assert len(violations[0]["message"]) < 200
 
 
 def test_violations_are_stored_even_if_deserialization_fails():

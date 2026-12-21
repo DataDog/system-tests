@@ -297,6 +297,11 @@ def _quote(value: str) -> str:
     return repr(value if len(value) <= _MESSAGE_LENGTH else value[:_MESSAGE_LENGTH] + "...")
 
 
+def _short_repr(value: object) -> str:
+    text = repr(value)
+    return text if len(text) <= _MESSAGE_LENGTH else text[:_MESSAGE_LENGTH] + "..."
+
+
 class _V1Decoder:
     """Decode one ETP/v1 payload, in wire order, recording every spec violation"""
 
@@ -387,14 +392,14 @@ class _V1Decoder:
                 self.harvest(item, path, depth + 1)
 
     def wrong_type(self, value: object, path: str, expected: str) -> object:
-        """Record a value of the wrong type. Scalars are kept in the output, so that they are visible"""
+        """Record a value of the wrong type. JSON scalars are kept in the output, so that they are visible"""
         self.violation("invalid_field_type", path, f"expected {expected}, got {_type_name(value)}")
         self.harvest(value, path)
         if isinstance(value, str):
             return _repair_utf8(value)
-        if isinstance(value, (_WireMap, list)):
-            return _OMIT
-        return value
+        if value is None or isinstance(value, (bool, int, float, bytes)):
+            return value
+        return _OMIT  # arrays, maps, and msgpack extension types (e.g. Timestamp) that can't be dumped to JSON
 
     # Scalars
 
@@ -425,9 +430,9 @@ class _V1Decoder:
             return _OMIT
         result: dict[str, Any] = {}
         for key, field_value in value:
-            if type(key) is not int or key < 0:
+            if type(key) is not int or not 0 <= key <= _UINT32_MAX:
                 self.violation(
-                    "invalid_field_key", path, f"{name} key {key!r} is not a field number (non-negative integer)"
+                    "invalid_field_key", path, f"{name} key {_short_repr(key)} is not a field number (a uint32)"
                 )
                 self.harvest(field_value, path)
                 continue
@@ -469,8 +474,9 @@ class _V1Decoder:
             decoded = self.message(item, fields, item_path, name)
             if isinstance(decoded, _Omit):
                 continue
-            if kind == "chunks" and "trace_id" not in decoded:
-                # an absent field takes its zero value, the empty bytes
+            if kind == "chunks" and not any(key == V1ChunkKeys.trace_id for key, _ in item):
+                # an absent field takes its zero value, the empty bytes. A present one of the wrong type is
+                # already recorded as invalid_field_type
                 self.violation("trace_id_length", f"{item_path}.trace_id", "chunk has no trace id: it must be 16 bytes")
             result.append(decoded)
         return result
@@ -489,7 +495,8 @@ class _V1Decoder:
         result: list[Any] = []
         for i, item in enumerate(value):
             if not isinstance(item, str):
-                result.append(self.wrong_type(item, f"{path}[{i}]", "a str"))
+                decoded = self.wrong_type(item, f"{path}[{i}]", "a str")
+                result.append(None if decoded is _OMIT else decoded)
             elif i == 0 and item == "":
                 result.append(item)  # an optional leading "": index 0 already holds it
             else:
@@ -527,8 +534,8 @@ class _V1Decoder:
             self.violation("nesting_too_deep", path, f"AnyValue nested more than {_MAX_DEPTH} levels deep")
             self.harvest([tag, value], path)
             return _OMIT
-        if type(tag) is not int or tag < 0:
-            self.wrong_type(tag, path, "an AnyValue type tag (non-negative integer)")
+        if type(tag) is not int or not 0 <= tag <= _UINT32_MAX:
+            self.wrong_type(tag, path, "an AnyValue type tag (a uint32)")
             self.harvest(value, path)
             return _OMIT
         if tag == V1AnyValueKeys.string:
