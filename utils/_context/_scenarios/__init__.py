@@ -185,6 +185,7 @@ from .remote_config import (
     RemoteConfigMockedBackendAsmFeatures,
     RemoteConfigMockedBackendAsmFeaturesNocache,
     RemoteConfigMockedBackendLiveDebugging,
+    RemoteConfigProductAddedAfterPoll,
 )
 from .runtime_metrics import (
     OtlpRuntimeMetrics,
@@ -329,6 +330,7 @@ class _Scenarios:
     feature_flagging_evaluation_telemetry_opt_out_disabled = FeatureFlaggingEvaluationTelemetryOptOutDisabled()
     feature_flagging_evp_stress = FeatureFlaggingEvpStress()
     remote_config_mocked_backend_asm_features_nocache = RemoteConfigMockedBackendAsmFeaturesNocache()
+    remote_config_product_added_after_poll = RemoteConfigProductAddedAfterPoll()
     # APM tracing end-to-end scenarios
     apm_tracing_e2e_otel = ApmTracingE2eOtel()
     apm_tracing_e2e_single_span = ApmTracingE2eSingleSpan()
