@@ -1,9 +1,10 @@
 """Shared plumbing of the Ephyra properties.
 
-A property is a test_<name>.py file with one test, which calls run_property(name, test_library, check). By default
-the test evaluates the cases checked in for the property in <name>_cases.json, next to the test (seed cases and
-shrunk counterexamples, each with an optional "note"), and fails on the first case that breaks the property. Two
-variables change the cases:
+A property is a test_<name>.py file with one test, which calls run_property(name, test_library, check). The tests
+never run in CI: they are collected only when one of the variables below is set (see conftest.py). With
+EPHYRA_PARAMETRIC=1, a test evaluates the cases checked in for the property in <name>_cases.json, next to the test
+(seed cases and earlier counterexamples, each with an optional "note"), and fails on the first case that breaks the
+property. Two variables change the cases:
 - EPHYRA_PARAMETRIC_CASES='[case, ...]': evaluate these cases instead.
 - EPHYRA_PARAMETRIC_PIPE=<dir>: serve utils/formal_verification/ephyra, which generates and shrinks cases: one JSON
   case per line read from <dir>/cases, one JSON verdict per line written to <dir>/verdicts until EOF. A verdict is
@@ -27,6 +28,7 @@ from utils import TestAgentAPI
 from utils.docker_fixtures.spec.trace import ORIGIN, SAMPLING_DECISION_MAKER_KEY, SAMPLING_PRIORITY_KEY
 from utils.proxy.traces.trace_v1 import deserialize_v1_trace
 
+OPT_IN_VAR = "EPHYRA_PARAMETRIC"
 CASES_VAR = "EPHYRA_PARAMETRIC_CASES"
 PIPE_VAR = "EPHYRA_PARAMETRIC_PIPE"
 HERE = Path(__file__).parent

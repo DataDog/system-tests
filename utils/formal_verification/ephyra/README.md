@@ -1,8 +1,10 @@
 # Ephyra properties
 
 Each file `tests/parametric/ephyra/test_<property>.py` checks one property of the tracer, in the PARAMETRIC scenario,
-over a list of cases. By default (in CI), the test evaluates the cases checked in next to it in
-`<property>_cases.json`: seed cases and shrunk counterexamples. This driver runs
+over a list of cases. These tests are a bug-finding tool: they never run in CI and have no manifest entries.
+`tests/parametric/ephyra/conftest.py` collects them only when `EPHYRA_PARAMETRIC=1`, `EPHYRA_PARAMETRIC_CASES` or
+`EPHYRA_PARAMETRIC_PIPE` is set. With `EPHYRA_PARAMETRIC=1`, a test evaluates the cases checked in next to it in
+`<property>_cases.json`: seed cases and earlier counterexamples. This driver runs
 [Ephyra](https://github.com/datadog-labs/ephyra) to explore more: it generates random cases, sends them to the test
 and shrinks the failures. The first argument (required) picks the property:
 
@@ -45,7 +47,8 @@ EPHYRA_REPLAY=<seed:iteration> cargo run -- dm    # replay a reported failure
 TEST_LIBRARY=golang cargo run -- dm               # another library (python by default)
 SKIP_PARAMETRIC_BUILD=1 cargo run -- dm           # pass --skip-parametric-build to run.sh
 LIBRARY_ENV='{"DD_TRACE_PROPAGATION_STYLE":"datadog"}' cargo run -- dm  # add/override library env vars
-# evaluate given cases instead of the checked-in ones, from the repo root:
+# from the repo root, evaluate the checked-in cases, or given ones:
+EPHYRA_PARAMETRIC=1 TEST_LIBRARY=python ./run.sh PARAMETRIC tests/parametric/ephyra/test_dm.py
 EPHYRA_PARAMETRIC_CASES='[{"trace_id":1,"parent_id":1,"priority":1,"dm":14,"tags":[],"origin":null}]' \
   TEST_LIBRARY=python ./run.sh PARAMETRIC tests/parametric/ephyra/test_dm.py
 ```
@@ -57,14 +60,15 @@ a property failure. The test discards inapplicable cases (e.g. dm cases without 
 round trip. Each failure kind is shrunk separately. Failures are remembered in `.ephyra/regressions` (not committed)
 and replayed first on the next run.
 
-To keep a counterexample, add the JSON case printed by the driver (`ephyra_parametric: <case> FAILED: ...`) to
-`tests/parametric/ephyra/<property>_cases.json`, with a `note` naming the issue, and declare the failing libraries in
-`manifests/`. Checked-in cases must not be discarded by the test.
+A counterexample (the JSON case printed by the driver, `ephyra_parametric: <case> FAILED: ...`) becomes a regular
+parametric test, which runs in CI and gets its own manifest entries for the failing libraries. The case can also be
+added to `tests/parametric/ephyra/<property>_cases.json`, with a `note` naming the issue, to replay it by hand.
+Checked-in cases must not be discarded by the test.
 
 ## Layout
 
 - `tests/parametric/ephyra/utils.py`: the test side shared by every property (`run_property`, `Discard`, `Failure`,
-  `library_env`, `load_json`) and the protocol.
+  `library_env`, `load_json`) and the protocol; `conftest.py`: collects the tests only on request.
 - `src/server.rs`: the `./run.sh PARAMETRIC` process and its FIFOs; `src/runner.rs`: the Ephyra run loop.
 - `src/generators/<property>.rs`: one generator per property; `src/generators/mod.rs`: the list of properties.
 
@@ -93,8 +97,7 @@ To keep a counterexample, add the JSON case printed by the driver (`ephyra_param
            run_property("service", test_library, partial(check_service, test_library, test_agent))
    ```
 
-2. `tests/parametric/ephyra/<name>_cases.json`: the seed cases (none of them discarded).
+2. `tests/parametric/ephyra/<name>_cases.json`: the seed cases (none of them discarded). No manifest entries.
 3. `src/generators/<name>.rs`: the case type, its generator, its JSON and `pub fn run(server: &mut Server) -> bool`
    calling `runner::run(server, "<name>", cases(), to_json, failures)`.
 4. `src/generators/mod.rs`: `mod <name>;` and an entry in `PROPERTIES`.
-5. `manifests/`: the libraries that fail the property.
