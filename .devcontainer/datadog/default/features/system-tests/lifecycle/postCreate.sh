@@ -8,8 +8,10 @@ if [[ ! -d "${repo}" ]]; then
     exit 0
 fi
 
+# Installing the runner virtualenv takes minutes. Run it in the background so that it
+# does not count against the workspace creation timeout, and so that a failure (e.g. a
+# PyPI outage) does not fail the workspace creation.
+log="${HOME}/.system-tests-runner-setup.log"
+echo "Installing the runner virtualenv in the background, see ${log}"
 cd "${repo}"
-# A failure (e.g. PyPI outage) must not fail the workspace creation
-if ! ./build.sh -i runner; then
-    echo "Runner setup failed, run ./build.sh -i runner in ${repo}" >&2
-fi
+nohup setsid ./build.sh -i runner >"${log}" 2>&1 </dev/null &
