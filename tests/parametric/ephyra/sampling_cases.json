@@ -1,0 +1,6 @@
+[
+  {"probes": [{"rule": 16, "metric": false, "value": "foo"}, {"rule": 1, "metric": false, "value": "axxb"}, {"rule": 3, "metric": false, "value": "c++"}, {"rule": 14, "metric": false, "value": "fxo-bar"}, {"rule": 18, "metric": true, "value": 20}, {"rule": 20, "metric": false, "value": "api-prod"}, {"rule": 21, "metric": false, "value": "web.x.req"}, {"rule": 23, "metric": false, "value": "svc1"}]},
+  {"note": "a glob matches the whole value, #8883", "probes": [{"rule": 0, "metric": false, "value": "x-prod-canary"}, {"rule": 20, "metric": false, "value": "billing-prod-canary"}]},
+  {"note": "an all-* rule on a tag the span doesn't have, #8884", "probes": [{"rule": 16, "metric": false, "value": "bar"}]},
+  {"note": "integer metrics from 1e6 and beyond 32 bits, #8885", "probes": [{"rule": 9, "metric": true, "value": 1000000}, {"rule": 10, "metric": true, "value": 12345678}, {"rule": 12, "metric": true, "value": 2147483648}, {"rule": 11, "metric": true, "value": 3000000000}]}
+]

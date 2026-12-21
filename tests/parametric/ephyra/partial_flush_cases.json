@@ -1,0 +1,6 @@
+[
+  {"parents": [0, 1], "finish": [2, 1, 0], "inbound": null, "manual": null},
+  {"parents": [0, 0], "finish": [0, 1, 2], "inbound": null, "manual": null},
+  {"parents": [0], "finish": [1, 0], "inbound": {"priority": 1, "origin": "rum"}, "manual": null},
+  {"parents": [0, 1], "finish": [2, 0, 1], "inbound": null, "manual": ["keep", 1]}
+]

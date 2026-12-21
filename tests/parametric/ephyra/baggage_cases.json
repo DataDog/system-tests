@@ -1,0 +1,4 @@
+[
+  {"trace_id": 1234567890, "parent_id": 987654321, "items": [["a", "b"], ["key1", "hello world"]]},
+  {"note": "a literal % followed by hex digits, #8874", "trace_id": 1, "parent_id": 1, "items": [["a", "%44"]]}
+]

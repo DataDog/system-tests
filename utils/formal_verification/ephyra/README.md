@@ -10,6 +10,32 @@ and shrinks the failures. The first argument (required) picks the property:
 
 - `dm`: inbound Datadog headers (ids, a sampling priority, `_dd.p.dm=-N` with N in 0..=255, 0-3 extra `_dd.p.*` tags,
   optional origin); the outbound `x-datadog-tags` keeps `_dd.p.dm=-N`.
+- `tracestate`: inbound traceparent + tracestate with 1-8 other-vendor members (keys biased toward ending in `dd`) and
+  an optional dd member (s, o, t.* with long values sometimes); the outbound tracestate has exactly one dd member,
+  first (or none when the inbound dd value leaves no room for the last parent id), followed by the other members
+  verbatim and in order, a dd value of at most 256 chars, and W3C key/value grammar.
+- `baggage`: inbound Datadog ids + a `baggage` header of 1-5 items, values biased toward `%`, hex digits, separators
+  and non-ASCII, percent-encoded per W3C Baggage; the child span's baggage and the decoded outbound header both equal
+  the generated items.
+- `tid`: with `DD_TRACE_PROPAGATION_STYLE=datadog,tracecontext,b3multi`, inbound tracecontext and/or Datadog headers
+  with a tid (tracestate `t.tid` / `_dd.p.tid`) that agrees with the traceparent upper bits or not (other, zero, short,
+  garbage) and optional uppercase hex; every outbound encoding of the trace id (traceparent, `x-datadog-trace-id` +
+  `_dd.p.tid`, tracestate `t.tid`, `x-b3-traceid`) is lowercase hex and names one 128-bit trace, the inbound one when
+  the tracer continues it.
+- `sampling`: the library gets the rule bank `tests/parametric/ephyra/sampling_rules.json` as
+  `DD_TRACE_SAMPLING_RULES` (single-tag rules, service/name/resource rules, all-`*` rules on tags never set, a
+  catch-all; every rate distinct) with `DD_TRACE_RATE_LIMIT=1000000`. A case is a batch of 1-16 root spans, flushed
+  once; each sets one rule's tag (meta or metric) or field to a short value derived from its pattern (wildcards filled
+  with at most 3 chars, or a raw value of at most 6 chars). The span's `_dd.rule_psr` must name the first rule the
+  reference selects (tag sampling RFC Feb 2024 revision, as encoded by `Test_Trace_Sampling_Tags_Feb2024_Revision`:
+  whole-subject case-insensitive `*`/`?` glob, the tag must exist, integer metrics matched as `str(int(v))`, other
+  metrics only by all-`*` patterns). Shrinks to one span.
+- `partial_flush`: a span tree of 1-6 spans (depth <= 3) finished in a random order (the root often before its
+  descendants), an optional inbound context (priority, origin) and an optional manual keep/drop before any span
+  finishes, with `DD_TRACE_PARTIAL_FLUSH_ENABLED=true` and `DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1`. Every span reaches the
+  agent exactly once with its parent (a dropped trace may not be sent at all), and every chunk carries the final
+  priority, a consistent `_dd.p.dm` and the inbound `_dd.origin`. Chunks are decoded from the raw v0.4/v0.5/v1.0
+  requests.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
