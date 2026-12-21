@@ -2,8 +2,8 @@
 // See README.md in this folder.
 {
   "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
-  // Ubuntu 24.04 ships python3.12, the version required by system-tests
-  "image": "registry.ddbuild.io/images/base/gbi-ubuntu_2404:v81719674-60fddd6b",
+  // Ubuntu 24.04 ships python3.12, the version required by system-tests. GBI "release" gets security fixes
+  "image": "registry.ddbuild.io/images/base/gbi-ubuntu_2404:release",
   "remoteUser": "bits",
   // Required by Workspaces to launch the ssh and docker daemons
   "containerUser": "root",

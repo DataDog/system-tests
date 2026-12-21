@@ -14,7 +14,7 @@ apt-get install -y --no-install-recommends \
     shellcheck
 rm -rf /var/lib/apt/lists/*
 
-if getent group docker >/dev/null; then
+if getent group docker >/dev/null && id bits >/dev/null 2>&1; then
     usermod -aG docker bits
 fi
 
