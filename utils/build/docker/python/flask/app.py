@@ -643,9 +643,8 @@ def trace_manual_keep_drop():
 def thread_context_sharing():
     path = flask_request.args["path"]
 
-    # Exercise a greenlet switch in flask-poc. uds-flask remains the synchronous
-    # baseline, while uwsgi-poc handles the request on one of its native threads.
-    if os.environ.get("UWSGI_ENABLED", "false") == "false" and os.environ.get("UDS_WEBLOG", "0") != "1":
+    # Exercise a greenlet switch in flask-poc. uwsgi-poc handles the request on one of its native threads.
+    if os.environ.get("UWSGI_ENABLED", "false") == "false":
         gevent.sleep(0)
 
     span = tracer.current_span()
@@ -2362,7 +2361,11 @@ def ai_guard_evaluate():
             error_response["tag_probs"] = tag_probs
         return jsonify(error_response), 403
     except Exception as e:
-        return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
+        # A client error keeps the errors of the AI Guard response, the only detail of a rejected request.
+        errors = getattr(e, "errors", None)
+        if not isinstance(errors, list):
+            errors = []
+        return jsonify({"error": str(e), "type": e.__class__.__name__, "errors": errors}), 500
 
 
 @app.route("/stripe/create_checkout_session", methods=["POST"])

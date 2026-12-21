@@ -3718,5 +3718,21 @@ class _Features:
         """
         return _mark_test_object(test_object, feature_id=651, owner=_Owner.ml_observability)
 
+    @staticmethod
+    def basic_http_tracing(test_object):
+        """Basic HTTP Tracing
+
+        https://feature-parity.us1.prod.dog/#/?feature=652
+        """
+        return _mark_test_object(test_object, feature_id=652, owner=_Owner.language_platform)
+
+    @staticmethod
+    def agent_site_routing(test_object):
+        """Agent Site Routing
+
+        https://feature-parity.us1.prod.dog/#/?feature=653
+        """
+        return _mark_test_object(test_object, feature_id=653, owner=_Owner.agent_apm)
+
 
 features = _Features()

@@ -932,6 +932,35 @@ class Test_Headers_Tracestate_DD:
         assert tracestate5["other"] == "x"
 
     @temporary_enable_propagationstyle_default()
+    def test_headers_tracestate_dd_member_max_length_with_long_origin(self, test_library: APMLibrary):
+        """The W3C tracestate grammar limits a list-member value to 256 characters. The 'dd'
+        list-member generated for propagation must respect this limit even when the extracted
+        origin is long, so that the output tracestate stays well-formed. How the limit is
+        enforced (e.g. dropping the origin, or the whole 'dd' list-member) is not specified, but
+        the list-members of other vendors must still be propagated unchanged.
+        """
+        # The inbound 'dd' value is 238 characters long, so it is valid. Adding the last
+        # parent id (p:<16 hex>) to it would exceed 256 characters.
+        origin = "synthetics-" + "a" * 221
+        with test_library:
+            headers = test_library.dd_make_child_span_and_get_headers(
+                [
+                    ("traceparent", "00-12345678901234567890123456789012-1234567890123456-01"),
+                    ("tracestate", f"dd=s:1;o:{origin},foo=1"),
+                ],
+            )
+
+        assert "tracestate" in headers
+        members = [member.strip(" \t") for member in headers["tracestate"].split(",") if member.strip(" \t")]
+        dd_members = [member for member in members if member.startswith("dd=")]
+        assert len(dd_members) <= 1
+        for dd_member in dd_members:
+            assert len(dd_member.removeprefix("dd=")) <= 256, dd_member
+        assert "foo=1" in members
+        # Parsing raises on any malformed list-member
+        get_tracecontext(headers)
+
+    @temporary_enable_propagationstyle_default()
     def test_headers_tracestate_dd_preserves_other_vendor_keys_ending_in_dd(self, test_library: APMLibrary):
         """List-members of other vendors whose key ends in 'dd' (e.g. 'odd', 'o@dd') are not the
         Datadog list-member: they must be propagated unchanged, and the output tracestate must

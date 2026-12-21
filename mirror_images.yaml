@@ -30,7 +30,6 @@
 - "ghcr.io/datadog/images-rb/engines/ruby:2.5-gnu-gcc"
 - "ghcr.io/datadog/images-rb/engines/ruby:2.7-gnu-gcc"
 - "ghcr.io/datadog/images-rb/engines/ruby:3.0-gnu-gcc"
-- "ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc"
 - "ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc"
 - "ghcr.io/oras-project/oras:v1.2.3"
 - "golang:1.26"
