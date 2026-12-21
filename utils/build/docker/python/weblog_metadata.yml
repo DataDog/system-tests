@@ -18,6 +18,8 @@ litellm-py:
   categories: [dd_trace_frameworks]
 openai_agents-py:
   build_mode: none
+  # manifests/python.yml enables tests/integration_frameworks/llm/openai_agents for openai_agents-py@0.24.0 only:
+  # change that pin with this version, or the tests are skipped as irrelevant.
   framework_versions: ["0.24.0"]
   categories: [dd_trace_frameworks]
 tornado:
