@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use ephyra::TestResult;
 use serde_json::Value;
 
-fn repo_root() -> PathBuf {
+pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("repo root")
 }
 

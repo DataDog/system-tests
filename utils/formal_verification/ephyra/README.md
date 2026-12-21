@@ -20,6 +20,14 @@ and shrinks the failures. The first argument (required) picks the property:
   garbage) and optional uppercase hex; every outbound encoding of the trace id (traceparent, `x-datadog-trace-id` +
   `_dd.p.tid`, tracestate `t.tid`, `x-b3-traceid`) is lowercase hex and names one 128-bit trace, the inbound one when
   the tracer continues it.
+- `sampling`: the library gets the rule bank `tests/parametric/ephyra/sampling_rules.json` as
+  `DD_TRACE_SAMPLING_RULES` (single-tag rules, service/name/resource rules, all-`*` rules on tags never set, a
+  catch-all; every rate distinct) with `DD_TRACE_RATE_LIMIT=1000000`. A case is a batch of 1-16 root spans, flushed
+  once; each sets one rule's tag (meta or metric) or field to a short value derived from its pattern (wildcards filled
+  with at most 3 chars, or a raw value of at most 6 chars). The span's `_dd.rule_psr` must name the first rule the
+  reference selects (tag sampling RFC Feb 2024 revision, as encoded by `Test_Trace_Sampling_Tags_Feb2024_Revision`:
+  whole-subject case-insensitive `*`/`?` glob, the tag must exist, integer metrics matched as `str(int(v))`, other
+  metrics only by all-`*` patterns). Shrinks to one span.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
