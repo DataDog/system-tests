@@ -109,7 +109,10 @@ class Test_V1SpanLinks:
         assert isinstance(link.data["span_id"], int)
 
         agent_spans_with_links = [
-            span for _, span in interfaces.mocked_backend.get_spans(self.r) if span.get_span_links()
+            span
+            for _, trace in interfaces.mocked_backend.get_traces(self.r)
+            for span in trace.spans
+            if span.get_span_links()
         ]
         assert agent_spans_with_links, "Expected trace-agent to forward span links to mocked_backend"
         assert all(

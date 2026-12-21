@@ -79,7 +79,13 @@ def _is_rescued_by_agent_sampler(trace: DataDogAgentTrace) -> bool:
     for span in trace.spans:
         if any(
             span.metrics.get(key) is not None
-            for key in ("_dd.rare", "_dd.errors_sr", "_dd.error_tracking_standalone.error")
+            for key in (
+                "_dd.rare",
+                "_dd.errors_sr",
+                "_dd.error_tracking_standalone.error",
+                "_dd.no_p_sr",
+                "_dd.prob_sr",
+            )
         ):
             return True
 

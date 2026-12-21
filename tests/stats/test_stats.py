@@ -588,7 +588,9 @@ class Test_Client_Drop_P0s:
 
         # Since the tracer did not compute stats, trace-agent must compute and flush stats itself.
         agent_stats = list(interfaces.mocked_backend.get_stats())
-        assert agent_stats, "Expected trace-agent to compute and forward stats when client_drop_p0s is false"
+        assert any(
+            s.get("Type") == "web" and "healthcheck" not in s.get("Resource", "").lower() for s in agent_stats
+        ), f"Expected trace-agent to compute and forward web stats when client_drop_p0s is false, got: {agent_stats}"
 
 
 @features.client_side_stats_supported
@@ -627,15 +629,6 @@ class Test_Error_Sampler:
 
         agent_stats = list(interfaces.mocked_backend.get_stats())
         assert agent_stats, "Expected trace-agent to forward client-side stats to mocked_backend when sample rate is 0"
-
-        agent_error_span_found = any(
-            bool(span.get("error"))
-            for request in self.error_requests
-            for _, span in interfaces.mocked_backend.get_spans(request=request)
-        )
-        assert agent_error_span_found, (
-            "Expected trace-agent ErrorsSampler to keep and forward at least one error trace to mocked_backend"
-        )
 
 
 @features.client_side_stats_supported

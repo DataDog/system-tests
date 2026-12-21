@@ -37,7 +37,13 @@ class Test_SamplingRulesAgentRate:
         def has_agent_rate(_data: dict) -> bool:
             for _, span in interfaces.library.get_root_spans():
                 agent_psr = span.get("metrics", {}).get("_dd.agent_psr")
-                if agent_psr is not None and abs(agent_psr - AGENT_RATE) < 0.01:
+                priority = span.get_sampling_priority()
+                if (
+                    agent_psr is not None
+                    and abs(agent_psr - AGENT_RATE) < 0.01
+                    and priority is not None
+                    and priority > 0  # AUTO_KEEP (1) or USER_KEEP (2)
+                ):
                     return True
             return False
 

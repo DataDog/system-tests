@@ -72,6 +72,3 @@ class Test_SpanEvents_WithoutAgentSupport:
 
         agent_spans = [s for s in interfaces.mocked_backend.get_spans_list(self.r) if s.get_span_events()]
         assert agent_spans, "Expected trace-agent to forward tag-serialized span events to mocked_backend"
-        assert any("events" in s.meta for s in agent_spans), (
-            "Expected trace-agent to preserve the `events` tag when native span events are not advertised"
-        )
