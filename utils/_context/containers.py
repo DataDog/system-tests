@@ -1740,6 +1740,10 @@ class RabbitMqContainer(TestedContainer):
             name="rabbitmq",
             allow_old_container=True,
             ports={"5672": ("127.0.0.1", 5672)},
+            # Wait for the AMQP listener, opened at the end of the broker boot, so that weblogs do not get
+            # "Connection refused". Do not use rabbitmq-diagnostics: run as root (docker exec) before the
+            # broker creates its Erlang cookie, it creates a cookie the broker cannot read, and the broker crashes.
+            healthcheck={"test": "nc -z 127.0.0.1 5672", "retries": 60},
         )
 
 
