@@ -1619,6 +1619,12 @@ manifest:
     - declaration: 'missing_feature (FIXME: library test client sets empty string as the service name)'
       component_version: <3.52.0
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1: v2.48.0
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_asm_config_delivered: bug (APMAPI-3022)
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_ffe_config_delivered: v3.36.0
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_live_debugging_config_delivered
+  : bug (APMAPI-3022)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_new_product_requests_all_targets
+  : bug (APMAPI-3022)
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationExtraServices: v2.36.0
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationUpdateSequenceASMDD: v2.15.0
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationUpdateSequenceASMDDNoCache: irrelevant (cache is implemented)

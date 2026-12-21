@@ -660,6 +660,12 @@ manifest:
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_flare_content_with_debug: missing_feature  # Created by easy win activation script
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_flare_with_debug: missing_feature  # Created by easy win activation script
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_profiling_notracing_flare_content: missing_feature  # Created by easy win activation script
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_asm_config_delivered: irrelevant (no runtime product addition)
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_ffe_config_delivered: missing_feature (no FFE support)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_live_debugging_config_delivered
+  : irrelevant (no runtime product addition)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_new_product_requests_all_targets
+  : irrelevant (no runtime product addition)
   tests/remote_config/test_remote_configuration.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (Remote Configuration is not implemented)
       component_version: <0.5.1-dev+8efc582

@@ -4962,6 +4962,15 @@ manifest:
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_profiling_notracing_flare_content:
     - declaration: missing_feature (before this version, tracer flare required tracing to be enabled )
       component_version: <1.54.0-SNAPSHOT
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_asm_config_delivered: bug (APMAPI-3022)
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_ffe_config_delivered:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.56.0
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_live_debugging_config_delivered
+  : bug (APMAPI-3022)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_new_product_requests_all_targets
+  : bug (APMAPI-3022)
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationExtraServices:
     - weblog_declaration:
         "*": v1.31.0
