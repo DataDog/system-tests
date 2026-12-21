@@ -4810,6 +4810,8 @@ manifest:
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_known_elements_not_duplicated
   : - declaration: bug (APMAPI-2293)
       component_version: <1.66.0-SNAPSHOT
+  ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_member_max_length_with_long_origin
+  : bug (APMAPI-3093)
   tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_skips_malformed_elements:
     - declaration: bug (APMAPI-2293)
       component_version: <1.66.0-SNAPSHOT
