@@ -213,6 +213,7 @@ func newApp() *fiber.App {
 	app.All("/stub_dbm", httpHandler(dbm.StubDbmHandler))
 	app.All("/requestdownstream", httpHandler(common.Requestdownstream))
 	app.All("/returnheaders", httpHandler(common.Returnheaders))
+	app.All("/grpc/call", httpHandler(grpc.CallHandler))
 	app.All("/ffe", httpHandler(common.FFeEval()))
 
 	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).

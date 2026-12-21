@@ -26,6 +26,7 @@ from utils._context.constants import ContainerPorts
 from utils.base_images.base_image import base_image_aliases
 from utils._context.weblog_metadata import WeblogMetaData
 from utils.docker_fixtures._core import extra_hosts_for_environment
+from utils.proxy.config import DEFAULT_APM_RECEIVER_SOCKET, DEFAULT_DOGSTATSD_RECEIVER_SOCKET
 from utils.proxy.tuf import get_tuf_root_json
 from utils.mocked_backend import MOCKED_BACKEND_DOMAIN, MockedBackendClient, MockedBackendServer
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
@@ -50,6 +51,8 @@ from utils.interfaces import StdoutLogsInterface, LibraryStdoutInterface
 
 _DEFAULT_NETWORK_NAME = "system-tests_default"
 _NETWORK_NAME = "bridge" if "GITLAB_CI" in os.environ else _DEFAULT_NETWORK_NAME
+_AGENT_SOCKET_HOST_DIR = "interfaces/test_agent_socket"
+_APM_SOCKET_CONTAINER_DIR = "/var/run/datadog"
 
 
 def create_network() -> Network:
@@ -237,6 +240,14 @@ class TestedContainer:
     @property
     def log_folder_path(self):
         return f"{self.host_project_dir}/{self.host_log_folder}/docker/{self.name}"
+
+    def _mount_agent_socket_dir(self) -> None:
+        socket_dir = Path(self.host_project_dir) / self.host_log_folder / _AGENT_SOCKET_HOST_DIR
+        socket_dir.mkdir(mode=0o777, exist_ok=True, parents=True)
+        self.volumes[f"./{self.host_log_folder}/{_AGENT_SOCKET_HOST_DIR}"] = {
+            "bind": _APM_SOCKET_CONTAINER_DIR,
+            "mode": "rw",
+        }
 
     def get_existing_container(self) -> Container:
         for container in get_docker_client().containers.list(all=True, filters={"name": self.container_name}):
@@ -736,6 +747,7 @@ class ProxyContainer(TestedContainer):
         client_drop_p0s: bool | None = None,
         obfuscation_version: int | None | Literal["MISSING"] = None,
         enable_ipv6: bool,
+        use_uds: bool = False,
     ) -> None:
         """Parameters:
         span_events: Whether the agent supports the native serialization of span events
@@ -743,10 +755,22 @@ class ProxyContainer(TestedContainer):
             mocking the tracer remote config
 
         """
+        self.use_uds = use_uds
 
         # Adjust healthcheck for IPv6 scenarios
         host_target = "::1" if enable_ipv6 else "localhost"
         socket_family = "socket.AF_INET6" if enable_ipv6 else "socket.AF_INET"
+        healthcheck_script = (
+            f"import socket; s=socket.socket({socket_family}); s.settimeout(2); "
+            f"s.connect(('{host_target}', {ProxyPorts.weblog})); s.close()"
+        )
+        if use_uds:
+            healthcheck_script += (
+                f"; import os, stat; "
+                f"u=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); u.settimeout(2); "
+                f"u.connect('{DEFAULT_APM_RECEIVER_SOCKET}'); u.close(); "
+                f"assert stat.S_ISSOCK(os.stat('{DEFAULT_DOGSTATSD_RECEIVER_SOCKET}').st_mode)"
+            )
 
         super().__init__(
             image_name="datadog/system-tests:proxy-v1",
@@ -757,6 +781,7 @@ class ProxyContainer(TestedContainer):
                 "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
+                "SYSTEM_TESTS_UDS": str(use_uds),
             },
             working_dir="/app",
             volumes={
@@ -765,7 +790,7 @@ class ProxyContainer(TestedContainer):
             ports={f"{ProxyPorts.proxy_commands}/tcp": ("127.0.0.1", ProxyPorts.proxy_commands)},
             command="python -m proxy.core",
             healthcheck={
-                "test": f"python -c \"import socket; s=socket.socket({socket_family}); s.settimeout(2); s.connect(('{host_target}', {ProxyPorts.weblog})); s.close()\"",  # noqa: E501
+                "test": f'python -c "{healthcheck_script}"',
                 "retries": 30,
             },
         )
@@ -793,6 +818,8 @@ class ProxyContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
+        if self.use_uds:
+            self._mount_agent_socket_dir()
 
         # Write tracer mocked responses JSON
         tracer_mocks_path = f"{self.log_folder_path}/{MockedTracerResponse.internal_filename}"
@@ -1217,8 +1244,10 @@ class WeblogContainer(TestedContainer):
         runtime_metrics_enabled: bool = False,
         additional_trace_header_tags: tuple[str, ...] = (),
         use_proxy: bool = True,
+        use_uds: bool = False,
         volumes: dict | None = None,
     ) -> None:
+        self._use_uds = use_uds
         self.host_port = weblog.port
         self.container_port = 7777
 
@@ -1268,7 +1297,10 @@ class WeblogContainer(TestedContainer):
             base_environment["DD_TRACE_SAMPLE_RATE"] = str(tracer_sampling_rate)
             base_environment["DD_TRACE_SAMPLING_RULES"] = json.dumps([{"sample_rate": tracer_sampling_rate}])
 
-        if use_proxy:
+        if use_uds:
+            base_environment["DD_APM_RECEIVER_SOCKET"] = DEFAULT_APM_RECEIVER_SOCKET
+            base_environment["DD_DOGSTATSD_SOCKET"] = DEFAULT_DOGSTATSD_RECEIVER_SOCKET
+        elif use_proxy:
             # set the tracer to send data to runner (it will forward them to the agent)
             base_environment["DD_AGENT_HOST"] = "proxy"
             base_environment["DD_DOGSTATSD_HOST"] = "proxy"
@@ -1353,6 +1385,20 @@ class WeblogContainer(TestedContainer):
         library = self.image.labels["system-tests-library"]
         self._library = ComponentVersion(library, self.image.labels["system-tests-library-version"])
         self.weblog_variant = self.image.labels["system-tests-weblog-variant"]
+
+        if self.uds_mode:
+            self._mount_agent_socket_dir()
+            self.environment["DD_APM_RECEIVER_SOCKET"] = DEFAULT_APM_RECEIVER_SOCKET
+            self.environment["DD_DOGSTATSD_SOCKET"] = DEFAULT_DOGSTATSD_RECEIVER_SOCKET
+            for agent_transport_env in (
+                "DD_AGENT_HOST",
+                "DD_TRACE_AGENT_PORT",
+                "DD_TRACE_AGENT_URL",
+                "DD_DOGSTATSD_HOST",
+                "DD_DOGSTATSD_PORT",
+                "DD_DOGSTATSD_URL",
+            ):
+                self.environment.pop(agent_transport_env, None)
 
         # Some weblogs like uwsgi-poc may have known connection issues, when cpu is under heavy load.
         # In this case, we retry the request a few times if the connection was aborted to avoid flaky tests.
@@ -1535,12 +1581,11 @@ class WeblogContainer(TestedContainer):
 
     @property
     def uds_socket(self) -> str | None:
-        assert self.image.env is not None, "No env set"
-        return self.image.env.get("DD_APM_RECEIVER_SOCKET", None)
+        return self.environment.get("DD_APM_RECEIVER_SOCKET", None) if self._use_uds else None
 
     @property
     def uds_mode(self) -> bool:
-        return self.uds_socket is not None
+        return self._use_uds
 
     @property
     def telemetry_heartbeat_interval(self):
@@ -1884,10 +1929,7 @@ class APMTestAgentContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool) -> None:
         super().configure(host_log_folder=host_log_folder, replay=replay)
-        self.volumes[f"./{self.host_log_folder}/interfaces/test_agent_socket"] = {
-            "bind": "/var/run/datadog/",
-            "mode": "rw",
-        }
+        self._mount_agent_socket_dir()
 
 
 class VCRCassettesContainer(TestedContainer):
@@ -1992,10 +2034,7 @@ class DockerSSIContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool) -> None:
         super().configure(host_log_folder=host_log_folder, replay=replay)
-        self.volumes[f"./{self.host_log_folder}/interfaces/test_agent_socket"] = {
-            "bind": "/var/run/datadog/",
-            "mode": "rw",
-        }
+        self._mount_agent_socket_dir()
 
     def get_env(self, env_var: str):
         """Get env variables from the container"""

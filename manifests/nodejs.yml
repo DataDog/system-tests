@@ -241,11 +241,11 @@ manifest:
         express5: *ref_5_98_0
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span: missing_feature (missing /e2e_otel_span endpoint on weblog)
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         express4-typescript: '>=6.8.0'
-        uds-express4: '>=6.8.0'
         express4: '>=6.8.0'
         express5: '>=6.8.0'
         fastify: '>=6.8.0'
@@ -254,14 +254,12 @@ manifest:
         fastify: missing_feature
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         express4-typescript: missing_feature
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_telemetry_process_tags_svc:
     - weblog_declaration:
         fastify: missing_feature
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         express4-typescript: missing_feature
   tests/apm_tracing_e2e/test_single_span.py::Test_SingleSpan: missing_feature (missing /e2e_otel_span endpoint on weblog)
   tests/appsec/api_security/test_api_security_rc.py::Test_API_Security_RC_ASM_DD_processors:
@@ -720,9 +718,9 @@ manifest:
   tests/appsec/iast/sink/test_unvalidated_redirect.py::TestUnvalidatedRedirect::test_secure:  # TODO: a lower version might be supported
     - declaration: missing_feature (weblog does not respond)
       component_version: <6.19.0
-      weblog: [express4, fastify, express5, express4-typescript, uds-express4]
+      weblog: [express4, fastify, express5, express4-typescript]
     - declaration: missing_feature (weblog does not respond)
-      excluded_weblog: [express4, fastify, express5, express4-typescript, uds-express4]
+      excluded_weblog: [express4, fastify, express5, express4-typescript]
   tests/appsec/iast/sink/test_unvalidated_redirect.py::TestUnvalidatedRedirect_ExtendedLocation:
     - weblog_declaration:
         "*": *ref_5_37_0
@@ -1140,8 +1138,8 @@ manifest:
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery:
     - weblog_declaration:
         "*": *ref_5_20_0
-        express5: 'v6.29.0'  # TODO: a lower version might be supported
-        fastify: 'v6.29.0'  # TODO: a lower version might be supported
+        express5: 'v6.31.0'  # TODO: a lower version might be supported
+        fastify: 'v6.31.0'  # TODO: a lower version might be supported
         nextjs: *ref_6_26_0
     - declaration: bug (APPSEC-72098)
       component_version: *ref_6_28_0
@@ -1830,7 +1828,6 @@ manifest:
         express5: *ref_5_87_0
         fastify: *ref_5_87_0
         nextjs: irrelevant
-        uds-express4: *ref_5_87_0
   tests/debugger/test_debugger_capture_expressions.py::Test_Debugger_Method_Capture_Expressions: missing_feature
   tests/debugger/test_debugger_capture_expressions_errors.py::Test_Debugger_Filter_Rejected_Capture_Expression_Error:
     - weblog_declaration:
@@ -1840,7 +1837,6 @@ manifest:
         express5: *ref_5_87_0
         fastify: *ref_5_87_0
         nextjs: irrelevant
-        uds-express4: *ref_5_87_0
   tests/debugger/test_debugger_code_origins.py::Test_Debugger_Code_Origins:
     - weblog_declaration:
         "*": irrelevant
@@ -1849,7 +1845,6 @@ manifest:
         express5: *ref_5_54_0
         fastify: *ref_5_24_0
         nextjs: missing_feature
-        uds-express4: *ref_5_54_0
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Invalid_Condition_DSL:
     - weblog_declaration:
         "*": *ref_5_46_0
@@ -1886,7 +1881,6 @@ manifest:
         express4-typescript: *ref_5_85_0
         express5: *ref_5_85_0
         fastify: *ref_5_85_0
-        uds-express4: *ref_5_85_0
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe:
     - weblog_declaration:
         "*": *ref_6_20_0
@@ -1931,7 +1925,6 @@ manifest:
         express4-typescript: *ref_5_46_0
         express5: *ref_5_46_0
         fastify: *ref_5_46_0
-        uds-express4: *ref_5_46_0
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_log_line_capture_expression_budgets: '>=6.16.0 || ^5.127.0'
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_per_trace_budget: *ref_6_21_0
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_span_probe_expression_budgets: missing_feature (Method probes are not supported by Node.js)
@@ -2217,17 +2210,30 @@ manifest:
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiPromptTracking: *ref_5_81_0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses: *ref_5_81_0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py::TestOpenAiResponses::test_responses_create_tool_call: missing_feature (Node.js LLM Observability OpenAI integration does not submit tool definitions)
+  tests/integration_frameworks/llm/openai_agents: irrelevant (the openai-agents tests need an openai_agents weblog, which nodejs does not have)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka:
     - weblog_declaration:
         "*": irrelevant
         express4: v0.1  # real version not known
         express5: v0.1  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
         express4: *ref_5_3_0
         express5: *ref_5_3_0
         fastify: *ref_5_3_0
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -2265,125 +2271,70 @@ manifest:
         express4: v1.0.0
         express5: v1.0.0
         fastify: v1.0.0
-        uds-express4: v6.8.0  # TODO: a lower version might be supported
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_instance:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Apply only java)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_mssql_instance_name:
     - declaration: missing_feature (Not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_operation:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_system:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql:
     - weblog_declaration:
         "*": missing_feature
         express4: v1.0.0
         express5: v1.0.0
         fastify: v1.0.0
-        uds-express4: v6.8.0  # TODO: a lower version might be supported
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_instance:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Apply only java)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_operation:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_system:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres:
     - weblog_declaration:
         "*": missing_feature
         express4: v1.0.0
         express5: v1.0.0
         fastify: v1.0.0
-        uds-express4: v6.8.0  # TODO: a lower version might be supported
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_instance:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Apply only java)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_operation:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_row_count:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_system:
     - declaration: missing_feature (not implemented yet)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_type:
     - declaration: bug (APMAPI-913)
-    - weblog_declaration:
-        uds-express4: missing_feature
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_connection_string: missing_feature (not implemented yet)
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_instance: missing_feature (not implemented yet)
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_jdbc_drive_classname: missing_feature (Apply only java)
@@ -2405,14 +2356,12 @@ manifest:
         express4: *ref_5_13_0
         express5: *ref_5_13_0
         fastify: *ref_5_13_0
-        uds-express4: *ref_5_13_0
   tests/integrations/test_dbm.py::Test_Dbm_Comment_NodeJS_pg:
     - weblog_declaration:
         "*": missing_feature (Missing on weblog)
         express4: *ref_5_13_0
         express5: *ref_5_13_0
         fastify: *ref_5_13_0
-        uds-express4: *ref_5_13_0
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Postgres: irrelevant (covered by language-specific postgres tests)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Aiomysql: irrelevant (These are python only tests.)
   tests/integrations/test_dbm.py::Test_Dbm_Comment_Python_Asyncpg: irrelevant (These are python only tests.)
@@ -2426,7 +2375,6 @@ manifest:
         express4: v6.0.0-pre
         express5: v6.0.0-pre
         fastify: v6.0.0-pre
-        uds-express4: v6.0.0-pre
   tests/integrations/test_dsm.py::Test_DsmContext_Extraction_Base64:
     - weblog_declaration:
         "*": irrelevant
@@ -3213,7 +3161,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         express4-typescript: '>=6.8.0'
-        uds-express4: '>=6.8.0'
         express4: '>=6.8.0'
         express5: '>=6.8.0'
         fastify: '>=6.8.0'
@@ -3222,7 +3169,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: v6.28.0  # TODO: a lower version might be supported
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3230,7 +3176,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3238,7 +3183,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3246,7 +3190,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3254,7 +3197,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3262,7 +3204,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3270,7 +3211,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3278,7 +3218,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3286,7 +3225,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3294,7 +3232,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3302,7 +3239,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: missing_feature
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3310,7 +3246,6 @@ manifest:
     - weblog_declaration:
         express4: missing_feature
         express5: v6.28.0  # TODO: a lower version might be supported
-        uds-express4: missing_feature
         fastify: missing_feature
         express4-typescript: missing_feature
         nextjs: missing_feature
@@ -3345,7 +3280,6 @@ manifest:
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-express4: '>=5.93.0'
         fastify: '>=5.93.0'
         express4: '>=5.93.0'
         nextjs: '>=5.93.0'
@@ -3359,7 +3293,6 @@ manifest:
     - weblog_declaration:
         express5: v6.16.0  # TODO: a lower version might be supported
         express4: v6.16.0  # TODO: a lower version might be supported
-        uds-express4: v6.16.0  # TODO: a lower version might be supported
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_FeatureFlagCustom:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
@@ -3369,7 +3302,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         nextjs: '>=6.10.0'
-        uds-express4: '>=6.10.0'
         express4-typescript: '>=6.10.0'
         express4: '>=6.10.0'
         express5: '>=6.10.0'
@@ -3433,7 +3365,11 @@ manifest:
         google_genai-js: missing_feature (Missing endpoint)
         nextjs: missing_feature (Missing endpoint)
         openai-js: missing_feature (Missing endpoint)
-        uds-express4: v5.93.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": *ref_5_56_0
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_distributed.py::Test_DistributedHttp: *ref_3_0_0
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: *ref_5_27_0
@@ -3511,7 +3447,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         express4-typescript: '>=6.8.0'
-        uds-express4: '>=6.8.0'
         express4: '>=6.8.0'
         express5: '>=6.8.0'
         fastify: '>=6.8.0'
@@ -3519,7 +3454,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         express4-typescript: '>=6.8.0'
-        uds-express4: '>=6.8.0'
         express4: '>=6.8.0'
         express5: '>=6.8.0'
         fastify: '>=6.8.0'
@@ -3609,7 +3543,6 @@ manifest:
   tests/test_telemetry.py::Test_Log_Generation:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-express4: '>=5.93.0'
         fastify: '>=5.93.0'
         express4: '>=5.93.0'
         express4-typescript: '>=5.93.0'
@@ -3621,7 +3554,6 @@ manifest:
         express5: missing_feature
         express4: v6.17.0  # TODO: a lower version might be supported
         express4-typescript: v6.17.0  # TODO: a lower version might be supported
-        uds-express4: v6.17.0  # TODO: a lower version might be supported
         nextjs: missing_feature
   tests/test_telemetry.py::Test_MessageBatch: *ref_4_21_0
   tests/test_telemetry.py::Test_MessageBatch::test_message_batch_enabled: bug (APMAPI-929)
@@ -3629,7 +3561,6 @@ manifest:
   tests/test_telemetry.py::Test_Metric_Generation_Enabled:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-express4: '>=5.93.0'
         fastify: '>=5.93.0'
         express4: '>=5.93.0'
         express4-typescript: '>=5.93.0'
@@ -3642,7 +3573,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_telemetry_api_requests:
     - declaration: missing_feature
@@ -3651,7 +3581,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_telemetry_api_responses:
     - declaration: missing_feature
@@ -3660,7 +3589,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_spans_enqueued_for_serialization:
     - declaration: missing_feature
@@ -3669,7 +3597,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_api_requests:
     - declaration: missing_feature
@@ -3678,7 +3605,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_api_responses:
     - declaration: missing_feature
@@ -3687,7 +3613,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_chunks_enqueued_for_serialization:
     - declaration: missing_feature
@@ -3696,7 +3621,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_chunks_sent:
     - declaration: missing_feature
@@ -3705,7 +3629,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_segments_closed:
     - declaration: missing_feature
@@ -3714,7 +3637,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_tracers_trace_segments_created:
     - declaration: missing_feature
@@ -3723,7 +3645,6 @@ manifest:
         express5: missing_feature
         express4-typescript: missing_feature
         express4: missing_feature
-        uds-express4: missing_feature
         nextjs: missing_feature
   tests/test_telemetry.py::Test_ProductsDisabled: *ref_4_21_0
   tests/test_telemetry.py::Test_ProductsDisabled::test_debugger_products_disabled: missing_feature (feature not implemented)
@@ -3731,7 +3652,6 @@ manifest:
     - weblog_declaration:
         "*": *ref_3_2_0
         nextjs: v5.93.0  # TODO: a lower version might be supported
-        uds-express4: *ref_3_7_0
   tests/test_telemetry.py::Test_Telemetry::test_api_still_v1: irrelevant
   tests/test_telemetry.py::Test_Telemetry::test_app_dependencies_loaded:
     - weblog_declaration:
@@ -3748,13 +3668,11 @@ manifest:
         "*": missing_feature (spawn_child endpoint not implemented)
         express4: '>=5.92.0'  # dd-trace-js#7821
         express5: v6.8.0  # TODO: a lower version might be supported
-        uds-express4: v6.8.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Telemetry::test_session_id_headers_across_spawned:
     - weblog_declaration:
         "*": missing_feature (spawn_child endpoint not implemented)
         express4: '>=5.92.0'  # dd-trace-js#7821
         express5: v6.8.0  # TODO: a lower version might be supported
-        uds-express4: v6.8.0  # TODO: a lower version might be supported
   tests/test_telemetry.py::Test_Telemetry::test_telemetry_message_has_datadog_container_id: "irrelevant (cgroup in weblog is 0::/, so this test can't work)"
   tests/test_telemetry.py::Test_Telemetry::test_telemetry_proxy_enrichment:
     - weblog_declaration:
@@ -3768,7 +3686,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         express4-typescript: '>=6.8.0'
-        uds-express4: '>=6.8.0'
         express4: '>=6.8.0'
         express5: '>=6.8.0'
         fastify: '>=6.8.0'

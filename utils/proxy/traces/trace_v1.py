@@ -81,6 +81,16 @@ class V1AnyValueKeys(IntEnum):
 
 
 # Keys that are strings so may arrive as indexes into the strings list
+_trace_key_strings = [
+    "container_id",
+    "language_name",
+    "language_version",
+    "tracer_version",
+    "runtime_id",
+    "env",
+    "hostname",
+    "app_version",
+]
 _chunk_key_strings = ["origin"]
 _span_key_strings = [
     "service",
@@ -148,7 +158,10 @@ def _uncompress_keys(trace_payload: dict, strings: list[str]) -> dict:
             if k == V1TracePayloadKeys.chunks:
                 uncompressed_payload[V1TracePayloadKeys.chunks.name] = _uncompress_chunks(v, strings)
             else:
-                uncompressed_payload[enum_key.name] = v
+                value = v
+                if enum_key.name in _trace_key_strings and isinstance(value, int):
+                    value = strings[value]
+                uncompressed_payload[enum_key.name] = value
         except ValueError as e:
             raise ValueError(f"Unknown V1TracePayloadKey: {k}") from e
 
@@ -323,9 +336,9 @@ def _uncompress_chunks(chunks: list, strings: list[str]) -> list:
             try:
                 # Check if k is a valid enum value by trying to create the enum
                 enum_key = V1ChunkKeys(k)
+                if enum_key.name in _chunk_key_strings and isinstance(value, int):
+                    value = strings[value]
                 if k == V1ChunkKeys.spans:
-                    if enum_key.name in _chunk_key_strings and isinstance(value, int):
-                        value = strings[v]
                     uncompressed_chunk[V1ChunkKeys.spans.name] = _uncompress_spans(value, strings)
                 else:
                     uncompressed_chunk[enum_key.name] = value
@@ -340,13 +353,10 @@ def _uncompress_chunks_values(chunks: list, strings: list[str]) -> list:
     for chunk in chunks:
         uncompressed_chunk = {}
         for k, v in chunk.items():
-            value = v
             if k == V1ChunkKeys.spans.name:
-                if k in _chunk_key_strings and isinstance(value, int):
-                    value = strings[v]
-                uncompressed_chunk[k] = _uncompress_spans_values(value, strings)
+                uncompressed_chunk[k] = _uncompress_spans_values(v, strings)
             else:
-                uncompressed_chunk[k] = value
+                uncompressed_chunk[k] = v
         uncompressed_chunks.append(uncompressed_chunk)
     return uncompressed_chunks
 
@@ -496,12 +506,10 @@ def _uncompress_span_links_list(span_links: list | None, strings: list[str]) -> 
                     # If attributes can't be uncompressed, keep as-is
                     uncompressed_link["attributes"] = _uncompress_attributes(attrs, strings)
 
-        # Resolve tracestateRef to tracestate (if present as integer key)
+        # Field 4 is a streaming string: an inline string or an index in the string table
         if "trace_state" in uncompressed_link:
-            trace_state = uncompressed_link["trace_state"]
-            # If trace_state is an integer, it might be a reference to strings array
-            if isinstance(trace_state, int) and trace_state < len(strings):
-                uncompressed_link["tracestate"] = strings[trace_state]
+            trace_state = uncompressed_link.pop("trace_state")
+            uncompressed_link["tracestate"] = strings[trace_state] if isinstance(trace_state, int) else trace_state
 
         uncompressed_links.append(uncompressed_link)
     return uncompressed_links
@@ -528,11 +536,8 @@ def _uncompress_span_events_list(span_events: list | None, strings: list[str]) -
                 if enum_key == V1SpanEventKeys.time:
                     uncompressed_event["time_unix_nano"] = value
                 elif enum_key == V1SpanEventKeys.name_value:
-                    # Resolve name_value from strings array if it's an integer
-                    if isinstance(value, int) and value < len(strings):
-                        uncompressed_event["name"] = strings[value]
-                    else:
-                        uncompressed_event["name"] = value
+                    # Field 2 is a streaming string: an inline string or an index in the string table
+                    uncompressed_event["name"] = strings[value] if isinstance(value, int) else value
                 else:
                     uncompressed_event[enum_key.name] = value
             except ValueError:

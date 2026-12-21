@@ -14,10 +14,10 @@ manifest:
   # These checks also require DDOT conversion on Python; other SDKs can use _dd.appsec.json.
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig:
     - declaration: "missing_feature (Bundled DDOT does not restore OTLP report bytes to MetaStruct; datadog-agent#60077)"
-      weblog: [aiohttp, django-poc, django-py3.13, fastapi, flask-poc, python3.12, tornado, uds-flask, uwsgi-poc]
+      weblog: [aiohttp, django-poc, django-py3.13, fastapi, flask-poc, python3.12, tornado, uwsgi-poc]
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats::test_attack_detection_smoke:
     - declaration: "missing_feature (Bundled DDOT does not restore OTLP report bytes to MetaStruct; datadog-agent#60077)"
-      weblog: [aiohttp, django-poc, django-py3.13, fastapi, flask-poc, python3.12, tornado, uds-flask, uwsgi-poc]
+      weblog: [aiohttp, django-poc, django-py3.13, fastapi, flask-poc, python3.12, tornado, uwsgi-poc]
   tests/auto_inject/test_auto_inject_install.py::TestSimpleInstallerAutoInjectManualOriginDetection::test_origin_detection:
     - declaration: flaky (APMSP-3059)
       weblog: [test-app-java-alpine, test-app-java-container]
@@ -32,7 +32,6 @@ manifest:
         gin: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         net-http: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         net-http-orchestrion: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
-        uds-echo: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
   tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error:
     - component_version: "<7.77.1"
       weblog_declaration:
@@ -41,23 +40,22 @@ manifest:
         gin: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         net-http: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
         net-http-orchestrion: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
-        uds-echo: irrelevant (Go DI requires datadog-agent >= 7.77.1 for the `when` clause)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_log_line_snapshot:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
-      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots_With_SCM::test_log_line_snapshot:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
-      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots::test_log_method_snapshot:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
-      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion]
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots_With_SCM::test_log_method_snapshot:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
-      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion]
   # Source-file validation for Go line probes was added by datadog-agent#61373 in 7.88 development builds.
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
   : v7.88.0-devel
@@ -66,7 +64,7 @@ manifest:
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_log_method_status:
     - declaration: bug (DEBUG-5421)
       component_version: ">=7.79.0-devel <7.84.4"
-      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion, uds-echo]
+      weblog: [chi, echo, fiber-v2-orchestrion, gin, net-http, net-http-orchestrion]
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_SDK_Identity:
     - declaration: missing_feature (Agent forwarding of EVP producer identity requires 7.84)
       component_version: '<7.84.0'
