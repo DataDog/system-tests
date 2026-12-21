@@ -9,4 +9,7 @@ if [[ ! -d "${repo}" ]]; then
 fi
 
 cd "${repo}"
-./build.sh -i runner
+# A failure (e.g. PyPI outage) must not fail the workspace creation
+if ! ./build.sh -i runner; then
+    echo "Runner setup failed, run ./build.sh -i runner in ${repo}" >&2
+fi
