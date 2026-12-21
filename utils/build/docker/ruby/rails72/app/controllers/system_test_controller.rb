@@ -33,7 +33,9 @@ class SystemTestController < ApplicationController
     if use_fork
       pid = Process.fork do
         sleep(sleep_sec)
-        do_crash ? Process.kill('SEGV', Process.pid) : exit(0)
+        Process.kill('SEGV', Process.pid) if do_crash
+        Datadog.shutdown!
+        exit!(0)
       end
       Process.wait(pid)
       render plain: "Child process #{pid} exited"
