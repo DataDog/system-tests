@@ -12,6 +12,7 @@ manifest:
   tests/appsec/api_security/test_endpoints.py: irrelevant (language not implementing this feature)
   tests/appsec/iast/source/test_parameter_value.py::TestParameterValue::test_source_reported: irrelevant
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: missing_feature
   tests/appsec/test_only_python.py::Test_ImportError: irrelevant (specific tests for python tracer)
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: irrelevant (test)
@@ -156,6 +157,7 @@ manifest:
   tests/parametric/test_config_consistency.py::Test_Stable_Config_Default::test_extended_configs: missing_feature (extended configs are not supported)
   tests/parametric/test_config_consistency.py::Test_Stable_Config_Rules: missing_feature
   tests/parametric/test_crashtracking.py: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_remote_sampling_rules_retention:
     - declaration: bug (APMAPI-863)
       component_version: <=1.0.0
@@ -201,6 +203,7 @@ manifest:
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: irrelevant (cpp is not in scope for v1 agentless server SDK configuration-source coverage)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
@@ -388,6 +391,7 @@ manifest:
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery::test_metadata_content_without_process_tags:  # Easy win for all weblogs and version 2.0.0
     - declaration: bug (APMAPI-1772)
       component_version: '>=2.0.0'
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_delegation.py::Test_Decisionless_Extraction: ">1.0.0"
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling:  # Manual keep did not override the upstream drop decision
     - declaration: bug (APMAPI-1720)

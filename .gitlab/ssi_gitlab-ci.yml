@@ -109,6 +109,7 @@ ssi_tests:
     FF_USE_NEW_BASH_EVAL_STRATEGY: true
     # gitlab_exporter.py points it to the system-tests checkout when another repository runs the job.
     SYSTEM_TESTS_DIR: $CI_PROJECT_DIR
+    USE_IMAGE_MIRROR: "1"
   script:
     - |
       # Wrap the build steps (runner image, venv, ECR login, weblog image) in a

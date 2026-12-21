@@ -21,7 +21,7 @@ To generate cassettes for a given framework, run the following command, making s
 
 which will run the tests without caring about the test assertions, and will enforce proper API keys to generate the cassettes one time.
 
-The AI Guard MCP cassettes of OpenAI (`test_ai_guard_openai_mcp_*`) are not recorded: `utils/scripts/gen_aiguard_mcp_cassettes.py` writes them from request bodies taken from the MCP RFC, and `./format.sh` checks them. The exceptions are the tests listed in its `RECORDED_TESTS`: they call a public MCP server and are recorded with the command above. When a recorded test sends another request, delete its cassettes and record it again, as a recording never replaces the previous files.
+The AI Guard MCP cassettes (`test_ai_guard_openai_mcp_*` and `test_ai_guard_anthropic_mcp_connector_*`) are not recorded: `utils/scripts/gen_aiguard_mcp_cassettes.py` writes them from request bodies taken from the MCP RFC, and `./format.sh` checks them. The exceptions are the tests listed in its `RECORDED_TESTS`: they call a public MCP server and are recorded with the command above. When a recorded test sends another request, delete its cassettes and record it again, as a recording never replaces the previous files.
 
 ## Anthropic weblog: `POST /mcp/create`
 
@@ -40,3 +40,17 @@ Request body:
 The echo server is always started as `python -m integration_frameworks.mcp_echo_server --token <secret>` with a secret in its environment, so tests can check that neither reaches AI Guard.
 
 Response: `{"response": <messages.create response>, "tool_results": [{"tool_use_id": ..., "content": ...}]}`. The endpoint returns HTTP 501 when the Anthropic SDK has no MCP helpers (`anthropic<0.84.0`), and HTTP 500 when `command_path` is set but no absolute path to `python` is found.
+
+## Anthropic weblog: `POST /beta/create`
+
+Used by the AI Guard MCP connector tests (the `Test_AnthropicAiGuardMcpConnector*` classes of `tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py`). The weblog calls `messages.create` of the beta Messages API (`client.beta.messages.create`), which has the MCP connector: Anthropic itself calls the MCP servers that the request declares in `mcp_servers`.
+
+Request body:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `model` | string | required | Model of the `messages.create` call. |
+| `messages` | list | required | Messages of the `messages.create` call. |
+| `parameters` | object | required | Extra `messages.create` arguments, such as `max_tokens`, `mcp_servers` and `betas` (for example `["mcp-client-2025-04-04"]`, sent in the `anthropic-beta` header). |
+
+Response: `{"response": <messages.create response>}`.

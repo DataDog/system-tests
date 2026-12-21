@@ -699,6 +699,35 @@ It returns a JSON response:
 }
 ```
 
+### GET /grpc/call
+
+This endpoint makes a traced unary gRPC call to the `weblog.Weblog/Unary` RPC (see `utils/grpc/weblog.proto`) to test HTTP → gRPC context propagation.
+
+Expected query params:
+
+- `target` (optional): gRPC `host:port` target. Defaults to `localhost:7778` (or `127.0.0.1:7778`).
+- `downstream_url` (optional): URL forwarded in the gRPC request payload so the gRPC server performs an HTTP GET inside the RPC handler and returns the observed downstream HTTP headers.
+
+The endpoint sends a `google.protobuf.Value` whose `string_value` is a JSON object:
+
+```json
+{
+    "action": "context_propagation",
+    "downstream_url": "http://localhost:7777/returnheaders"
+}
+```
+
+When the `weblog.Weblog/Unary` gRPC server (listening on port `7778`) receives a `string_value` JSON object with `"action": "context_propagation"`, it captures the incoming gRPC request metadata and (when `downstream_url` is set) executes a traced HTTP GET to `downstream_url`. It returns a `google.protobuf.Value` whose `string_value` is a JSON object:
+
+```json
+{
+    "headers": {}, // incoming gRPC metadata observed by the server (lowercase keys -> string or list of strings)
+    "downstream_headers": {} // optional; parsed JSON response from downstream_url
+}
+```
+
+`GET /grpc/call` returns `200` with `Content-Type: application/json` and that JSON body. All other `weblog.Weblog/Unary` inputs retain their default non-JSON string behavior.
+
 ### GET /trace/manual_keep_drop
 
 This endpoint forces the sampling decision of the current trace, using the tracer's manual keep/drop
@@ -784,15 +813,17 @@ This endpoint triggers Kafka producer calls.
 Expected query params:
 
 - `topic`: Name of the Kafka topic to which the message will be produced.
+- `headers` (optional): JSON object mapping header names to string values to attach to the produced Kafka record.
 
 ### GET /kafka/consume
 
-This endpoint triggers Kafka consumer calls.
+This endpoint triggers Kafka consumer calls and returns JSON with the consumed message and headers (`{"message": ..., "headers": {...}, "downstream_headers": {...}}`).
 
 Expected query params:
 
 - `topic`: Name of the Kafka topic from which the message will be consumed.
 - `timeout`: Timeout in seconds for the consumer operation.
+- `downstream_url` (optional): URL to call with an HTTP GET inside the consumer message handler; its JSON response is returned in `downstream_headers`.
 
 ### GET /sqs/produce
 
@@ -862,10 +893,11 @@ Expected query params:
 - `queue`: Name of the RabbitMQ queue to which the message will be produced.
 - `exchange`: Name of the RabbitMQ exchange to which the message will be produced.
 - `routing_key`: Name of the RabbitMQ routing key for message production.
+- `headers` (optional): JSON object mapping header names to string values to attach to the published AMQP message properties.
 
 ### GET /rabbitmq/consume
 
-This endpoint triggers RabbitMQ consumer calls.
+This endpoint triggers RabbitMQ consumer calls and returns JSON with the consumed message and headers (`{"message": ..., "headers": {...}, "downstream_headers": {...}}`).
 
 Expected query params:
 
@@ -873,6 +905,7 @@ Expected query params:
 - `exchange`: Name of the RabbitMQ exchange from which the message will be consumed.
 - `routing_key`: Name of the RabbitMQ routing key for message consumption.
 - `timeout`: Timeout in seconds for the consumer operation.
+- `downstream_url` (optional): URL to call with an HTTP GET inside the consumer delivery handler; its JSON response is returned in `downstream_headers`.
 
 ### GET /dsm/manual/produce
 
