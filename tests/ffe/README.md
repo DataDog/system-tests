@@ -171,7 +171,7 @@ The disabled scenario leaves the setting absent. Both use the same requests.
 
 | Context value | Enabled | Disabled |
 | --- | --- | --- |
-| Boolean `true` | No evaluation telemetry | Evaluation telemetry remains |
+| Boolean `true` | No EVP evaluation events or trace annotations; aggregate metric remains | Evaluation telemetry remains |
 | Boolean `false`, missing, `null`, string `"true"`, or number `1` | Evaluation telemetry remains | Evaluation telemetry remains |
 | Wrong-case key or legacy `dd_telemetry_opt_out` key | Evaluation telemetry remains | Evaluation telemetry remains |
 
@@ -180,7 +180,8 @@ Set the attribute in the context supplied to the evaluation call.
 These tests do not cover opt-outs added by application hooks; SDK behavior differs for those hooks.
 
 Separate tests check exact EVP counts, evaluation metric presence, and automatic trace annotations.
-Metric checks accept delta exports and repeated cumulative exports. Opted-out flags must have no nonzero metric points.
+Metric checks accept delta exports and repeated cumulative exports. Opted-out flags keep the aggregate
+`feature_flag.evaluations` metric, which has no subject identifiers, so every flag must have nonzero metric points.
 Each test includes allowed subjects as positive controls.
 Mixed subjects evaluate the same flag to detect a flag-scoped opt-out decision.
 EVP counts match both the flag and the subject's raw or hashed targeting key.
@@ -188,7 +189,7 @@ Shared-flag subjects receive the same value from distinct fixture allocations.
 Metric assertions use the allocation tags to check each subject separately, without adding subject tags to metrics.
 One rule targets the opt-out attribute to verify that it remains available for evaluation.
 One subject opts out, then removes the attribute; later evaluations must emit telemetry again.
-Those two phases use distinct allocation tags with the same flag value, so resumed metrics cannot hide an earlier leak.
+Those two phases use distinct allocation tags with the same flag value, so metrics check each phase separately.
 Missing flags test suppression on the error path, return the application default, and produce no exposures.
 Configured flags must return the same flag value for every request.
 Exposures must retain their context attributes and ordinary deduplication for an unchanged context.

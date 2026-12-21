@@ -1,5 +1,8 @@
 package com.datadoghq.system_tests.springboot.rabbitmq;
 
+import com.datadoghq.system_tests.iast.utils.Utils;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rabbitmq.client.BuiltinExchangeType;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
@@ -8,6 +11,8 @@ import com.rabbitmq.client.Consumer;
 import com.rabbitmq.client.DefaultConsumer;
 import com.rabbitmq.client.Envelope;
 import com.rabbitmq.client.AMQP.BasicProperties;
+
+import java.nio.charset.StandardCharsets;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -174,5 +179,91 @@ public class RabbitmqConnector {
             }
         }
         return future;
+    }
+
+    public void produceMessageWithQueue(String message, String queue, String exchange, Map<String, String> headers) throws Exception {
+        Channel channel = createChannel();
+        Connection connection = channel.getConnection();
+        try {
+            channel.exchangeDeclare(exchange, BuiltinExchangeType.DIRECT, true);
+            channel.queueDeclare(queue, /*durable=*/true, /*exclusive=*/false, /*autoDelete=*/false, /*arguments=*/null);
+            channel.queueBind(queue, exchange, DIRECT_ROUTING_KEY.concat(queue));
+            BasicProperties props = null;
+            if (headers != null && !headers.isEmpty()) {
+                Map<String, Object> amqpHeaders = new HashMap<>(headers);
+                props = new BasicProperties.Builder().headers(amqpHeaders).build();
+            }
+            channel.basicPublish(exchange, DIRECT_ROUTING_KEY.concat(queue), props, message.getBytes(StandardCharsets.UTF_8));
+            System.out.println("[rabbitmq] Published " + message);
+        } finally {
+            try {
+                channel.close();
+            } catch (Exception ignored) {
+            }
+            try {
+                connection.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    public Map<String, Object> consumeMessageWithDetails(String queue, String exchange, Integer timeoutSec, String downstreamUrl) throws Exception {
+        Channel channel = createChannel();
+        Connection connection = channel.getConnection();
+        CompletableFuture<Map<String, Object>> resultFuture = new CompletableFuture<>();
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            channel.exchangeDeclare(exchange, BuiltinExchangeType.DIRECT, true);
+            channel.queueDeclare(queue, /*durable=*/true, /*exclusive=*/false, /*autoDelete=*/false, /*arguments=*/null);
+            channel.queueBind(queue, exchange, DIRECT_ROUTING_KEY.concat(queue));
+
+            final Consumer consumer = new DefaultConsumer(channel) {
+                @Override
+                public void handleDelivery(String consumerTag, Envelope envelope, BasicProperties properties, byte[] body) throws IOException {
+                    String msgText = new String(body, StandardCharsets.UTF_8);
+                    System.out.println("[rabbitmq] Received '" + msgText + "'");
+                    Map<String, String> rawHeaders = new HashMap<>();
+                    if (properties != null && properties.getHeaders() != null) {
+                        for (Map.Entry<String, Object> entry : properties.getHeaders().entrySet()) {
+                            Object val = entry.getValue();
+                            if (val instanceof byte[]) {
+                                rawHeaders.put(entry.getKey(), new String((byte[]) val, StandardCharsets.UTF_8));
+                            } else if (val != null) {
+                                rawHeaders.put(entry.getKey(), val.toString());
+                            }
+                        }
+                    }
+                    Map<String, Object> result = new HashMap<>();
+                    result.put("message", msgText);
+                    result.put("headers", rawHeaders);
+                    if (downstreamUrl != null && !downstreamUrl.isEmpty()) {
+                        try {
+                            String respBody = Utils.sendGetRequest(downstreamUrl);
+                            Map<String, Object> downstreamHeaders = mapper.readValue(
+                                respBody, new TypeReference<Map<String, Object>>() {}
+                            );
+                            result.put("downstream_headers", downstreamHeaders);
+                        } catch (Exception e) {
+                            resultFuture.completeExceptionally(e);
+                            channel.basicAck(envelope.getDeliveryTag(), false);
+                            return;
+                        }
+                    }
+                    channel.basicAck(envelope.getDeliveryTag(), false);
+                    resultFuture.complete(result);
+                }
+            };
+            channel.basicConsume(queue, /*autoAck=*/false, consumer);
+            return resultFuture.get(timeoutSec, TimeUnit.SECONDS);
+        } finally {
+            try {
+                channel.close();
+            } catch (Exception ignored) {
+            }
+            try {
+                connection.close();
+            } catch (Exception ignored) {
+            }
+        }
     }
 }

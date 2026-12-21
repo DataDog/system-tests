@@ -45,6 +45,7 @@ manifest:
   tests/appsec/api_security/test_endpoints.py: irrelevant (language not implementing this feature)
   tests/appsec/iast/source/test_parameter_value.py::TestParameterValue::test_source_reported: irrelevant
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/appsec/test_only_python.py::Test_ImportError: irrelevant (specific tests for python tracer)
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: irrelevant (test)
   tests/appsec/waf/test_reports.py::Test_Monitoring::test_waf_monitoring_optional: irrelevant (optional tags)
@@ -178,6 +179,8 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_headers: '>=1.0.3'  # Modified by easy win activation script
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags: missing_feature (Missing endpoint)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http: incomplete_test_app (/make_distant_call endpoint is not implemented)
   tests/test_distributed.py::Test_DistributedHttp: missing_feature
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts:  # Modified by easy win activation script

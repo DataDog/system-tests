@@ -10,6 +10,7 @@ manifest:
   tests/apm_tracing_e2e/test_single_span.py::Test_SingleSpan: missing_feature (single-span sampling is not implemented)
   tests/appsec/: irrelevant (AppSec/IAST/RASP is not implemented in dd-trace-rs)
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/auto_inject/test_auto_inject_install.py::TestContainerAutoInjectInstallScriptAppsec: missing_feature
   tests/auto_inject/test_auto_inject_install.py::TestHostAutoInjectInstallScriptAppsec: missing_feature
   tests/auto_inject/test_auto_inject_install.py::TestSimpleInstallerAutoInjectManualAppsec: missing_feature
@@ -762,6 +763,8 @@ manifest:
       weblog: [axum]
     - declaration: missing_feature (datadog-meta-lang-interpreter not set)
       excluded_weblog: [axum]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (datadog-opentelemetry does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_Omit_Tracestate_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_identify.py::Test_Basic: missing_feature (dd-trace-rs has no user-identification API)

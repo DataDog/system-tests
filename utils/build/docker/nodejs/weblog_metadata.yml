@@ -53,6 +53,7 @@ fastify:
     - IAST_STANDALONE
     - SECURITY_SMOKE
     - SECURITY_SMOKE_OTLP
+    - SECURITY_SMOKE_OTLP_DIRECT
     - THREAD_CONTEXT_SHARING
 nextjs:
   build_mode: local
@@ -83,6 +84,7 @@ nextjs:
     - IAST_STANDALONE
     - SECURITY_SMOKE
     - SECURITY_SMOKE_OTLP
+    - SECURITY_SMOKE_OTLP_DIRECT
 uds-express4:
   build_mode: local
   supported_scenarios:
