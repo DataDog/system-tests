@@ -190,9 +190,6 @@ manifest:
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_capability_sdk_configuration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_field_is_applied: missing_feature (SDK_CONFIGURATION capability not yet implemented)
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled: missing_feature (SDK_CONFIGURATION capability not yet implemented)
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_baggage: missing_feature (Automatic baggage propagation is not implemented)
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_sampling: missing_feature (No metric interface)
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_tid: bug (APMAPI-0)  # a tracestate t.tid overrides a 64-bit traceparent (#8899); TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_extract_behavior.py: ">2.1.1"  # Easy win for all weblogs and version 2.1.1
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Default::test_baggage: missing_feature (Automatic baggage propagation is not implemented)
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Default::test_multiple_tracecontexts: missing_feature (Terminated-context span links are not implemented)

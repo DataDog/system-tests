@@ -306,9 +306,6 @@ patterns:
     utils/scripts/delete_stale_branches.sh:
         scenario_groups: null
         libraries: null
-    utils/scripts/ephyra_parametric/*:  # run by hand, not in CI
-        scenario_groups: null
-        libraries: null
     utils/scripts/gen_aiguard_mcp_sdk_cassettes.py:
         scenario_groups: null
         libraries: null
@@ -373,6 +370,9 @@ patterns:
 
     utils/format/*:  # format.sh, run by the lint workflow
         scenario_groups: null
+    utils/formal_verification/*:  # run by hand, not in CI
+        scenario_groups: null
+        libraries: null
     utils/_features.py:
         scenarios: DEFAULT
     utils/k8s/*:

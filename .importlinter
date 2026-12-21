@@ -63,10 +63,8 @@ ignore_imports =
     tests.parametric.test_ffe.test_precomputed_configuration -> utils.docker_fixtures
     tests.parametric.test_ffe.test_precomputed_configuration -> utils.mocked_backend
     tests.parametric.test_ffe.test_precomputed_configuration -> utils.mocked_backend.ffe
-    # Ephyra properties decode the raw trace payloads with the shared v1.0 decoder and trace constants.
-    tests.parametric.test_ephyra -> utils.dd_constants
-    tests.parametric.test_ephyra -> utils.docker_fixtures.spec.trace
-    tests.parametric.test_ephyra -> utils.proxy.traces.trace_v1
+    # Ephyra properties reuse the shared trace constants.
+    tests.parametric.ephyra.test_dm -> utils.docker_fixtures.spec.trace
     # TODO: existing imports of internals, to migrate to `from utils import ...`
     tests.ai_guard.test_ai_guard_sdk -> utils._weblog
     tests.ai_guard.test_ai_guard_sdk -> utils.dd_constants

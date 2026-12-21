@@ -2936,6 +2936,7 @@ manifest:
   tests/parametric:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
+  tests/parametric/ephyra/test_dm.py::Test_Ephyra_Dm: v4.14.0
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT: '>=4.16.0'  # TODO: a lower version might be supported
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT::test_invalid_value_is_ignored: missing_feature
   tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: '>=4.16.0'  # TODO: a lower version might be supported
@@ -3256,10 +3257,6 @@ manifest:
       component_version: <4.15.2
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_capability_sdk_configuration: missing_feature (SDK_CONFIGURATION capability not yet implemented)
   tests/parametric/test_dynamic_configuration.py::Test_DynamicConfigSdkConfiguration::test_sdk_config_profiling_enabled: missing_feature (SDK_CONFIGURATION capability not yet implemented)
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_baggage: bug (APMAPI-3088)
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_dm: v4.14.0
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_tid: bug (APMAPI-0)  # a tracestate t.tid overrides a 64-bit traceparent (#8899); TODO: placeholder, replace with the Jira ticket once filed
-  tests/parametric/test_ephyra.py::Test_Ephyra::test_tracestate: bug (APMAPI-3094)
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Default: v2.20.0
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Ignore: v2.20.0
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart: v2.20.0
