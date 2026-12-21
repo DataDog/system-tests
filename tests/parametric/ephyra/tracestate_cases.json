@@ -1,0 +1,6 @@
+[
+  {"trace_id": 1234567890, "parent_id": 987654321, "sampled": true, "members": [["foo", "1"], ["rojo", "00f067aa0ba902b7"]], "dd": {"s": 1, "o": "rum", "tags": []}, "dd_pos": 0},
+  {"trace_id": 1234567890, "parent_id": 987654321, "sampled": false, "members": [["vendor", "a:b;c"]], "dd": null, "dd_pos": 0},
+  {"note": "other vendors' keys ending in dd, #8872", "trace_id": 1, "parent_id": 1, "sampled": true, "members": [["odd", "1"], ["o@dd", "a"]], "dd": {"s": 1, "o": null, "tags": []}, "dd_pos": 1},
+  {"note": "a long origin, the dd value must stay within 256 chars, #8873", "trace_id": 1, "parent_id": 1, "sampled": true, "members": [["foo", "1"]], "dd": {"s": 1, "o": "synthetics-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "tags": []}, "dd_pos": 0}
+]

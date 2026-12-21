@@ -3,6 +3,7 @@
 use crate::server::Server;
 
 mod dm;
+mod tracestate;
 
 pub struct Property {
     /// The argument picking the property; its test is tests/parametric/ephyra/test_<name>.py.
@@ -11,4 +12,7 @@ pub struct Property {
     pub run: fn(&mut Server) -> bool,
 }
 
-pub const PROPERTIES: &[Property] = &[Property { name: "dm", run: dm::run }];
+pub const PROPERTIES: &[Property] = &[
+    Property { name: "dm", run: dm::run },
+    Property { name: "tracestate", run: tracestate::run },
+];

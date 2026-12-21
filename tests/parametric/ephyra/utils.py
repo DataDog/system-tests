@@ -84,3 +84,12 @@ def run_property(name: str, test_library: APMLibrary, check: Callable[[dict], No
                     raise
                 out.write(json.dumps(result) + "\n")
                 out.flush()
+
+
+def tracestate_members(header: str) -> list[tuple[str, str]]:
+    """The (key, value) members of a tracestate header, in order."""
+    members = []
+    for member in header.split(","):
+        key, _, value = member.strip(" \t").partition("=")
+        members.append((key, value))
+    return members

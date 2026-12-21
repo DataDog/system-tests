@@ -8,6 +8,10 @@ and shrinks the failures. The first argument (required) picks the property:
 
 - `dm`: inbound Datadog headers (ids, a sampling priority, `_dd.p.dm=-N` with N in 0..=255, 0-3 extra `_dd.p.*` tags,
   optional origin); the outbound `x-datadog-tags` keeps `_dd.p.dm=-N`.
+- `tracestate`: inbound traceparent + tracestate with 1-8 other-vendor members (keys biased toward ending in `dd`) and
+  an optional dd member (s, o, t.* with long values sometimes); the outbound tracestate has exactly one dd member,
+  first (or none when the inbound dd value leaves no room for the last parent id), followed by the other members
+  verbatim and in order, a dd value of at most 256 chars, and W3C key/value grammar.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).

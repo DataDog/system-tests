@@ -5,6 +5,7 @@
 mod generators;
 mod runner;
 mod server;
+mod strings;
 
 use std::process::exit;
 
