@@ -990,6 +990,7 @@ manifest:
     - declaration: missing_feature (agent sampling decision happens after export)
       excluded_weblog: [poc]
   tests/otel/test_tracing_otlp.py::Test_Otlp_Forwards_Inherited_Ot: v3.55.0-dev
+  tests/parametric/ephyra/test_baggage.py::Test_Ephyra_Baggage: incomplete_test_app (parametric app does not implement /trace/span/get_all_baggage)
   tests/parametric/ephyra/test_tracestate.py::Test_Ephyra_Tracestate: bug (APMAPI-3091)
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT: missing_feature
   tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: missing_feature

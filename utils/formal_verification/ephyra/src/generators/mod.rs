@@ -2,6 +2,7 @@
 
 use crate::server::Server;
 
+mod baggage;
 mod dm;
 mod tracestate;
 
@@ -15,4 +16,5 @@ pub struct Property {
 pub const PROPERTIES: &[Property] = &[
     Property { name: "dm", run: dm::run },
     Property { name: "tracestate", run: tracestate::run },
+    Property { name: "baggage", run: baggage::run },
 ];

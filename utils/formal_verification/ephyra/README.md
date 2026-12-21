@@ -12,6 +12,9 @@ and shrinks the failures. The first argument (required) picks the property:
   an optional dd member (s, o, t.* with long values sometimes); the outbound tracestate has exactly one dd member,
   first (or none when the inbound dd value leaves no room for the last parent id), followed by the other members
   verbatim and in order, a dd value of at most 256 chars, and W3C key/value grammar.
+- `baggage`: inbound Datadog ids + a `baggage` header of 1-5 items, values biased toward `%`, hex digits, separators
+  and non-ASCII, percent-encoded per W3C Baggage; the child span's baggage and the decoded outbound header both equal
+  the generated items.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
