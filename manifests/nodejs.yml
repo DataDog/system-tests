@@ -1140,8 +1140,8 @@ manifest:
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_UrlQuery:
     - weblog_declaration:
         "*": *ref_5_20_0
-        express5: 'v6.29.0'  # TODO: a lower version might be supported
-        fastify: 'v6.29.0'  # TODO: a lower version might be supported
+        express5: 'v6.31.0'  # TODO: a lower version might be supported
+        fastify: 'v6.31.0'  # TODO: a lower version might be supported
         nextjs: *ref_6_26_0
     - declaration: bug (APPSEC-72098)
       component_version: *ref_6_28_0
@@ -1212,6 +1212,8 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: '>=5.139.0 <6.0.0 || >=6.28.0'
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
@@ -2220,12 +2222,24 @@ manifest:
         "*": irrelevant
         express4: v0.1  # real version not known
         express5: v0.1  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
         express4: *ref_5_3_0
         express5: *ref_5_3_0
         fastify: *ref_5_3_0
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
+        fastify: *ref_5_56_0
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -3352,7 +3366,7 @@ manifest:
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_400:
     - weblog_declaration:
         fastify: v6.16.0  # TODO: a lower version might be supported
-        nextjs: missing_feature
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_config_consistency.py::Test_Config_HttpClientErrorStatuses_Default::test_status_code_500:
     - weblog_declaration:
         express5: v6.16.0  # TODO: a lower version might be supported
@@ -3431,6 +3445,11 @@ manifest:
         nextjs: missing_feature (Missing endpoint)
         openai-js: missing_feature (Missing endpoint)
         uds-express4: v5.93.0  # TODO: a lower version might be supported
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": *ref_5_56_0
+        nextjs: v6.31.0  # TODO: a lower version might be supported
   tests/test_distributed.py::Test_DistributedHttp: *ref_3_0_0
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: *ref_5_27_0

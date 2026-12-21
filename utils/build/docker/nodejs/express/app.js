@@ -444,8 +444,9 @@ try {
 
 app.get('/kafka/produce', (req, res) => {
   const topic = req.query.topic
+  const headers = req.query.headers ? JSON.parse(req.query.headers) : undefined
 
-  kafkaProduce(topic, 'Hello from Kafka JS')
+  kafkaProduce(topic, 'Hello from Kafka JS', headers)
     .then(() => {
       res.status(200).send('[Kafka] produce ok')
     })
@@ -458,10 +459,11 @@ app.get('/kafka/produce', (req, res) => {
 app.get('/kafka/consume', (req, res) => {
   const topic = req.query.topic
   const timeout = req.query.timeout ? req.query.timeout * 1000 : 60000
+  const downstreamUrl = req.query.downstream_url
 
-  kafkaConsume(topic, timeout)
-    .then(() => {
-      res.status(200).send('[Kafka] consume ok')
+  kafkaConsume(topic, timeout, downstreamUrl)
+    .then((result) => {
+      res.status(200).json(result)
     })
     .catch((error) => {
       console.error(error)
@@ -589,9 +591,10 @@ app.get('/rabbitmq/produce', (req, res) => {
   const queue = req.query.queue
   const exchange = req.query.exchange
   const routingKey = 'systemTestDirectRoutingKeyContextPropagation'
+  const headers = req.query.headers ? JSON.parse(req.query.headers) : undefined
   console.log('[RabbitMQ] produce')
 
-  rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ')
+  rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ', headers)
     .then(() => {
       res.status(200).send('[RabbitMQ] produce ok')
     })
@@ -603,12 +606,13 @@ app.get('/rabbitmq/produce', (req, res) => {
 
 app.get('/rabbitmq/consume', (req, res) => {
   const queue = req.query.queue
-  const timeout = parseInt(req.query.timeout) ?? 5
+  const timeout = parseInt(req.query.timeout) || 5
+  const downstreamUrl = req.query.downstream_url
   console.log('[RabbitMQ] consume')
 
-  rabbitmqConsume(queue, timeout * 1000)
-    .then(() => {
-      res.status(200).send('[RabbitMQ] consume ok')
+  rabbitmqConsume(queue, timeout * 1000, downstreamUrl)
+    .then((result) => {
+      res.status(200).json(result)
     })
     .catch((error) => {
       console.error(error)
