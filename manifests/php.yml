@@ -1629,6 +1629,7 @@ manifest:
   tests/otel/test_tracing_otlp.py::Test_Otlp_Carries_Ot: missing_feature (APMAPI-2172)
   tests/otel/test_tracing_otlp.py::Test_Otlp_Forwards_Inherited_Ot: missing_feature (APMAPI-2172)
   tests/parametric/ephyra/test_baggage.py::Test_Ephyra_Baggage: incomplete_test_app (parametric app does not implement /trace/span/get_all_baggage)
+  tests/parametric/ephyra/test_partial_flush.py::Test_Ephyra_Partial_Flush: missing_feature (partial flushing with DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1, see test_partial_flushing_one_span)
   tests/parametric/ephyra/test_sampling.py::Test_Ephyra_Sampling: bug (APMAPI-0)  # a glob matches a prefix of the value (#8883); TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/ephyra/test_tid.py::Test_Ephyra_Tid: bug (APMAPI-0)  # a tracestate t.tid overrides a 64-bit traceparent (#8899); TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/ephyra/test_tracestate.py::Test_Ephyra_Tracestate: bug (APMAPI-3089)

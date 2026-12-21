@@ -28,6 +28,12 @@ and shrinks the failures. The first argument (required) picks the property:
   reference selects (tag sampling RFC Feb 2024 revision, as encoded by `Test_Trace_Sampling_Tags_Feb2024_Revision`:
   whole-subject case-insensitive `*`/`?` glob, the tag must exist, integer metrics matched as `str(int(v))`, other
   metrics only by all-`*` patterns). Shrinks to one span.
+- `partial_flush`: a span tree of 1-6 spans (depth <= 3) finished in a random order (the root often before its
+  descendants), an optional inbound context (priority, origin) and an optional manual keep/drop before any span
+  finishes, with `DD_TRACE_PARTIAL_FLUSH_ENABLED=true` and `DD_TRACE_PARTIAL_FLUSH_MIN_SPANS=1`. Every span reaches the
+  agent exactly once with its parent (a dropped trace may not be sent at all), and every chunk carries the final
+  priority, a consistent `_dd.p.dm` and the inbound `_dd.origin`. Chunks are decoded from the raw v0.4/v0.5/v1.0
+  requests.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).

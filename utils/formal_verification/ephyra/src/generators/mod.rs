@@ -4,6 +4,7 @@ use crate::server::Server;
 
 mod baggage;
 mod dm;
+mod partial_flush;
 mod sampling;
 mod tid;
 mod tracestate;
@@ -21,4 +22,5 @@ pub const PROPERTIES: &[Property] = &[
     Property { name: "baggage", run: baggage::run },
     Property { name: "tid", run: tid::run },
     Property { name: "sampling", run: sampling::run },
+    Property { name: "partial_flush", run: partial_flush::run },
 ];

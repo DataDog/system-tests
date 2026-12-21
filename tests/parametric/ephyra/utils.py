@@ -12,13 +12,20 @@ variables change the cases:
 EPHYRA_PARAMETRIC_LIBRARY_ENV='{...}' adds variables to the library environment (see library_env).
 """
 
+import base64
 from collections.abc import Callable
 import json
 import os
 from pathlib import Path
 from typing import Any
+import urllib.parse
+
+import msgpack
 
 from tests.parametric.conftest import APMLibrary
+from utils import TestAgentAPI
+from utils.docker_fixtures.spec.trace import ORIGIN, SAMPLING_DECISION_MAKER_KEY, SAMPLING_PRIORITY_KEY
+from utils.proxy.traces.trace_v1 import deserialize_v1_trace
 
 CASES_VAR = "EPHYRA_PARAMETRIC_CASES"
 PIPE_VAR = "EPHYRA_PARAMETRIC_PIPE"
@@ -93,3 +100,61 @@ def tracestate_members(header: str) -> list[tuple[str, str]]:
         key, _, value = member.strip(" \t").partition("=")
         members.append((key, value))
     return members
+
+
+V05_FIELDS = ("service", "name", "resource", "trace_id", "span_id", "parent_id", "start", "duration", "error")
+
+
+def trace_chunks(test_agent: TestAgentAPI) -> list[list[dict[str, Any]]]:
+    """Chunks as sent by the tracer (/test/session/traces merges the chunks of a trace)."""
+    chunks = []
+    for request in test_agent.requests():
+        path = urllib.parse.urlsplit(request["url"]).path
+        if not path.endswith("/traces"):
+            continue
+        body = base64.b64decode(request["body"])
+        if path == "/v1.0/traces":
+            chunks += v1_chunks(body)
+            continue
+        payload = msgpack.unpackb(body, strict_map_key=False)
+        if path == "/v0.4/traces":
+            chunks += payload
+        elif path == "/v0.5/traces":
+            strings, traces = payload
+            for trace in traces:
+                chunk = []
+                for raw in trace:
+                    span = dict(zip(V05_FIELDS, raw[:9], strict=True))
+                    for key in ("service", "name", "resource"):
+                        span[key] = strings[span[key]]
+                    span["meta"] = {strings[k]: strings[v] for k, v in raw[9].items()}
+                    span["metrics"] = {strings[k]: v for k, v in raw[10].items()}
+                    chunk.append(span)
+                chunks.append(chunk)
+        else:
+            raise ValueError(f"unsupported trace payload {path}")
+    return chunks
+
+
+def v1_chunks(body: bytes) -> list[list[dict[str, Any]]]:
+    """v1.0 chunks as v0.4 spans: the chunk-level priority, origin and decision maker go on the first span."""
+    chunks = []
+    for raw in deserialize_v1_trace(body).get("chunks", []):
+        trace_id = int(raw["trace_id"], 16) & (2**64 - 1)
+        spans = []
+        for raw_span in raw.get("spans", []):
+            span = {k: raw_span.get(k) for k in ("service", "name", "resource", "span_id", "parent_id")}
+            attributes = raw_span.get("attributes", {})
+            span["meta"] = {k: v for k, v in attributes.items() if isinstance(v, str)}
+            span["metrics"] = {k: v for k, v in attributes.items() if not isinstance(v, str)}
+            span["trace_id"] = trace_id
+            spans.append(span)
+        if spans:
+            if raw.get("priority") is not None:
+                spans[0]["metrics"][SAMPLING_PRIORITY_KEY] = raw["priority"]
+            if raw.get("origin"):
+                spans[0]["meta"][ORIGIN] = raw["origin"]
+            if raw.get("sampling_mechanism"):
+                spans[0]["meta"][SAMPLING_DECISION_MAKER_KEY] = f"-{raw['sampling_mechanism']}"
+        chunks.append(spans)
+    return chunks
