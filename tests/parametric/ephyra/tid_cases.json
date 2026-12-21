@@ -1,0 +1,9 @@
+[
+  {"mode": "both", "low": 1234567890123456789, "upper": 7209415885545603071, "parent_id": 987654321, "sampled": true, "tid": "640cfd8d0000ffff", "upcase_ids": false},
+  {"mode": "dd", "low": 1234567890123456789, "upper": 7209415885545603071, "parent_id": 987654321, "sampled": true, "tid": "640cfd8d0000ffff", "upcase_ids": false},
+  {"mode": "w3c", "low": 1234567890123456789, "upper": 7209415885545603071, "parent_id": 987654321, "sampled": true, "tid": null, "upcase_ids": false},
+  {"note": "a t.tid next to a 64-bit traceparent, #8899 and #8900", "mode": "w3c", "low": 12379814468735227512, "upper": 0, "parent_id": 987654321, "sampled": true, "tid": "640cfd8d0000ffff", "upcase_ids": false},
+  {"note": "a malformed t.tid next to a 64-bit traceparent, #8899 and #8900", "mode": "w3c", "low": 12379814468735227512, "upper": 0, "parent_id": 987654321, "sampled": true, "tid": "XXXX", "upcase_ids": false},
+  {"note": "an uppercase _dd.p.tid, #8900", "mode": "dd", "low": 1234567890123456789, "upper": 7209415885545603071, "parent_id": 987654321, "sampled": true, "tid": "640CFD8D0000FFFF", "upcase_ids": false},
+  {"note": "an uppercase traceparent, #8900", "mode": "w3c", "low": 12379814468735227512, "upper": 7209415885545603071, "parent_id": 987654321, "sampled": true, "tid": null, "upcase_ids": true}
+]

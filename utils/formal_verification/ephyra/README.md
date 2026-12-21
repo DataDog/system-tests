@@ -15,6 +15,11 @@ and shrinks the failures. The first argument (required) picks the property:
 - `baggage`: inbound Datadog ids + a `baggage` header of 1-5 items, values biased toward `%`, hex digits, separators
   and non-ASCII, percent-encoded per W3C Baggage; the child span's baggage and the decoded outbound header both equal
   the generated items.
+- `tid`: with `DD_TRACE_PROPAGATION_STYLE=datadog,tracecontext,b3multi`, inbound tracecontext and/or Datadog headers
+  with a tid (tracestate `t.tid` / `_dd.p.tid`) that agrees with the traceparent upper bits or not (other, zero, short,
+  garbage) and optional uppercase hex; every outbound encoding of the trace id (traceparent, `x-datadog-trace-id` +
+  `_dd.p.tid`, tracestate `t.tid`, `x-b3-traceid`) is lowercase hex and names one 128-bit trace, the inbound one when
+  the tracer continues it.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
