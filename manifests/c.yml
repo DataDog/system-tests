@@ -4,6 +4,7 @@ manifest:
   tests/ai_guard/: irrelevant (dd-trace-c does not implement AI Guard)
   tests/appsec/: irrelevant (dd-trace-c does not implement AppSec or IAST)
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/cws/test_thread_context_sharing.py::Test_ThreadContextSharing: missing_feature (missing /security/thread_context_sharing endpoint on weblog)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
   : irrelevant (Go-specific source-file matching)

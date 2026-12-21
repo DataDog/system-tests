@@ -1,41 +1,70 @@
 const amqplib = require('amqplib')
+const { httpGetJson } = require('../http')
 
-async function rabbitmqProduce (queue, exchange, routingKey, message) {
+async function rabbitmqProduce (queue, exchange, routingKey, message, headers) {
   const connection = await amqplib.connect('amqp://rabbitmq:5672')
   const channel = await connection.createChannel()
 
   await channel.assertExchange(exchange)
   await channel.assertQueue(queue)
   await channel.bindQueue(queue, exchange, routingKey)
-  channel.publish(exchange, routingKey, Buffer.from(message))
+  const options = headers && Object.keys(headers).length > 0 ? { headers } : undefined
+  channel.publish(exchange, routingKey, Buffer.from(message), options)
 
   await channel.close()
   await connection.close()
 }
 
-async function rabbitmqConsume (queue, timeout) {
+async function rabbitmqConsume (queue, timeout, downstreamUrl) {
   const connection = await amqplib.connect('amqp://rabbitmq:5672')
   const channel = await connection.createChannel()
 
   await channel.assertQueue(queue)
 
   return new Promise((resolve, reject) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true
+        reject(new Error('Message not received'))
+      }
+    }, timeout) // Set a timeout of n seconds for message reception
+
     try {
       const handleMessage = async (msg) => {
-        console.log({
-          value: msg.content.toString()
-        })
+        if (!msg || settled) return
+        const value = msg.content.toString()
+        console.log({ value })
         console.log(msg.properties.headers)
-        channel.ack(msg)
-        resolve()
+        const rawHeaders = {}
+        if (msg.properties && msg.properties.headers) {
+          for (const [k, v] of Object.entries(msg.properties.headers)) {
+            if (v !== undefined && v !== null) {
+              rawHeaders[k] = Buffer.isBuffer(v) ? v.toString('utf8') : String(v)
+            }
+          }
+        }
+        const result = { message: value, headers: rawHeaders }
+        try {
+          if (downstreamUrl) {
+            result.downstream_headers = await httpGetJson(downstreamUrl)
+          }
+          channel.ack(msg)
+          settled = true
+          clearTimeout(timer)
+          resolve(result)
+        } catch (err) {
+          channel.ack(msg)
+          settled = true
+          clearTimeout(timer)
+          reject(err)
+        }
       }
 
       channel.consume(queue, handleMessage)
-
-      setTimeout(() => {
-        reject(new Error('Message not received'))
-      }, timeout) // Set a timeout of n seconds for message reception
     } catch (e) {
+      settled = true
+      clearTimeout(timer)
       reject(e)
     }
   })

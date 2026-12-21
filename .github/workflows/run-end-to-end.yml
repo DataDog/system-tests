@@ -150,6 +150,9 @@ jobs:
     - name: Wait for weblog base image
       if: github.repository == 'DataDog/system-tests'
       run: python3 ./utils/scripts/wait-for-base-images.py ${{ inputs.library }} ${{ inputs.weblog }} --timeout 900 --poll-interval 30
+      env:
+        DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
     - name: Pull images
       uses: ./.github/actions/pull_images
@@ -465,6 +468,9 @@ jobs:
     - name: Run SECURITY_SMOKE_OTLP scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP"')
       run: ./run.sh SECURITY_SMOKE_OTLP
+    - name: Run SECURITY_SMOKE_OTLP_DIRECT scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP_DIRECT"')
+      run: ./run.sh SECURITY_SMOKE_OTLP_DIRECT
     - name: Run TELEMETRY_APP_STARTED_PRODUCTS_DISABLED scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TELEMETRY_APP_STARTED_PRODUCTS_DISABLED"')
       run: ./run.sh TELEMETRY_APP_STARTED_PRODUCTS_DISABLED
