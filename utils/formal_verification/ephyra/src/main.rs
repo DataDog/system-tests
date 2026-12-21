@@ -12,10 +12,11 @@ use generators::PROPERTIES;
 
 fn main() {
     // not an EPHYRA_* variable: Ephyra warns about the ones it doesn't know
-    let name = std::env::args().nth(1).unwrap_or_else(|| "dm".to_string());
+    let name = std::env::args().nth(1).unwrap_or_default();
     let Some(property) = PROPERTIES.iter().find(|p| p.name == name) else {
         let names: Vec<&str> = PROPERTIES.iter().map(|p| p.name).collect();
-        eprintln!("ephyra_parametric: unknown property {name} (usage: cargo run -- [{}])", names.join("|"));
+        let what = if name.is_empty() { "missing property".to_string() } else { format!("unknown property {name}") };
+        eprintln!("ephyra_parametric: {what} (usage: cargo run -- <{}>)", names.join("|"));
         exit(2);
     };
     let mut server = server::Server::start(&name);

@@ -4,11 +4,10 @@ Each file `tests/parametric/ephyra/test_<property>.py` checks one property of th
 over a list of cases. By default (in CI), the test evaluates the cases checked in next to it in
 `<property>_cases.json`: seed cases and shrunk counterexamples. This driver runs
 [Ephyra](https://github.com/datadog-labs/ephyra) to explore more: it generates random cases, sends them to the test
-and shrinks the failures. The first argument picks the property:
+and shrinks the failures. The first argument (required) picks the property:
 
-- `dm` (default): inbound Datadog headers (ids, optional sampling priority, optional `_dd.p.dm=-N` with N in 0..=255,
-  0-3 extra `_dd.p.*` tags, optional origin); the outbound `x-datadog-tags` keeps `_dd.p.dm=-N` whenever an inbound
-  priority is present.
+- `dm`: inbound Datadog headers (ids, a sampling priority, `_dd.p.dm=-N` with N in 0..=255, 0-3 extra `_dd.p.*` tags,
+  optional origin); the outbound `x-datadog-tags` keeps `_dd.p.dm=-N`.
 
 One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
 the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
@@ -18,7 +17,7 @@ cd utils/formal_verification/ephyra
 EPHYRA_SEED=42 cargo run -- dm                    # 200 cases by default (EPHYRA_TESTS=N to change)
 EPHYRA_REPLAY=<seed:iteration> cargo run -- dm    # replay a reported failure
 TEST_LIBRARY=golang cargo run -- dm               # another library (python by default)
-SKIP_PARAMETRIC_BUILD=1 cargo run                 # pass --skip-parametric-build to run.sh
+SKIP_PARAMETRIC_BUILD=1 cargo run -- dm           # pass --skip-parametric-build to run.sh
 LIBRARY_ENV='{"DD_TRACE_PROPAGATION_STYLE":"datadog"}' cargo run -- dm  # add/override library env vars
 # evaluate given cases instead of the checked-in ones, from the repo root:
 EPHYRA_PARAMETRIC_CASES='[{"trace_id":1,"parent_id":1,"priority":1,"dm":14,"tags":[],"origin":null}]' \
