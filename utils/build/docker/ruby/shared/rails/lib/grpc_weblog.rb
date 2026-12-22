@@ -61,8 +61,12 @@ module GrpcWeblog
     server = GRPC::RpcServer.new(pool_size: 4)
     server.add_http2_port("0.0.0.0:#{PORT}", :this_port_is_insecure)
     server.handle(Handler)
-    Thread.new { server.run }
+    thread = Thread.new { server.run }
     server.wait_till_running(10)
+    at_exit do
+      server.stop
+      thread.join(5)
+    end
     @server = server
   end
 
