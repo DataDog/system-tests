@@ -83,16 +83,17 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
         assert forwarded_count > 0, "Expected at least one edge-case trace to reach mocked_backend"
 
 
+_EXPECTED_STATS_HITS: dict[tuple[str, str], int] = {
+    ("GET", "/resource_renaming/api/users/{param:int}"): 5,
+    ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
+}
+
+
 @features.resource_renaming
 @scenarios.tracing_config_nondefault_3
 @scenarios.appsec_blocking
 class Test_Resource_Renaming_Stats_Aggregation_Keys:
     """Test that stats aggregation includes method and endpoint in aggregation keys"""
-
-    EXPECTED_HITS: dict[tuple[str, str], int] = {
-        ("GET", "/resource_renaming/api/users/{param:int}"): 5,
-        ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
-    }
 
     def setup_stats_aggregation_with_method_and_endpoint(self):
         """Generate multiple requests to create stats"""
@@ -117,10 +118,10 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
             for stat_bucket in data.get("request", {}).get("content", {}).get("Stats", []):
                 for point in stat_bucket.get("Stats", []):
                     key = (point.get("HTTPMethod", ""), point.get("HTTPEndpoint", ""))
-                    if key in self.EXPECTED_HITS:
+                    if key in _EXPECTED_STATS_HITS:
                         observed_hits[key] = observed_hits.get(key, 0) + point.get("TopLevelHits", 0)
             return all(
-                observed_hits.get(key, 0) >= expected_count for key, expected_count in self.EXPECTED_HITS.items()
+                observed_hits.get(key, 0) >= expected_count for key, expected_count in _EXPECTED_STATS_HITS.items()
             )
 
         interfaces.library.wait_for(has_expected_stats, timeout=30)
@@ -134,7 +135,7 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
                 stats_points.extend(stat_bucket.get("Stats", []))
 
         # Expected hits based on setup method
-        expected_hits = self.EXPECTED_HITS
+        expected_hits = _EXPECTED_STATS_HITS
 
         # Collect actual hits from stats points
         actual_hits: dict[tuple[str, str], int] = {}
