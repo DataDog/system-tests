@@ -229,11 +229,13 @@ class Test_Baggage_Headers_Api_Datadog:
         interfaces.library.assert_trace_exists(self.r)
         _assert_baggage_api_response(self.r)
 
+
 @scenarios.tracing_config_nondefault_4
 @features.datadog_baggage_headers
 class Test_Baggage_Headers_Api_Combined:
     def setup_api_combined_update(self):
-        self.r = weblog.get("/otel_drop_in_baggage_api_combined",
+        self.r = weblog.get(
+            "/otel_drop_in_baggage_api_combined",
             params={
                 "url": "http://weblog:7777",
                 "baggage_remove_datadog": "FOO_CASE_SENSITIVE_KEY",
