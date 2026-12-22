@@ -154,7 +154,12 @@ These can be used to debug the test case.
 The output also contains the commands used to build and run the containers which can be run manually to debug the issue
 further.
 
-The logs are contained in this folder:  `./logs_parametric`
+The logs are contained in this folder:  `./logs_parametric`. For each test, `outputs/<TestClass>/<test_name>/` holds:
+
+- `server_log.log`: the output of the library server container
+- `tracer_logs/`: the tracer log files, copied from the container once it is stopped (the folder set by
+  `DD_TRACE_LOG_DIRECTORY`, or `/var/log/datadog` if it is not set). Only present if the tracer wrote log files,
+  e.g. the .NET tracer.
 
 ## Troubleshooting
 
