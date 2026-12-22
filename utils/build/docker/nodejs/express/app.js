@@ -748,6 +748,18 @@ app.get('/flush', (req, res) => {
     promises.push(promisify((err) => tracer._pluginManager._pluginsByName.openai.logger.flush(err))())
   }
 
+  try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
   Promise.all(promises).then(() => {
     res.status(200).send('OK')
   }).catch((err) => {
