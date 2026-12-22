@@ -26,13 +26,13 @@ manifest:
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_process_tags_snapshot_svc: missing_feature (Not yet implemented)
   tests/docker_ssi/test_docker_ssi_appsec.py::TestDockerSSIAppsecFeatures::test_telemetry_source_ssi: missing_feature
   tests/ffe/test_agentless_configuration.py: missing_feature (Rust is not in scope for v1 agentless server SDK coverage; FFL-2731 tracks the system-tests contract)
-  tests/ffe/test_dynamic_evaluation.py: missing_feature
+  tests/ffe/test_dynamic_evaluation.py: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: missing_feature (Evaluation telemetry and exposures switches are not released yet)
   tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
-  tests/ffe/test_exposure_egress.py: missing_feature (Not yet implemented)
-  tests/ffe/test_exposures_datadog_agent.py: missing_feature
+  tests/ffe/test_exposure_egress.py: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
+  tests/ffe/test_exposures_datadog_agent.py: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/ffe/test_flag_eval_evp.py: missing_feature (FFL-2446)
-  tests/ffe/test_flag_eval_metrics.py: missing_feature
+  tests/ffe/test_flag_eval_metrics.py: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integrations/crossed_integrations/: incomplete_test_app (crossed integration endpoints are not implemented)
   tests/integrations/crossed_integrations/test_sqs.py::Test_SQS_PROPAGATION_VIA_AWS_XRAY_HEADERS: irrelevant (Localstack SQS does not support AWS Xray Header parsing)
@@ -347,13 +347,13 @@ manifest:
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: '>=0.5.3-dev+fd1307f'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags: missing_feature (FFL-1694)
-  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_flag_evaluation: missing_feature
+  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_flag_evaluation: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: irrelevant (rust is not in scope for v1 agentless server SDK configuration-source coverage)
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
-  tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
+  tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
   tests/parametric/test_ffe/test_span_enrichment.py: '>=0.5.3-dev+fd1307f'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Child_Span_Propagation: missing_feature
@@ -555,7 +555,7 @@ manifest:
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Current_Span: v0.0.1
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Extract_Headers: v0.0.1
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Flush: v0.0.1
-  tests/parametric/test_parametric_endpoints.py::Test_Parametric_FFE_Start: missing_feature
+  tests/parametric/test_parametric_endpoints.py::Test_Parametric_FFE_Start: missing_feature (Feature flags provider is not released, DataDog/dd-trace-rs#408)
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_Inject_Headers: v0.0.1
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_OtelSpan_Events: v0.0.1
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_OtelSpan_Set_Name: v0.0.1

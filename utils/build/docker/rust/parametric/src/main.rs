@@ -34,6 +34,8 @@ use tracing::{debug, error, field, info, info_span, Level, Span};
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 mod datadog;
+#[cfg(feature = "ffe")]
+mod ffe;
 mod opentelemetry;
 
 pub(crate) fn get_tracer() -> &'static BoxedTracer {
@@ -238,7 +240,10 @@ pub async fn serve(
 
     let app = Router::new()
         .nest("/trace", datadog::app())
-        .merge(opentelemetry::app())
+        .merge(opentelemetry::app());
+    #[cfg(feature = "ffe")]
+    let app = app.merge(ffe::app().with_state(ffe::FfeState::default()));
+    let app = app
         .layer(
             ServiceBuilder::new()
                 .layer(HandleErrorLayer::new(|err: BoxError| async move {

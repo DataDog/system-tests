@@ -27,6 +27,8 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use integration::DatadogClientSpanBackend;
 
+#[cfg(feature = "ffe")]
+mod ffe;
 mod integration;
 
 const VERSION_FILE: &str = "/binaries/SYSTEM_TESTS_LIBRARY_VERSION";
@@ -106,6 +108,8 @@ async fn main() {
     }
 
     let tracer_provider = integration::install_datadog_tracing();
+    #[cfg(feature = "ffe")]
+    ffe::init().await;
 
     let app = app(AppState {
         tracer_provider: tracer_provider.clone(),
@@ -181,8 +185,10 @@ fn app(state: AppState) -> Router {
         .route("/spawn_child", get(spawn_child))
         .route("/load_dependency", get(load_dependency))
         .route("/log/library", get(log_library))
-        .route("/add_event", get(add_event))
-        .with_state(state);
+        .route("/add_event", get(add_event));
+    #[cfg(feature = "ffe")]
+    let router = router.merge(ffe::routes());
+    let router = router.with_state(state);
     integration::install_middleware(router)
 }
 
@@ -296,6 +302,8 @@ async fn sample_rate_route(Path(_i): Path<String>) -> StatusCode {
 }
 
 async fn flush(State(state): State<AppState>) -> StatusCode {
+    #[cfg(feature = "ffe")]
+    ffe::flush();
     state
         .tracer_provider
         .force_flush()
