@@ -653,6 +653,16 @@ const startServer = () => {
       }
     })
 
+    process.once('SIGTERM', () => {
+      server.close((error) => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+        }
+      });
+      (server as http.Server & { closeIdleConnections?: () => void }).closeIdleConnections?.()
+    })
+
     server.listen(7777, '0.0.0.0', () => {
       tracer.trace('init.service', () => {})
       console.log('listening')

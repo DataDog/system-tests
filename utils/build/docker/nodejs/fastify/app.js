@@ -1115,6 +1115,14 @@ fastify.post('/ffe', async (request, reply) => {
 
 const startServer = async () => {
   try {
+    process.once('SIGTERM', () => {
+      fastify.close((error) => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+        }
+      })
+    })
     await fastify.listen({ port: 7777, host: '0.0.0.0' })
     tracer.trace('init.service', () => {})
     console.log('listening')
