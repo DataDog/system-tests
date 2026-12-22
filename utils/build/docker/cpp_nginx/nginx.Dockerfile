@@ -75,7 +75,7 @@ STOPSIGNAL SIGQUIT
 
 RUN apt-get update && \
     apt-get install -y \
-      wget tar jq curl xz-utils stress-ng binutils gcc libmicrohttpd-dev libcurl4-openssl-dev \
+      wget tar jq curl xz-utils stress-ng binutils gcc libmicrohttpd-dev \
       procps gdb \
     && rm -rf /var/lib/apt/lists/*
 
@@ -96,7 +96,7 @@ COPY utils/build/docker/cpp_nginx/nginx/nginx_gdb.py /root/
 
 RUN echo "source /root/nginx_gdb.py" >> /root/.gdbinit
 
-RUN gcc -O0 -g -o /usr/local/bin/backend /tmp/backend.c -lmicrohttpd -lcurl && rm /tmp/backend.c
+RUN gcc -O0 -g -o /usr/local/bin/backend /tmp/backend.c -lmicrohttpd && rm /tmp/backend.c
 
 WORKDIR /builds
 

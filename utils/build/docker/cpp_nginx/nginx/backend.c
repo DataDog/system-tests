@@ -1,4 +1,3 @@
-#include <curl/curl.h>
 #include <fcntl.h>
 #include <microhttpd.h>
 #include <stdbool.h>
@@ -122,137 +121,8 @@ static enum MHD_Result header_iterator(void *cls, enum MHD_ValueKind kind,
                                 data->buffer_size - data->current_pos,
                                 "\"%s\":\"%s\"",
                                 escaped_key, escaped_value);
-    if (data->current_pos >= data->buffer_size) {
-        data->current_pos = data->buffer_size - 1;
-    }
 
     return MHD_YES;
-}
-
-// State for /make_distant_call: headers to forward and the JSON objects reported back.
-struct distant_call {
-    struct curl_slist *forwarded_headers;
-    struct header_data request_json;
-    struct header_data response_json;
-};
-
-static enum MHD_Result collect_forwarded_header(void *cls, enum MHD_ValueKind kind,
-                                                const char *key, const char *value) {
-    struct distant_call *call = (struct distant_call *)cls;
-
-    // These describe the nginx -> backend hop, not the outbound call.
-    if (strcasecmp(key, "Host") == 0 || strcasecmp(key, "Connection") == 0 ||
-        strcasecmp(key, "Content-Length") == 0) {
-        return MHD_YES;
-    }
-
-    char line[2048];
-    snprintf(line, sizeof(line), "%s: %s", key, value ? value : "");
-    call->forwarded_headers = curl_slist_append(call->forwarded_headers, line);
-
-    return header_iterator(&call->request_json, kind, key, value);
-}
-
-static size_t collect_response_header(char *buffer, size_t size, size_t nitems, void *userdata) {
-    size_t len = size * nitems;
-    char line[2048];
-    size_t n = len < sizeof(line) - 1 ? len : sizeof(line) - 1;
-    memcpy(line, buffer, n);
-    line[n] = '\0';
-    line[strcspn(line, "\r\n")] = '\0';
-
-    // The status line and the final blank line have no colon.
-    char *colon = strchr(line, ':');
-    if (colon) {
-        *colon = '\0';
-        char *value = colon + 1;
-        while (*value == ' ' || *value == '\t') {
-            value++;
-        }
-        header_iterator(userdata, MHD_HEADER_KIND, line, value);
-    }
-    return len;
-}
-
-static size_t discard_body(char *ptr, size_t size, size_t nmemb, void *userdata) {
-    return size * nmemb;
-}
-
-static enum MHD_Result queue_text(struct MHD_Connection *connection, unsigned int status, const char *msg) {
-    struct MHD_Response *response = MHD_create_response_from_buffer(
-        strlen(msg), (void *)msg, MHD_RESPMEM_MUST_COPY);
-    enum MHD_Result ret = MHD_queue_response(connection, status, response);
-    MHD_destroy_response(response);
-    return ret;
-}
-
-static enum MHD_Result make_distant_call(struct MHD_Connection *connection) {
-    const char *target = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "url");
-    const char *method = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "method");
-    if (!target) {
-        return queue_text(connection, 400, "url parameter required");
-    }
-
-    struct distant_call call = {
-        .forwarded_headers = NULL,
-        .request_json = {malloc(MAX_JSON_SIZE), MAX_JSON_SIZE, 0, true},
-        .response_json = {malloc(MAX_JSON_SIZE), MAX_JSON_SIZE, 0, true},
-    };
-    char *body = malloc(3 * MAX_JSON_SIZE);
-    if (!call.request_json.json_buffer || !call.response_json.json_buffer || !body) {
-        free(call.request_json.json_buffer);
-        free(call.response_json.json_buffer);
-        free(body);
-        return MHD_NO;
-    }
-    call.request_json.current_pos = snprintf(call.request_json.json_buffer, MAX_JSON_SIZE, "{");
-    call.response_json.current_pos = snprintf(call.response_json.json_buffer, MAX_JSON_SIZE, "{");
-
-    MHD_get_connection_values(connection, MHD_HEADER_KIND, collect_forwarded_header, &call);
-
-    long status_code = 0;
-    CURLcode res = CURLE_FAILED_INIT;
-    CURL *curl = curl_easy_init();
-    if (curl) {
-        curl_easy_setopt(curl, CURLOPT_URL, target);
-        if (method) {
-            curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method);
-        }
-        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, call.forwarded_headers);
-        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, collect_response_header);
-        curl_easy_setopt(curl, CURLOPT_HEADERDATA, &call.response_json);
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, discard_body);
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
-        res = curl_easy_perform(curl);
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
-        curl_easy_cleanup(curl);
-    }
-    curl_slist_free_all(call.forwarded_headers);
-
-    snprintf(call.request_json.json_buffer + call.request_json.current_pos,
-             MAX_JSON_SIZE - call.request_json.current_pos, "}");
-    snprintf(call.response_json.json_buffer + call.response_json.current_pos,
-             MAX_JSON_SIZE - call.response_json.current_pos, "}");
-
-    char escaped_url[1024];
-    escape_json_string(target, escaped_url, sizeof(escaped_url));
-    snprintf(body, 3 * MAX_JSON_SIZE,
-             "{\"url\":\"%s\",\"status_code\":%ld,\"request_headers\":%s,\"response_headers\":%s}",
-             escaped_url, status_code, call.request_json.json_buffer, call.response_json.json_buffer);
-    free(call.request_json.json_buffer);
-    free(call.response_json.json_buffer);
-
-    if (res != CURLE_OK) {
-        free(body);
-        return queue_text(connection, 502, curl_easy_strerror(res));
-    }
-
-    struct MHD_Response *response = MHD_create_response_from_buffer(
-        strlen(body), body, MHD_RESPMEM_MUST_FREE);
-    MHD_add_response_header(response, "Content-Type", "application/json");
-    enum MHD_Result ret = MHD_queue_response(connection, 200, response);
-    MHD_destroy_response(response);
-    return ret;
 }
 
 static void parse_form_data_to_json(const char *form_data, char *json_buffer, size_t json_size) {
@@ -440,10 +310,6 @@ static enum MHD_Result answer_to_connection(void *cls, struct MHD_Connection *co
         int ret = MHD_queue_response(connection, 200, response);
         MHD_destroy_response(response);
         return ret;
-    }
-
-    if (strcmp(url, "/make_distant_call") == 0) {
-        return make_distant_call(connection);
     }
 
     if (strcmp(url, "/spawn_child") == 0) {
@@ -657,8 +523,6 @@ int main()
     action.sa_handler = stop_server;
     sigaction(SIGINT, &action, NULL);  // Handle SIGINT
     sigaction(SIGTERM, &action, NULL);  // Handle SIGTERM
-
-    curl_global_init(CURL_GLOBAL_DEFAULT);
 
     daemon_ = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD, PORT, NULL, NULL,
                                &answer_to_connection, NULL, MHD_OPTION_END);

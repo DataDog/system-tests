@@ -9,9 +9,8 @@ RUN apt-get update && \
 RUN mkdir /app
 
 # Apache configuration
-RUN a2enmod rewrite proxy proxy_http cgid
+RUN a2enmod rewrite
 COPY utils/build/docker/cpp_httpd/app/apache-config.conf /etc/apache2/sites-available/000-default.conf
-COPY utils/build/docker/cpp_httpd/app/make_distant_call.sh /opt/backend/make_distant_call.sh
 RUN sed -i s/80/7777/ /etc/apache2/ports.conf
 
 # Apache Plugin setup
