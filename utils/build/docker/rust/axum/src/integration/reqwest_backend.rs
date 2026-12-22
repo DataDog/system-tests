@@ -44,6 +44,7 @@ impl DatadogClientSpanBackend {
         let mut attributes = vec![
             KeyValue::new("http.request.method", req.method().to_string()),
             KeyValue::new("url.scheme", url.scheme().to_owned()),
+            KeyValue::new("url.full", url.to_string()),
         ];
         if let Some(port) = url.port_or_known_default() {
             attributes.push(KeyValue::new("server.port", i64::from(port)));
