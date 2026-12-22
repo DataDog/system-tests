@@ -367,6 +367,7 @@ patterns:
 
     utils/docker_ssi/*:
         scenario_groups: docker_ssi
+
     utils/format/*:  # format.sh, run by the lint workflow
         scenario_groups: null
     utils/_features.py:
@@ -399,6 +400,8 @@ patterns:
     utils/virtual_machine/*:
         scenario_groups: onboarding
 
+    utils/build/auto_inject.lock:
+        scenario_groups: [ docker_ssi, onboarding ]
     utils/build/ssi/*:
         scenario_groups: docker_ssi
     utils/build/virtual_machine/weblogs/dotnet/*:
@@ -546,6 +549,9 @@ patterns:
     manifests/dotnet.yml:
         scenario_groups: null  # already handled by the manifest comparison
         libraries: dotnet
+    utils/build/docker/dotnet/parametric-*.base.Dockerfile:
+        libraries: dotnet
+        scenarios: PARAMETRIC
     utils/build/docker/dotnet/*:
         scenario_groups: [ end_to_end, open_telemetry]
         libraries: dotnet
@@ -596,6 +602,9 @@ patterns:
     manifests/nodejs.yml:
         scenario_groups: null  # already handled by the manifest comparison
         libraries: nodejs
+    utils/build/docker/nodejs/parametric.base.Dockerfile:
+        libraries: nodejs
+        scenarios: PARAMETRIC
     utils/build/docker/nodejs/*:
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
         libraries: nodejs

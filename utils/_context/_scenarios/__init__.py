@@ -65,7 +65,7 @@ from .appsec_rasp import (
     AppsecRaspWithoutDownstreamBodyAnalysisUsingSampleRate,
     AppsecStandaloneRasp,
 )
-from .security_smoke import SecuritySmoke, SecuritySmokeOtlp
+from .security_smoke import SecuritySmoke, SecuritySmokeOtlp, SecuritySmokeOtlpDirect
 from .appsec_standalone import (
     AppsecApmStandalone,
     AppsecStandalone,
@@ -230,6 +230,9 @@ from .tracing_config import (
     TracingConfigNondefault3,
     TracingConfigNondefault4,
 )
+from .uds import (
+    UdsScenario,
+)
 
 __all__ = [
     "DockerScenario",
@@ -307,6 +310,7 @@ class _Scenarios:
     appsec_standalone = AppsecStandalone()
     security_smoke = SecuritySmoke()
     security_smoke_otlp = SecuritySmokeOtlp()
+    security_smoke_otlp_direct = SecuritySmokeOtlpDirect()
     appsec_apm_standalone = AppsecApmStandalone()
     appsec_standalone_apm_standalone = AppsecStandaloneApmStandalone()
     # Combined scenario for API Security in standalone mode
@@ -395,6 +399,7 @@ class _Scenarios:
     agent_supporting_span_events = AgentSupportingSpanEvents()
     agent_not_supporting_span_events = AgentNotSupportingSpanEvents()
     ipv6 = IPV6Scenario()
+    uds = UdsScenario()
     runtime_metrics_enabled = RuntimeMetricsEnabled()
     otlp_runtime_metrics = OtlpRuntimeMetrics()
     # Appsec Lambda Scenarios

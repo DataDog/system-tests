@@ -146,8 +146,6 @@ class _DockerSSIScenario(Scenario):
 
         # Folder for messages from the test agent
         self._create_log_subfolder("interfaces/test_agent")
-        # Socket folder for the communication between the test agent and the weblog
-        self._create_log_subfolder("interfaces/test_agent_socket")
 
         # Extract version of the components that we are testing.
         json_tested_component = self.ssi_image_builder.tested_components()

@@ -18,7 +18,7 @@ spring-boot:
   categories: [dd_trace]
 spring-boot-3-native:
   categories: [dd_trace]
-  excluded_scenarios: [SECURITY_SMOKE_OTLP]  # Tracing-only native image, no AAP endpoints.
+  excluded_scenarios: [SECURITY_SMOKE_OTLP, SECURITY_SMOKE_OTLP_DIRECT]  # Tracing-only native image, no AAP endpoints.
 spring-boot-jetty:
   categories: [dd_trace]
 spring-boot-openliberty:
@@ -30,9 +30,6 @@ spring-boot-undertow:
   categories: [dd_trace]
 spring-boot-wildfly:
   categories: [dd_trace]
-uds-spring-boot:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]
 vertx3:
   categories: [dd_trace]
 vertx4:
