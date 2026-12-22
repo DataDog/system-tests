@@ -31,7 +31,7 @@
     "system_tests_base_nodejs_fastify": "datadog/system-tests:fastify.base-2cc29beff87e",
     "system_tests_base_nodejs_lambda_nodejs_lambda_runtime": "datadog/system-tests:nodejs-lambda-runtime.base-93b9660a8ce9",
     "system_tests_base_nodejs_nextjs": "datadog/system-tests:nextjs.base-3325255b24f7",
-    "system_tests_base_nodejs_nodejs_parametric": "datadog/system-tests:nodejs-parametric.base-4df605ec046a",
+    "system_tests_base_nodejs_nodejs_parametric": "datadog/system-tests:nodejs-parametric.base-a9d387bd0204",
     "system_tests_base_php_apache_mod_7_0": "datadog/system-tests:apache-mod-7.0.base-fb1e04366c0f",
     "system_tests_base_php_apache_mod_7_0_zts": "datadog/system-tests:apache-mod-7.0-zts.base-9ee8774732e0",
     "system_tests_base_php_apache_mod_7_1": "datadog/system-tests:apache-mod-7.1.base-24c530bab2b6",

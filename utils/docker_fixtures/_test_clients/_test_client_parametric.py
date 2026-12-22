@@ -77,6 +77,10 @@ class ParametricTestClientFactory(TestClientFactory):
                 # temporary workaround for the test server to be able to run the command
                 env["SYSTEM_TESTS_EXTRA_COMMAND_ARGUMENTS"] = " ".join(library_extra_command_arguments)
 
+        # Copy the tracer log files on the host, as the container is removed at the end of the test.
+        # The .NET SDK writes them in /var/log/datadog/dotnet by default
+        tracer_log_folder = env.get("DD_TRACE_LOG_DIRECTORY", "/var/log/datadog")
+
         with (
             self.get_client_log_file(request) as log_file,
             docker_run(
@@ -93,6 +97,7 @@ class ParametricTestClientFactory(TestClientFactory):
                 # the next test on this xdist worker reuses the same host port. SIGKILLing
                 # mid-shutdown was the most likely cause of rare container-exit flakes.
                 stop_timeout=5,
+                folders_to_collect={tracer_log_folder: self.get_test_output_folder(request) / "tracer_logs"},
             ) as container,
         ):
             test_server_timeout = 60

@@ -179,6 +179,7 @@ manifest:
     - declaration: missing_feature (not implemented yet)
       component_version: <1.0.5
   tests/test_data_integrity.py::Test_LibraryHeaders::test_headers: '>=1.0.3'  # Modified by easy win activation script
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags: missing_feature (Missing endpoint)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)

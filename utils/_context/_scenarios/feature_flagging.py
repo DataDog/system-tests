@@ -1,6 +1,6 @@
 import pytest
 
-from ._core import DdTraceEndToEndScenario, ScenarioGroup, scenario_groups
+from ._core import DdTraceEndToEndScenario, scenario_groups
 
 # Shared by the ordinary FFE scenario, the isolated EVP stress scenario, and both
 # evaluation telemetry opt-out scenarios.
@@ -33,13 +33,7 @@ class FeatureFlaggingAndExperimentation(DdTraceEndToEndScenario):
         )
 
 
-class _ProvisionalFeatureFlaggingScenario(DdTraceEndToEndScenario):
-    """Allow explicit FFE runs without scheduling unsupported SDKs in default CI."""
-
-    _default_scenario_groups: tuple[ScenarioGroup, ...] = ()
-
-
-class FeatureFlaggingEvaluationTelemetryOptOut(_ProvisionalFeatureFlaggingScenario):
+class FeatureFlaggingEvaluationTelemetryOptOut(DdTraceEndToEndScenario):
     """Per-subject evaluation telemetry opt-out, with unchanged assignments and exposures."""
 
     def __init__(self) -> None:
@@ -56,7 +50,7 @@ class FeatureFlaggingEvaluationTelemetryOptOut(_ProvisionalFeatureFlaggingScenar
         )
 
 
-class FeatureFlaggingEvaluationTelemetryOptOutDisabled(_ProvisionalFeatureFlaggingScenario):
+class FeatureFlaggingEvaluationTelemetryOptOutDisabled(DdTraceEndToEndScenario):
     """Default-disabled control for per-subject evaluation telemetry opt-out."""
 
     def __init__(self) -> None:

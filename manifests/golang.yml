@@ -2881,6 +2881,20 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:
     - declaration: missing_feature (Implemented in v1.72.0)
       component_version: <1.73.0-dev
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        net-http: v2.7.0
+        net-http-orchestrion: v2.7.0
+        gin: v2.9.1
+        envoy: v2.10.1
+        apim: v2.10.1
+        haproxy: v2.10.1
+        fiber-v2-orchestrion: v2.10.1
+        uds-echo: v2.9.1
+        echo: v2.9.1
+        chi: v2.9.1
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id: irrelevant (implemented but not testable)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: v1.38.0 (APMRP-360)
   tests/test_distributed.py::Test_ContextPropagation_Grpc:
     - weblog_declaration:
