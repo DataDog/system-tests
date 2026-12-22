@@ -22,6 +22,8 @@ public class Utils {
 
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Content-Type", "application/json");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
 
             int responseCode = conn.getResponseCode();
             if (responseCode == HttpURLConnection.HTTP_OK) { // success

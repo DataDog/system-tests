@@ -213,6 +213,7 @@ func newApp() *fiber.App {
 	app.All("/stub_dbm", httpHandler(dbm.StubDbmHandler))
 	app.All("/requestdownstream", httpHandler(common.Requestdownstream))
 	app.All("/returnheaders", httpHandler(common.Returnheaders))
+	app.All("/grpc/call", httpHandler(grpc.CallHandler))
 	app.All("/ffe", httpHandler(common.FFeEval()))
 	app.All("/ffe/provider-options", httpHandler(common.FFeProviderOptionsEval()))
 

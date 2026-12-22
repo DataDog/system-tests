@@ -444,8 +444,9 @@ try {
 
 app.get('/kafka/produce', (req, res) => {
   const topic = req.query.topic
+  const headers = req.query.headers ? JSON.parse(req.query.headers) : undefined
 
-  kafkaProduce(topic, 'Hello from Kafka JS')
+  kafkaProduce(topic, 'Hello from Kafka JS', headers)
     .then(() => {
       res.status(200).send('[Kafka] produce ok')
     })
@@ -458,10 +459,11 @@ app.get('/kafka/produce', (req, res) => {
 app.get('/kafka/consume', (req, res) => {
   const topic = req.query.topic
   const timeout = req.query.timeout ? req.query.timeout * 1000 : 60000
+  const downstreamUrl = req.query.downstream_url
 
-  kafkaConsume(topic, timeout)
-    .then(() => {
-      res.status(200).send('[Kafka] consume ok')
+  kafkaConsume(topic, timeout, downstreamUrl)
+    .then((result) => {
+      res.status(200).json(result)
     })
     .catch((error) => {
       console.error(error)
@@ -589,9 +591,10 @@ app.get('/rabbitmq/produce', (req, res) => {
   const queue = req.query.queue
   const exchange = req.query.exchange
   const routingKey = 'systemTestDirectRoutingKeyContextPropagation'
+  const headers = req.query.headers ? JSON.parse(req.query.headers) : undefined
   console.log('[RabbitMQ] produce')
 
-  rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ')
+  rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ', headers)
     .then(() => {
       res.status(200).send('[RabbitMQ] produce ok')
     })
@@ -603,12 +606,13 @@ app.get('/rabbitmq/produce', (req, res) => {
 
 app.get('/rabbitmq/consume', (req, res) => {
   const queue = req.query.queue
-  const timeout = parseInt(req.query.timeout) ?? 5
+  const timeout = parseInt(req.query.timeout) || 5
+  const downstreamUrl = req.query.downstream_url
   console.log('[RabbitMQ] consume')
 
-  rabbitmqConsume(queue, timeout * 1000)
-    .then(() => {
-      res.status(200).send('[RabbitMQ] consume ok')
+  rabbitmqConsume(queue, timeout * 1000, downstreamUrl)
+    .then((result) => {
+      res.status(200).json(result)
     })
     .catch((error) => {
       console.error(error)
@@ -742,6 +746,18 @@ app.get('/flush', (req, res) => {
 
   if (tracer._pluginManager?._pluginsByName?.openai?.logger?.flush) {
     promises.push(promisify((err) => tracer._pluginManager._pluginsByName.openai.logger.flush(err))())
+  }
+
+  try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
   }
 
   Promise.all(promises).then(() => {
@@ -1020,24 +1036,20 @@ const startServer = () => {
       }
     })
 
-    // Direct-EVP shutdown coverage needs Docker's SIGTERM to reach the ordinary Node
-    // process and let dd-trace's beforeExit hooks flush. Keep this opt-in so other
-    // scenarios retain the weblog's historical signal behavior.
-    if (process.env.SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED === 'true') {
-      process.once('SIGTERM', () => {
-        server.close(error => {
-          if (error) {
-            console.error('Failed to close server during SIGTERM:', error)
-            process.exitCode = 1
-            return
-          }
-          console.log(JSON.stringify({
-            event: 'system_tests.ffe.shutdown.server_closed',
-            timestamp: new Date().toISOString()
-          }))
-        })
+    process.once('SIGTERM', () => {
+      server.close(error => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+          return
+        }
+        console.log(JSON.stringify({
+          event: 'system_tests.ffe.shutdown.server_closed',
+          timestamp: new Date().toISOString()
+        }))
       })
-    }
+      server.closeIdleConnections?.()
+    })
 
     server.listen(7777, '0.0.0.0', () => {
       tracer.trace('init.service', () => {})

@@ -374,6 +374,7 @@ func main() {
 
 	r.Any("/requestdownstream", ginHandleFunc(common.Requestdownstream))
 	r.Any("/returnheaders", ginHandleFunc(common.Returnheaders))
+	r.Any("/grpc/call", ginHandleFunc(grpc.CallHandler))
 	r.Any("/ffe", ginHandleFunc(common.FFeEval()))
 	r.Any("/ffe/provider-options", ginHandleFunc(common.FFeProviderOptionsEval()))
 

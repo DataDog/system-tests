@@ -85,6 +85,7 @@ system_tests_run_python_PARAMETRIC_1:
   - job: build b
     artifacts: true
     pipeline: $UPSTREAM_PIPELINE_ID
+  timeout: 90 minutes
 
 system_tests_run_python_PARAMETRIC_2:
   extends:
@@ -103,3 +104,4 @@ system_tests_run_python_PARAMETRIC_2:
   - job: build b
     artifacts: true
     pipeline: $UPSTREAM_PIPELINE_ID
+  timeout: 90 minutes

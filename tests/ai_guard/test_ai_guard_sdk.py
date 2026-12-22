@@ -2,6 +2,7 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 from tests.appsec.utils import assert_all_spans_have_apm_disabled_marker
 from utils import context, interfaces, scenarios, weblog, features, rfc
@@ -525,13 +526,56 @@ MCP_MESSAGES: list[dict] = [
 ]
 
 
+# The MCP scenarios are defined in utils/scripts/gen_aiguard_mcp_sdk_cassettes.py, which writes this
+# sidecar: each entry keeps the messages and the mcp_servers we send, and the outcome and reason of
+# its cassette, or the HTTP status of a rejection and the tool call names it gives. The cassettes of
+# RFC_EXAMPLE, PROVIDER_MANAGED and TOOL_NAME_NOT_IN_TOOLS are recorded from the real AI Guard API,
+# the script writes the others. Regenerate after editing, and record a recorded scenario again when
+# its payload changes.
+MCP_SCENARIOS: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "mcp_scenarios.json").read_text())
+
+
+def _post_mcp_scenario(scenario_key: str) -> tuple[dict[str, Any], HttpResponse]:
+    scenario = MCP_SCENARIOS[scenario_key]
+    response = weblog.post(
+        "/ai_guard/evaluate", json={"messages": scenario["messages"], "mcp_servers": scenario["mcp_servers"]}
+    )
+    return scenario, response
+
+
+def _assert_mcp_evaluation(response: HttpResponse, scenario: dict[str, Any]) -> None:
+    """Assert the SDK sent the scenario as given, and reported what it sent on the ai_guard span."""
+    assert response.status_code == 200, f"the evaluation did not match its cassette: {response.text}"
+    body = json.loads(response.text)
+    assert body["action"] == scenario["action"]
+    # A generated cassette answers with a reason unique to its scenario, so another reason means another cassette
+    # answered. The recorded ones share the reason of the real backend: their match rests on the status above, as no
+    # other cassette holds their messages. A recorded scenario has no reason before its first recording: the run that
+    # records it must not fail on it, or generate-ai-guard-cassettes.sh stops before it copies the recording.
+    if scenario["reason"] is not None:
+        assert body["reason"] == scenario["reason"], f"not the reason of the scenario cassette: {body['reason']}"
+
+    def validate(span: DataDogLibrarySpan) -> bool:
+        if span["resource"] != "ai_guard":
+            return False
+        assert span["meta"]["ai_guard.target"] == "tool"
+        ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+        assert _assert_key(ai_guard, "mcp_servers") == scenario["mcp_servers"]
+        # The messages keep each mcp.server_id, and an ordinary tool call gets none.
+        assert _assert_key(ai_guard, "messages") == scenario["messages"]
+        return True
+
+    interfaces.library.validate_one_span(response, validator=validate, full_trace=True)
+
+
+@rfc("https://docs.google.com/document/d/1JOp-sKXlWFyvZ-QWvKRXP_HPutkOf7SGSgpjk4bxJRM")
 @features.ai_guard
 @scenarios.ai_guard
 class Test_MCP_ToolCalls:
     """SDK evaluations send the MCP servers that the tool calls reference, and report them on the span.
 
-    The evaluate cassette is addressed by a hash of the exact request body: a tracer that drops the
-    mcp_servers list or the mcp.server_id of the tool call misses it, and the evaluation fails.
+    Each evaluate cassette is addressed by a hash of the exact request body: a tracer that drops or
+    changes the mcp_servers list or an mcp.server_id misses it, and the evaluation fails.
     """
 
     def setup_mcp_tool_call(self):
@@ -549,6 +593,83 @@ class Test_MCP_ToolCalls:
             assert _assert_key(ai_guard, "mcp_servers") == MCP_SERVERS
             (tool_call,) = _assert_key(ai_guard, "messages")[-1]["tool_calls"]
             assert tool_call["mcp"] == {"server_id": MCP_SERVER_ID}
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
+
+    def setup_rfc_example(self):
+        self.scenario, self.r = _post_mcp_scenario("RFC_EXAMPLE")
+
+    def test_rfc_example(self):
+        """The request payload example of the RFC, a remote and a stdio client-managed server. Each tools key is the
+        prefixed name the model called, and differs from the server's own name. Its cassette is recorded: the real
+        backend accepts the payload.
+        """
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_tool_name_not_in_tools(self):
+        self.scenario, self.r = _post_mcp_scenario("TOOL_NAME_NOT_IN_TOOLS")
+
+    def test_tool_name_not_in_tools(self):
+        """The backend rejects an MCP tool call whose name is not a key of the tools of its server, and the SDK
+        raises its client error with the errors of the response. Its cassette is recorded: the real backend answers
+        with an HTTP 400.
+        """
+        # The weblogs answer an unexpected SDK error with an HTTP 500, and give the errors of a client error.
+        assert self.r.status_code == 500, f"the SDK did not raise on the rejection: {self.r.text}"
+        # A request without cassette gets an HTTP 400 too, for the fake keys, and errors that name no tool call.
+        errors = json.dumps(_assert_key(json.loads(self.r.text), "errors"))
+        for name in self.scenario["missing_from_tools"]:
+            assert name in errors, f"not the recorded rejection, the errors do not name {name}: {errors}"
+
+        def validate(span: DataDogLibrarySpan) -> bool:
+            if span["resource"] != "ai_guard":
+                return False
+            meta = span["meta"]
+            assert span["error"] == 1
+            assert "AIGuardClientError" in meta.get("error.type", ""), (
+                f"unexpected error type: {meta.get('error.type')}"
+            )
+            assert re.search(rf"\b{self.scenario['status']}\b", meta.get("error.message", "")), (
+                f"the error does not give the status of the rejection: {meta.get('error.message')}"
+            )
+            assert "ai_guard.action" not in meta
+            return True
+
+        interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)
+
+    def setup_provider_managed(self):
+        self.scenario, self.r = _post_mcp_scenario("PROVIDER_MANAGED")
+
+    def test_provider_managed(self):
+        """Provider-managed servers have the unknown transport, and a connector has no url. Its cassette is
+        recorded: the real backend accepts the payload.
+        """
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_in_process(self):
+        self.scenario, self.r = _post_mcp_scenario("IN_PROCESS")
+
+    def test_in_process(self):
+        """An in-process server is identified by its name only, and a DENY evaluation still reports it."""
+        _assert_mcp_evaluation(self.r, self.scenario)
+
+    def setup_empty_mcp_servers(self):
+        self.r = weblog.post("/ai_guard/evaluate", json={"messages": MESSAGES["ALLOW"], "mcp_servers": []})
+
+    def test_empty_mcp_servers(self):
+        """An empty mcp_servers list is neither sent nor reported.
+
+        The request must hash to the cassette of the same messages sent without MCP servers.
+        """
+        assert self.r.status_code == 200, f"the empty mcp_servers list was sent: {self.r.text}"
+        _assert_key(json.loads(self.r.text), "action", "ALLOW")
+
+        def validate(span: DataDogLibrarySpan) -> bool:
+            if span["resource"] != "ai_guard":
+                return False
+            ai_guard = _assert_key(span["meta_struct"], "ai_guard")
+            assert "mcp_servers" not in ai_guard, f"an empty mcp_servers list was reported: {ai_guard}"
             return True
 
         interfaces.library.validate_one_span(self.r, validator=validate, full_trace=True)

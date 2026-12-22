@@ -157,6 +157,19 @@ class Test_ComputeLibrariesAndScenarios:
             "docker_ssi",
         )
 
+    def test_auto_inject_lock(self):
+        inputs = build_inputs(["utils/build/auto_inject.lock"])
+
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "docker_ssi,onboarding",
+        )
+
     @pytest.mark.parametrize("orchestrator", ["aws_ssi", "docker_ssi", "k8s_injector_dev", "k8s_ssi"])
     def test_ssi_orchestrator_file_selects_only_its_scenarios(self, orchestrator: str):
         """Editing the matrix of a family of SSI scenarios selects those scenarios, and not every scenario"""
@@ -188,6 +201,19 @@ class Test_ComputeLibrariesAndScenarios:
 
     def test_gitlab_ssi_title_resolver_file_does_not_select_scenarios(self):
         inputs = build_inputs(["utils/scripts/ci_orchestrators/resolve_gitlab_pr_title.sh"])
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
+    def test_ai_guard_mcp_sdk_cassette_generator_does_not_select_scenarios(self) -> None:
+        inputs = build_inputs(["utils/scripts/gen_aiguard_mcp_sdk_cassettes.py"])
 
         assert_github_processor(
             inputs,
@@ -326,6 +352,26 @@ class Test_ComputeLibrariesAndScenarios:
             "false",
             "DEFAULT",
             "lib_injection",
+        )
+
+    @pytest.mark.parametrize(
+        "file",
+        [
+            "utils/k8s/k8s_components.json",
+            "utils/k8s/k8s_components_parser.py",
+        ],
+    )
+    def test_k8s_utils_files(self, file: str) -> None:
+        inputs = build_inputs([file])
+
+        assert_github_processor(
+            inputs,
+            default_libs_with_prod,
+            default_libs_with_dev,
+            3600,
+            "false",
+            "DEFAULT",
+            "lib_injection,lib_injection_appsec,lib_injection_profiling",
         )
 
     def test_integration_frameworks_docker_file(self):

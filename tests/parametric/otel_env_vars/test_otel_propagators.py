@@ -4,16 +4,18 @@ import time
 from tests.parametric.conftest import APMLibrary, nodejs_telemetry_value
 from tests.parametric.otel_env_vars.conftest import APMLibraryFactory
 from tests.parametric.otel_env_vars.utils import has_warning_for_value
+from tests.parametric.utils import get_tracer_logs
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 
 
 VARIABLE = "OTEL_PROPAGATORS"
+# Keeps the .NET configuration and warning diagnostics in a known location
+LOG_DIRECTORY = "/tmp/otel-propagators"
 
 # https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/
 BASE_ENV = {
-    # Keep the .NET configuration and warning diagnostics in a known location.
-    "DD_TRACE_LOG_DIRECTORY": "/tmp/otel-propagators",
+    "DD_TRACE_LOG_DIRECTORY": LOG_DIRECTORY,
     # Go starts metric and log providers eagerly; disable unrelated exporters.
     "OTEL_METRICS_EXPORTER": "none",
     "OTEL_LOGS_EXPORTER": "none",
@@ -41,17 +43,6 @@ def _configured_propagators(library: APMLibrary) -> set[str]:
     return {name for name, header in PROPAGATOR_HEADERS.items() if header in headers}
 
 
-def _diagnostic_logs(library: APMLibrary) -> str:
-    if library.lang == "dotnet":
-        success, logs = library.container_exec_run(
-            "sh -c 'for log in /tmp/otel-propagators/dotnet-tracer-managed*; do "
-            '[ -f "$log" ] || continue; cat "$log" || exit 1; done\''
-        )
-        assert success, f"Could not read the .NET diagnostic log files: {logs}"
-        return logs
-    return library.get_logs()
-
-
 def _configured_baggage_propagators(library: APMLibrary) -> set[str]:
     if library.lang != "dotnet":
         return _configured_propagators(library)
@@ -64,7 +55,7 @@ def _configured_baggage_propagators(library: APMLibrary) -> set[str]:
     deadline = time.monotonic() + 5
     marker = "DATADOG TRACER CONFIGURATION - "
     while True:
-        logs = _diagnostic_logs(library)
+        logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
         for line in logs.splitlines():
             if marker in line:
                 # The logger appends metadata after the JSON configuration object.
@@ -263,7 +254,7 @@ class Test_OTEL_PROPAGATORS:
             library.dd_flush()
             deadline = time.monotonic() + 5
             while True:
-                logs = _diagnostic_logs(library)
+                logs = get_tracer_logs(library, dotnet_log_directory=LOG_DIRECTORY)
                 if has_warning_for_value(library.lang, logs, "not-a-propagator"):
                     return
                 assert time.monotonic() < deadline, logs

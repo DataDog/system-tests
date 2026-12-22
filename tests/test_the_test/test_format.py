@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import subprocess
 import threading
 import time
-from typing import TYPE_CHECKING
 
 from utils import pytest, scenarios
 from utils.format.engine import (
@@ -22,9 +22,6 @@ from utils.format.engine import (
 )
 from utils.format import __main__ as cli, bootstrap, steps as format_steps
 from utils.format.steps import make_steps
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def _step(name: str, reads: list[str] | None = None, writes: list[str] | None = None) -> Step:
@@ -610,6 +607,12 @@ class Test_FormatMain:
 
 @scenarios.test_the_test
 class Test_FormatNodejsCommand:
+    def test_linted_weblogs_have_source_files(self):
+        """A folder without any file to lint, e.g. a typo, or a weblog without its own code, makes eslint fail."""
+        root = Path(__file__).parents[2]
+        for weblog in format_steps.NODEJS_LINTED_WEBLOGS:
+            assert any((root / weblog).glob("*.js")), weblog
+
     def test_check_mode_cant_modify_files(self, tmp_path: Path):
         command = format_steps.nodejs_lint_command(tmp_path, "node", fix=False)
         script = command[-1]
@@ -622,7 +625,7 @@ class Test_FormatNodejsCommand:
         assert all(mount.endswith(":ro") for mount in mounts if mount.startswith(str(tmp_path)))
         assert f"{tmp_path}/utils/format/nodejs:/lint:ro" in mounts
         for weblog in format_steps.NODEJS_LINTED_WEBLOGS:
-            assert f"{tmp_path}/utils/build/docker/nodejs/{weblog}:/src/{weblog}:ro" in mounts
+            assert f"{tmp_path}/{weblog}:/src/{weblog}:ro" in mounts
 
     def test_fix_mode_updates_the_lock_file(self, tmp_path: Path):
         command = format_steps.nodejs_lint_command(tmp_path, "node", fix=True)

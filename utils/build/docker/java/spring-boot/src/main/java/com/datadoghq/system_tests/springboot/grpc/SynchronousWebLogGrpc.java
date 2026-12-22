@@ -3,6 +3,7 @@ package com.datadoghq.system_tests.springboot.grpc;
 import com.google.protobuf.Value;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import java.util.concurrent.TimeUnit;
 
 public class SynchronousWebLogGrpc implements AutoCloseable {
 
@@ -15,8 +16,22 @@ public class SynchronousWebLogGrpc implements AutoCloseable {
     }
 
     public String unary(String message) {
-        Value unary = impl.unary(Value.newBuilder().setStringValue(message).build());
+        Value unary = impl.withDeadlineAfter(10, TimeUnit.SECONDS).unary(Value.newBuilder().setStringValue(message).build());
         return unary.getStringValue();
+    }
+
+    public String unary(String target, String message) {
+        if (target == null || target.isEmpty()) {
+            return unary(message);
+        }
+        ManagedChannel customChannel = ManagedChannelBuilder.forTarget(target).usePlaintext().build();
+        try {
+            WeblogGrpc.WeblogBlockingStub stub = WeblogGrpc.newBlockingStub(customChannel);
+            Value unary = stub.withDeadlineAfter(10, TimeUnit.SECONDS).unary(Value.newBuilder().setStringValue(message).build());
+            return unary.getStringValue();
+        } finally {
+            customChannel.shutdown();
+        }
     }
 
     @Override

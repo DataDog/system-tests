@@ -4,10 +4,11 @@ from unittest.mock import MagicMock
 from utils import pytest
 
 from utils import interfaces, scenarios
-from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario
+from utils._context._scenarios._core import FakeDatadogKey
+from utils._context._scenarios._core.endtoend import DdTraceEndToEndScenario, DockerScenario, EndToEndScenario
 from utils._context._scenarios.aws_lambda import _LambdaScenario
 from utils._context._scenarios.open_telemetry import _OpenTelemetryScenario
-from utils._context.containers import MsSqlServerContainer, TestedContainer as _TestedContainer
+from utils._context.containers import MsSqlServerContainer, ProxyContainer, TestedContainer as _TestedContainer
 
 from .utils import extra_hosts_at_start
 
@@ -176,6 +177,25 @@ def test_open_telemetry_scenario_agent_sends_to_the_mocked_backend_container() -
 
 
 @scenarios.test_the_test
+def test_open_telemetry_collector_sends_to_the_mocked_backend_with_a_fake_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # real keys of the host must never reach the collector
+    monkeypatch.setenv("DD_API_KEY_3", "real_api_key_of_the_host")
+    monkeypatch.setenv("DD_SITE", "datad0g.com")
+    collector = _OpenTelemetryScenario("FAKE_OTEL_COLLECTOR").collector_container
+    assert collector.environment["DD_API_KEY"] == FakeDatadogKey.OTEL_COLLECTOR
+    assert collector.environment["DD_SITE"] == "mocked-backend.invalid"
+
+
+@scenarios.test_the_test
+def test_proxy_forwards_the_otlp_intake_to_the_mocked_backend_whatever_the_host_site(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DD_SITE", "datad0g.com")
+    proxy = ProxyContainer(rc_api_enabled=False, meta_structs_disabled=False, span_events=True, enable_ipv6=False)
+    assert proxy.environment["DD_SITE"] == "mocked-backend.invalid"
+
+
+@scenarios.test_the_test
 def test_mocked_backend_does_not_make_the_weblog_databases_depend_on_it() -> None:
     # everything else depends on MsSql, so it starts alone: MsSql depending on the mocked backend would be a cycle
     scenario = DdTraceEndToEndScenario(
@@ -200,3 +220,26 @@ def test_lambda_extension_sends_to_the_mocked_backend_container() -> None:
     # removed in reverse order: the weblog stops before the mocked backend, that receives all it sends
     containers = scenario._containers  # noqa: SLF001
     assert containers.index(scenario.mocked_backend_container) < containers.index(weblog)
+
+
+@scenarios.test_the_test
+def test_uds_scenario_wires_proxy_and_weblog_without_tcp_agent_env() -> None:
+    scenario = DdTraceEndToEndScenario("FAKE_UDS", use_uds=True)
+
+    assert scenario.use_uds is True
+    assert scenario.uds_mode is True
+    assert scenario.uds_socket == "/var/run/datadog/apm.socket"
+    assert scenario.proxy_container.environment["SYSTEM_TESTS_UDS"] == "True"
+    assert scenario.weblog_container.environment["DD_APM_RECEIVER_SOCKET"] == "/var/run/datadog/apm.socket"
+    assert scenario.weblog_container.environment["DD_DOGSTATSD_SOCKET"] == "/var/run/datadog/dsd.socket"
+    for env_var in ("DD_AGENT_HOST", "DD_TRACE_AGENT_PORT", "DD_DOGSTATSD_HOST"):
+        assert env_var not in scenario.weblog_container.environment
+
+
+@scenarios.test_the_test
+def test_uds_scenario_rejects_incompatible_options() -> None:
+    with pytest.raises(ValueError, match="use_uds requires use_proxy"):
+        DdTraceEndToEndScenario("FAKE_UDS_NO_PROXY", use_uds=True, use_proxy_for_weblog=False)
+
+    with pytest.raises(ValueError, match="use_uds is incompatible with enable_ipv6"):
+        EndToEndScenario("FAKE_UDS_IPV6", weblog_categories=[], use_uds=True, enable_ipv6=True)
