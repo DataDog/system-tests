@@ -2056,6 +2056,22 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.46.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": irrelevant
