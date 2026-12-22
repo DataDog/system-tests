@@ -28,7 +28,7 @@
     "system_tests_base_nodejs_express4": "datadog/system-tests:express4.base-67336679fbe0",
     "system_tests_base_nodejs_express4_typescript": "datadog/system-tests:express4-typescript.base-6df88183bcd7",
     "system_tests_base_nodejs_express5": "datadog/system-tests:express5.base-5cf06d079ccb",
-    "system_tests_base_nodejs_fastify": "datadog/system-tests:fastify.base-2cc29beff87e",
+    "system_tests_base_nodejs_fastify": "datadog/system-tests:fastify.base-574695561e0e",
     "system_tests_base_nodejs_lambda_nodejs_lambda_runtime": "datadog/system-tests:nodejs-lambda-runtime.base-93b9660a8ce9",
     "system_tests_base_nodejs_nextjs": "datadog/system-tests:nextjs.base-3325255b24f7",
     "system_tests_base_nodejs_nodejs_parametric": "datadog/system-tests:nodejs-parametric.base-a9d387bd0204",
