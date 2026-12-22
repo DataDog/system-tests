@@ -42,7 +42,7 @@ class ComponentGroups(ConstGroups):
             "php": [self.buildable, self.easy_win, self.ssi, self.lib_injection, self.parametric],
             "python": [self.buildable, self.easy_win, self.ssi, self.lib_injection, self.parametric],
             "python_lambda": [self.buildable, self.easy_win, self.lambda_lib],
-            "python_otel": [self.buildable, self.lib_injection, self.otel],
+            "python_otel": [self.buildable, self.lib_injection, self.otel, self.parametric],
             "ruby": [self.buildable, self.easy_win, self.ssi, self.lib_injection, self.parametric],
             "ruby_lambda": [self.buildable, self.easy_win, self.lambda_lib],
             "rust": [self.buildable, self.easy_win, self.lib_injection, self.parametric],
