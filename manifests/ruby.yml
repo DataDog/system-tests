@@ -3715,7 +3715,12 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryV2::test_telemetry_v2_required_headers:
     - declaration: missing_feature (dd-client-library-version missing)
       component_version: <1.22.0
-  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics client does not support UDS)
+  tests/test_uds.py::Test_UDS_Metrics:  # TODO: a lower version might be supported
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      component_version: <2.50.0
+      weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      excluded_weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
       component_version: <2.43.0
