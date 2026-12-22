@@ -260,8 +260,8 @@ serves `POST /ffe`, and the Ruby `rails72` weblog. Each sets the options by name
 versions without them. Java runs the tests on `spring-boot` from `v1.70.0-SNAPSHOT`. A snapshot without the options, such as
 `1.70.0-SNAPSHOT+4e30ec57b3` (the parent of the dd-trace-java#12387 merge), passes this version gate
 but lacks the option methods, so the weblog answers 501 and the tests fail.
-Go and Ruby `rails72` are marked `missing_feature` until their SDKs release the options, and the other
-Ruby weblogs `incomplete_test_app`. C and PHP are marked `incomplete_test_app`, and the other libraries
+Go runs the tests from `v2.14.0-dev` and Ruby on `rails72` from `v2.50.0-dev`; the other Ruby weblogs
+are marked `incomplete_test_app`. C and PHP are marked `incomplete_test_app`, and the other libraries
 `missing_feature` or `irrelevant`. A library whose weblog lacks the endpoint must mark these classes
 `incomplete_test_app` when it enables the tests. To validate a local
 build, put its artifacts in `binaries/` (see [binaries](../../docs/execute/binaries.md#java-library)).
