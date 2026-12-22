@@ -106,8 +106,10 @@ def rc_check_request(data: dict, expected: dict, *, caching: bool, previous_prod
 
         # The agent only sends configs when the reported version differs from its latest one, whatever products
         # are listed. A request that adds a product must then report 0, or it never gets the configs of that product.
-        added_products = set(content["client"].get("products", [])) - (previous_products or set())
-        if previous_products is not None and added_products:
+        added_products = (
+            set(content["client"].get("products", [])) - previous_products if previous_products is not None else set()
+        )
+        if added_products:
             expected_targets_version = 0
 
         targets_version = client_state.get("targets_version", 0)
