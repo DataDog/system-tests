@@ -139,30 +139,29 @@ def test_opt_out_metric_oracle(values: list[int], point_format: str, *, suppress
 @scenarios.test_the_test
 @features.not_reported
 @pytest.mark.parametrize(
-    ("suppressed_count", "allowed_count", "enabled", "passes"),
+    ("opted_out_count", "allowed_count", "passes"),
     [
-        (0, 3, True, True),
-        (3, 0, True, False),  # Swapped subjects must not satisfy a shared-flag total.
-        (3, 3, True, False),
-        (0, 0, True, False),
-        (3, 3, False, True),  # Default-disabled support preserves both subjects.
-        (0, 3, False, False),
-        (3, 0, False, False),
+        # Opt-out keeps the aggregate metric, so both subjects need activity
+        # whether per-subject opt-out support is enabled or not.
+        (3, 3, True),
+        (0, 3, False),  # One subject's allocation must not satisfy the other's.
+        (3, 0, False),
+        (0, 0, False),
     ],
 )
-def test_shared_flag_metric_oracle(suppressed_count: int, allowed_count: int, *, enabled: bool, passes: bool) -> None:
+def test_shared_flag_metric_oracle(opted_out_count: int, allowed_count: int, *, passes: bool) -> None:
     metrics: list[dict[str, Any]] = [
         {
             "metric": "feature_flag.evaluations",
             "tags": ["feature_flag.key:shared", f"feature_flag.result.allocation_key:{allocation}"],
             "points": [[1, count]],
         }
-        for allocation, count in [("suppressed", suppressed_count), ("allowed", allowed_count)]
+        for allocation, count in [("opted-out", opted_out_count), ("allowed", allowed_count)]
         if count
     ]
 
     def validate() -> None:
-        assert_metric_activity(metrics, "shared", allocation_key="suppressed", suppressed=enabled)
+        assert_metric_activity(metrics, "shared", allocation_key="opted-out", suppressed=False)
         assert_metric_activity(metrics, "shared", allocation_key="allowed", suppressed=False)
 
     if passes:

@@ -6,10 +6,12 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py: missing_feature (dd-trace-rs has no AI Guard SDK)
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_datadog_otel_span: missing_feature (Datadog OTel API for Rust does not support overriding the span ID, so the parent cannot be forced to 10000)
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags: missing_feature (process tags not implemented)
   tests/apm_tracing_e2e/test_single_span.py::Test_SingleSpan: missing_feature (single-span sampling is not implemented)
   tests/appsec/: irrelevant (AppSec/IAST/RASP is not implemented in dd-trace-rs)
   tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/auto_inject/test_auto_inject_install.py::TestContainerAutoInjectInstallScriptAppsec: missing_feature
   tests/auto_inject/test_auto_inject_install.py::TestHostAutoInjectInstallScriptAppsec: missing_feature
   tests/auto_inject/test_auto_inject_install.py::TestSimpleInstallerAutoInjectManualAppsec: missing_feature
@@ -388,6 +390,7 @@ manifest:
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D013: '>=0.5.3-dev+671276b'  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D014: '>=0.5.3-dev+671276b'  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D015: missing_feature  # Created by easy win activation script
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_propagate_percent_literal_D019: bug (APMAPI-3092)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_D010: '>0.5.2'  # TODO: a lower version might be supported
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_all_D011: '>0.5.2'  # TODO: a lower version might be supported
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_set_D006: '>0.5.2'  # TODO: a lower version might be supported
@@ -761,6 +764,8 @@ manifest:
       weblog: [axum]
     - declaration: missing_feature (datadog-meta-lang-interpreter not set)
       excluded_weblog: [axum]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (datadog-opentelemetry does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_Omit_Tracestate_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_identify.py::Test_Basic: missing_feature (dd-trace-rs has no user-identification API)
@@ -876,6 +881,7 @@ manifest:
     - declaration: missing_feature (DD_APPSEC_SCA_ENABLED telemetry reporting is not implemented)
       excluded_weblog: [axum]
   tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info: missing_feature (Product information missing in app-started telemetry payload)
+  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics are not implemented)
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature

@@ -25,7 +25,6 @@ FRAMEWORKS: dict[str, dict[str, str | list[str]]] = {
     "python": {
         "flask-poc": "flask",
         "uwsgi-poc": "flask",
-        "uds-flask": "flask",
         "django-poc": "django",
         "django-py3.13": "django",
         "python3.12": "django",
@@ -34,7 +33,6 @@ FRAMEWORKS: dict[str, dict[str, str | list[str]]] = {
     },
     "dotnet": {
         "poc": "aspnet_core",
-        "uds": "aspnet_core",
     },
     "golang": {
         "chi": "github.com/go-chi/chi/v5",
@@ -43,7 +41,6 @@ FRAMEWORKS: dict[str, dict[str, str | list[str]]] = {
         "net-http": "net/http",
         "net-http-orchestrion": "net/http",
         "net-http-span-pool": "net/http",
-        "uds-echo": "github.com/labstack/echo/v4",
     },
     "nodejs": {
         # blocked requests emit 'http' because framework middleware never runs for them

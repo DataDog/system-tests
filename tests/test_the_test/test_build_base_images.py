@@ -17,6 +17,7 @@ from utils.base_images.base_image import (
     BaseImageLockError,
     base_image_contexts,
     base_image_ref,
+    base_image_refs,
     load_base_image_lock,
     mirror_base_image,
 )
@@ -37,7 +38,7 @@ from utils.base_images.build_base_images import (
     platform_tag,
 )
 from utils.base_images import wait_for_base_image
-from utils.base_images.wait_for_base_image import _base_image_tag
+from utils.base_images.wait_for_base_image import _base_image_tags
 
 
 MIRROR = "registry.ddbuild.io/system-tests/mirror"
@@ -319,6 +320,31 @@ class Test_BaseImageRef:
             "system_tests_base_express4": "datadog/system-tests:express4.base-123456789abc",
             "system_tests_base_fastify": "datadog/system-tests:fastify.base-abcdef123456",
         }
+
+    def test_refs_returns_every_aliased_image_in_from_order(self, tmp_path: Path):
+        lock_path = tmp_path / "lock.json"
+        _write_lock(
+            {
+                "system_tests_base_build": "datadog/system-tests:build.base-123456789abc",
+                "system_tests_base_runtime": "datadog/system-tests:runtime.base-abcdef123456",
+            },
+            lock_path,
+        )
+        dockerfile = textwrap.dedent(
+            """\
+            FROM system_tests_base_build AS build
+            FROM system_tests_base_build AS tool
+            FROM system_tests_base_runtime
+            """
+        )
+        assert base_image_refs(dockerfile, lock_path) == [
+            "datadog/system-tests:build.base-123456789abc",
+            "datadog/system-tests:runtime.base-abcdef123456",
+        ]
+        assert base_image_ref(dockerfile, lock_path) == "datadog/system-tests:build.base-123456789abc"
+
+    def test_refs_without_datadog_base_is_empty(self):
+        assert base_image_refs("FROM node:18-alpine\n") == []
 
     def test_missing_alias_fails_clearly(self, tmp_path: Path):
         lock_path = tmp_path / "lock.json"
@@ -807,45 +833,52 @@ class Test_ImageExists:
 
 @scenarios.test_the_test
 class Test_BaseImageTag:
-    """Unit tests for utils.base_images.wait_for_base_image._base_image_tag, which returns the base image
-    a weblog must wait for, or None if there is nothing to wait for.
+    """Unit tests for utils.base_images.wait_for_base_image._base_image_tags, which returns the base images
+    a weblog must wait for, or an empty list if there is nothing to wait for.
     """
 
     def test_weblog_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "flask-poc") == lock["system_tests_base_python_flask_poc"]
+        assert _base_image_tags("python", "flask-poc") == [lock["system_tests_base_python_flask_poc"]]
 
     def test_weblog_without_base_image(self):
-        assert _base_image_tag("golang", "net-http") is None
+        assert _base_image_tags("golang", "net-http") == []
 
     def test_framework_weblog_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "openai-py@2.0.0") == lock["system_tests_base_python_openai_py"]
+        assert _base_image_tags("python", "openai-py@2.0.0") == [lock["system_tests_base_python_openai_py"]]
 
     def test_framework_weblog_without_base_image(self):
-        assert _base_image_tag("python", "anthropic-py@0.75.0") is None
+        assert _base_image_tags("python", "anthropic-py@0.75.0") == []
 
     def test_weblog_without_dockerfile(self):
-        assert _base_image_tag("golang", "envoy") is None
+        assert _base_image_tags("golang", "envoy") == []
 
     def test_parametric_with_base_image(self):
         lock = load_base_image_lock()
-        assert _base_image_tag("python", "parametric") == lock["system_tests_base_python_python_parametric"]
+        assert _base_image_tags("python", "parametric") == [lock["system_tests_base_python_python_parametric"]]
+
+    def test_parametric_with_several_base_images(self):
+        lock = load_base_image_lock()
+        assert _base_image_tags("dotnet", "parametric") == [
+            lock["system_tests_base_dotnet_dotnet_parametric_build"],
+            lock["system_tests_base_dotnet_dotnet_parametric_runtime"],
+        ]
 
     def test_parametric_without_base_image(self):
-        assert _base_image_tag("golang", "parametric") is None
+        assert _base_image_tags("golang", "parametric") == []
 
     def test_unknown_weblog_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("golang", "unknown")
+            _base_image_tags("golang", "unknown")
 
     def test_unknown_framework_version_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("python", "openai-py@bad")
+            _base_image_tags("python", "openai-py@bad")
 
     def test_unknown_library_fails(self):
         with pytest.raises(SystemExit):
-            _base_image_tag("bogus", "bogus")
+            _base_image_tags("bogus", "bogus")
 
 
 @scenarios.test_the_test
@@ -862,7 +895,7 @@ class Test_WaitForBaseImage:
         monkeypatch.delenv(missing)
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: pytest.fail("must not login"))
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
     def test_login_with_credentials(self, monkeypatch: pytest.MonkeyPatch):
         calls: list[tuple[list[str], object]] = []
@@ -875,9 +908,25 @@ class Test_WaitForBaseImage:
         monkeypatch.setenv("DOCKERHUB_TOKEN", "token")
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
         # the token goes through stdin, never on the command line
+        assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
+
+    def test_login_with_other_credential_env_vars(self, monkeypatch: pytest.MonkeyPatch):
+        """build_base_images.py reuses the login with the GitLab variable names."""
+        calls: list[tuple[list[str], object]] = []
+
+        def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+            calls.append((cmd, kwargs.get("input")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="Login Succeeded", stderr="")
+
+        monkeypatch.setenv("DOCKER_LOGIN", "user")
+        monkeypatch.setenv("DOCKER_LOGIN_PASS", "token")
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+
+        wait_for_base_image.docker_login("DOCKER_LOGIN", "DOCKER_LOGIN_PASS")
+
         assert calls == [(["docker", "login", "--username", "user", "--password-stdin"], "token")]
 
     def test_login_with_wrong_credentials_fails_fast(self, monkeypatch: pytest.MonkeyPatch):
@@ -894,7 +943,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
 
         with pytest.raises(SystemExit) as exit_info:
-            wait_for_base_image._docker_login()  # noqa: SLF001
+            wait_for_base_image.docker_login()
 
         assert exit_info.value.code == 1
         assert calls == 1
@@ -912,7 +961,7 @@ class Test_WaitForBaseImage:
         monkeypatch.setattr(wait_for_base_image.subprocess, "run", lambda *_a, **_k: next(results))
         monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
 
-        wait_for_base_image._docker_login()  # noqa: SLF001
+        wait_for_base_image.docker_login()
 
     def test_script_invocation_uses_repository_as_import_root(self, tmp_path: Path):
         wrapper = Path(__file__).resolve().parents[2] / "utils" / "scripts" / "wait-for-base-images.py"
@@ -1016,6 +1065,60 @@ class Test_WaitForBaseImage:
         # well before the timeout: it's not a missing image
         assert calls == wait_for_base_image._UNEXPECTED_ERROR_ATTEMPTS  # noqa: SLF001
 
+    def test_waits_for_every_base_image(self, monkeypatch: pytest.MonkeyPatch):
+        lock = load_base_image_lock()
+        build = lock["system_tests_base_dotnet_dotnet_parametric_build"]
+        runtime = lock["system_tests_base_dotnet_dotnet_parametric_runtime"]
+        inspected: list[str] = []
+        results = iter(
+            [
+                subprocess.CompletedProcess([], 0, stdout="{}", stderr=""),  # build: published
+                subprocess.CompletedProcess([], 1, stdout="", stderr="no such manifest"),  # runtime: not yet
+                subprocess.CompletedProcess([], 0, stdout="{}", stderr=""),  # runtime: published
+            ]
+        )
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+            inspected.append(cmd[-1])
+            return next(results)
+
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["wait_for_base_image.py", "dotnet", "parametric", "--timeout", "900", "--poll-interval", "30"],
+        )
+
+        wait_for_base_image.main()
+
+        assert inspected == [build, runtime, runtime]
+
+    def test_timeout_on_a_later_base_image_fails(self, monkeypatch: pytest.MonkeyPatch):
+        lock = load_base_image_lock()
+        runtime = lock["system_tests_base_dotnet_dotnet_parametric_runtime"]
+        inspected: list[str] = []
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+            inspected.append(cmd[-1])
+            if cmd[-1] == runtime:
+                return subprocess.CompletedProcess([], 1, stdout="", stderr="no such manifest")
+            return subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+
+        monkeypatch.setattr(wait_for_base_image.subprocess, "run", fake_run)
+        monkeypatch.setattr(wait_for_base_image.time, "sleep", lambda _seconds: None)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["wait_for_base_image.py", "dotnet", "parametric", "--timeout", "0", "--poll-interval", "0"],
+        )
+
+        with pytest.raises(SystemExit) as exit_info:
+            wait_for_base_image.main()
+
+        assert exit_info.value.code == 1
+        assert inspected[-1] == runtime
+
     def test_transient_error_is_retried(self, monkeypatch: pytest.MonkeyPatch):
         results = iter(
             [
@@ -1072,21 +1175,67 @@ class Test_MultiArch:
 
         build_platform(*self._target(tmp_path), platform="linux/arm64")
 
-    def _mock_merge(self, monkeypatch: pytest.MonkeyPatch, existing: set[str]) -> tuple[list[tuple], list[str]]:
+    def test_build_platform_checks_the_mirror_first(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        """A tag in the mirror is on Docker Hub too: Docker Hub is not called (it may challenge CI's egress)."""
+        checked: list[str] = []
+
+        def image_exists(tag: str) -> bool:
+            checked.append(tag)
+            return tag == self.mirror_tag
+
+        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
+        monkeypatch.setattr(build_base_images, "build_and_push", lambda *_a: pytest.fail("must not build"))
+
+        build_platform(*self._target(tmp_path), platform="linux/arm64")
+
+        assert checked == [self.mirror_tag]
+
+    def _mock_merge(
+        self, monkeypatch: pytest.MonkeyPatch, existing: set[str], checked: list[str] | None = None
+    ) -> tuple[list[tuple], list[str]]:
         merges: list[tuple] = []
         signed: list[str] = []
-        monkeypatch.setattr(build_base_images, "image_exists", lambda tag: tag in existing)
+
+        def image_exists(tag: str) -> bool:
+            if checked is not None:
+                checked.append(tag)
+            return tag in existing
+
+        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
         monkeypatch.setattr(build_base_images, "create_manifest_list", lambda *args: merges.append(args))
         monkeypatch.setattr(build_base_images, "ensure_signed", signed.append)
         return merges, signed
 
-    def test_merge_pushes_the_manifest_list_to_both_registries(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_merge_pushes_to_docker_hub_then_copies_to_the_mirror(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
         merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64", f"{self.tag}-arm64"})
 
         merge_platforms(*self._target(tmp_path))
 
-        assert merges == [([self.tag, self.mirror_tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])]
+        assert merges == [
+            ([self.tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"]),
+            ([self.mirror_tag], [self.tag]),
+        ]
         assert signed == [self.mirror_tag]
+
+    def test_merge_leaves_the_mirror_alone_when_the_docker_hub_push_fails(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Otherwise the mirror could have a tag Docker Hub lacks, which no later run would notice."""
+        merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64", f"{self.tag}-arm64"})
+
+        def failing_push(tags: list[str], sources: list[str]) -> None:
+            merges.append((tags, sources))
+            raise subprocess.CalledProcessError(1, ["docker", "buildx", "imagetools", "create"])
+
+        monkeypatch.setattr(build_base_images, "create_manifest_list", failing_push)
+
+        with pytest.raises(subprocess.CalledProcessError):
+            merge_platforms(*self._target(tmp_path))
+
+        assert merges == [([self.tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])]
+        assert signed == []
 
     def test_merge_copies_docker_hub_image_to_the_mirror(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         merges, signed = self._mock_merge(monkeypatch, {self.tag})
@@ -1096,23 +1245,19 @@ class Test_MultiArch:
         assert merges == [([self.mirror_tag], [self.tag])]
         assert signed == [self.mirror_tag]
 
-    def test_merge_copies_mirror_image_to_docker_hub(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        merges, signed = self._mock_merge(monkeypatch, {self.mirror_tag})
-
-        merge_platforms(*self._target(tmp_path))
-
-        assert merges == [([self.tag], [self.mirror_tag])]
-        assert signed == [self.mirror_tag]  # the mirror copy may have been left unsigned by the failed run
-
+    @pytest.mark.parametrize("existing", [{f"{MIRROR}/{tag}"}, {tag, f"{MIRROR}/{tag}"}])
     def test_merge_skips_the_push_of_published_image_but_checks_its_signature(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, existing: set[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        merges, signed = self._mock_merge(monkeypatch, {self.tag, self.mirror_tag})
+        """The mirror is written after Docker Hub: when it has the tag, Docker Hub is not called."""
+        checked: list[str] = []
+        merges, signed = self._mock_merge(monkeypatch, existing, checked)
 
         merge_platforms(*self._target(tmp_path))
 
+        assert checked == [self.mirror_tag]
         assert merges == []
-        assert signed == [self.mirror_tag]
+        assert signed == [self.mirror_tag]  # the mirror copy may have been left unsigned by a failed run
 
     def test_merge_fails_when_a_platform_is_missing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         merges, signed = self._mock_merge(monkeypatch, {f"{self.tag}-amd64"})
@@ -1158,12 +1303,13 @@ class Test_MultiArch:
     def test_rerun_after_a_partial_push_completes_it_and_signs_the_mirror_copy(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        mutations = self._fake_registry(monkeypatch, {self.mirror_tag})
+        """A run that pushed to Docker Hub but failed before the mirror copy."""
+        mutations = self._fake_registry(monkeypatch, {self.tag})
 
         merge_platforms(*self._target(tmp_path))
 
         assert mutations == [
-            ["docker", "buildx", "imagetools", "create", "--tag", self.tag, self.mirror_tag],
+            ["docker", "buildx", "imagetools", "create", "--tag", self.mirror_tag, self.tag],
             ["ddsign", "sign", f"{MIRROR}/datadog/system-tests@{self.digest}"],
         ]
 
@@ -1212,7 +1358,7 @@ class Test_MultiArch:
 
         build_base_images.report_target(*self._target(tmp_path))
 
-        assert messages == [f"nodejs/t: {self.tag} ({self.tag}: exists, {self.mirror_tag}: unknown)"]
+        assert messages == [f"nodejs/t: {self.tag} ({self.mirror_tag}: unknown, {self.tag}: exists)"]
 
 
 @scenarios.test_the_test
@@ -1253,6 +1399,61 @@ class Test_Main:
     path, the explicit --library check, and the --changed-only library mapping. All docker/git
     calls are mocked; no real image is built.
     """
+
+    @pytest.fixture(autouse=True)
+    def _no_docker_hub_credentials(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("DOCKER_LOGIN", raising=False)
+        monkeypatch.delenv("DOCKER_LOGIN_PASS", raising=False)
+
+    def test_no_docker_hub_login_without_targets(self, monkeypatch: pytest.MonkeyPatch):
+        """--changed-only on a commit changing no base image: no call to Docker Hub at all."""
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--platform", "linux/arm64"])
+        monkeypatch.setattr(build_base_images, "_changed_libraries", set)
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
+        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+
+        build_base_images.main()
+
+    def test_no_docker_hub_login_on_merge_without_targets(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--merge"])
+        monkeypatch.setattr(build_base_images, "_changed_libraries", set)
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
+        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+        monkeypatch.setattr(build_base_images, "_lock_drift", lambda *_a, **_k: False)
+
+        build_base_images.main()
+
+    def test_script_runs_directly(self, tmp_path: Path):
+        """CI runs the file as a script: covers the fallback imports (base_image, wait_for_base_image)."""
+        script = Path(__file__).resolve().parents[2] / "utils" / "base_images" / "build_base_images.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            check=False,
+            capture_output=True,
+            text=True,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": ""},
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert "--merge" in result.stdout
+
+    def test_docker_hub_login_before_building_targets(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        calls: list[object] = []
+        monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs", "--platform", "linux/amd64"])
+        monkeypatch.setattr(build_base_images, "_bake_file", lambda _library: tmp_path)
+        monkeypatch.setattr(
+            build_base_images,
+            "process_library",
+            lambda library: [(library, tmp_path, "t", "datadog/system-tests:test.base-123456789abc", tmp_path, "df")],
+        )
+        monkeypatch.setattr(build_base_images, "docker_login", lambda *env: calls.append(env))
+        monkeypatch.setattr(build_base_images, "build_platform", lambda *_a, **_k: calls.append("build"))
+
+        build_base_images.main()
+
+        # the GitLab job exports the Docker Hub credentials as DOCKER_LOGIN / DOCKER_LOGIN_PASS
+        assert calls == [("DOCKER_LOGIN", "DOCKER_LOGIN_PASS"), "build"]
 
     def test_failed_target_causes_nonzero_exit(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--library", "nodejs"])
