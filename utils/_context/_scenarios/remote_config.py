@@ -89,7 +89,9 @@ _PRODUCT_ADDED_AFTER_POLL_FFE_CONFIG = {
 class RemoteConfigProductAddedAfterPoll(DdTraceEndToEndScenario):
     """The real agent polls a mocked backend that holds one Remote Config state, loaded before the agent and the
     weblog start, and never changed. The state has files for ASM, LIVE_DEBUGGING and FFE_FLAGS, besides the
-    ASM_FEATURES and APM_TRACING files that make the tracer add those products after its first poll.
+    ASM_FEATURES file that makes the tracer add ASM and the APM_TRACING file that makes it add LIVE_DEBUGGING after
+    its first poll. FFE_FLAGS does not depend on a file: the tracer lists it from its start, so only the race with
+    its first poll can delay it.
 
     The agent sends nothing to a client that reports the targets version it already has, whatever products the
     client lists. A tracer that does not report targets version 0 when it adds a product therefore never gets the
