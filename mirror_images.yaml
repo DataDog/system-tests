@@ -44,7 +44,6 @@
 - "mongo:latest"
 - "mysql/mysql-server:8.0.32"
 - "node:18-alpine"
-- "node:18.20.8-bookworm-slim"
 - "node:22-alpine"
 - "otel/opentelemetry-collector-contrib:0.137.0"
 - "postgres:alpine"
