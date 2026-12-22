@@ -89,6 +89,11 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
 class Test_Resource_Renaming_Stats_Aggregation_Keys:
     """Test that stats aggregation includes method and endpoint in aggregation keys"""
 
+    EXPECTED_HITS: dict[tuple[str, str], int] = {
+        ("GET", "/resource_renaming/api/users/{param:int}"): 5,
+        ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
+    }
+
     def setup_stats_aggregation_with_method_and_endpoint(self):
         """Generate multiple requests to create stats"""
         # Generate multiple requests to the same endpoint for aggregation
@@ -97,7 +102,28 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
             self.requests.append(weblog.get("/resource_renaming/api/users/123"))
         for _ in range(3):
             self.requests.append(weblog.get("/resource_renaming/api/posts/456"))
-        interfaces.library.wait_for_client_side_stats_payload()
+
+        seen_files: set[str] = set()
+        observed_hits: dict[tuple[str, str], int] = {}
+
+        def has_expected_stats(data: dict) -> bool:
+            if data.get("path") != "/v0.6/stats":
+                return False
+            log_filename = data.get("log_filename", "")
+            if log_filename and log_filename in seen_files:
+                return False
+            if log_filename:
+                seen_files.add(log_filename)
+            for stat_bucket in data.get("request", {}).get("content", {}).get("Stats", []):
+                for point in stat_bucket.get("Stats", []):
+                    key = (point.get("HTTPMethod", ""), point.get("HTTPEndpoint", ""))
+                    if key in self.EXPECTED_HITS:
+                        observed_hits[key] = observed_hits.get(key, 0) + point.get("TopLevelHits", 0)
+            return all(
+                observed_hits.get(key, 0) >= expected_count for key, expected_count in self.EXPECTED_HITS.items()
+            )
+
+        interfaces.library.wait_for(has_expected_stats, timeout=30)
 
     def test_stats_aggregation_with_method_and_endpoint(self):
         """Test that stats are aggregated by method and endpoint"""
@@ -108,10 +134,7 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
                 stats_points.extend(stat_bucket.get("Stats", []))
 
         # Expected hits based on setup method
-        expected_hits = {
-            ("GET", "/resource_renaming/api/users/{param:int}"): 5,
-            ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
-        }
+        expected_hits = self.EXPECTED_HITS
 
         # Collect actual hits from stats points
         actual_hits: dict[tuple[str, str], int] = {}
