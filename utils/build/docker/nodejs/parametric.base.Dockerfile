@@ -2,7 +2,7 @@ FROM node:18.20.8-bookworm-slim
 
 COPY --from=oven/bun:1.4.0 /usr/local/bin/bun /usr/local/bin/bun
 
-RUN apt-get update && apt-get -y install bash curl git jq \
+RUN apt-get update && apt-get -y install bash curl git jq dumb-init \
   && rm -rf /var/lib/apt/lists/*
 
 RUN node --version && npm --version && bun --version && curl --version
