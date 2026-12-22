@@ -15,10 +15,11 @@ def _config_exchanges() -> Iterator[tuple[dict, dict]]:
 
 def _reported_paths(request: dict) -> set[str]:
     """The config paths the tracer says it has, in its cached target files and in its config states"""
-    state = request.get("client", {}).get("state", {})
-    paths = {f["path"] for f in state.get("cached_target_files", [])}
+    # a tracer can send null instead of an empty list
+    paths = {f["path"] for f in request.get("cached_target_files") or []}
     # the config states only carry the product and the id of the config
-    paths |= {f"datadog/2/{c['product']}/{c['id']}/config" for c in state.get("config_states", [])}
+    state = request.get("client", {}).get("state", {})
+    paths |= {f"datadog/2/{c['product']}/{c['id']}/config" for c in state.get("config_states") or []}
     return paths
 
 
@@ -77,20 +78,23 @@ class Test_RemoteConfigProductAddedAfterPoll:
 
     def test_new_product_requests_all_targets(self):
         """A poll listing a product the last answered poll did not list must report targets version 0"""
-        answered_products: set[str] | None = None
+        # the agent compares the products with the ones of the same client, so a client is tracked on its own
+        answered_products: dict[str, set[str]] = {}
         checked = set()
 
         for request, response in _config_exchanges():
-            products = set(request.get("client", {}).get("products", []))
-            added = products - answered_products if answered_products is not None else set()
+            client = request["client"]
+            products = set(client.get("products", []))
+            previous = answered_products.get(client["id"])
+            added = products - previous if previous is not None else set()
             if added:
-                version = request["client"]["state"].get("targets_version", 0)
+                version = client["state"].get("targets_version", 0)
                 assert version == 0, (
                     f"Products {sorted(added)} were added but the poll reported targets_version {version}"
                 )
                 checked |= added
             if response:
-                answered_products = products
+                answered_products[client["id"]] = products
 
         assert checked & {"ASM", "LIVE_DEBUGGING"}, (
             f"No product was added after an answered poll, got {sorted(checked)}"
