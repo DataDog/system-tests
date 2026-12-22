@@ -3275,6 +3275,7 @@ manifest:
     - declaration: missing_feature (Requires a release containing dd-trace-py#21548)
       component_version: <4.18.0
   tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
+  tests/parametric/test_ffe/test_dependent_flag_hooks.py: missing_feature (FFL-1694)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release; dd-trace-py PR 21346)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC:
     - declaration: irrelevant (Legacy coverage is pinned to Python 4.16.0)

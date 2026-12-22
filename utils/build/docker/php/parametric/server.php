@@ -128,6 +128,74 @@ function ffeDetailsPayload($details) {
     return $payload;
 }
 
+function ffeOpenFeatureClient() {
+    static $client;
+    if ($client === null) {
+        $api = \OpenFeature\OpenFeatureAPI::getInstance();
+        $api->setProvider(new \DDTrace\OpenFeature\DataDogProvider());
+        $client = $api->getClient('system-tests');
+    }
+    return $client;
+}
+
+function ffeOpenFeatureEvaluate($flagKey, $variationType, $defaultValue, $targetingKey, array $attributes, $failAfter) {
+    $hooks = [];
+    if ($failAfter) {
+        $hooks[] = new class extends \OpenFeature\implementation\hooks\AbstractHook {
+            public function supportsFlagValueType(string $flagValueType): bool {
+                return true;
+            }
+            public function before(
+                \OpenFeature\interfaces\hooks\HookContext $context,
+                \OpenFeature\interfaces\hooks\HookHints $hints
+            ): ?\OpenFeature\interfaces\flags\EvaluationContext {
+                return null;
+            }
+            public function error(
+                \OpenFeature\interfaces\hooks\HookContext $context,
+                \Throwable $error,
+                \OpenFeature\interfaces\hooks\HookHints $hints
+            ): void {}
+            public function finally(
+                \OpenFeature\interfaces\hooks\HookContext $context,
+                \OpenFeature\interfaces\hooks\HookHints $hints
+            ): void {}
+            public function after(
+                \OpenFeature\interfaces\hooks\HookContext $context,
+                \OpenFeature\interfaces\provider\ResolutionDetails $details,
+                \OpenFeature\interfaces\hooks\HookHints $hints
+            ): void {
+                throw new \RuntimeException('application rejected the flag result');
+            }
+        };
+    }
+    $options = new \OpenFeature\implementation\flags\EvaluationOptions($hooks);
+    $context = new \OpenFeature\implementation\flags\EvaluationContext(
+        $targetingKey, new \OpenFeature\implementation\flags\Attributes($attributes)
+    );
+    $client = ffeOpenFeatureClient();
+    $method = match ($variationType) {
+        'BOOLEAN' => 'getBooleanDetails',
+        'STRING' => 'getStringDetails',
+        'INTEGER' => 'getIntegerDetails',
+        'NUMERIC' => 'getFloatDetails',
+        'JSON' => 'getObjectDetails',
+        default => throw new InvalidArgumentException('Unsupported variationType: ' . $variationType),
+    };
+    $details = $client->$method($flagKey, $defaultValue, $context, $options);
+    $value = $details->getValue();
+    if ($variationType === 'JSON') {
+        $value = ffeJsonResponseValue($value);
+    }
+    return [
+        'value' => $value,
+        'reason' => strtoupper($details->getReason() ?? 'DEFAULT'),
+        'variant' => $details->getVariant(),
+        'errorCode' => $details->getError()?->getResolutionErrorCode()->getValue(),
+        'flagMetadata' => (object) $details->getMetadata(),
+    ];
+}
+
 function ffeJsonResponseValue($value) {
     if (!is_array($value)) {
         return $value;
@@ -377,6 +445,9 @@ $router->addRoute('POST', '/ffe/start', new ClosureRequestHandler(function (Requ
     }
 
     $ffeClient = new \DDTrace\FeatureFlags\Client();
+    if (getenv('SYSTEM_TESTS_FFE_OPENFEATURE') === 'true') {
+        ffeOpenFeatureClient();
+    }
 
     return jsonResponse(['success' => true]);
 }));
@@ -397,6 +468,15 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
     }
 
     try {
+        if (getenv('SYSTEM_TESTS_FFE_OPENFEATURE') === 'true') {
+            return jsonResponse(ffeOpenFeatureEvaluate(
+                arg($req, 'flag'), $variationType, $defaultValue, $targetingKey, $attributes,
+                arg($req, 'failAfterHook') === true
+            ));
+        }
+        if (arg($req, 'failAfterHook')) {
+            throw new LogicException('After hook tests require SYSTEM_TESTS_FFE_OPENFEATURE=true');
+        }
         $details = ffeEvaluate(
             $ffeClient,
             arg($req, 'flag'),
@@ -415,6 +495,15 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
             'errorCode' => 'GENERAL',
             'errorMessage' => $e->getMessage(),
         ]);
+    } finally {
+        // This CLI server has one PHP request lifetime for all HTTP evaluations.
+        // Hand off queued telemetry after each evaluation request, in both modes.
+        if (function_exists('\\DDTrace\\Testing\\flush_ffe_exposures')) {
+            \DDTrace\Testing\flush_ffe_exposures();
+        }
+        if (function_exists('\\DDTrace\\Internal\\flush_ffe_evaluation_metrics')) {
+            \DDTrace\Internal\flush_ffe_evaluation_metrics();
+        }
     }
 }));
 $router->addRoute('POST', '/trace/span/start', new ClosureRequestHandler(function (Request $req) use (&$spans, &$activeSpan, &$spansDistributedTracingHeaders) {
