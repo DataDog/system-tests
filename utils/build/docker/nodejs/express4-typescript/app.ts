@@ -425,6 +425,18 @@ app.get('/flush', (req: Request, res: Response) => {
     promises.push(promisify((err: any) => tracer._pluginManager._pluginsByName.openai.logger.flush(err))())
   }
 
+  try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider: any = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
   Promise.all(promises).then(() => {
     res.status(200).send('OK')
   }).catch((err) => {
@@ -651,6 +663,16 @@ const startServer = () => {
         // Everything else goes to Express
         app(req, res)
       }
+    })
+
+    process.once('SIGTERM', () => {
+      server.close((error) => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+        }
+      });
+      (server as http.Server & { closeIdleConnections?: () => void }).closeIdleConnections?.()
     })
 
     server.listen(7777, '0.0.0.0', () => {
