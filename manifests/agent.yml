@@ -95,6 +95,8 @@ manifest:
   tests/integrations/test_open_telemetry.py::Test_Postgres::test_error_type_and_stack:
     - component_version: ">=7.75.0-0"
       declaration: irrelevant (has been replaced by test_error_exception_event)
+  tests/test_data_integrity.py::Test_Agent::test_agent_info_lists_v1_traces: v7.77.0  # /v1.0/traces enabled by default in datadog-agent#45981
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: v7.73.0-devel
   tests/test_infra_disabled.py:
     - component_version: "<7.77.0-0"
       declaration: irrelevant (APM Standalone option was added in 7.77.0)
