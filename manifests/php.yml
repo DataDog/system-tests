@@ -2321,6 +2321,19 @@ manifest:
       weblog: [php-fpm-8.5, php-fpm-8.6]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: v1.28.0
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id:
+    - declaration: missing_feature (not implemented yet)
+      component_version: '<1.17.0'
+      weblog: [php-fpm-8.5, php-fpm-8.6]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env:
+    - declaration: missing_feature (not implemented yet)
+      component_version: '<1.17.0'
+      weblog: [php-fpm-8.5, php-fpm-8.6]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
   tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.0.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)

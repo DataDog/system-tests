@@ -168,10 +168,7 @@ preserves experiment exposures, and the
 retains the control in targeting and exposure attributes.
 
 Candidate SDK implementations must pass the applicable local checks before delivery.
-Released-version CI activation is a separate step. Both scenarios are excluded from the default
-`all`, `end_to_end`, and `tracer_release` groups. They remain selectable by name or through the `ffe` group.
-When activating released versions in manifests, restore the default scenario groups too.
-Otherwise tracer CI that selects only `tracer_release` does not run these tests.
+Both scenarios belong to the default `all`, `end_to_end`, and `tracer_release` groups, and to the `ffe` group.
 Manifests mark unsupported SDK versions as expected failures; this does not prevent their setup from running.
 Use a local candidate SDK and force these tests to validate unreleased changes:
 

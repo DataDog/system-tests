@@ -3206,6 +3206,7 @@ manifest:
       weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         graphql23: missing_feature (Missing endpoint)
@@ -3731,7 +3732,12 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryV2::test_telemetry_v2_required_headers:
     - declaration: missing_feature (dd-client-library-version missing)
       component_version: <1.22.0
-  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics client does not support UDS)
+  tests/test_uds.py::Test_UDS_Metrics:  # TODO: a lower version might be supported
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      component_version: <2.50.0
+      weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      excluded_weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
       component_version: <2.43.0

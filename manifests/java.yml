@@ -5247,6 +5247,25 @@ manifest:
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v1.39.0
   tests/test_data_integrity.py::Test_LibraryHeaders: v1.29.0
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        akka-http: '>=1.62.0'
+        jersey-grizzly2: '>=1.62.0'
+        play: '>=1.62.0'
+        ratpack: '>=1.62.0'
+        resteasy-netty3: '>=1.62.0'
+        spring-boot: '>=1.62.0'
+        spring-boot-3-native: '>=1.62.0'
+        spring-boot-jetty: '>=1.62.0'
+        spring-boot-openliberty: '>=1.62.0'
+        spring-boot-payara: '>=1.62.0'
+        spring-boot-undertow: '>=1.62.0'
+        spring-boot-wildfly: '>=1.62.0'
+        uds-spring-boot: '>=1.62.0'
+        vertx3: '>=1.62.0'
+        vertx4: '>=1.62.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env: missing_feature (not implemented yet)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         akka-http: missing_feature (Missing endpoint)

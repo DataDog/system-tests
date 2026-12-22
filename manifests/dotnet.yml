@@ -1731,6 +1731,7 @@ manifest:
       weblog: [poc]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [poc]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: v3.26.3
   tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
