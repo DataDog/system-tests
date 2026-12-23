@@ -3507,6 +3507,12 @@ manifest:
         express4: *ref_5_43_0
         express5: *ref_5_43_0
         fastify: *ref_5_43_0
+  tests/test_span_events.py::Test_SpanEvents_WithAgentSupport::test_v04_v07_default_format:
+    - weblog_declaration:
+        "*": irrelevant
+        express4: bug (APMSP-4532)
+        express5: bug (APMSP-4532)
+        fastify: bug (APMSP-4532)
   tests/test_span_events.py::Test_SpanEvents_WithAgentSupport::test_v05_default_format: irrelevant (v0.5 is not the default format)
   tests/test_span_events.py::Test_SpanEvents_WithoutAgentSupport:
     - weblog_declaration:
