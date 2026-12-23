@@ -1035,8 +1035,16 @@ const initGraphQL = () => {
     : Promise.resolve()
 }
 
-const startServer = () => {
-  const grpcServer = startGrpcServer()
+const startServer = async () => {
+  // The gRPC listener must be up before the HTTP server reports ready: the health check probes
+  // HTTP only, so CI could otherwise start gRPC tests with no gRPC listener bound yet.
+  let grpcServer
+  try {
+    grpcServer = await startGrpcServer()
+  } catch (err) {
+    console.error('Failed to start gRPC server:', err)
+    process.exit(1)
+  }
 
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {

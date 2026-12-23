@@ -1,4 +1,5 @@
 require 'json'
+require 'timeout'
 require_relative '../../lib/grpc_weblog'
 require_relative '../../lib/rabbitmq_weblog'
 
@@ -192,6 +193,7 @@ class SystemTestController < ApplicationController
   def kafka_consume
     topic = request.params["topic"]
     downstream_url = request.params["downstream_url"]
+    timeout = (request.params["timeout"] || 60).to_i
     config = {
       :"bootstrap.servers" => "kafka:9092",
       :"client.id" => "system-tests-client-consumer",
@@ -201,9 +203,12 @@ class SystemTestController < ApplicationController
     consumer = Rdkafka::Config.new(config).consumer
     consumer.subscribe(topic)
     result = nil
+    error = nil
     begin
-      consumer.each do |message|
-        if not message.nil?
+      Timeout.timeout(timeout) do
+        consumer.each do |message|
+          next if message.nil?
+
           raw_headers = {}
           (message.headers || {}).each do |k, v|
             raw_headers[k.to_s] = v.to_s unless v.nil?
@@ -213,8 +218,10 @@ class SystemTestController < ApplicationController
             span.set_tag("span.kind", "consumer")
             span.set_tag("kafka.topic", topic)
             if downstream_url.present?
-              uri = URI(downstream_url)
-              ext_response = Net::HTTP.get_response(uri)
+              ext_response = Net::HTTP.get_response(URI(downstream_url))
+              unless ext_response.is_a?(Net::HTTPSuccess)
+                raise "Downstream call to #{downstream_url} failed with status #{ext_response.code}"
+              end
               result[:downstream_headers] = JSON.parse(ext_response.body)
             end
           end
@@ -223,14 +230,17 @@ class SystemTestController < ApplicationController
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
+      error = e.message
     ensure
       consumer.close
     end
 
-    if result
+    if error
+      render json: JSON.generate(error: error), status: 500
+    elsif result
       render json: JSON.generate(result), content_type: 'application/json'
     else
-      render plain: "Done", status: 500
+      render plain: "Message not consumed from #{topic} within #{timeout}s", status: 500
     end
   end
 

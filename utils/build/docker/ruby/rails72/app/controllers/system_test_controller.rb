@@ -1,4 +1,5 @@
 require "json"
+require "timeout"
 require_relative "../../lib/rabbitmq_weblog"
 require_relative "../../lib/grpc_weblog"
 require "kafka"
@@ -207,17 +208,21 @@ class SystemTestController < ApplicationController
   end
 
   def kafka_consume
+    topic = request.params["topic"] || "DistributedTracing"
+    downstream_url = request.params["downstream_url"]
+    timeout = (request.params["timeout"] || 60).to_i
     kafka = Kafka.new(
       seed_brokers: ["kafka:9092"],
       client_id: "system-tests-client-consumer",
       socket_timeout: 20
     )
-    topic = request.params["topic"] || "DistributedTracing"
-    downstream_url = request.params["downstream_url"]
     result = nil
+    error = nil
     begin
-      kafka.each_message(topic: topic) do |message|
-        if !message.nil?
+      Timeout.timeout(timeout) do
+        kafka.each_message(topic: topic) do |message|
+          next if message.nil?
+
           puts "Received message: #{message.value}"
           raw_headers = {}
           (message.headers || {}).each do |k, v|
@@ -226,6 +231,9 @@ class SystemTestController < ApplicationController
           result = { message: message.value, headers: raw_headers }
           if downstream_url.present?
             ext_response = Net::HTTP.get_response(URI(downstream_url))
+            unless ext_response.is_a?(Net::HTTPSuccess)
+              raise "Downstream call to #{downstream_url} failed with status #{ext_response.code}"
+            end
             result[:downstream_headers] = JSON.parse(ext_response.body)
           end
           break
@@ -233,12 +241,17 @@ class SystemTestController < ApplicationController
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
+      error = e.message
+    ensure
+      kafka.close
     end
 
-    if result
+    if error
+      render json: JSON.generate(error: error), status: 500
+    elsif result
       render json: JSON.generate(result), content_type: "application/json"
     else
-      render plain: "Done", status: 500
+      render plain: "Message not consumed from #{topic} within #{timeout}s", status: 500
     end
   end
 

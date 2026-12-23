@@ -23,28 +23,56 @@ module RabbitmqWeblog
     downstream_url = params['downstream_url']
 
     result = nil
+    error = nil
     with_queue(params) do |_amqp_exchange, amqp_queue, _routing_key|
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-      while result.nil? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
-        _delivery_info, properties, payload = amqp_queue.pop
-        if payload.nil?
-          sleep 0.1
-          next
+      finished = ::Queue.new
+      consumer = nil
+
+      timer = Thread.new do
+        sleep timeout
+        finished << :timeout
+      end
+
+      begin
+        consumer = amqp_queue.subscribe do |_delivery_info, properties, payload|
+          begin
+            raw_headers = {}
+            (properties.headers || {}).each do |k, v|
+              raw_headers[k.to_s] = v.to_s unless v.nil?
+            end
+            result = { message: payload, headers: raw_headers }
+            if downstream_url.present?
+              ext_response = Net::HTTP.get_response(URI(downstream_url))
+              unless ext_response.is_a?(Net::HTTPSuccess)
+                raise "Downstream call to #{downstream_url} failed with status #{ext_response.code}"
+              end
+              result[:downstream_headers] = JSON.parse(ext_response.body)
+            end
+          rescue Exception => e
+            error = e.message
+          ensure
+            finished << :done
+          end
         end
 
-        raw_headers = {}
-        (properties.headers || {}).each do |k, v|
-          raw_headers[k.to_s] = v.to_s unless v.nil?
-        end
-        result = { message: payload, headers: raw_headers }
-        if downstream_url.present?
-          ext_response = Net::HTTP.get_response(URI(downstream_url))
-          result[:downstream_headers] = JSON.parse(ext_response.body)
+        finished.pop
+      ensure
+        timer.kill
+        begin
+          consumer&.cancel
+        rescue StandardError
+          nil
         end
       end
     end
 
-    result ? [200, result] : [400, { error: 'Message not received' }]
+    if error
+      [500, { error: error }]
+    elsif result
+      [200, result]
+    else
+      [400, { error: 'Message not received' }]
+    end
   end
 
   def with_queue(params)

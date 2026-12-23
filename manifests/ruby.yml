@@ -2096,8 +2096,8 @@ manifest:
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: missing_feature (ruby-kafka integration does not inject or extract trace context in message headers)
-        rails80: missing_feature (rdkafka auto-instrumentation does not propagate context without karafka/waterdrop)
+        rails72: missing_feature (the ruby-kafka client integration does not inject or extract trace context in message headers; the Karafka/WaterDrop client paths are not covered by this weblog)
+        rails80: missing_feature (bare rdkafka has no auto-instrumentation; context propagation goes through Karafka/WaterDrop, which this weblog does not use)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_consume_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_produce_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:

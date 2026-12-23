@@ -76,14 +76,18 @@ async function unary (call, callback) {
 }
 
 function startGrpcServer () {
-  const server = new grpc.Server()
-  server.addService(loadService().service, { Unary: unary })
-  server.bindAsync(`0.0.0.0:${GRPC_PORT}`, grpc.ServerCredentials.createInsecure(), (err) => {
-    if (err) {
-      console.error('Failed to start gRPC server:', err)
-    }
+  return new Promise((resolve, reject) => {
+    const server = new grpc.Server()
+    server.addService(loadService().service, { Unary: unary })
+    server.bindAsync(`0.0.0.0:${GRPC_PORT}`, grpc.ServerCredentials.createInsecure(), (err, port) => {
+      if (err) {
+        reject(err)
+        return
+      }
+      console.log(`gRPC server listening on port ${port}`)
+      resolve(server)
+    })
   })
-  return server
 }
 
 function callGrpc (target, downstreamUrl) {
