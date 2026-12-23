@@ -1,5 +1,5 @@
 import base64
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import IntEnum
@@ -37,26 +37,6 @@ class V1ChunkKeys(IntEnum):
     dropped_trace = 5
     trace_id = 6
     sampling_mechanism = 7
-
-
-V1SpanKeys = {
-    1: "service",
-    2: "name",
-    3: "resource",
-    4: "span_id",
-    5: "parent_id",
-    6: "start",
-    7: "duration",
-    8: "error",
-    9: "attributes",
-    10: "type",
-    11: "span_links",
-    12: "span_events",
-    13: "env",
-    14: "version",
-    15: "component",
-    16: "span_kind",
-}
 
 
 class V1SpanLinkKeys(IntEnum):
@@ -171,8 +151,11 @@ def collect_v1_violations() -> Iterator[list[V1Violation]]:
         _v1_violations.reset(token)
 
 
-class _WireMap(list[tuple[Any, Any]]):
+class _WireMap:
     """A msgpack map, as its (key, value) pairs in wire order: a dict would lose repeated keys"""
+
+    def __init__(self, pairs: Iterable[tuple[Any, Any]]) -> None:
+        self.pairs = list(pairs)
 
 
 class _Omit:
@@ -223,25 +206,24 @@ _CHUNK_FIELDS: _Fields = {
     V1ChunkKeys.sampling_mechanism: ("sampling_mechanism", "uint32"),
 }
 
-_SPAN_FIELD_KINDS = {
-    "service": "string",
-    "name": "string",
-    "resource": "string",
-    "span_id": "uint64",
-    "parent_id": "uint64",
-    "start": "uint64",
-    "duration": "uint64",
-    "error": "bool",
-    "attributes": "attributes",
-    "type": "string",
-    "span_links": "links",
-    "span_events": "events",
-    "env": "string",
-    "version": "string",
-    "component": "string",
-    "span_kind": "uint32",
+_SPAN_FIELDS: _Fields = {
+    1: ("service", "string"),
+    2: ("name", "string"),
+    3: ("resource", "string"),
+    4: ("span_id", "uint64"),
+    5: ("parent_id", "uint64"),
+    6: ("start", "uint64"),
+    7: ("duration", "uint64"),
+    8: ("error", "bool"),
+    9: ("attributes", "attributes"),
+    10: ("type", "string"),
+    11: ("span_links", "links"),
+    12: ("span_events", "events"),
+    13: ("env", "string"),
+    14: ("version", "string"),
+    15: ("component", "string"),
+    16: ("span_kind", "uint32"),
 }
-_SPAN_FIELDS: _Fields = {number: (name, _SPAN_FIELD_KINDS[name]) for number, name in V1SpanKeys.items()}
 
 _LINK_FIELDS: _Fields = {
     V1SpanLinkKeys.trace_id: ("trace_id", "link_trace_id"),
@@ -268,19 +250,10 @@ _LIST_ITEM_FIELDS: dict[str, tuple[_Fields, str]] = {
 _ESCAPED_BYTE = re.compile("[\udc80-\udcff]")
 
 
-def _needs_repair(raw: str) -> bool:
-    # with the surrogateescape error handler, each byte of an invalid UTF-8 sequence is decoded as
-    # U+DC80..U+DCFF. A valid UTF-8 str can't hold a surrogate, so only those can't be encoded back
-    try:
-        raw.encode("utf-8")
-    except UnicodeEncodeError:
-        return True
-    return False
-
-
 def _repair_utf8(raw: str) -> str:
     """Replace each invalid byte by U+FFFD, like repairUTF8 in the agent"""
-    return _ESCAPED_BYTE.sub("\ufffd", raw) if _needs_repair(raw) else raw
+    # the surrogateescape error handler decodes each invalid byte as U+DC80..U+DCFF
+    return _ESCAPED_BYTE.sub("\ufffd", raw)
 
 
 def _type_name(value: object) -> str:
@@ -293,10 +266,6 @@ def _type_name(value: object) -> str:
     return {bool: "bool", int: "int", float: "float", str: "str"}.get(type(value), type(value).__name__)
 
 
-def _quote(value: str) -> str:
-    return repr(value if len(value) <= _MESSAGE_LENGTH else value[:_MESSAGE_LENGTH] + "...")
-
-
 def _short_repr(value: object) -> str:
     text = repr(value)
     return text if len(text) <= _MESSAGE_LENGTH else text[:_MESSAGE_LENGTH] + "..."
@@ -305,16 +274,11 @@ def _short_repr(value: object) -> str:
 class _V1Decoder:
     """Decode one ETP/v1 payload, in wire order, recording every spec violation"""
 
-    def __init__(self, strings: list[str] | None = None) -> None:
-        # positional string table, holding repaired strings
-        self.strings: list[str] = [""] if strings is None else strings
-        # The next three mirror StringTable in the agent, to tell a string sent inline twice from
-        # two different strings that UTF-8 repair made equal (an alias, which is valid)
-        self._first_index: dict[str, int] = {}  # repaired string -> its first index
-        for index, string in enumerate(self.strings):
-            self._first_index.setdefault(string, index)
-        self._repaired_raw: dict[str, int] = {}  # raw invalid string -> its index
-        self._repaired_first: dict[str, int] = {}  # string first seen repaired -> index of its valid copy, or 0
+    def __init__(self) -> None:
+        self.strings: list[str] = [""]  # positional string table, holding repaired strings
+        # raw string -> index of its first inline copy. Keyed on the raw bytes (surrogateescape), so two
+        # strings that only UTF-8 repair makes equal are not duplicates, like addStreaming in the agent
+        self._inline_index: dict[str, int] = {}
 
         collected = _v1_violations.get()
         self.violations: list[V1Violation] = [] if collected is None else collected
@@ -326,38 +290,20 @@ class _V1Decoder:
 
     def add_inline(self, raw: str, path: str) -> str:
         """Append an inline string to the table, checking that it is sent inline only once"""
-        wire = len(self.strings)
-        repaired = _needs_repair(raw)
-        string = _ESCAPED_BYTE.sub("\ufffd", raw) if repaired else raw
+        index = len(self.strings)
+        string = _repair_utf8(raw)
         self.strings.append(string)  # even when invalid: the encoder counts it, so later indexes stay aligned
 
         if raw == "":
-            self.violation("empty_string_inline", path, f'"" sent inline at index {wire}: it must be sent as index 0')
+            self.violation("empty_string_inline", path, f'"" sent inline at index {index}: it must be sent as index 0')
             return string
 
-        duplicate_of: int | None = None
-        if repaired:
-            if raw in self._repaired_raw:
-                duplicate_of = self._repaired_raw[raw]
-            else:
-                self._repaired_raw[raw] = wire
-            if string not in self._first_index:
-                self._first_index[string] = wire
-                self._repaired_first[string] = 0
-        elif string not in self._first_index:
-            self._first_index[string] = wire
-        elif string not in self._repaired_first:
-            duplicate_of = self._first_index[string]  # the first copy was valid: this is a re-send
-        elif self._repaired_first[string] != 0:
-            duplicate_of = self._repaired_first[string]
-        else:
-            self._repaired_first[string] = wire  # first valid copy of a repaired string: an alias
-
-        if duplicate_of is not None:
+        first = self._inline_index.setdefault(raw, index)
+        if first != index:
             self.violation(
                 "duplicate_inline_string",
                 path,
-                f"{_quote(string)} sent inline at index {wire}, but it is already at index {duplicate_of}",
+                f"{_short_repr(string)} sent inline at index {index}, but it is already at index {first}",
             )
         return string
 
@@ -384,7 +330,7 @@ class _V1Decoder:
         if isinstance(value, str):
             self.add_inline(value, path)
         elif isinstance(value, _WireMap):
-            for key, item in value:
+            for key, item in value.pairs:
                 self.harvest(key, path, depth + 1)
                 self.harvest(item, path, depth + 1)
         elif isinstance(value, list):
@@ -429,7 +375,7 @@ class _V1Decoder:
             self.wrong_type(value, path, f"a {name} map")
             return _OMIT
         result: dict[str, Any] = {}
-        for key, field_value in value:
+        for key, field_value in value.pairs:
             if type(key) is not int or not 0 <= key <= _UINT32_MAX:
                 self.violation(
                     "invalid_field_key", path, f"{name} key {_short_repr(key)} is not a field number (a uint32)"
@@ -465,7 +411,7 @@ class _V1Decoder:
 
     def message_list(self, value: object, kind: str, path: str) -> list[Any] | _Omit:
         fields, name = _LIST_ITEM_FIELDS[kind]
-        if not isinstance(value, list) or isinstance(value, _WireMap):
+        if not isinstance(value, list):
             self.wrong_type(value, path, f"an array of {name}s")
             return _OMIT
         result = []
@@ -474,7 +420,7 @@ class _V1Decoder:
             decoded = self.message(item, fields, item_path, name)
             if isinstance(decoded, _Omit):
                 continue
-            if kind == "chunks" and not any(key == V1ChunkKeys.trace_id for key, _ in item):
+            if kind == "chunks" and not any(key == V1ChunkKeys.trace_id for key, _ in item.pairs):
                 # an absent field takes its zero value, the empty bytes. A present one of the wrong type is
                 # already recorded as invalid_field_type
                 self.violation("trace_id_length", f"{item_path}.trace_id", "chunk has no trace id: it must be 16 bytes")
@@ -483,7 +429,7 @@ class _V1Decoder:
 
     def string_table(self, value: object, path: str) -> list[Any] | _Omit:
         """Field 1: the strings sent up front. They must come before any inline string"""
-        if not isinstance(value, list) or isinstance(value, _WireMap):
+        if not isinstance(value, list):
             self.wrong_type(value, path, "an array of str")
             return _OMIT
         if len(self.strings) > 1:
@@ -513,7 +459,7 @@ class _V1Decoder:
 
     def triples(self, value: object, path: str, depth: int, name: str) -> dict[str, Any] | _Omit:
         """Decode a [key, valueType, value, ...] array: attributes, or a keyValueList"""
-        if not isinstance(value, list) or isinstance(value, _WireMap):
+        if not isinstance(value, list):
             self.wrong_type(value, path, f"{name} as an array of [key, type, value] triples")
             return _OMIT
         remainder = len(value) % 3
@@ -564,7 +510,7 @@ class _V1Decoder:
         return _OMIT
 
     def array(self, value: object, path: str, depth: int) -> list[Any] | _Omit:
-        if not isinstance(value, list) or isinstance(value, _WireMap):
+        if not isinstance(value, list):
             self.wrong_type(value, path, "an arrayValue as an array of [type, value] pairs")
             return _OMIT
         remainder = len(value) % 2
@@ -576,12 +522,6 @@ class _V1Decoder:
             result.append(None if item is _OMIT else item)  # keep the position of the other items
         self.harvest(value[len(value) - remainder :], path)
         return result
-
-
-def _uncompress_array(array: list, strings: list[str]) -> list:
-    """Decode an arrayValue against an existing string table"""
-    result = _V1Decoder(list(strings)).array(array, "$", 0)
-    return [] if isinstance(result, _Omit) else result
 
 
 def deserialize_v1_trace(content: bytes) -> dict:
