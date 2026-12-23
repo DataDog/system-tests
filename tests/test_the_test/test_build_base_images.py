@@ -30,13 +30,13 @@ from utils.base_images.build_base_images import (
     build_and_push,
     build_platform,
     compute_hash,
-    image_exists,
     lock_images,
     materialize_build_context,
     merge_platforms,
     parse_copy_dependencies,
-    platform_tag,
 )
+from utils.base_images import image_publish
+from utils.base_images.image_publish import image_exists, platform_tag, publish_multiarch, publish_platform
 from utils.base_images import wait_for_base_image
 from utils.base_images.wait_for_base_image import _base_image_tags
 
@@ -1156,7 +1156,7 @@ class Test_MultiArch:
 
     def test_build_platform_pushes_the_single_platform_tag(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         builds: list[tuple] = []
-        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: False)
+        monkeypatch.setattr(image_publish, "image_exists", lambda _tag: False)
         monkeypatch.setattr(build_base_images, "build_and_push", lambda *args: builds.append(args))
 
         build_platform(*self._target(tmp_path), platform="linux/arm64")
@@ -1170,7 +1170,7 @@ class Test_MultiArch:
         self, existing: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         """The multi-arch image in either registry is enough: --merge copies it to the other one."""
-        monkeypatch.setattr(build_base_images, "image_exists", lambda tag: tag == existing)
+        monkeypatch.setattr(image_publish, "image_exists", lambda tag: tag == existing)
         monkeypatch.setattr(build_base_images, "build_and_push", lambda *_a: pytest.fail("must not build"))
 
         build_platform(*self._target(tmp_path), platform="linux/arm64")
@@ -1183,7 +1183,7 @@ class Test_MultiArch:
             checked.append(tag)
             return tag == self.mirror_tag
 
-        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
+        monkeypatch.setattr(image_publish, "image_exists", image_exists)
         monkeypatch.setattr(build_base_images, "build_and_push", lambda *_a: pytest.fail("must not build"))
 
         build_platform(*self._target(tmp_path), platform="linux/arm64")
@@ -1201,9 +1201,9 @@ class Test_MultiArch:
                 checked.append(tag)
             return tag in existing
 
-        monkeypatch.setattr(build_base_images, "image_exists", image_exists)
-        monkeypatch.setattr(build_base_images, "create_manifest_list", lambda *args: merges.append(args))
-        monkeypatch.setattr(build_base_images, "ensure_signed", signed.append)
+        monkeypatch.setattr(image_publish, "image_exists", image_exists)
+        monkeypatch.setattr(image_publish, "create_manifest_list", lambda *args: merges.append(args))
+        monkeypatch.setattr(image_publish, "ensure_signed", signed.append)
         return merges, signed
 
     def test_merge_pushes_to_docker_hub_then_copies_to_the_mirror(
@@ -1229,7 +1229,7 @@ class Test_MultiArch:
             merges.append((tags, sources))
             raise subprocess.CalledProcessError(1, ["docker", "buildx", "imagetools", "create"])
 
-        monkeypatch.setattr(build_base_images, "create_manifest_list", failing_push)
+        monkeypatch.setattr(image_publish, "create_manifest_list", failing_push)
 
         with pytest.raises(subprocess.CalledProcessError):
             merge_platforms(*self._target(tmp_path))
@@ -1329,7 +1329,7 @@ class Test_MultiArch:
 
         monkeypatch.setattr(build_base_images.subprocess, "run", fake_run)
 
-        build_base_images.create_manifest_list([self.tag, self.mirror_tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])
+        image_publish.create_manifest_list([self.tag, self.mirror_tag], [f"{self.tag}-amd64", f"{self.tag}-arm64"])
 
         assert calls == [
             [
@@ -1359,6 +1359,55 @@ class Test_MultiArch:
         build_base_images.report_target(*self._target(tmp_path))
 
         assert messages == [f"nodejs/t: {self.tag} ({self.mirror_tag}: unknown, {self.tag}: exists)"]
+
+
+@scenarios.test_the_test
+class Test_MultiArchInfrastructureExample:
+    """A future infrastructure image (not a weblog base image: no library, bake tuple or lock) reuses the
+    multi-arch flow of the build_base_images jobs. Registry and docker calls are faked; nothing is published.
+    """
+
+    tag = "datadog/system-tests:infra-example-0123456789ab"
+    mirror_tag = f"{MIRROR}/{tag}"
+    digest = "sha256:" + "b" * 64
+
+    def test_native_builds_then_merge_mirror_and_sign(self, monkeypatch: pytest.MonkeyPatch):
+        published: set[str] = set()
+        commands: list[list[str]] = []
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+            if cmd[:3] == ["docker", "manifest", "inspect"]:
+                if cmd[3] in published:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="manifest unknown")
+            commands.append(cmd)
+            if cmd[:4] == ["docker", "buildx", "imagetools", "create"]:
+                published.add(cmd[5])
+            if cmd[:4] == ["docker", "buildx", "imagetools", "inspect"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"digest": self.digest}), stderr="")
+            if cmd[:2] == ["ddsign", "resolve"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=f"{MIRROR}/unsigned.sig\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        def build(single_platform_tag: str, platform: str) -> None:
+            commands.append(["build", single_platform_tag, platform])
+            published.add(single_platform_tag)
+
+        monkeypatch.setattr(image_publish.subprocess, "run", fake_run)
+
+        for platform in build_base_images.PLATFORMS:  # one native CI job per architecture
+            publish_platform(self.tag, [self.mirror_tag, self.tag], platform, build)
+        publish_multiarch(self.tag, self.mirror_tag, build_base_images.PLATFORMS)
+
+        assert commands == [
+            ["build", f"{self.tag}-amd64", "linux/amd64"],
+            ["build", f"{self.tag}-arm64", "linux/arm64"],
+            ["docker", "buildx", "imagetools", "create", "--tag", self.tag, f"{self.tag}-amd64", f"{self.tag}-arm64"],
+            ["docker", "buildx", "imagetools", "create", "--tag", self.mirror_tag, self.tag],
+            ["docker", "buildx", "imagetools", "inspect", self.mirror_tag, "--format", "{{json .Manifest}}"],
+            ["ddsign", "resolve", f"{MIRROR}/datadog/system-tests@{self.digest}"],
+            ["ddsign", "sign", f"{MIRROR}/datadog/system-tests@{self.digest}"],
+        ]
 
 
 @scenarios.test_the_test
@@ -1410,7 +1459,7 @@ class Test_Main:
         monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--platform", "linux/arm64"])
         monkeypatch.setattr(build_base_images, "_changed_libraries", set)
         monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
-        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+        monkeypatch.setattr(image_publish, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
 
         build_base_images.main()
 
@@ -1418,7 +1467,7 @@ class Test_Main:
         monkeypatch.setattr(sys, "argv", ["build_base_images.py", "--changed-only", "--merge"])
         monkeypatch.setattr(build_base_images, "_changed_libraries", set)
         monkeypatch.setattr(build_base_images, "docker_login", lambda *_a: pytest.fail("must not log in"))
-        monkeypatch.setattr(build_base_images, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
+        monkeypatch.setattr(image_publish, "image_exists", lambda _tag: pytest.fail("must not call a registry"))
         monkeypatch.setattr(build_base_images, "_lock_drift", lambda *_a, **_k: False)
 
         build_base_images.main()

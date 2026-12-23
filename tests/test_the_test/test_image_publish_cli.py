@@ -451,6 +451,7 @@ class Test_BuildBaseImagesCli:
         ("changed", "processed"),
         [
             ("utils/base_images/build_base_images.py", True),
+            ("utils/base_images/image_publish.py", True),
             ("utils/build/docker/fixturelib/app.txt", True),
             ("README.md", False),
         ],
