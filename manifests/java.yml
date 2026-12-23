@@ -137,6 +137,7 @@ manifest:
     - declaration: bug (APMAPI-912)
       excluded_weblog: [spring-boot-wildfly, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-undertow, spring-boot-payara]
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags:
     - weblog_declaration:
         spring-boot-3-native: irrelevant
@@ -3760,6 +3761,14 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3823,6 +3832,7 @@ manifest:
   tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py: missing_feature (AI Guard MCP tool calls not implemented)
   tests/integration_frameworks/llm/openai/test_openai_apm.py: v1.61.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py: v1.61.0
+  tests/integration_frameworks/llm/openai_agents: irrelevant (the openai-agents tests need an openai_agents weblog, which java does not have)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka:
     - weblog_declaration:
         "*": irrelevant
@@ -5237,6 +5247,25 @@ manifest:
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v1.39.0
   tests/test_data_integrity.py::Test_LibraryHeaders: v1.29.0
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        akka-http: '>=1.62.0'
+        jersey-grizzly2: '>=1.62.0'
+        play: '>=1.62.0'
+        ratpack: '>=1.62.0'
+        resteasy-netty3: '>=1.62.0'
+        spring-boot: '>=1.62.0'
+        spring-boot-3-native: '>=1.62.0'
+        spring-boot-jetty: '>=1.62.0'
+        spring-boot-openliberty: '>=1.62.0'
+        spring-boot-payara: '>=1.62.0'
+        spring-boot-undertow: '>=1.62.0'
+        spring-boot-wildfly: '>=1.62.0'
+        uds-spring-boot: '>=1.62.0'
+        vertx3: '>=1.62.0'
+        vertx4: '>=1.62.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env: missing_feature (not implemented yet)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         akka-http: missing_feature (Missing endpoint)

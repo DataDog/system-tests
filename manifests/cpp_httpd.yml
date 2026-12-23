@@ -59,6 +59,11 @@ manifest:
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_process_tags_snapshot: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_process_tags_snapshot_svc: missing_feature (Not yet implemented)
   tests/ffe/test_agentless_configuration.py: missing_feature (C++ is not in scope for v1 agentless server SDK coverage; FFL-2731 tracks the system-tests contract)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: missing_feature (C++ is not in scope for v1 agentless server SDK coverage; FFL-2731 tracks the system-tests contract)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py: missing_feature
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: missing_feature (C++ does not implement the evaluation telemetry and exposures switches)
   tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (C++ does not implement per-subject evaluation telemetry opt-out)
@@ -177,6 +182,7 @@ manifest:
     - declaration: missing_feature (not implemented yet)
       component_version: <1.0.5
   tests/test_data_integrity.py::Test_LibraryHeaders::test_headers: '>=1.0.3'  # Modified by easy win activation script
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags: missing_feature (Missing endpoint)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)

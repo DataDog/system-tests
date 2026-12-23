@@ -602,6 +602,9 @@ patterns:
     manifests/nodejs.yml:
         scenario_groups: null  # already handled by the manifest comparison
         libraries: nodejs
+    utils/build/docker/nodejs/parametric.base.Dockerfile:
+        libraries: nodejs
+        scenarios: PARAMETRIC
     utils/build/docker/nodejs/*:
         scenario_groups: [ end_to_end, open_telemetry, integration_frameworks]
         libraries: nodejs

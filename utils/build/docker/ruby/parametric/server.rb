@@ -44,8 +44,26 @@ Datadog.configure do |c|
   c.logger.instance = Logger.new(STDOUT, level: c.logger.level)
 end
 
-remote = Datadog::Core::Remote.active_remote
-remote&.start unless remote&.started?
+# Feature Flags 2.46 to 2.49 start Remote Configuration while configuring when they
+# take their configuration from Remote Configuration (dd-trace-rb#6814). Tolerate that
+# start only for those versions and that configuration source. Remove this exemption
+# when versions before 2.50.0 are no longer tested.
+ffe_starts_remote_eagerly = defined?(Datadog::OpenFeature::Activation) &&
+  Gem::Requirement.new('>= 2.46.0', '< 2.50.0.a').satisfied_by?(Gem::Version.new(Datadog::VERSION::STRING)) &&
+  Datadog::OpenFeature::Configuration::Source.resolve(Datadog.configuration).then do |resolution|
+    resolution.enabled? && resolution.source == Datadog::OpenFeature::Configuration::Source::REMOTE_CONFIG
+  end
+
+if Datadog::Core::Remote.active_remote
+  # TODO: Remove this whole `if` condition if remote configuration is started by default.
+  if Datadog::Core::Remote.active_remote.started?
+    unless ffe_starts_remote_eagerly
+      raise 'Remote Configuration worker already started! Remove this check and `Datadog::Core::Remote.active_remote.start` below.'
+    end
+  else
+    Datadog::Core::Remote.active_remote.start
+  end
+end
 
 def otel_tracer
   OpenTelemetry.tracer_provider.tracer('otel-tracer')

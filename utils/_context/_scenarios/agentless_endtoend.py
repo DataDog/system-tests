@@ -62,7 +62,6 @@ class DirectEVPShutdownEvaluation:
 class _AgentlessEndToEndScenario(DdTraceEndToEndScenario):
     """End-to-end scenario without a Datadog Agent, using agentless delivery mechanisms."""
 
-    _default_scenario_groups: tuple[ScenarioGroup, ...] = ()  # exclude those scenario from tracer_release
     _mock_backend_status_filename = "mock_agentless_backend_status.json"
 
     _last_mock_backend_status: MockedBackendFFEStatus | None = None
