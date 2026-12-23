@@ -26,7 +26,8 @@ A dedicated GitHub Actions workflow opens a PR with the version bumps:
   - [#6180](https://github.com/DataDog/system-tests/pull/6180)
 
 **Working process:** A PR is generated once a week (over the weekend).
-The **APM DCS DevX** team reviews and merges it if no issues are found.
+The **APM DCS DevX** team reviews and approves it if no issues are found.
+Auto-merge is enabled on the PR: it is squash-merged once it is approved and all required checks pass.
 If any problems are detected, the **Injection Platform** team is notified so
 both teams can work together to identify the root cause.
 
