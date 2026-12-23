@@ -1193,11 +1193,14 @@ manifest:
     - weblog_declaration:
         "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
         fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        express5: v6.32.0  # TODO: a lower version might be supported
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
     - weblog_declaration:
         "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
+        express5: v6.32.0  # TODO: a lower version might be supported
+        fastify: v6.32.0  # TODO: a lower version might be supported
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:  # Easy win for express5, fastify, nextjs and version 6.32.0
     - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
     - weblog_declaration:
         nextjs: v6.19.0
