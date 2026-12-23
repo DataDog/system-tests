@@ -2366,7 +2366,19 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (Agentless configuration E2E enablement is scoped to flask-poc)
         flask-poc: v4.14.0
-  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: missing_feature (Single agentless fetch not verified for Python yet)
+        python3.12: v4.18.0  # TODO: a lower version might be supported
+        aiohttp: v4.18.0  # TODO: a lower version might be supported
+        fastapi: v4.18.0  # TODO: a lower version might be supported
+        django-py3.13: v4.18.0  # TODO: a lower version might be supported
+        django-poc: v4.18.0  # TODO: a lower version might be supported
+        uwsgi-poc: v4.18.0  # TODO: a lower version might be supported
+        tornado: v4.18.0  # TODO: a lower version might be supported
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Single agentless fetch not verified for Python yet)
+      component_version: <4.18.0
+      weblog: [python3.12, aiohttp, flask-poc, fastapi, django-py3.13, django-poc, uwsgi-poc, tornado]
+    - declaration: missing_feature (Single agentless fetch not verified for Python yet)
+      excluded_weblog: [python3.12, aiohttp, flask-poc, fastapi, django-py3.13, django-poc, uwsgi-poc, tornado]
   tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
   tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
   tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
@@ -2377,7 +2389,34 @@ manifest:
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: missing_feature (Evaluation telemetry and exposures switches are not released yet)
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      component_version: <4.18.0
+      weblog: [python3.12, aiohttp, flask-poc, fastapi, django-py3.13, django-poc, uwsgi-poc, tornado]
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [python3.12, aiohttp, flask-poc, fastapi, django-py3.13, django-poc, uwsgi-poc, tornado]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_EVP::test_counts:
+    - weblog_declaration:
+        fastapi: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        tornado: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        aiohttp: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        django-py3.13: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        python3.12: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        flask-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        django-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        uwsgi-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Trace_Annotations:
+    - weblog_declaration:
+        python3.12: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        django-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Trace_Annotations::test_annotations:
+    - weblog_declaration:
+        fastapi: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        tornado: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        django-py3.13: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        flask-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        aiohttp: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        uwsgi-poc: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py: v4.2.0-dev
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct:
     - weblog_declaration:
