@@ -2366,6 +2366,11 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (Agentless configuration E2E enablement is scoped to flask-poc)
         flask-poc: v4.14.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: missing_feature (Single agentless fetch not verified for Python yet)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Down_From_Start: v4.0.0
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Unavailable:
     - declaration: flaky (FFL-1622)
@@ -3815,6 +3820,7 @@ manifest:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_data_integrity.py::Test_LibraryHeaders: v2.7.0
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         tornado: missing_feature

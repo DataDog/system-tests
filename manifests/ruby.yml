@@ -2056,6 +2056,22 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.46.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.50.0
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": irrelevant
@@ -2064,7 +2080,15 @@ manifest:
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_EVP: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Exposures: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Metrics: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [rails72]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Trace_Annotations:
+    - weblog_declaration:
+        rails72: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
@@ -2076,11 +2100,75 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         rails72: v2.23.0-dev
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears: missing_feature (EX-3417)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle: missing_feature (EX-3417)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears: missing_feature (EX-3417)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id: missing_feature (EX-3417)
-  tests/ffe/test_flag_eval_evp.py: missing_feature (FFL-2446)
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3417)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (EX-3417)
+      excluded_weblog: [rails72]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3417)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (EX-3417)
+      excluded_weblog: [rails72]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3417)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (EX-3417)
+      excluded_weblog: [rails72]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3417)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (EX-3417)
+      excluded_weblog: [rails72]
+  tests/ffe/test_flag_eval_evp.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2446)
+      component_version: <2.50.0
+      weblog: [rails72]
+    - declaration: missing_feature (FFL-2446)
+      excluded_weblog: [rails72]
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Basic:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Burst_Aggregation:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Context_Bounds:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Count:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Direct:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Sidecar:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Aggregation:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Load_Aggregation:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_Absent_Hashed:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_False_Hashed:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_True_Unhashed:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Runtime_Default:
+    - weblog_declaration:
+        rails72: missing_feature (FFL-2446)
   tests/ffe/test_flag_eval_metrics.py:
     - weblog_declaration:
         "*": irrelevant
@@ -2656,19 +2744,28 @@ manifest:
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart_With_Extract_First: incomplete_test_app (The parametric test app does not emit restart span links or preserve baggage)
   tests/parametric/test_ffe/test_configuration_sources.py: v2.46.0-dev
   tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
-  tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
+  tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Dependent flag support must be enabled with the SDK release)
+      component_version: <2.50.0
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: v2.23.0
-  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags: missing_feature (FFL-1694)
+  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-1694)
+      component_version: <2.50.0
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
-  tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_flag_selection.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (The flag selection provider option is not implemented)
+      component_version: <2.50.0
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
-  tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
-  tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging: missing_feature (Non-exposure serial ID metadata requires a released provider fix)
+  tests/parametric/test_ffe/test_serial_id_metadata.py: '>=2.50.0'  # TODO: a lower version might be supported
+  tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Non-exposure serial ID metadata requires a released provider fix)
+      component_version: <2.50.0
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
-  tests/parametric/test_ffe/test_span_enrichment.py: missing_feature
+  tests/parametric/test_ffe/test_span_enrichment.py: '>=2.50.0'  # TODO: a lower version might be supported
+  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Default_Fallback: missing_feature
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_extract_invalid:  # Easy win for all weblogs and version 2.27.0
     - declaration: missing_feature (Missing for 2.x)
       component_version: '>1.99.0'
@@ -3190,6 +3287,7 @@ manifest:
       weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         graphql23: missing_feature (Missing endpoint)
@@ -3715,7 +3813,12 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryV2::test_telemetry_v2_required_headers:
     - declaration: missing_feature (dd-client-library-version missing)
       component_version: <1.22.0
-  tests/test_uds.py::Test_UDS_Metrics: missing_feature (runtime metrics client does not support UDS)
+  tests/test_uds.py::Test_UDS_Metrics:  # TODO: a lower version might be supported
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      component_version: <2.50.0
+      weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
+    - declaration: missing_feature (runtime metrics client does not support UDS)
+      excluded_weblog: [rails42, rack, rails61, rails52, sinatra32, rails80, sinatra41, rails72, sinatra14, sinatra22]
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
       component_version: <2.43.0

@@ -30,7 +30,12 @@ def test_library_factory(
     test_agent: TestAgentAPI,
     library_extra_command_arguments: list[str],
 ) -> APMLibraryFactory:
-    """Observe fresh SDK processes sequentially without sharing agent data."""
+    """Observe fresh SDK processes sequentially without sharing agent data.
+
+    Exiting the returned context manager flushes and stops the library container,
+    so callers must flush and wait for agent payloads inside the `with` block to
+    avoid racing asynchronous exports against container shutdown (`SIGTERM`).
+    """
 
     @contextmanager
     def create(library_env: dict[str, str | None]) -> Generator[APMLibrary, None, None]:
@@ -69,12 +74,46 @@ def _export(library: APMLibrary, signal: str) -> None:
     if signal == "logs":
         library.create_logger("default-protocol", LogLevel.INFO)
         library.write_log("default-protocol", LogLevel.INFO, "default-protocol")
+        library.otel_logs_flush()
     elif signal == "traces":
         with library.dd_start_span("default-protocol"):
             pass
         library.dd_flush()
     else:
         generate_default_counter_data_point(library, "default_protocol_counter")
+
+
+def _observe_default_protocol(
+    signal: str,
+    test_agent: TestAgentAPI,
+    test_agent_otlp_http_port: int,
+    test_agent_otlp_grpc_port: int,
+    test_library_factory: APMLibraryFactory,
+) -> str | None:
+    env: dict[str, str | None] = {
+        **_signal_env(signal),
+        "OTEL_EXPORTER_OTLP_PROTOCOL": None,
+        f"OTEL_EXPORTER_OTLP_{signal.upper()}_PROTOCOL": None,
+    }
+    # A gRPC exporter cannot deliver to the HTTP listener, so a request there
+    # proves an HTTP transport and its content type identifies the encoding.
+    # Wait before exiting the context manager so container teardown (SIGTERM)
+    # cannot abort an in-flight asynchronous flush before it reaches the agent.
+    endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_http_port}"
+    with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
+        _export(library, signal)
+        if requests := test_agent.wait_for_otlp_requests(f"/v1/{signal}"):
+            headers = {name.lower(): value for name, value in requests[0]["headers"].items()}
+            content_type = headers.get("content-type", "").split(";")[0]
+            assert content_type in CONTENT_TYPE_PROTOCOLS, headers
+            return CONTENT_TYPE_PROTOCOLS[content_type]
+
+    # The gRPC listener forwards decoded payloads to the HTTP listener, so a
+    # request recorded after this run proves delivery over gRPC.
+    endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_grpc_port}"
+    with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
+        _export(library, signal)
+        return "grpc" if test_agent.wait_for_otlp_requests(f"/v1/{signal}") else None
 
 
 @pytest.fixture
@@ -92,33 +131,15 @@ def default_protocol(
     need the default do not depend on it.
     """
 
-    def observe(signal: str) -> str | None:
-        env: dict[str, str | None] = {
-            **_signal_env(signal),
-            "OTEL_EXPORTER_OTLP_PROTOCOL": None,
-            f"OTEL_EXPORTER_OTLP_{signal.upper()}_PROTOCOL": None,
-        }
-        # A gRPC exporter cannot deliver to the HTTP listener, so a request there
-        # proves an HTTP transport and its content type identifies the encoding.
-        endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_http_port}"
-        with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
-            _export(library, signal)
-        if requests := test_agent.wait_for_otlp_requests(f"/v1/{signal}"):
-            headers = {name.lower(): value for name, value in requests[0]["headers"].items()}
-            content_type = headers.get("content-type", "").split(";")[0]
-            assert content_type in CONTENT_TYPE_PROTOCOLS, headers
-            return CONTENT_TYPE_PROTOCOLS[content_type]
-
-        # The gRPC listener forwards decoded payloads to the HTTP listener, so a
-        # request recorded after this run proves delivery over gRPC.
-        endpoint = f"http://{test_agent.container_name}:{test_agent_otlp_grpc_port}"
-        with test_library_factory({**env, "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint}) as library:
-            _export(library, signal)
-        return "grpc" if test_agent.wait_for_otlp_requests(f"/v1/{signal}") else None
-
     def get(signal: str) -> str:
         if signal not in _default_protocols:
-            _default_protocols[signal] = observe(signal)
+            _default_protocols[signal] = _observe_default_protocol(
+                signal,
+                test_agent,
+                test_agent_otlp_http_port,
+                test_agent_otlp_grpc_port,
+                test_library_factory,
+            )
             # The control runs must not leak payloads into the tested process.
             test_agent.clear()
         protocol = _default_protocols[signal]

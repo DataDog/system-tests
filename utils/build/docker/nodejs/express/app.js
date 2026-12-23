@@ -748,6 +748,18 @@ app.get('/flush', (req, res) => {
     promises.push(promisify((err) => tracer._pluginManager._pluginsByName.openai.logger.flush(err))())
   }
 
+  try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
   Promise.all(promises).then(() => {
     res.status(200).send('OK')
   }).catch((err) => {
@@ -1024,24 +1036,20 @@ const startServer = () => {
       }
     })
 
-    // Direct-EVP shutdown coverage needs Docker's SIGTERM to reach the ordinary Node
-    // process and let dd-trace's beforeExit hooks flush. Keep this opt-in so other
-    // scenarios retain the weblog's historical signal behavior.
-    if (process.env.SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED === 'true') {
-      process.once('SIGTERM', () => {
-        server.close(error => {
-          if (error) {
-            console.error('Failed to close server during SIGTERM:', error)
-            process.exitCode = 1
-            return
-          }
-          console.log(JSON.stringify({
-            event: 'system_tests.ffe.shutdown.server_closed',
-            timestamp: new Date().toISOString()
-          }))
-        })
+    process.once('SIGTERM', () => {
+      server.close(error => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+          return
+        }
+        console.log(JSON.stringify({
+          event: 'system_tests.ffe.shutdown.server_closed',
+          timestamp: new Date().toISOString()
+        }))
       })
-    }
+      server.closeIdleConnections?.()
+    })
 
     server.listen(7777, '0.0.0.0', () => {
       tracer.trace('init.service', () => {})
