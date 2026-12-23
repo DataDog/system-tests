@@ -1485,9 +1485,27 @@ manifest:
         symfony7x: incomplete_test_app
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka: missing_feature
-  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": v2.1.1
+        php-fpm-8.6: incomplete_test_app (php-rdkafka not available in the php-fpm-8.6 container)
+        laravel11x: incomplete_test_app (Endpoint not implemented)
+        symfony7x: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_canary_not_leaked: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_datadog_headers: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_traceparent: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_tracestate: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES: missing_feature
-  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": v2.1.1
+        laravel11x: incomplete_test_app (Endpoint not implemented)
+        symfony7x: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation: missing_feature
   tests/integrations/crossed_integrations/test_sns_to_sqs.py::Test_SNS_Propagation:
     - weblog_declaration:
@@ -2334,7 +2352,14 @@ manifest:
       weblog: [php-fpm-8.5, php-fpm-8.6]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
-  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (PHP weblogs have no /grpc/call; dd-trace-php also has no gRPC integration)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_canary_not_leaked: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_inbound_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_traceparent: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_tracestate: irrelevant (PHP has no native gRPC server)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.0.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_DistributedHttp: v1.17.0

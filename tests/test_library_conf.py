@@ -37,13 +37,16 @@ import json
 class Test_HeaderTags:
     """DD_TRACE_HEADER_TAGS env var support"""
 
+    def setup_trace_header_tags_basic(self):
+        self.r = weblog.get("/waf")
+
     def test_trace_header_tags_basic(self):
         """Test that http.request.headers.user-agent is in all web spans"""
 
         # get_root_spans() yields nothing when no root span was collected, and filtering by
         # type == "web" can also empty out the collection, so the loop below would pass
         # vacuously without this guard
-        web_spans = [span for _, span in interfaces.library.get_root_spans() if span.get("type") == "web"]
+        web_spans = [span for _, span in interfaces.library.get_root_spans(request=self.r) if span.get("type") == "web"]
         assert web_spans, "Expected at least one web root span"
 
         for span in web_spans:

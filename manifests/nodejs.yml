@@ -3370,7 +3370,11 @@ manifest:
         google_genai-js: missing_feature (Missing endpoint)
         nextjs: missing_feature (Missing endpoint)
         openai-js: missing_feature (Missing endpoint)
-  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on express4 and express5)
+        express4: *ref_5_56_0
+        express5: *ref_5_56_0
   tests/test_distributed.py::Test_ContextPropagation_Http:
     - weblog_declaration:
         "*": *ref_5_56_0

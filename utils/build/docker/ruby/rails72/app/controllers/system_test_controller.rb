@@ -1,4 +1,7 @@
 require "json"
+require "timeout"
+require_relative "../../lib/rabbitmq_weblog"
+require_relative "../../lib/grpc_weblog"
 require "kafka"
 require "opentelemetry"
 
@@ -31,7 +34,9 @@ class SystemTestController < ApplicationController
     if use_fork
       pid = Process.fork do
         sleep(sleep_sec)
-        do_crash ? Process.kill('SEGV', Process.pid) : exit(0)
+        Process.kill('SEGV', Process.pid) if do_crash
+        Datadog.shutdown!
+        exit!(0)
       end
       Process.wait(pid)
       render plain: "Child process #{pid} exited"
@@ -187,10 +192,12 @@ class SystemTestController < ApplicationController
     )
     producer = kafka.producer
     topic = request.params["topic"] || "DistributedTracing"
+    custom_headers = request.params["headers"].present? ? JSON.parse(request.params["headers"]) : {}
     begin
       producer.produce(
         "Hello, world!",
-        topic: topic
+        topic: topic,
+        headers: custom_headers
       )
       producer.deliver_messages
       producer.shutdown
@@ -201,23 +208,61 @@ class SystemTestController < ApplicationController
   end
 
   def kafka_consume
+    topic = request.params["topic"] || "DistributedTracing"
+    downstream_url = request.params["downstream_url"]
+    timeout = (request.params["timeout"] || 60).to_i
     kafka = Kafka.new(
       seed_brokers: ["kafka:9092"],
       client_id: "system-tests-client-consumer",
       socket_timeout: 20
     )
-    topic = request.params["topic"] || "DistributedTracing"
+    result = nil
+    error = nil
     begin
-      kafka.each_message(topic: topic) do |message|
-        if !message.nil?
+      Timeout.timeout(timeout) do
+        kafka.each_message(topic: topic) do |message|
+          next if message.nil?
+
           puts "Received message: #{message.value}"
+          raw_headers = {}
+          (message.headers || {}).each do |k, v|
+            raw_headers[k.to_s] = v.to_s unless v.nil?
+          end
+          result = { message: message.value, headers: raw_headers }
+          if downstream_url.present?
+            ext_response = Net::HTTP.get_response(URI(downstream_url))
+            unless ext_response.is_a?(Net::HTTPSuccess)
+              raise "Downstream call to #{downstream_url} failed with status #{ext_response.code}"
+            end
+            result[:downstream_headers] = JSON.parse(ext_response.body)
+          end
           break
         end
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
+      error = e.message
+    ensure
+      kafka.close
     end
-    render plain: "Done"
+
+    if error
+      render json: JSON.generate(error: error), status: 500
+    elsif result
+      render json: JSON.generate(result), content_type: "application/json"
+    else
+      render plain: "Message not consumed from #{topic} within #{timeout}s", status: 500
+    end
+  end
+
+  def rabbitmq_produce
+    status, body = RabbitmqWeblog.produce(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
+  end
+
+  def rabbitmq_consume
+    status, body = RabbitmqWeblog.consume(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
   end
 
   def request_downstream
@@ -232,6 +277,12 @@ class SystemTestController < ApplicationController
     end
 
     render json: ext_response.body, content_type: "application/json"
+  end
+
+  def grpc_call
+    target = params[:target].presence || "localhost:#{GrpcWeblog::PORT}"
+    result = GrpcWeblog.call(target: target, downstream_url: params[:downstream_url].presence)
+    render json: result, content_type: "application/json"
   end
 
   def return_headers

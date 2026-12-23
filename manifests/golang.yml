@@ -2048,15 +2048,15 @@ manifest:
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
     - weblog_declaration:
         "*": incomplete_test_app (RabbitMQ propagation endpoints are not implemented)
-        net-http: incomplete_test_app (Endpoint not implemented)
-        net-http-orchestrion: incomplete_test_app (Endpoint not implemented)
-        net-http-span-pool: incomplete_test_app (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        net-http: missing_feature (Endpoint not implemented)
-        net-http-orchestrion: missing_feature (Endpoint not implemented)
-        net-http-span-pool: missing_feature (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
