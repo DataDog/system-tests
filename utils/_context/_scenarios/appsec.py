@@ -136,6 +136,9 @@ class AppsecWafTelemetry(DdTraceEndToEndScenario):
 
 
 class AppsecRuntimeActivation(DdTraceEndToEndScenario):
+    # Nightly runs take up to ~22 minutes on some libraries; keep below GitHub's 45-minute runner kill.
+    ci_timeout_minutes = 35
+
     def __init__(self) -> None:
         super().__init__(
             "APPSEC_RUNTIME_ACTIVATION",

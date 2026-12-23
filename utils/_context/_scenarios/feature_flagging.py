@@ -22,6 +22,9 @@ _FFE_WEBLOG_ENV: dict[str, str | None] = {
 
 
 class FeatureFlaggingAndExperimentation(DdTraceEndToEndScenario):
+    # Nightly runs take up to ~29 minutes on Rust axum; keep below GitHub's 45-minute runner kill.
+    ci_timeout_minutes = 40
+
     def __init__(self) -> None:
         super().__init__(
             "FEATURE_FLAGGING_AND_EXPERIMENTATION",

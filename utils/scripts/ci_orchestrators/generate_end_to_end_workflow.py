@@ -2,7 +2,8 @@
 
 The template contains everything but the scenario steps: they are generated where the marker line is, for each
 scenario declared with ci_workflow="endtoend", DEFAULT first, then sorted by name. Extra shell commands to run
-before ./run.sh are declared on the scenario, with ci_commands_before_run.
+before ./run.sh are declared on the scenario, with ci_commands_before_run, and per-step timeouts with
+ci_timeout_minutes.
 
 Usage: python utils/scripts/ci_orchestrators/generate_end_to_end_workflow.py [--check]
 """
@@ -32,9 +33,15 @@ def get_scenarios() -> list[Scenario]:
 
 
 def render_step(scenario: Scenario, indent: str) -> list[str]:
+    if scenario.ci_timeout_minutes <= 0:
+        raise ValueError(f"{scenario.name}: ci_timeout_minutes must be positive, got {scenario.ci_timeout_minutes}")
     commands = [*scenario.ci_commands_before_run, f"./run.sh {scenario.name}"]
     condition = f"steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '\"{scenario.name}\"')"
-    lines = [f"- name: Run {scenario.name} scenario", f"  if: {condition}"]
+    lines = [
+        f"- name: Run {scenario.name} scenario",
+        f"  if: {condition}",
+        f"  timeout-minutes: {scenario.ci_timeout_minutes}",
+    ]
     if len(commands) == 1:
         lines.append(f"  run: {commands[0]}")
     else:
