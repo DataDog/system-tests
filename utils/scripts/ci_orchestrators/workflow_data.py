@@ -320,9 +320,6 @@ def _get_endtoend_weblogs(
     if ci_environment == "prod":
         weblogs = [w for w in weblogs if w.name != "net-http-span-pool"]
 
-    # TODO: re-enable php-fpm-8.6: ondrej PPA ships only 8.6.0RC3 (API 20260924), dd-trace-php dev needs 20261112
-    weblogs = [w for w in weblogs if w.name != "php-fpm-8.6"]
-
     return sorted(weblogs, key=lambda w: w.name)
 
 
