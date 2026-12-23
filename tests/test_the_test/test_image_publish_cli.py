@@ -23,6 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_REGISTRY = "registry.ddbuild.io/system-tests"
 MIRROR = "registry.ddbuild.io/system-tests/mirror"
 DIGEST = "sha256:" + "d" * 64
+# distinct per-target Bake metadata digests, so signing one image with the other's digest is caught
+CI_DIGESTS = {"image-builder": "sha256:" + "1" * 64, "ci-runner": "sha256:" + "2" * 64}
 
 # Golden values for the fixture repo below: they must only change with the content-hash or lock semantics.
 FIXTURE_TAG = "datadog/system-tests:fixture.base-696bb46b88b2"
@@ -65,7 +67,8 @@ _FAKE_TOOL = textwrap.dedent(
         done(out=json.dumps(scenario["bake_print"]))
     if argv[:3] == ["docker", "buildx", "bake"] and "--metadata-file" in argv:
         targets = [arg for arg in argv[argv.index("-f") + 2 :]]
-        metadata = {target: {"containerimage.digest": scenario["digest"]} for target in targets}
+        digests = scenario.get("digests", {})
+        metadata = {target: {"containerimage.digest": digests.get(target, scenario["digest"])} for target in targets}
         Path(argv[argv.index("--metadata-file") + 1]).write_text(json.dumps(metadata))
         done()
     if argv[:4] == ["docker", "buildx", "imagetools", "inspect"]:
@@ -174,7 +177,7 @@ class Test_BuildCiImageCli:
 
     def run(self, fake_tools: _FakeTools, tmp_path: Path, *args: str, ci_image: str | None = None, **scenario: object):
         env = {"CI_IMAGE": self.committed_ci_image() if ci_image is None else ci_image}
-        return fake_tools.run(self.script, *args, cwd=tmp_path, env=env, **scenario)
+        return fake_tools.run(self.script, *args, cwd=tmp_path, env=env, digests=CI_DIGESTS, **scenario)
 
     def test_check_only_accepts_the_committed_ci_image(self, fake_tools: _FakeTools, tmp_path: Path):
         result, calls = self.run(fake_tools, tmp_path, "--check-only")
@@ -220,8 +223,8 @@ class Test_BuildCiImageCli:
                 "image-builder",
                 "ci-runner",
             ],
-            ["ddsign", "sign", f"{CI_REGISTRY}/image-builder@{DIGEST}"],
-            ["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{DIGEST}"],
+            ["ddsign", "sign", f"{CI_REGISTRY}/image-builder@{CI_DIGESTS['image-builder']}"],
+            ["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{CI_DIGESTS['ci-runner']}"],
         ]
         # the tags computed from the Dockerfiles are the ones committed in the CI config
         assert f"{CI_REGISTRY}/image-builder:{bake['IMAGE_BUILDER_TAG']}" == image_builder
@@ -233,7 +236,7 @@ class Test_BuildCiImageCli:
         assert result.returncode == 0, result.stdout + result.stderr
         assert _argvs(calls)[0] == ["docker", "manifest", "inspect", self.committed_ci_image()]
         assert _argvs(calls)[1][-1] == "ci-runner"
-        assert _argvs(calls)[2:] == [["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{DIGEST}"]]
+        assert _argvs(calls)[2:] == [["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{CI_DIGESTS['ci-runner']}"]]
 
     def test_inconclusive_registry_error_counts_as_missing(self, fake_tools: _FakeTools, tmp_path: Path):
         """Current behavior, kept on purpose: any inspect failure rebuilds the image (no retry)."""
@@ -246,13 +249,13 @@ class Test_BuildCiImageCli:
         assert result.returncode == 0, result.stdout + result.stderr
         assert _argvs(calls)[1] == ["docker", "manifest", "inspect", ci_runner]
         assert _argvs(calls)[2][-1] == "ci-runner"
-        assert _argvs(calls)[3:] == [["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{DIGEST}"]]
+        assert _argvs(calls)[3:] == [["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{CI_DIGESTS['ci-runner']}"]]
 
     def test_signing_failure_fails_the_job(self, fake_tools: _FakeTools, tmp_path: Path):
         result, calls = self.run(fake_tools, tmp_path, "--image", "ci-runner", fail=[["ddsign", "sign"]])
 
         assert result.returncode != 0
-        assert _argvs(calls)[-1] == ["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{DIGEST}"]
+        assert _argvs(calls)[-1] == ["ddsign", "sign", f"{CI_REGISTRY}/ci-runner@{CI_DIGESTS['ci-runner']}"]
 
 
 @scenarios.test_the_test
@@ -274,17 +277,27 @@ class Test_BuildBaseImagesCli:
         }
     }
 
+    @pytest.fixture
+    def git_env(self, tmp_path: Path) -> dict[str, str]:
+        """Hermetic git for the fixture repo and its CLI: no user/system config, hooks, ignores or signing."""
+        env = {
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_ATTR_NOSYSTEM": "1",
+            # default location of the global ignore and attributes files, even without any config
+            "XDG_CONFIG_HOME": str(tmp_path / "xdg-config"),
+        }
+        for kind in ("AUTHOR", "COMMITTER"):
+            env[f"GIT_{kind}_NAME"] = "test"
+            env[f"GIT_{kind}_EMAIL"] = "test@example.com"
+        return env
+
     @staticmethod
-    def _git(repo: Path, *args: str) -> None:
-        subprocess.run(
-            ["git", "-c", "user.name=test", "-c", "user.email=test@example.com", *args],
-            cwd=repo,
-            check=True,
-            capture_output=True,
-        )
+    def _git(repo: Path, git_env: dict[str, str], *args: str) -> None:
+        subprocess.run(["git", *args], cwd=repo, env={**os.environ, **git_env}, check=True, capture_output=True)
 
     @pytest.fixture
-    def repo(self, tmp_path: Path) -> Path:
+    def repo(self, tmp_path: Path, git_env: dict[str, str]) -> Path:
         repo = tmp_path / "repo"
         scripts = repo / "utils" / "base_images"
         scripts.mkdir(parents=True)
@@ -300,10 +313,10 @@ class Test_BuildBaseImagesCli:
         (library / "run.sh").write_text("#!/bin/sh\necho fixture\n")
         (library / "run.sh").chmod(0o755)
         self._write_lock(repo, FIXTURE_TAG)
-        self._git(repo, "init", "--quiet")
-        self._git(repo, "add", ".")
-        self._git(repo, "commit", "--quiet", "-m", "fixture")
-        self._git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self._git(repo, git_env, "init", "--quiet")
+        self._git(repo, git_env, "add", ".")
+        self._git(repo, git_env, "commit", "--quiet", "-m", "fixture")
+        self._git(repo, git_env, "update-ref", "refs/remotes/origin/main", "HEAD")
         return repo
 
     @staticmethod
@@ -311,12 +324,16 @@ class Test_BuildBaseImagesCli:
         lock = {"version": 1, "images": {FIXTURE_ALIAS: tag}}
         (repo / "utils" / "build" / "docker" / "base-images.lock.json").write_text(json.dumps(lock, indent=2) + "\n")
 
+    @pytest.fixture(autouse=True)
+    def _hermetic_cli_git(self, git_env: dict[str, str]) -> None:
+        self.git_env = git_env
+
     def run(self, fake_tools: _FakeTools, repo: Path, *args: str, **scenario: object):
         return fake_tools.run(
             repo / "utils" / "base_images" / "build_base_images.py",
             *args,
             cwd=repo,
-            env=self.login_env,
+            env={**self.login_env, **self.git_env},
             bake_print=self.bake_print,
             **scenario,
         )
@@ -459,8 +476,8 @@ class Test_BuildBaseImagesCli:
     def test_changed_only(self, fake_tools: _FakeTools, repo: Path, changed: str, *, processed: bool):
         path = repo / changed
         path.write_text(path.read_text() + "\n" if path.exists() else "changed\n")
-        self._git(repo, "add", ".")
-        self._git(repo, "commit", "--quiet", "-m", "change")
+        self._git(repo, self.git_env, "add", ".")
+        self._git(repo, self.git_env, "commit", "--quiet", "-m", "change")
 
         result, calls = self.run(fake_tools, repo, "--changed-only", "--platform", "linux/amd64", existing=[])
 
