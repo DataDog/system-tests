@@ -97,34 +97,29 @@ static enum MHD_Result header_iterator(void *cls, enum MHD_ValueKind kind,
                                      const char *key, const char *value) {
     struct header_data *data = (struct header_data *)cls;
 
-    // skip if we don't have enough space
-    if (data->current_pos >= data->buffer_size - 200) {
-       return MHD_YES;
-    }
-
     char escaped_key[512];
     char escaped_value[1024];
 
     escape_json_string(key, escaped_key, sizeof(escaped_key));
     escape_json_string(value ? value : "", escaped_value, sizeof(escaped_value));
 
-    // add comma if not the first header
+    // Skip the header unless the full entry, the closing '}' and the NUL
+    // terminator all fit in the remaining space, so the buffer is never
+    // partially written and current_pos stays consistent.
+    size_t needed = strlen(escaped_key) + strlen(escaped_value) + 4;  // "key":"value"
     if (!data->first_header) {
-        data->current_pos += snprintf(data->json_buffer + data->current_pos,
-                                    data->buffer_size - data->current_pos,
-                                    ",");
-    } else {
-        data->first_header = false;
+        needed += 1;  // ','
+    }
+    if (data->current_pos + needed + 2 > data->buffer_size) {
+        return MHD_YES;
     }
 
-    // Add the key-value pair
     data->current_pos += snprintf(data->json_buffer + data->current_pos,
                                 data->buffer_size - data->current_pos,
-                                "\"%s\":\"%s\"",
+                                "%s\"%s\":\"%s\"",
+                                data->first_header ? "" : ",",
                                 escaped_key, escaped_value);
-    if (data->current_pos >= data->buffer_size) {
-        data->current_pos = data->buffer_size - 1;
-    }
+    data->first_header = false;
 
     return MHD_YES;
 }
@@ -222,6 +217,7 @@ static enum MHD_Result make_distant_call(struct MHD_Connection *connection) {
         curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, collect_response_header);
         curl_easy_setopt(curl, CURLOPT_HEADERDATA, &call.response_json);
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, discard_body);
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
         res = curl_easy_perform(curl);
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
@@ -660,7 +656,10 @@ int main()
 
     curl_global_init(CURL_GLOBAL_DEFAULT);
 
-    daemon_ = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD, PORT, NULL, NULL,
+    // One thread per connection so a slow /make_distant_call (up to a 10s
+    // outbound curl) doesn't block healthchecks and other requests.
+    daemon_ = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_THREAD_PER_CONNECTION,
+                               PORT, NULL, NULL,
                                &answer_to_connection, NULL, MHD_OPTION_END);
     if (!daemon_)
     {

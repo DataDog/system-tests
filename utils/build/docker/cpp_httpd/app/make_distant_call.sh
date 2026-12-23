@@ -13,8 +13,8 @@ done
 url="${url//+/ }"
 url=$(printf '%b' "${url//%/\\x}")
 
-if [[ -z $url ]]; then
-  printf 'Status: 400\r\nContent-Type: text/plain\r\n\r\nurl parameter required\n'
+if [[ ! $url =~ ^https?://[^[:space:]]+$ ]]; then
+  printf 'Status: 400\r\nContent-Type: text/plain\r\n\r\nurl must be an absolute http(s) URL\n'
   exit 0
 fi
 
@@ -33,7 +33,7 @@ done
 response_headers_file=$(mktemp)
 trap 'rm -f "$response_headers_file"' EXIT
 
-if ! status_code=$(curl -s -o /dev/null -D "$response_headers_file" -w '%{http_code}' --max-time 10 -X "$method" "${curl_args[@]}" "$url"); then
+if ! status_code=$(curl -s -o /dev/null -D "$response_headers_file" -w '%{http_code}' --max-time 10 -X "$method" "${curl_args[@]}" -- "$url"); then
   printf 'Status: 502\r\nContent-Type: text/plain\r\n\r\ncall to %s failed\n' "$url"
   exit 0
 fi
