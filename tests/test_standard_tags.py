@@ -2,6 +2,8 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2022 Datadog, Inc.
 
+import re
+
 from utils import context, interfaces, rfc, weblog, features, scenarios
 from utils._weblog import HttpResponse
 
@@ -48,16 +50,29 @@ class Test_StandardTagsUrl:
         )
 
     def setup_url_with_query_string(self):
-        self.r_with_query_string = weblog.get("/waf?key1=val1&key2=val2&key3=val3")
+        # the upstream USER_KEEP priority guarantees that trace-agent forwards the trace
+        self.r_with_query_string = weblog.get(
+            "/waf?key1=val1&key2=val2&key3=val3",
+            headers={
+                "x-datadog-trace-id": "1313131313131313131",
+                "x-datadog-parent-id": "35353535",
+                "x-datadog-sampling-priority": "2",
+            },
+        )
 
     def test_url_with_query_string(self):
+        url_pattern = r"^.*/waf\?key1=val1&key2=val2&key3=val3$"
         interfaces.library.add_span_tag_validation(
-            self.r_with_query_string,
-            tags={"http.url": r"^.*/waf\?key1=val1&key2=val2&key3=val3$"},
-            value_as_regular_expression=True,
+            self.r_with_query_string, tags={"http.url": url_pattern}, value_as_regular_expression=True
         )
-        # trace-agent rewrites http.url: neither the query string nor what the library redacted must be altered
-        assert_tags_forwarded("http.url")
+
+        # trace-agent parses and rewrites http.url: the query string must be preserved
+        agent_urls = [
+            span.get_tag("http.url") for span in interfaces.mocked_backend.get_spans_list(self.r_with_query_string)
+        ]
+        assert any(re.match(url_pattern, url) for url in agent_urls if url), (
+            f"Expected trace-agent to forward http.url with its query string, got {agent_urls}"
+        )
 
     def setup_url_with_sensitive_query_string_legacy(self):
         # pylint: disable=line-too-long

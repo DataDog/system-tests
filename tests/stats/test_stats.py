@@ -178,8 +178,7 @@ class Test_Client_Stats_With_Client_Obfuscation:
         for stat in sql_stats:
             assert "?" in stat["Resource"], f"Expected obfuscated resource (containing '?'), got '{stat['Resource']}'"
 
-        # Datadog-Obfuscation-Version tells trace-agent not to obfuscate these stats again: it must forward the
-        # resources, and their hits, as computed by the library
+        # trace-agent must forward the obfuscated resources, and their hits, as computed by the library
         library_hits: dict[str, int] = {}
         for stat in sql_stats:
             library_hits[stat["Resource"]] = library_hits.get(stat["Resource"], 0) + stat["Hits"]
