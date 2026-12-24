@@ -3288,7 +3288,24 @@ manifest:
       weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+      component_version: <2.50.0
+      weblog: [rails72, rails80, rails61, sinatra41, sinatra32, rails52, sinatra14, sinatra22, rails42, rack]
+    - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+      excluded_weblog: [rails72, rails80, rails61, sinatra41, sinatra32, rails52, sinatra14, sinatra22, rails42, rack]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        sinatra41: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails80: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails42: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra32: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rack: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails72: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails61: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra14: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails52: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra22: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         graphql23: missing_feature (Missing endpoint)
