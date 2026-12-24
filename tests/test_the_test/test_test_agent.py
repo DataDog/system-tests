@@ -1,12 +1,15 @@
+from collections.abc import Generator
+from contextlib import contextmanager
 from io import BytesIO
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import requests
 
 from tests.parametric.conftest import APMLibrary, assert_nodejs_telemetry_config, restart_and_get_runtime_id
+from tests.parametric.otel_env_vars.conftest import _observe_default_protocol
 from utils import pytest, scenarios
 from utils.docker_fixtures import TestAgentAPI
 from utils.docker_fixtures._test_agent import AgentRequest
@@ -211,3 +214,96 @@ def test_wait_for_otlp_requests_propagates_agent_errors(
 
     with pytest.raises(requests.HTTPError, match="503"):
         otlp_test_agent.wait_for_otlp_requests("/v1/traces")
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("signal", "flush_method"),
+    [
+        ("logs", "otel_logs_flush"),
+        ("traces", "dd_flush"),
+        ("metrics", "otel_metrics_force_flush"),
+    ],
+)
+def test_observe_default_protocol_flushes_and_waits_before_teardown(
+    monkeypatch: pytest.MonkeyPatch, signal: str, flush_method: str
+) -> None:
+    events: list[str] = []
+    library = MagicMock(spec=APMLibrary)
+    setattr(library, flush_method, Mock(side_effect=lambda *_args, **_kwargs: events.append("flush")))
+
+    @contextmanager
+    def factory(env: dict[str, str | None]) -> Generator[APMLibrary, None, None]:
+        events.append(f"enter:{env['OTEL_EXPORTER_OTLP_ENDPOINT']}")
+        try:
+            yield library
+        finally:
+            events.append("exit")
+
+    test_agent = object.__new__(TestAgentAPI)
+    test_agent.container_name = "test-agent"
+
+    def wait_for_otlp_requests(path: str) -> list[AgentRequest]:
+        events.append(f"wait:{path}")
+        return [
+            {
+                "method": "POST",
+                "url": f"http://test-agent:4318{path}",
+                "headers": {"Content-Type": "application/x-protobuf"},
+                "body": "",
+            }
+        ]
+
+    monkeypatch.setattr(test_agent, "wait_for_otlp_requests", wait_for_otlp_requests)
+
+    assert _observe_default_protocol(signal, test_agent, 4318, 4317, factory) == "http/protobuf"
+    assert events[0] == "enter:http://test-agent:4318"
+    assert events[-2:] == [f"wait:/v1/{signal}", "exit"]
+    assert "flush" in events[1:-2]
+
+
+@scenarios.test_the_test
+def test_observe_default_protocol_grpc_fallback_waits_before_teardown(monkeypatch: pytest.MonkeyPatch) -> None:
+    events: list[str] = []
+    library = MagicMock(spec=APMLibrary)
+    library.otel_logs_flush = Mock(side_effect=lambda: events.append("flush"))
+
+    @contextmanager
+    def factory(env: dict[str, str | None]) -> Generator[APMLibrary, None, None]:
+        events.append(f"enter:{env['OTEL_EXPORTER_OTLP_ENDPOINT']}")
+        try:
+            yield library
+        finally:
+            events.append("exit")
+
+    test_agent = object.__new__(TestAgentAPI)
+    test_agent.container_name = "test-agent"
+    responses: list[list[AgentRequest]] = [
+        [],
+        [
+            {
+                "method": "POST",
+                "url": "http://test-agent:4318/v1/logs",
+                "headers": {"Content-Type": "application/x-protobuf"},
+                "body": "",
+            }
+        ],
+    ]
+
+    def wait_for_otlp_requests(path: str) -> list[AgentRequest]:
+        events.append(f"wait:{path}")
+        return responses.pop(0)
+
+    monkeypatch.setattr(test_agent, "wait_for_otlp_requests", wait_for_otlp_requests)
+
+    assert _observe_default_protocol("logs", test_agent, 4318, 4317, factory) == "grpc"
+    assert events == [
+        "enter:http://test-agent:4318",
+        "flush",
+        "wait:/v1/logs",
+        "exit",
+        "enter:http://test-agent:4317",
+        "flush",
+        "wait:/v1/logs",
+        "exit",
+    ]

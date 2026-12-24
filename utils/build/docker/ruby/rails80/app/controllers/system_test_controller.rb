@@ -1,4 +1,7 @@
 require 'json'
+require 'timeout'
+require_relative '../../lib/grpc_weblog'
+require_relative '../../lib/rabbitmq_weblog'
 
 require 'datadog/kit/appsec/events'
 require 'rdkafka'
@@ -158,16 +161,19 @@ class SystemTestController < ApplicationController
       :"group.id" => "system-tests-group",
     }
     topic = request.params["topic"]
+    custom_headers = request.params["headers"].present? ? JSON.parse(request.params["headers"]) : nil
     producer = Rdkafka::Config.new(config).producer
     stop = false
     while stop == false
       delivery_handles = []
       begin
         Datadog::Tracing.trace('kafka_produce') do |span|
-          delivery_handles << producer.produce(
-            topic:   topic,
+          produce_opts = {
+            topic: topic,
             payload: "Hello, world!",
-          )
+          }
+          produce_opts[:headers] = custom_headers if custom_headers
+          delivery_handles << producer.produce(**produce_opts)
           # This has to be done manually for now, because ruby does not add the topic
           # to the span at all
           span.set_tag("span.kind", "producer")
@@ -185,32 +191,67 @@ class SystemTestController < ApplicationController
 
 
   def kafka_consume
+    topic = request.params["topic"]
+    downstream_url = request.params["downstream_url"]
+    timeout = (request.params["timeout"] || 60).to_i
     config = {
       :"bootstrap.servers" => "kafka:9092",
       :"client.id" => "system-tests-client-consumer",
-      :"group.id" => "system-tests-group",
+      :"group.id" => "system-tests-group-#{topic}",
       :"auto.offset.reset" => "earliest",
     }
-    topic = request.params["topic"]
     consumer = Rdkafka::Config.new(config).consumer
     consumer.subscribe(topic)
+    result = nil
+    error = nil
     begin
-      consumer.each do |message|
-        if not message.nil?
+      Timeout.timeout(timeout) do
+        consumer.each do |message|
+          next if message.nil?
+
+          raw_headers = {}
+          (message.headers || {}).each do |k, v|
+            raw_headers[k.to_s] = v.to_s unless v.nil?
+          end
+          result = { message: message.payload, headers: raw_headers }
           Datadog::Tracing.trace('kafka_consume') do |span|
             span.set_tag("span.kind", "consumer")
             span.set_tag("kafka.topic", topic)
+            if downstream_url.present?
+              ext_response = Net::HTTP.get_response(URI(downstream_url))
+              unless ext_response.is_a?(Net::HTTPSuccess)
+                raise "Downstream call to #{downstream_url} failed with status #{ext_response.code}"
+              end
+              result[:downstream_headers] = JSON.parse(ext_response.body)
+            end
           end
           break
         end
       end
     rescue Exception => e
       puts "An error has occurred while consuming messages from Kafka: #{e}"
+      error = e.message
     ensure
       consumer.close
     end
 
-    render plain: "Done"
+    if error
+      render json: JSON.generate(error: error), status: 500
+    elsif result
+      render json: JSON.generate(result), content_type: 'application/json'
+    else
+      render plain: "Message not consumed from #{topic} within #{timeout}s", status: 500
+    end
+  end
+
+  def rabbitmq_produce
+    status, body = RabbitmqWeblog.produce(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
+  end
+
+  def rabbitmq_consume
+    status, body = RabbitmqWeblog.consume(request.params)
+    render json: JSON.generate(body), content_type: "application/json", status: status
   end
 
   def request_downstream
@@ -225,6 +266,12 @@ class SystemTestController < ApplicationController
     end
 
     render json: ext_response.body, content_type: 'application/json'
+  end
+
+  def grpc_call
+    target = params[:target].presence || "localhost:#{GrpcWeblog::PORT}"
+    result = GrpcWeblog.call(target: target, downstream_url: params[:downstream_url].presence)
+    render json: result, content_type: 'application/json'
   end
 
   def return_headers

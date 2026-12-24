@@ -128,6 +128,13 @@ class Test_Client_Stats:
             f"Expected a gRPC stats entry with GRPCStatusCode=0, got: {grpc_stats}"
         )
 
+        agent_grpc_stats = [
+            s for s in interfaces.mocked_backend.get_stats() if s.get("Type") == "rpc" and s.get("SpanKind") == "server"
+        ]
+        assert any(stat.get("GRPCStatusCode") == "0" for stat in agent_grpc_stats), (
+            f"Expected trace-agent to forward gRPC stats with GRPCStatusCode=0 to mocked_backend, got: {agent_grpc_stats}"
+        )
+
 
 @features.client_side_stats_supported
 @scenarios.trace_stats_computation
@@ -579,6 +586,12 @@ class Test_Client_Drop_P0s:
                     f"found: {header_value}"
                 )
 
+        # Since the tracer did not compute stats, trace-agent must compute and flush stats itself.
+        agent_stats = list(interfaces.mocked_backend.get_stats())
+        assert any(
+            s.get("Type") == "web" and "healthcheck" not in s.get("Resource", "").lower() for s in agent_stats
+        ), f"Expected trace-agent to compute and forward web stats when client_drop_p0s is false, got: {agent_stats}"
+
 
 @features.client_side_stats_supported
 @scenarios.trace_stats_computation_error_sampler
@@ -613,6 +626,9 @@ class Test_Error_Sampler:
                     break
 
         assert error_span_found, "Traces containing an error must be sent to the agent even when the sample rate is 0"
+
+        agent_stats = list(interfaces.mocked_backend.get_stats())
+        assert agent_stats, "Expected trace-agent to forward client-side stats to mocked_backend when sample rate is 0"
 
 
 @features.client_side_stats_supported

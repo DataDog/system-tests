@@ -7,6 +7,7 @@ This directory contains system tests for the Feature Flags & Experimentation (FF
 | File | Description |
 |------|-------------|
 | `test_dynamic_evaluation.py` | Dynamic flag evaluation via Remote Config |
+| `test_delivery_lifecycle.py` | Ruby: Remote Configuration polling starts with the first served request, across boot, fork, and preloading servers. Agentless: one full configuration fetch per process |
 | `test_exposure_egress.py` | Shared exposure cache and payload contract across Agent, sidecar, and direct egress |
 | `test_exposures_datadog_agent.py` | Flag exposure tracking and reporting through the Datadog Agent |
 | `test_flag_eval_metrics.py` | Evaluation metrics (OTel counter) |
@@ -131,6 +132,21 @@ The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `ope
 ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION --library <language>
 ```
 
+## Delivery across boot and fork
+
+`test_delivery_lifecycle.py` checks that a Ruby process starts polling Remote
+Configuration only once it serves a request, and that forked or preloading parent
+processes do not poll. Other SDKs start Remote Configuration with the tracer, so these
+classes apply only to Ruby. The agentless class checks that a process fetches the full
+configuration once, and that the Ruby provider keeps the configuration it receives
+during boot. `Test_FFE_RC_Preforking_Server` runs in
+`FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD`, where the Ruby `rails72` weblog
+starts Puma with `preload_app!` and two workers:
+
+```bash
+./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD --library ruby
+```
+
 ## SDK identity through the Agent
 
 `Test_FFE_EVP_Flagevaluation_SDK_Identity` checks SDK origin and version headers on
@@ -152,10 +168,7 @@ preserves experiment exposures, and the
 retains the control in targeting and exposure attributes.
 
 Candidate SDK implementations must pass the applicable local checks before delivery.
-Released-version CI activation is a separate step. Both scenarios are excluded from the default
-`all`, `end_to_end`, and `tracer_release` groups. They remain selectable by name or through the `ffe` group.
-When activating released versions in manifests, restore the default scenario groups too.
-Otherwise tracer CI that selects only `tracer_release` does not run these tests.
+Both scenarios belong to the default `all`, `end_to_end`, and `tracer_release` groups, and to the `ffe` group.
 Manifests mark unsupported SDK versions as expected failures; this does not prevent their setup from running.
 Use a local candidate SDK and force these tests to validate unreleased changes:
 
@@ -171,7 +184,7 @@ The disabled scenario leaves the setting absent. Both use the same requests.
 
 | Context value | Enabled | Disabled |
 | --- | --- | --- |
-| Boolean `true` | No evaluation telemetry | Evaluation telemetry remains |
+| Boolean `true` | No EVP evaluation events or trace annotations; aggregate metric remains | Evaluation telemetry remains |
 | Boolean `false`, missing, `null`, string `"true"`, or number `1` | Evaluation telemetry remains | Evaluation telemetry remains |
 | Wrong-case key or legacy `dd_telemetry_opt_out` key | Evaluation telemetry remains | Evaluation telemetry remains |
 
@@ -180,7 +193,8 @@ Set the attribute in the context supplied to the evaluation call.
 These tests do not cover opt-outs added by application hooks; SDK behavior differs for those hooks.
 
 Separate tests check exact EVP counts, evaluation metric presence, and automatic trace annotations.
-Metric checks accept delta exports and repeated cumulative exports. Opted-out flags must have no nonzero metric points.
+Metric checks accept delta exports and repeated cumulative exports. Opted-out flags keep the aggregate
+`feature_flag.evaluations` metric, which has no subject identifiers, so every flag must have nonzero metric points.
 Each test includes allowed subjects as positive controls.
 Mixed subjects evaluate the same flag to detect a flag-scoped opt-out decision.
 EVP counts match both the flag and the subject's raw or hashed targeting key.
@@ -188,7 +202,7 @@ Shared-flag subjects receive the same value from distinct fixture allocations.
 Metric assertions use the allocation tags to check each subject separately, without adding subject tags to metrics.
 One rule targets the opt-out attribute to verify that it remains available for evaluation.
 One subject opts out, then removes the attribute; later evaluations must emit telemetry again.
-Those two phases use distinct allocation tags with the same flag value, so resumed metrics cannot hide an earlier leak.
+Those two phases use distinct allocation tags with the same flag value, so metrics check each phase separately.
 Missing flags test suppression on the error path, return the application default, and produce no exposures.
 Configured flags must return the same flag value for every request.
 Exposures must retain their context attributes and ordinary deduplication for an unchanged context.

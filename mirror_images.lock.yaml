@@ -90,10 +90,6 @@ images:
     digest: sha256:9501a95807a5a53d704e043adca705dd1e604b44c2887b35024e655b32e1c01d
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.0-gnu-gcc
     tag: 3.0-gnu-gcc
-  ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc:
-    digest: sha256:01370848d4587e3ffb36ccce6030900868e8022d3d77a4507b5b50d41e113a1d
-    target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.1-gnu-gcc
-    tag: 3.1-gnu-gcc
   ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc:
     digest: sha256:4739546bda4addb0a8a7d2236e598310457a45cd315d508094bee72a00ef3e19
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc
@@ -150,10 +146,6 @@ images:
     digest: sha256:8d6421d663b4c28fd3ebc498332f249011d118945588d0a35cb9bc4b8ca09d9e
     target: registry.ddbuild.io/system-tests/mirror/node:18-alpine
     tag: 18-alpine
-  node:18.20.8-bookworm-slim:
-    digest: sha256:f9ab18e354e6855ae56ef2b290dd225c1e51a564f87584b9bd21dd651838830e
-    target: registry.ddbuild.io/system-tests/mirror/node:18.20.8-bookworm-slim
-    tag: 18.20.8-bookworm-slim
   node:22-alpine:
     digest: sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
     target: registry.ddbuild.io/system-tests/mirror/node:22-alpine

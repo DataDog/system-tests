@@ -7,6 +7,7 @@ utils/format/nodejs/node_modules/
 **/.vscode/
 vendor
 logs*
+.sockets
 shell.nix
 __pycache__
 scenario_groups.yml

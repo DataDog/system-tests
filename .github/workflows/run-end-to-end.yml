@@ -363,6 +363,9 @@ jobs:
     - name: Run FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS"')
       run: ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_AGENTLESS_SERVERLESS
+    - name: Run FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD"')
+      run: ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION_PRELOAD
     - name: Run FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT"')
       run: ./run.sh FEATURE_FLAGGING_EVALUATION_TELEMETRY_OPT_OUT
@@ -468,6 +471,9 @@ jobs:
     - name: Run SECURITY_SMOKE_OTLP scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP"')
       run: ./run.sh SECURITY_SMOKE_OTLP
+    - name: Run SECURITY_SMOKE_OTLP_DIRECT scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"SECURITY_SMOKE_OTLP_DIRECT"')
+      run: ./run.sh SECURITY_SMOKE_OTLP_DIRECT
     - name: Run TELEMETRY_APP_STARTED_PRODUCTS_DISABLED scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TELEMETRY_APP_STARTED_PRODUCTS_DISABLED"')
       run: ./run.sh TELEMETRY_APP_STARTED_PRODUCTS_DISABLED
@@ -528,6 +534,9 @@ jobs:
     - name: Run TRACING_CONFIG_NONDEFAULT_4 scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"TRACING_CONFIG_NONDEFAULT_4"')
       run: ./run.sh TRACING_CONFIG_NONDEFAULT_4
+    - name: Run UDS scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"UDS"')
+      run: ./run.sh UDS
 
     - name: Run all scenarios in replay mode
       if: success() && steps.build.outcome == 'success' && inputs._enable_replay_scenarios
