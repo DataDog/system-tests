@@ -1506,7 +1506,61 @@ manifest:
         symfony7x: incomplete_test_app (Endpoint not implemented)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
-  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation: missing_feature
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        apache-mod-7.2: '>=2.1.3'
+        apache-mod-8.1-zts: '>=2.1.3'
+        apache-mod-7.4-zts: '>=2.1.3'
+        php-fpm-8.1: '>=2.1.3'
+        php-fpm-7.1: '>=2.1.3'
+        php-fpm-7.2: '>=2.1.3'
+        php-fpm-8.5: '>=2.1.3'
+        php-fpm-7.0: '>=2.1.3'
+        php-fpm-7.3: '>=2.1.3'
+        apache-mod-7.3-zts: '>=2.1.3'
+        apache-mod-8.1: '>=2.1.3'
+        apache-mod-7.0: '>=2.1.3'
+        apache-mod-7.2-zts: '>=2.1.3'
+        php-fpm-7.4: '>=2.1.3'
+        apache-mod-7.0-zts: '>=2.1.3'
+        apache-mod-8.0: '>=2.1.3'
+        php-fpm-8.2: '>=2.1.3'
+        apache-mod-7.1: '>=2.1.3'
+        apache-mod-7.3: '>=2.1.3'
+        apache-mod-7.1-zts: '>=2.1.3'
+        apache-mod-7.4: '>=2.1.3'
+        apache-mod-8.2: '>=2.1.3'
+        apache-mod-8.0-zts: '>=2.1.3'
+        php-fpm-8.0: '>=2.1.3'
+        apache-mod-8.2-zts: '>=2.1.3'
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality:
+    - weblog_declaration:
+        apache-mod-7.2: missing_feature
+        php-fpm-7.3: missing_feature
+        php-fpm-8.0: missing_feature
+        php-fpm-7.4: missing_feature
+        php-fpm-8.1: missing_feature
+        apache-mod-7.4-zts: missing_feature
+        apache-mod-7.4: missing_feature
+        apache-mod-7.3-zts: missing_feature
+        apache-mod-7.0: missing_feature
+        apache-mod-8.0: missing_feature
+        apache-mod-8.1: missing_feature
+        apache-mod-7.1-zts: missing_feature
+        php-fpm-8.2: missing_feature
+        php-fpm-7.0: missing_feature
+        php-fpm-7.2: missing_feature
+        apache-mod-8.0-zts: missing_feature
+        apache-mod-8.1-zts: missing_feature
+        php-fpm-7.1: missing_feature
+        apache-mod-7.2-zts: missing_feature
+        php-fpm-8.5: missing_feature
+        apache-mod-8.2: missing_feature
+        apache-mod-8.2-zts: missing_feature
+        apache-mod-7.0-zts: missing_feature
+        apache-mod-7.1: missing_feature
+        apache-mod-7.3: missing_feature
   tests/integrations/crossed_integrations/test_sns_to_sqs.py::Test_SNS_Propagation:
     - weblog_declaration:
         "*": missing_feature
