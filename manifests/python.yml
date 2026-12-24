@@ -3820,7 +3820,27 @@ manifest:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
   tests/test_data_integrity.py::Test_LibraryHeaders: v2.7.0
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        flask-poc: '>=4.18.0'
+        django-py3.13: '>=4.18.0'
+        django-poc: '>=4.18.0'
+        python3.12: '>=4.18.0'
+        uwsgi-poc: '>=4.18.0'
+        tornado: '>=4.18.0'
+        fastapi: '>=4.18.0'
+        aiohttp: '>=4.18.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        flask-poc: missing_feature
+        python3.12: missing_feature
+        aiohttp: missing_feature
+        fastapi: missing_feature
+        uwsgi-poc: missing_feature
+        tornado: missing_feature
+        django-poc: missing_feature
+        django-py3.13: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         tornado: missing_feature
