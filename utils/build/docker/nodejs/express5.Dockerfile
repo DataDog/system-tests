@@ -4,6 +4,8 @@ FROM system_tests_base_nodejs_express5
 COPY utils/build/docker/nodejs/express/app.js app.js
 COPY utils/build/docker/nodejs/express/debugger debugger
 COPY utils/build/docker/nodejs/express/integrations/messaging integrations/messaging
+COPY utils/build/docker/nodejs/express/integrations/grpc integrations/grpc
+COPY utils/grpc/weblog.proto integrations/grpc/weblog.proto
 COPY utils/build/docker/nodejs/express5/baggage.js baggage.js
 COPY utils/build/docker/nodejs/express5/package.json utils/build/docker/nodejs/express5/bun.lock ./
 RUN bun install --frozen-lockfile --network-concurrency 8 --linker=hoisted

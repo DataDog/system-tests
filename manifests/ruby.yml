@@ -2184,8 +2184,8 @@ manifest:
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: incomplete_test_app (/kafka/produce and /kafka/consume do not support headers/downstream_url params or JSON header output)
-        rails80: missing_feature (rdkafka auto-instrumentation does not propagate context without karafka/waterdrop)
+        rails72: missing_feature (the ruby-kafka client integration does not inject or extract trace context in message headers; the Karafka/WaterDrop client paths are not covered by this weblog)
+        rails80: missing_feature (bare rdkafka has no auto-instrumentation; context propagation goes through Karafka/WaterDrop, which this weblog does not use)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_consume_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kafka.py::_BaseKafka::test_produce_trace_equality: missing_feature (Expected to fail, one end is always Python which does not currently propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
@@ -2201,12 +2201,13 @@ manifest:
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: incomplete_test_app (Endpoint not implemented)
-        rails80: incomplete_test_app (Endpoint not implemented)
+        rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        rails72: missing_feature (Endpoint not implemented)
+        rails72: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
+        rails80: missing_feature (dd-trace-rb has no bunny/RabbitMQ integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Ruby does not propagate context)
@@ -3287,7 +3288,24 @@ manifest:
       weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [rails80, sinatra14, sinatra32, rack, rails52, rails72, sinatra41, rails61, sinatra22, rails42]
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+      component_version: <2.50.0
+      weblog: [rails72, rails80, rails61, sinatra41, sinatra32, rails52, sinatra14, sinatra22, rails42, rack]
+    - declaration: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+      excluded_weblog: [rails72, rails80, rails61, sinatra41, sinatra32, rails52, sinatra14, sinatra22, rails42, rack]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        sinatra41: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails80: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails42: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra32: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rack: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails72: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails61: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra14: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        rails52: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
+        sinatra22: missing_feature (dd-trace-rb only exposes the /v0.3 and /v0.4 trace endpoints)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         graphql23: missing_feature (Missing endpoint)
@@ -3301,7 +3319,13 @@ manifest:
         sinatra22: missing_feature (Missing endpoint)
         sinatra32: missing_feature (Missing endpoint)
         sinatra41: missing_feature (Missing endpoint)
-  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on rails72 and rails80)
+        rails72: v2.50.0
+        rails80: v2.50.0
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_ContextPropagation_Http: v2.23.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (ot-baggage-* propagation was removed in datadog 2.x)
   tests/test_distributed.py::Test_DistributedHttp: v2.22.1-dev
