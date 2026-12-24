@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from utils import weblog, interfaces, context, scenarios, features, logger
 from utils.dd_constants import SamplingPriority
-from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace
+from utils.dd_types import DataDogAgentTrace, DataDogLibrarySpan, DataDogLibraryTrace
 
 """Those are the constants used by the sampling algorithm in all the tracers
 
@@ -58,13 +58,45 @@ def assert_all_traces_requests_forwarded(paths: list[str] | set[str]) -> None:
         raise ValueError("Some path has not been transmitted")
 
 
-def priority_should_be_kept(sampling_priority: int | SamplingPriority):
+def priority_should_be_kept(sampling_priority: int | SamplingPriority) -> bool:
     """Returns if a given sampling priority means its trace has to be kept.
 
     See https://datadoghq.atlassian.net/wiki/spaces/APM/pages/2564915820/Trace+Ingestion+Mechanisms
     """
 
     return sampling_priority in (SamplingPriority.AUTO_KEEP, SamplingPriority.USER_KEEP)
+
+
+def _is_rescued_by_agent_sampler(trace: DataDogAgentTrace) -> bool:
+    """Returns True if trace-agent kept/forwarded a dropped trace via an agent-side sampler
+    (rare sampler, error sampler, ETS, or single-span/analytics extraction).
+    """
+    if isinstance(trace.raw_trace, dict) and (
+        trace.raw_trace.get("droppedTrace") or trace.raw_trace.get("dropped_trace")
+    ):
+        return True
+
+    for span in trace.spans:
+        if any(
+            span.metrics.get(key) is not None
+            for key in (
+                "_dd.rare",
+                "_dd.errors_sr",
+                "_dd.error_tracking_standalone.error",
+                "_dd.no_p_sr",
+                "_dd.prob_sr",
+            )
+        ):
+            return True
+
+    return False
+
+
+def _trace_has_keep_priority(trace: DataDogAgentTrace) -> bool:
+    return any(
+        (priority := span.get_sampling_priority()) is not None and priority_should_be_kept(priority)
+        for span in trace.spans
+    )
 
 
 def trace_should_be_kept(sampling_rate: float, trace_id: int):
@@ -129,6 +161,13 @@ class Test_SamplingRates:
                 "Probabilistic; rerun, and if it repeats the sampling rate is off."
             )
 
+        agent_traces = list(interfaces.mocked_backend.get_traces())
+        assert agent_traces, "Expected trace-agent to forward kept traces to mocked_backend"
+        for _, agent_trace in agent_traces:
+            assert _trace_has_keep_priority(agent_trace) or _is_rescued_by_agent_sampler(agent_trace), (
+                f"trace-agent forwarded an unrescued dropped trace {agent_trace.trace_id} in {agent_trace.log_filename}"
+            )
+
 
 @scenarios.sampling
 @features.ensure_that_sampling_is_consistent_across_languages
@@ -167,14 +206,29 @@ class Test_SamplingDecisions:
         # get_root_spans() yields nothing when no root span was collected, so the validator below
         # would never run without this guard
         root_spans = [
-            (trace, root_span)
+            (request, trace, root_span)
             for request in self.requests
             for trace, root_span in interfaces.library.get_root_spans(request=request)
         ]
         assert root_spans, "Expected at least one root span"
 
-        for trace, root_span in root_spans:
+        for request, trace, root_span in root_spans:
             validator(trace, root_span)
+
+            sampling_priority = root_span.get_sampling_priority()
+            assert sampling_priority is not None
+            agent_traces = [agent_trace for _, agent_trace in interfaces.mocked_backend.get_traces(request=request)]
+            if priority_should_be_kept(sampling_priority):
+                assert any(
+                    agent_trace.trace_id_as_int == trace.trace_id_as_int and _trace_has_keep_priority(agent_trace)
+                    for agent_trace in agent_traces
+                ), f"Expected trace-agent to forward kept trace {trace.trace_id_as_int} for {request.get_rid()}"
+            else:
+                for agent_trace in agent_traces:
+                    assert _is_rescued_by_agent_sampler(agent_trace), (
+                        f"Expected trace-agent to drop P0 trace {agent_trace.trace_id} for {request.get_rid()}, "
+                        f"but it was forwarded without an agent sampler rescue in {agent_trace.log_filename}"
+                    )
 
 
 @scenarios.sampling
@@ -337,3 +391,14 @@ class Test_SampleRateFunction:
                 break
             else:
                 raise ValueError(f"Did not receive spans for req:{req.request}")
+
+            agent_traces = [agent_trace for _, agent_trace in interfaces.mocked_backend.get_traces(request=req)]
+            if expected_sampling_decision:
+                assert any(_trace_has_keep_priority(agent_trace) for agent_trace in agent_traces), (
+                    f"Expected trace-agent to forward kept trace for req {req.get_rid()}"
+                )
+            else:
+                for agent_trace in agent_traces:
+                    assert _is_rescued_by_agent_sampler(agent_trace), (
+                        f"Expected trace-agent to drop P0 trace {agent_trace.trace_id} for req {req.get_rid()}"
+                    )

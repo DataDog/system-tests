@@ -10,6 +10,14 @@ def get_endpoint_tag(response: HttpResponse) -> str | None:
     return None
 
 
+def get_agent_endpoint_tag(response: HttpResponse) -> str | None:
+    for _, span in interfaces.mocked_backend.get_spans(response):
+        endpoint = span.get_tag("http.endpoint")
+        if endpoint is not None:
+            return endpoint
+    return None
+
+
 @features.resource_renaming
 @scenarios.tracing_config_nondefault_3
 @scenarios.appsec_blocking
@@ -28,13 +36,22 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
 
     def test_http_endpoint_basic(self):
         """Test basic endpoint extraction without parameters"""
-        assert get_endpoint_tag(self.r_basic) == "/resource_renaming/some/url"
-        assert get_endpoint_tag(self.r_param_int) == "/resource_renaming/int/{param:int}"
-        assert get_endpoint_tag(self.r_param_int_id) == "/resource_renaming/int_id/{param:int_id}"
-        assert get_endpoint_tag(self.r_param_hex) == "/resource_renaming/hex/{param:hex}"
-        assert get_endpoint_tag(self.r_param_hex_id) == "/resource_renaming/hex_id/{param:hex_id}"
-        assert get_endpoint_tag(self.r_param_str) == "/resource_renaming/files/{param:str}"
-        assert get_endpoint_tag(self.r_param_str_2) == "/resource_renaming/files/{param:str}"
+        expected = [
+            (self.r_basic, "/resource_renaming/some/url"),
+            (self.r_param_int, "/resource_renaming/int/{param:int}"),
+            (self.r_param_int_id, "/resource_renaming/int_id/{param:int_id}"),
+            (self.r_param_hex, "/resource_renaming/hex/{param:hex}"),
+            (self.r_param_hex_id, "/resource_renaming/hex_id/{param:hex_id}"),
+            (self.r_param_str, "/resource_renaming/files/{param:str}"),
+            (self.r_param_str_2, "/resource_renaming/files/{param:str}"),
+        ]
+        forwarded_count = 0
+        for response, endpoint in expected:
+            assert get_endpoint_tag(response) == endpoint
+            if list(interfaces.mocked_backend.get_traces(response)):
+                forwarded_count += 1
+                assert get_agent_endpoint_tag(response) == endpoint
+        assert forwarded_count > 0, "Expected at least one resource-renaming trace to reach mocked_backend"
 
     def setup_http_endpoint_root(self):
         """Setup requests for root endpoint testing"""
@@ -43,6 +60,8 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
     def test_http_endpoint_root(self):
         """Test that root endpoint is handled correctly"""
         assert get_endpoint_tag(self.r_root) == "/"
+        if list(interfaces.mocked_backend.get_traces(self.r_root)):
+            assert get_agent_endpoint_tag(self.r_root) == "/"
 
     def setup_http_endpoint_edge_cases(self):
         """Setup requests for edge case testing"""
@@ -51,8 +70,23 @@ class Test_Resource_Renaming_HTTP_Endpoint_Tag:
 
     def test_http_endpoint_edge_cases(self):
         """Test that edge cases are handled correctly"""
-        assert get_endpoint_tag(self.r_long_path) == "/resource_renaming/a/b/c/d/e/f/g"
-        assert get_endpoint_tag(self.r_empty_segments) == "/resource_renaming/double/slash"
+        expected = [
+            (self.r_long_path, "/resource_renaming/a/b/c/d/e/f/g"),
+            (self.r_empty_segments, "/resource_renaming/double/slash"),
+        ]
+        forwarded_count = 0
+        for response, endpoint in expected:
+            assert get_endpoint_tag(response) == endpoint
+            if list(interfaces.mocked_backend.get_traces(response)):
+                forwarded_count += 1
+                assert get_agent_endpoint_tag(response) == endpoint
+        assert forwarded_count > 0, "Expected at least one edge-case trace to reach mocked_backend"
+
+
+_EXPECTED_STATS_HITS: dict[tuple[str, str], int] = {
+    ("GET", "/resource_renaming/api/users/{param:int}"): 5,
+    ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
+}
 
 
 @features.resource_renaming
@@ -70,6 +104,28 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
         for _ in range(3):
             self.requests.append(weblog.get("/resource_renaming/api/posts/456"))
 
+        seen_files: set[str] = set()
+        observed_hits: dict[tuple[str, str], int] = {}
+
+        def has_expected_stats(data: dict) -> bool:
+            if data.get("path") != "/v0.6/stats":
+                return False
+            log_filename = data.get("log_filename", "")
+            if log_filename and log_filename in seen_files:
+                return False
+            if log_filename:
+                seen_files.add(log_filename)
+            for stat_bucket in data.get("request", {}).get("content", {}).get("Stats", []):
+                for point in stat_bucket.get("Stats", []):
+                    key = (point.get("HTTPMethod", ""), point.get("HTTPEndpoint", ""))
+                    if key in _EXPECTED_STATS_HITS:
+                        observed_hits[key] = observed_hits.get(key, 0) + point.get("TopLevelHits", 0)
+            return all(
+                observed_hits.get(key, 0) >= expected_count for key, expected_count in _EXPECTED_STATS_HITS.items()
+            )
+
+        interfaces.library.wait_for(has_expected_stats, timeout=30)
+
     def test_stats_aggregation_with_method_and_endpoint(self):
         """Test that stats are aggregated by method and endpoint"""
         stats_points = []
@@ -79,10 +135,7 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
                 stats_points.extend(stat_bucket.get("Stats", []))
 
         # Expected hits based on setup method
-        expected_hits = {
-            ("GET", "/resource_renaming/api/users/{param:int}"): 5,
-            ("GET", "/resource_renaming/api/posts/{param:int}"): 3,
-        }
+        expected_hits = _EXPECTED_STATS_HITS
 
         # Collect actual hits from stats points
         actual_hits: dict[tuple[str, str], int] = {}
@@ -100,4 +153,22 @@ class Test_Resource_Renaming_Stats_Aggregation_Keys:
             actual_count = actual_hits[(method, endpoint)]
             assert actual_count == expected_count, (
                 f"Expected {expected_count} hits for {method} {endpoint}, got {actual_count}"
+            )
+
+        actual_agent_hits: dict[tuple[str, str], int] = {}
+        for point in interfaces.mocked_backend.get_stats():
+            method = point.get("HTTPMethod", "")
+            endpoint = point.get("HTTPEndpoint", "")
+            hits = point.get("TopLevelHits", 0)
+
+            if (method, endpoint) in expected_hits:
+                actual_agent_hits[(method, endpoint)] = actual_agent_hits.get((method, endpoint), 0) + hits
+
+        for (method, endpoint), expected_count in expected_hits.items():
+            assert (method, endpoint) in actual_agent_hits, (
+                f"Missing trace-agent stats in mocked_backend for {method} {endpoint}"
+            )
+            actual_count = actual_agent_hits[(method, endpoint)]
+            assert actual_count == expected_count, (
+                f"Expected {expected_count} mocked_backend hits for {method} {endpoint}, got {actual_count}"
             )
