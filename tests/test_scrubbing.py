@@ -36,16 +36,24 @@ class Test_UrlQuery:
     """PII values in query parameter are all removed"""
 
     def setup_main(self):
-        weblog.get("/", params={"pass": "leak-url-main-v1", "key2": "val2", "key3": "val3"})
-        weblog.get("/", params={"key1": "val1", "public_key": "leak-url-main-v2", "key3": "val3"})
-        weblog.get("/", params={"key1": "val1", "key2": "val2", "token": "leak-url-main-v3"})
-        weblog.get("/", params={"json": '{"sign":"leak-url-main-v4"}'})
+        self.requests = [
+            weblog.get("/", params={"pass": "leak-url-main-v1", "key2": "val2", "key3": "val3"}),
+            weblog.get("/", params={"key1": "val1", "public_key": "leak-url-main-v2", "key3": "val3"}),
+            weblog.get("/", params={"key1": "val1", "key2": "val2", "token": "leak-url-main-v3"}),
+            weblog.get("/", params={"json": '{"sign":"leak-url-main-v4"}'}),
+        ]
 
     def test_main(self):
         interfaces.library.validate_all(validate_no_leak("leak-url-main"), allow_no_data=True)
+        agent_traces = [trace for req in self.requests for _, trace in interfaces.mocked_backend.get_traces(req)]
+        assert agent_traces, "Expected trace-agent to forward scrubbed URL query traces to mocked_backend"
+        for trace in agent_traces:
+            for span in trace.spans:
+                assert "leak-url-main" not in (span.get_tag("http.url") or "")
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-url-main"), allow_no_data=True)
 
     def setup_multiple_matching_substring(self):
-        weblog.get(
+        self.r_multiple = weblog.get(
             "/",
             params={
                 "token": "leak-url-multiple-v1",
@@ -60,6 +68,12 @@ class Test_UrlQuery:
 
     def test_multiple_matching_substring(self):
         interfaces.library.validate_all(validate_no_leak("leak-url-multiple"), allow_no_data=True)
+        agent_traces = [trace for _, trace in interfaces.mocked_backend.get_traces(self.r_multiple)]
+        assert agent_traces, "Expected trace-agent to forward scrubbed URL query trace to mocked_backend"
+        for trace in agent_traces:
+            for span in trace.spans:
+                assert "leak-url-multiple" not in (span.get_tag("http.url") or "")
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-url-multiple"), allow_no_data=True)
 
 
 @features.library_scrubbing
@@ -97,6 +111,16 @@ class Test_UrlField:
 
         interfaces.library.validate_all(validate_no_leak("leak-password-url", whitelist_pattern), allow_no_data=True)
         interfaces.library.validate_all(validate_no_leak("leak-name-url", whitelist_pattern), allow_no_data=True)
+
+        assert any(
+            span.get_span_type() == "http" and "agent:8127" in (span.get_tag("http.url") or "")
+            for _, trace in interfaces.mocked_backend.get_traces(self.r)
+            for span in trace.spans
+        ), "Expected trace-agent to forward the scrubbed HTTP client span to mocked_backend"
+        interfaces.mocked_backend.validate_all(
+            validate_no_leak("leak-password-url", whitelist_pattern), allow_no_data=True
+        )
+        interfaces.mocked_backend.validate_all(validate_no_leak("leak-name-url", whitelist_pattern), allow_no_data=True)
 
 
 @features.library_scrubbing
