@@ -3361,7 +3361,18 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:
     - declaration: missing_feature (not implemented yet)
       component_version: <5.47.0
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature (dd-trace-js only implements the 0.4 and 0.5 trace encoders)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-js only implements the 0.4 and 0.5 trace encoders)
+      component_version: <6.32.0
+      weblog: [express5]
+    - declaration: missing_feature (dd-trace-js only implements the 0.4 and 0.5 trace encoders)
+      excluded_weblog: [express5]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_headers:
+    - weblog_declaration:
+        express5: missing_feature (dd-trace-js only implements the 0.4 and 0.5 trace encoders)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        express5: missing_feature (dd-trace-js only implements the 0.4 and 0.5 trace encoders)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         anthropic-js: missing_feature (Missing endpoint)
