@@ -5,7 +5,7 @@ tags from the content of the Dockerfiles (and requirements.txt and
 validate_param_env.py for the ci-runner), checks that $CI_IMAGE (utils/ci/gitlab/main.yml) matches the
 computed ci-runner tag, then builds and pushes via ``docker buildx bake``
 whichever of image-builder/ci-runner is missing from the registry, signing
-each newly built image with ddsign.
+each newly built image with ddsign (``sign`` from utils/base_images/image_publish.py).
 
 Also used by the ``mirror_images`` job (with ``--check-only``) so both jobs
 share a single implementation of the $CI_IMAGE-vs-computed-tag check instead
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -24,6 +25,16 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+# Load the stdlib-only signing helper by path: this file runs as a script, without the utils package.
+_IMAGE_PUBLISH_MODULE = REPO_ROOT / "utils" / "base_images" / "image_publish.py"
+_IMAGE_PUBLISH_SPEC = importlib.util.spec_from_file_location("image_publish", _IMAGE_PUBLISH_MODULE)
+if _IMAGE_PUBLISH_SPEC is None or _IMAGE_PUBLISH_SPEC.loader is None:
+    raise ImportError(f"Could not load {_IMAGE_PUBLISH_MODULE}")
+_IMAGE_PUBLISH = importlib.util.module_from_spec(_IMAGE_PUBLISH_SPEC)
+_IMAGE_PUBLISH_SPEC.loader.exec_module(_IMAGE_PUBLISH)
+sign = _IMAGE_PUBLISH.sign
+
 DOCKER_DIR = REPO_ROOT / "utils" / "ci" / "gitlab" / "docker"
 REGISTRY = "registry.ddbuild.io/system-tests"
 BAKE_FILE = DOCKER_DIR / "docker-bake.hcl"
@@ -80,7 +91,7 @@ def _build_images(targets: list[str], image_builder_tag: str, ci_runner_tag: str
 
     for name in targets:
         digest = metadata[name]["containerimage.digest"]
-        subprocess.run(["ddsign", "sign", f"{REGISTRY}/{name}@{digest}"], check=True)
+        sign(f"{REGISTRY}/{name}@{digest}")
 
 
 def parse_args() -> argparse.Namespace:
