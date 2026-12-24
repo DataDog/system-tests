@@ -473,7 +473,9 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_headers:  # Modified by easy win activation script
     - declaration: missing_feature (Trace are not reported)
       component_version: <1.12.0
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: '>=1.31.0'  # TODO: a lower version might be supported
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id: missing_feature
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
   tests/test_distributed.py::Test_ContextPropagation_Http::test_baggage: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
