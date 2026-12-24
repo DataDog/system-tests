@@ -460,7 +460,7 @@ manifest:
   tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Configured: missing_feature
   tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Default: missing_feature
   tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Empty: '>=1.12.0'  # Modified by easy win activation script
-  tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Empty::test_query_string_obfuscation_empty_client: missing_feature  # Created by easy win activation script
+  tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Empty::test_query_string_obfuscation_empty_client: '>=1.31.0'  # Created by easy win activation script
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Default: '>=1.12.0'  # Modified by easy win activation script
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled: missing_feature
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled_WithRuntimeId: missing_feature
