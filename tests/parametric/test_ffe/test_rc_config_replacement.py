@@ -17,7 +17,7 @@ SEMVER = "ufc-base-v2-semver"
 DEPENDENT = "ufc-base-v3-dependent-flags"
 DEPENDENT_SEMVER = "ufc-base-v3-dependent-flags-semver"
 DEFAULT = "caller-default"
-SWAPS = 10
+SWAPS = 11  # Odd, so the final removal applies to the replacement and not to the first configuration.
 
 ENV = {
     "DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED": "true",
@@ -26,7 +26,7 @@ ENV = {
 }
 
 
-def _flag(key: str, value: str, conditions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def _flag(key: str, value: str) -> dict[str, Any]:
     return {
         "key": key,
         "enabled": True,
@@ -35,7 +35,7 @@ def _flag(key: str, value: str, conditions: list[dict[str, Any]] | None = None) 
         "allocations": [
             {
                 "key": "default",
-                "rules": [{"conditions": conditions}] if conditions else [],
+                "rules": [],
                 "splits": [{"variationKey": "on", "shards": []}],
                 "doLog": False,
             }
@@ -44,10 +44,9 @@ def _flag(key: str, value: str, conditions: list[dict[str, Any]] | None = None) 
 
 
 def _config(config_id: str) -> dict[str, Any]:
-    # The value names the configuration, so an evaluation proves which one is in use.
-    flags = {"ordinary": _flag("ordinary", config_id)}
-    if config_id.endswith("semver"):
-        flags["semver"] = _flag("semver", "on", [{"attribute": "version", "operator": "SEMVER_GTE", "value": "1.2.3"}])
+    # The value of the shared flag names the configuration, so an evaluation proves which one is in use.
+    # The other flag exists only in this configuration, so it must disappear with it.
+    flags = {"shared": _flag("shared", config_id), config_id: _flag(config_id, "on")}
     return {
         "createdAt": "2026-01-01T00:00:00Z",
         "format": "SERVER",
@@ -59,7 +58,7 @@ def _config(config_id: str) -> dict[str, Any]:
 def _start(test_agent: TestAgentAPI, test_library: APMLibrary, config_id: str) -> None:
     deliver(test_agent, config_id=config_id, payload=_config(config_id), version=1)
     assert test_library.ffe_start()
-    assert _evaluate(test_library)["value"] == config_id
+    assert _evaluate(test_library) == config_id
 
 
 def _remove_all(test_agent: TestAgentAPI, *, version: int) -> None:
@@ -80,10 +79,10 @@ def _remove_all(test_agent: TestAgentAPI, *, version: int) -> None:
     raise AssertionError("The SDK did not report the removal of its configuration")
 
 
-def _evaluate(test_library: APMLibrary) -> dict[str, Any]:
+def _evaluate(test_library: APMLibrary, flag: str = "shared") -> str:
     return test_library.ffe_evaluate(
-        flag="ordinary", variation_type="STRING", default_value=DEFAULT, targeting_key="user", attributes={}
-    )
+        flag=flag, variation_type="STRING", default_value=DEFAULT, targeting_key="user", attributes={}
+    )["value"]
 
 
 @scenarios.parametric
@@ -101,16 +100,22 @@ class Test_FFE_RC_Config_Replacement:
 
         failures = []
         for swap in range(1, SWAPS + 1):
-            current = second if swap % 2 else first
+            current, previous = (second, first) if swap % 2 else (first, second)
+            test_agent.clear()  # Each wait logs every recorded request again.
             deliver(test_agent, config_id=current, payload=_config(current), version=swap + 1)
-            result = _evaluate(test_library)
-            if result["value"] != current:
-                failures.append((swap, current, result["value"], result.get("errorCode")))
-        assert not failures, f"{len(failures)}/{SWAPS} replacements lost the configuration: {failures}"
+            actual = [_evaluate(test_library, flag) for flag in ("shared", current, previous)]
+            expected = [current, "on", DEFAULT]
+            if actual != expected:
+                failures.append(f"replacement {swap}, {previous} by {current}: expected {expected}, got {actual}")
+        assert not failures, f"{len(failures)}/{SWAPS} replacements gave wrong values:\n" + "\n".join(failures)
+
+        # Only the replacement is assigned now, so removing it must clear the flags.
+        _remove_all(test_agent, version=SWAPS + 2)
+        assert _evaluate(test_library) == DEFAULT, f"{second} is still in use after its removal"
 
     @pytest.mark.parametrize("library_env", [ENV])
     def test_removing_the_only_path_clears_flags(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
         """An SDK must not survive replacements by ignoring removals."""
         _start(test_agent, test_library, BASE)
         _remove_all(test_agent, version=2)
-        assert _evaluate(test_library)["value"] == DEFAULT
+        assert _evaluate(test_library) == DEFAULT

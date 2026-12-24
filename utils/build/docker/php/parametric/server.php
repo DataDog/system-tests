@@ -387,8 +387,8 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
 
     if (getenv('DD_FEATURE_FLAGS_CONFIGURATION_SOURCE') === 'remote_config'
         && function_exists('dd_trace_internal_fn')) {
-        // PHP applies Remote Config when a request starts or on a CPU-time signal. This CLI server is one
-        // long request that mostly waits on I/O, so neither happens in time.
+        // PHP applies Remote Config when a request starts or when it is interrupted for an update. This CLI
+        // server is one long request, where only the first update arrived that way, so apply pending ones here.
         \dd_trace_internal_fn('process_remote_config');
     }
 
