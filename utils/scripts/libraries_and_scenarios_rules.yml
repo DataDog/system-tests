@@ -730,6 +730,11 @@ patterns:
         scenario_groups: null
         scenarios: [DEFAULT, TEST_THE_TEST]
 
+    # Same for this helper
+    tests/agent_forwarding.py:
+        scenario_groups: null
+        scenarios: [DEFAULT]
+
     tests/fuzzer/*:
         scenario_groups: exotics
         libraries: null

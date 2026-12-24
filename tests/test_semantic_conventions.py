@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 from utils import context, interfaces, features, scenarios, logger
 from utils.dd_types import DataDogLibrarySpan
 
+from .agent_forwarding import assert_tags_forwarded
+
 
 RUNTIME_LANGUAGE_MAP = {
     "nodejs": "javascript",
@@ -165,6 +167,7 @@ class Test_Meta:
             return True
 
         interfaces.library.validate_one_span(validator=validator)
+        assert_tags_forwarded("span.kind")
 
     def test_meta_http_url(self):
         """Validates that traces from an http framework carry a http.url meta tag, formatted as a URL"""
@@ -202,6 +205,7 @@ class Test_Meta:
             return True
 
         interfaces.library.validate_one_span(validator=validator)
+        assert_tags_forwarded("http.status_code")
 
     def test_meta_http_method(self):
         """Validates that traces from an http framework carry a http.method meta tag, with a legal HTTP method"""
@@ -236,6 +240,7 @@ class Test_Meta:
             return True
 
         interfaces.library.validate_one_span(validator=validator)
+        assert_tags_forwarded("http.method")
 
     def test_meta_language_tag(self):
         """Assert that all spans have required language tag."""
@@ -257,6 +262,7 @@ class Test_Meta:
         interfaces.library.validate_all_spans(validator=validator, allow_no_data=True)
         # checking that we have at least one root span
         assert len(list(interfaces.library.get_root_spans())) != 0, "Did not recieve any root spans to validate."
+        assert_tags_forwarded("language")
 
     def test_meta_component_tag(self):
         """Assert that all spans generated from a weblog_variant have component metadata tag matching integration name."""
@@ -287,6 +293,7 @@ class Test_Meta:
         interfaces.library.validate_all_spans(validator=validator, allow_no_data=True)
         # checking that we have at least one root span
         assert len(list(interfaces.library.get_root_spans())) != 0, "Did not recieve any root spans to validate."
+        assert_tags_forwarded("component")
 
     def test_meta_runtime_id_tag(self):
         """Assert that all spans generated from a weblog_variant have runtime-id metadata tag with some value."""
@@ -300,6 +307,7 @@ class Test_Meta:
         interfaces.library.validate_all_spans(validator=validator, allow_no_data=True)
         # checking that we have at least one root span
         assert len(list(interfaces.library.get_root_spans())) != 0, "Did not recieve any root spans to validate."
+        assert_tags_forwarded("runtime-id")
 
 
 @features.trace_global_tags
@@ -318,6 +326,7 @@ class Test_MetaDatadogTags:
             return True
 
         interfaces.library.validate_one_span(validator=validator)
+        assert_tags_forwarded("key1", "key2")
 
 
 @features.trace_data_integrity
@@ -331,3 +340,4 @@ class Test_MetricsStandardTags:
         assert spans, "Did not receive any root spans to validate."
         for span in spans:
             assert "process_id" in span["metrics"], "Root span expect a process_id metrics tag"
+        assert_tags_forwarded("process_id")

@@ -5,6 +5,8 @@
 from utils import context, interfaces, rfc, weblog, features, scenarios
 from utils._weblog import HttpResponse
 
+from .agent_forwarding import assert_tags_forwarded
+
 
 @features.security_events_metadata
 @scenarios.default
@@ -54,6 +56,8 @@ class Test_StandardTagsUrl:
             tags={"http.url": r"^.*/waf\?key1=val1&key2=val2&key3=val3$"},
             value_as_regular_expression=True,
         )
+        # trace-agent rewrites http.url: neither the query string nor what the library redacted must be altered
+        assert_tags_forwarded("http.url")
 
     def setup_url_with_sensitive_query_string_legacy(self):
         # pylint: disable=line-too-long
@@ -151,6 +155,7 @@ class Test_StandardTagsUserAgent:
         # system tests uses user-agent to ad a request id => allow anything at the end
         tags = {"http.useragent": r"Mistake Not \.\.\. .*"}
         interfaces.library.add_span_tag_validation(self.r, tags=tags, value_as_regular_expression=True)
+        assert_tags_forwarded("http.useragent")
 
 
 @features.security_events_metadata
@@ -331,6 +336,19 @@ class Test_StandardTagsClientIp:
             tag = f"http.request.headers.{header.lower()}"
             assert tag in meta
             assert meta[tag] == value
+
+        # AppSec sets a USER_KEEP priority on this trace, so trace-agent must forward it
+        agent_spans = interfaces.mocked_backend.get_spans_list(self.request_with_attack)
+        assert agent_spans, "Expected trace-agent to forward the trace holding an appsec event"
+        expected_tags = {
+            "appsec.event": meta["appsec.event"],
+            "http.client_ip": self.PUBLIC_IP,
+            "network.client.ip": meta["network.client.ip"],
+            **{f"http.request.headers.{header}": value for header, value in self.FORWARD_HEADERS.items()},
+        }
+        assert any({tag: span.get_tag(tag) for tag in expected_tags} == expected_tags for span in agent_spans), (
+            f"Expected trace-agent to forward {expected_tags}, got {[span.meta for span in agent_spans]}"
+        )
 
     def setup_client_ip_with_appsec_event_and_vendor_headers(self):
         self._setup_with_attack()
