@@ -1,0 +1,116 @@
+"""Flags must survive Remote Config replacing the active FFE_FLAGS configuration path.
+
+A client is assigned one complete configuration at a time, but the path of that
+configuration can change. The old path then disappears in the same response that
+delivers the new one, and only the new configuration may take effect.
+"""
+
+import time
+from typing import Any
+
+from tests.parametric.conftest import APMLibrary
+from tests.parametric.test_ffe.utils import RC_PRODUCT, deliver
+from utils import TestAgentAPI, features, pytest, scenarios
+
+BASE = "ufc-base"
+SEMVER = "ufc-base-v2-semver"
+DEPENDENT = "ufc-base-v3-dependent-flags"
+DEPENDENT_SEMVER = "ufc-base-v3-dependent-flags-semver"
+DEFAULT = "caller-default"
+SWAPS = 10
+
+ENV = {
+    "DD_EXPERIMENTAL_FLAGGING_PROVIDER_ENABLED": "true",
+    "DD_FEATURE_FLAGS_CONFIGURATION_SOURCE": "remote_config",
+    "DD_REMOTE_CONFIG_POLL_INTERVAL_SECONDS": "0.2",
+}
+
+
+def _flag(key: str, value: str, conditions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {
+        "key": key,
+        "enabled": True,
+        "variationType": "STRING",
+        "variations": {"on": {"key": "on", "value": value}},
+        "allocations": [
+            {
+                "key": "default",
+                "rules": [{"conditions": conditions}] if conditions else [],
+                "splits": [{"variationKey": "on", "shards": []}],
+                "doLog": False,
+            }
+        ],
+    }
+
+
+def _config(config_id: str) -> dict[str, Any]:
+    # The value names the configuration, so an evaluation proves which one is in use.
+    flags = {"ordinary": _flag("ordinary", config_id)}
+    if config_id.endswith("semver"):
+        flags["semver"] = _flag("semver", "on", [{"attribute": "version", "operator": "SEMVER_GTE", "value": "1.2.3"}])
+    return {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "format": "SERVER",
+        "environment": {"name": "system-tests"},
+        "flags": flags,
+    }
+
+
+def _start(test_agent: TestAgentAPI, test_library: APMLibrary, config_id: str) -> None:
+    deliver(test_agent, config_id=config_id, payload=_config(config_id), version=1)
+    assert test_library.ffe_start()
+    assert _evaluate(test_library)["value"] == config_id
+
+
+def _remove_all(test_agent: TestAgentAPI, *, version: int) -> None:
+    """Deliver an empty configuration set, then wait until the SDK reports that it processed it."""
+    previous_requests = len(test_agent.rc_requests())
+    test_agent.remove_remote_configs(version=version)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        for request in test_agent.rc_requests()[previous_requests:]:
+            state = request["body"]["client"]["state"]
+            # A removal has no acknowledgement of its own. The SDK reports the version of
+            # the empty set, and no longer reports any configuration for the product.
+            if state.get("targets_version") == version and not any(
+                config["product"] == RC_PRODUCT for config in state.get("config_states") or []
+            ):
+                return
+        time.sleep(0.05)
+    raise AssertionError("The SDK did not report the removal of its configuration")
+
+
+def _evaluate(test_library: APMLibrary) -> dict[str, Any]:
+    return test_library.ffe_evaluate(
+        flag="ordinary", variation_type="STRING", default_value=DEFAULT, targeting_key="user", attributes={}
+    )
+
+
+@scenarios.parametric
+@features.feature_flags_dynamic_evaluation
+class Test_FFE_RC_Config_Replacement:
+    @pytest.mark.parametrize("library_env", [ENV])
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [(BASE, SEMVER), (BASE, DEPENDENT), (BASE, DEPENDENT_SEMVER), (SEMVER, DEPENDENT_SEMVER)],
+    )
+    def test_flags_survive_path_replacement(
+        self, first: str, second: str, test_agent: TestAgentAPI, test_library: APMLibrary
+    ) -> None:
+        _start(test_agent, test_library, first)
+
+        failures = []
+        for swap in range(1, SWAPS + 1):
+            current = second if swap % 2 else first
+            deliver(test_agent, config_id=current, payload=_config(current), version=swap + 1)
+            result = _evaluate(test_library)
+            if result["value"] != current:
+                failures.append((swap, current, result["value"], result.get("errorCode")))
+        assert not failures, f"{len(failures)}/{SWAPS} replacements lost the configuration: {failures}"
+
+    @pytest.mark.parametrize("library_env", [ENV])
+    def test_removing_the_only_path_clears_flags(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """An SDK must not survive replacements by ignoring removals."""
+        _start(test_agent, test_library, BASE)
+        _remove_all(test_agent, version=2)
+        assert _evaluate(test_library)["value"] == DEFAULT

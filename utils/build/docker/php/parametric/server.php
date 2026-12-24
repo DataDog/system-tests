@@ -385,6 +385,12 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
         $ffeClient = new \DDTrace\FeatureFlags\Client();
     }
 
+    if (getenv('DD_FEATURE_FLAGS_CONFIGURATION_SOURCE') === 'remote_config'
+        && function_exists('dd_trace_internal_fn')) {
+        // PHP applies Remote Config updates when a request starts, but this CLI server is one long request.
+        \dd_trace_internal_fn('process_remote_config');
+    }
+
     $variationType = arg($req, 'variationType');
     $defaultValue = ffeNormalizeDefaultValue(arg($req, 'defaultValue'), $variationType);
     $targetingKey = arg($req, 'targetingKey');
