@@ -178,6 +178,31 @@ class Test_Client_Stats_With_Client_Obfuscation:
         for stat in sql_stats:
             assert "?" in stat["Resource"], f"Expected obfuscated resource (containing '?'), got '{stat['Resource']}'"
 
+        # trace-agent must forward the obfuscated resources, and their hits, as computed by the library
+        library_hits: dict[str, int] = {}
+        for stat in sql_stats:
+            library_hits[stat["Resource"]] = library_hits.get(stat["Resource"], 0) + stat["Hits"]
+
+        agent_hits: dict[str, int] = {}
+        for stat in interfaces.mocked_backend.get_stats():
+            if stat.get("Type") == "sql" and stat["Resource"].startswith("SELECT"):
+                agent_hits[stat["Resource"]] = agent_hits.get(stat["Resource"], 0) + stat["Hits"]
+
+        assert agent_hits == library_hits, (
+            f"Expected trace-agent to forward client-obfuscated stats untouched: got {agent_hits}, sent {library_hits}"
+        )
+
+        # Spans are obfuscated by trace-agent. Both obfuscations must agree, else stats can't be linked to traces.
+        span_resources = {
+            span.get_span_resource()
+            for _, span in interfaces.mocked_backend.get_spans()
+            if span.get_span_type() == "sql" and span.get_span_resource().startswith("SELECT")
+        }
+        assert span_resources, "Expected trace-agent to forward at least one SELECT span"
+        assert span_resources <= agent_hits.keys(), (
+            f"SQL spans and stats have different resources: {span_resources} vs {set(agent_hits)}"
+        )
+
 
 @features.client_side_stats_supported
 @scenarios.trace_stats_computation_future_obfuscation_version
@@ -629,6 +654,31 @@ class Test_Error_Sampler:
 
         agent_stats = list(interfaces.mocked_backend.get_stats())
         assert agent_stats, "Expected trace-agent to forward client-side stats to mocked_backend when sample rate is 0"
+
+    def setup_auto_reject_error_trace_rescued_by_agent(self):
+        # DD_TRACE_SAMPLE_RATE=0 results in USER_REJECT, which trace-agent drops before running its error sampler.
+        # An upstream AUTO_REJECT takes precedence over the sample rate, and lets the error sampler decide.
+        self.auto_reject_error_request = weblog.get(
+            "/status?code=500",
+            headers={
+                "x-datadog-trace-id": "1212121212121212121",
+                "x-datadog-parent-id": "34343434",
+                "x-datadog-sampling-priority": "0",  # AUTO_REJECT
+            },
+        )
+
+    def test_auto_reject_error_trace_rescued_by_agent(self):
+        """Test that the agent error sampler keeps an error trace rejected by the priority sampler"""
+        library_spans = [s for _, _, s in interfaces.library.get_spans(request=self.auto_reject_error_request)]
+        assert any(span.get("error") == 1 for span in library_spans), "The library must send the error trace"
+        priorities = {priority for span in library_spans if (priority := span.get_sampling_priority()) is not None}
+        assert priorities == {0}, "The library must honor the upstream AUTO_REJECT priority"
+
+        traces = [trace for _, trace in interfaces.mocked_backend.get_traces(self.auto_reject_error_request)]
+        assert traces, "Expected trace-agent error sampler to rescue the AUTO_REJECT error trace"
+        assert any("_dd.errors_sr" in span.metrics for trace in traces for span in trace.spans), (
+            "Expected the trace to be kept by the error sampler (_dd.errors_sr)"
+        )
 
 
 @features.client_side_stats_supported
