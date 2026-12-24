@@ -7,7 +7,7 @@ import re
 from utils import context, interfaces, rfc, weblog, features, scenarios
 from utils._weblog import HttpResponse
 
-from .agent_forwarding import assert_tags_forwarded
+from .agent_forwarding.utils import assert_tags_forwarded
 
 
 @features.security_events_metadata

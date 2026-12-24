@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from utils import context, interfaces, features, scenarios, logger
 from utils.dd_types import DataDogLibrarySpan
 
-from .agent_forwarding import assert_tags_forwarded
+from .agent_forwarding.utils import assert_tags_forwarded
 
 
 RUNTIME_LANGUAGE_MAP = {
