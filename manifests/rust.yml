@@ -762,7 +762,13 @@ manifest:
       excluded_weblog: [axum]
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled: missing_feature (runtime metrics are not implemented)
   tests/test_config_consistency.py::Test_Config_RuntimeMetrics_Enabled_WithRuntimeId: missing_feature (runtime metrics are not implemented)
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        axum: '>=0.7.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        axum: missing_feature
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags: "irrelevant (cgroup in weblog is 0::/, so this test can't work)"
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present:  # TODO: a lower version might be supported
     - declaration: missing_feature (datadog-meta-lang-interpreter not set)
