@@ -23,7 +23,7 @@ ENV DD_DATA_STREAMS_ENABLED=True
 ENV _DD_APPSEC_DEDUPLICATION_ENABLED=false
 ENV UWSGI_ENABLED=true
 
-CMD [ "app.sh" ]
+CMD ["./app.sh"]
 
 # docker build -f utils/build/docker/python.flask-poc.Dockerfile -t test .
 # docker run -ti -p 7777:7777 test
