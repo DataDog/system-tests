@@ -16,6 +16,13 @@ lang_variant:
           #https://www.digitalocean.com/community/tutorials/how-to-install-node-js-on-a-centos-7-server
           sudo yum -y install epel-release
           sudo yum -y install nodejs
+
+      - os_type: linux
+        os_distro: rpm
+        os_branch: centos_7_arm64
+        remote-command: |
+          sudo yum -y install epel-release
+          sudo yum -y install nodejs
        
 
 weblog:

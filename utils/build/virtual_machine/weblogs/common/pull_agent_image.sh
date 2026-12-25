@@ -36,7 +36,7 @@ fi
 
 agent_compose_image() {
     awk -v version="${DD_AGENT_VERSION}" '
-        /^[[:space:]]*image:[[:space:]]*/ {
+        /^[ \t]*image:[ \t]*/ {
             gsub(/\$\{DD_AGENT_VERSION\}/, version, $2)
             print $2
             exit

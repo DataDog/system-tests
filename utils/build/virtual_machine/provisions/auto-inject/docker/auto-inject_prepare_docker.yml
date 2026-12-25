@@ -36,6 +36,20 @@
         sudo docker-compose --version
     - os_type: linux
       os_distro: rpm
+      os_branch: centos_7_arm64 # CentOS override
+      remote-command: |
+        set -e
+        # get.docker.com runs yum makecache and then asks for docker-model-plugin, which el7 does not ship.
+        # Last docker-ce build for el7 is 26.1.4, same pin as rhel_7_amd64.
+        sudo yum install -y https://vault.centos.org/altarch/7.9.2009/extras/aarch64/Packages/container-selinux-2.107-3.el7.noarch.rpm https://vault.centos.org/altarch/7.9.2009/extras/aarch64/Packages/slirp4netns-0.4.3-4.el7_8.aarch64.rpm https://vault.centos.org/altarch/7.9.2009/extras/aarch64/Packages/fuse3-libs-3.6.1-4.el7.aarch64.rpm https://vault.centos.org/altarch/7.9.2009/extras/aarch64/Packages/fuse-overlayfs-0.7.2-6.el7_8.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/docker-ce-rootless-extras-26.1.4-1.el7.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/docker-compose-plugin-2.27.1-1.el7.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/docker-buildx-plugin-0.14.1-1.el7.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/docker-ce-cli-26.1.4-1.el7.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/docker-ce-26.1.4-1.el7.aarch64.rpm https://download.docker.com/linux/centos/7/aarch64/stable/Packages/containerd.io-1.6.33-3.1.el7.aarch64.rpm
+        sudo systemctl enable docker.service
+        sudo systemctl start docker.service
+        sudo docker info
+        sudo curl --fail --retry 3 --retry-delay 5 -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/bin/docker-compose
+        sudo chmod +x /usr/bin/docker-compose
+        sudo docker-compose --version
+    - os_type: linux
+      os_distro: rpm
       os_branch: centos_8_amd64 # CentOS override
       remote-command: |
         # Remove conflicting packages that may interfere with Docker
