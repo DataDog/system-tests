@@ -232,6 +232,23 @@ class Test_LibraryHeaders_V1(BaseLibraryHeaders):
         assert not rejected, f"The agent rejected V1 trace payloads: {rejected}"
         assert any(_trace_count(data) > 0 for data in requests), "No V1 trace payload with trace chunks was sent"
 
+    def test_v1_traces_follow_spec(self):
+        """V1 trace payloads break no rule of the V1 spec
+
+        The proxy records the violations it finds while decoding, in the ``v1_violations`` field of the request.
+        The agent does not reject all of them, e.g. a trace ID that is not 16 bytes long.
+        """
+
+        requests = list(interfaces.library.get_data("/v1.0/traces"))
+        assert requests, "No V1 trace payload was sent"
+
+        violations = [
+            f"{data['log_filename']}: {violation['rule']} at {violation['path']}: {violation['message']}"
+            for data in requests
+            for violation in data["request"].get("v1_violations", [])
+        ]
+        assert not violations, "Library sent V1 trace payloads breaking the V1 spec:\n" + "\n".join(violations)
+
 
 @features.trace_data_integrity
 class Test_ValidUTF8:

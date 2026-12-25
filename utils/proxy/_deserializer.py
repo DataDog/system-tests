@@ -31,7 +31,13 @@ from ._decoders.protobuf_schemas import MetricPayload, TracePayload, SketchPaylo
 from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
 from .trace_bytes_decoding import unpack_trace_bytes_msgpack
 from ._utf8_validation import check_lone_surrogates, collect_invalid_utf8, decode_utf8, unpackb
-from .traces.trace_v1 import deserialize_v1_trace, _uncompress_agent_v1_trace, decode_appsec_s_value
+from .traces.trace_v1 import (
+    V1Violation,
+    collect_v1_violations,
+    deserialize_v1_trace,
+    _uncompress_agent_v1_trace,
+    decode_appsec_s_value,
+)
 from .traces.otlp_v1 import deserialize_otlp_v1_trace
 from .utils import logger
 
@@ -414,8 +420,9 @@ def deserialize(
     export_content_files_to: str | None,
 ):
     invalid_utf8: list[str] = []
+    v1_violations: list[V1Violation] = []
     try:
-        with collect_invalid_utf8() as invalid_utf8:
+        with collect_invalid_utf8() as invalid_utf8, collect_v1_violations() as v1_violations:
             data[key]["content"] = deserialize_http_message(
                 data["path"], data[key], content, interface, key, export_content_files_to
             )
@@ -439,6 +446,9 @@ def deserialize(
     # stored even if deserialization failed afterward, so that the invalid UTF-8 is not hidden by the failure
     if invalid_utf8:
         data[key]["invalid_utf8"] = invalid_utf8
+    # ETP/v1 payloads (/v1.0/traces): the rules of the v1 spec broken by the payload, also kept on failure
+    if v1_violations:
+        data[key]["v1_violations"] = v1_violations
 
 
 # if __name__ == "__main__":
