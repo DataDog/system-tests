@@ -1,0 +1,77 @@
+# Ephyra properties
+
+Each file `tests/parametric/ephyra/test_<property>.py` checks one property of the tracer, in the PARAMETRIC scenario,
+over a list of cases. These tests are a bug-finding tool: they never run in CI and have no manifest entries.
+`tests/parametric/ephyra/conftest.py` collects them only when `EPHYRA_PARAMETRIC=1`, `EPHYRA_PARAMETRIC_CASES` or
+`EPHYRA_PARAMETRIC_PIPE` is set. With `EPHYRA_PARAMETRIC=1`, a test evaluates the cases checked in next to it in
+`<property>_cases.json`: seed cases and earlier counterexamples. This driver runs
+[Ephyra](https://github.com/datadog-labs/ephyra) to explore more: it generates random cases, sends them to the test
+and shrinks the failures. The first argument (required) picks the property:
+
+- `dm`: inbound Datadog headers (ids, a sampling priority, `_dd.p.dm=-N` with N in 0..=255, 0-3 extra `_dd.p.*` tags,
+  optional origin); the outbound `x-datadog-tags` keeps `_dd.p.dm=-N`.
+
+One `./run.sh PARAMETRIC` run serves every case (random search and shrinking) from a single library container:
+the driver and the test exchange one JSON line per case over two FIFOs (`EPHYRA_PARAMETRIC_PIPE`).
+
+```sh
+cd utils/formal_verification/ephyra
+EPHYRA_SEED=42 cargo run -- dm                    # 200 cases by default (EPHYRA_TESTS=N to change)
+EPHYRA_REPLAY=<seed:iteration> cargo run -- dm    # replay a reported failure
+TEST_LIBRARY=golang cargo run -- dm               # another library (python by default)
+SKIP_PARAMETRIC_BUILD=1 cargo run -- dm           # pass --skip-parametric-build to run.sh
+LIBRARY_ENV='{"DD_TRACE_PROPAGATION_STYLE":"datadog"}' cargo run -- dm  # add/override library env vars
+# from the repo root, evaluate the checked-in cases, or given ones:
+EPHYRA_PARAMETRIC=1 TEST_LIBRARY=python ./run.sh PARAMETRIC tests/parametric/ephyra/test_dm.py
+EPHYRA_PARAMETRIC_CASES='[{"trace_id":1,"parent_id":1,"priority":1,"dm":14,"tags":[],"origin":null}]' \
+  TEST_LIBRARY=python ./run.sh PARAMETRIC tests/parametric/ephyra/test_dm.py
+```
+
+Exit codes: 0 the property held, 1 it failed (the report shows the shrunk case and the replay string), 2 infra problem
+(pytest stopped before serving cases, or a case raised something other than a property failure): the driver stops
+instead of shrinking. An exception raised by the tracer or the test server for a case is reported this way too, not as
+a property failure. The test discards inapplicable cases (e.g. dm cases without both a priority and a dm) before the
+round trip. Each failure kind is shrunk separately. Failures are remembered in `.ephyra/regressions` (not committed)
+and replayed first on the next run.
+
+A counterexample (the JSON case printed by the driver, `ephyra_parametric: <case> FAILED: ...`) becomes a regular
+parametric test, which runs in CI and gets its own manifest entries for the failing libraries. The case can also be
+added to `tests/parametric/ephyra/<property>_cases.json`, with a `note` naming the issue, to replay it by hand.
+Checked-in cases must not be discarded by the test.
+
+## Layout
+
+- `tests/parametric/ephyra/utils.py`: the test side shared by every property (`run_property`, `Discard`, `Failure`,
+  `library_env`, `load_json`) and the protocol; `conftest.py`: collects the tests only on request.
+- `src/server.rs`: the `./run.sh PARAMETRIC` process and its FIFOs; `src/runner.rs`: the Ephyra run loop.
+- `src/generators/<property>.rs`: one generator per property; `src/generators/mod.rs`: the list of properties.
+
+## Adding a property
+
+1. `tests/parametric/ephyra/test_<name>.py`: a check that raises `Discard` for inapplicable cases and
+   `Failure(kind, message)` when the property fails (`kind` is a short constant: one shrink per kind), and one test
+   calling `run_property`. Request `test_agent` when the check looks at what the library sends to the agent:
+
+   ```python
+   def check_service(test_library: APMLibrary, test_agent: TestAgentAPI, case: dict) -> None:
+       with test_library.dd_start_span(name="op", service=case["service"]):
+           pass
+       test_library.dd_flush()
+       span = find_only_span(test_agent.wait_for_num_traces(1, clear=True))
+       if span["service"] != case["service"]:
+           raise Failure("service changed", f"sent {case['service']!r}, the agent got {span['service']!r}")
+
+
+   @features.not_reported
+   @scenarios.parametric
+   class Test_Ephyra_Service:
+       @features.<feature>
+       @pytest.mark.parametrize("library_env", [library_env({})])
+       def test_service(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+           run_property("service", test_library, partial(check_service, test_library, test_agent))
+   ```
+
+2. `tests/parametric/ephyra/<name>_cases.json`: the seed cases (none of them discarded). No manifest entries.
+3. `src/generators/<name>.rs`: the case type, its generator, its JSON and `pub fn run(server: &mut Server) -> bool`
+   calling `runner::run(server, "<name>", cases(), to_json, failures)`.
+4. `src/generators/mod.rs`: `mod <name>;` and an entry in `PROPERTIES`.
