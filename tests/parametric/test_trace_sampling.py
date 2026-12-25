@@ -569,6 +569,53 @@ class Test_Trace_Sampling_Tags_Feb2024_Revision:
 
         self.assert_matching_span(test_agent, span.trace_id, span.span_id, name="matching-span", service="test")
 
+    @pytest.mark.parametrize(
+        ("library_env", "tag_value"),
+        [
+            (tag_sampling_env("1000000"), 1000000),
+            (tag_sampling_env("12345678"), 12345678),
+            (tag_sampling_env("1234567?"), 12345678),
+        ],
+    )
+    def test_metric_matching_large_integer(self, test_agent: TestAgentAPI, test_library: APMLibrary, tag_value: int):
+        """Tests that an integer metric is matched as its plain decimal representation, also from 1e6 up"""
+        with test_library, test_library.dd_start_span(name="matching-span", service="test") as span:
+            span.set_metric("tag", tag_value)
+
+        self.assert_matching_span(test_agent, span.trace_id, span.span_id, name="matching-span", service="test")
+
+    @pytest.mark.parametrize(
+        ("library_env", "tag_value"),
+        [
+            (tag_sampling_env("2147483648"), 2147483648),
+            (tag_sampling_env("3000000000"), 3000000000),
+        ],
+    )
+    def test_metric_matching_integer_beyond_int32(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, tag_value: int
+    ):
+        """Tests that an integer metric above the 32-bit range is matched as its plain decimal representation"""
+        with test_library, test_library.dd_start_span(name="matching-span", service="test") as span:
+            span.set_metric("tag", tag_value)
+
+        self.assert_matching_span(test_agent, span.trace_id, span.span_id, name="matching-span", service="test")
+
+    @pytest.mark.parametrize(
+        ("library_env", "tag_value"),
+        [
+            (tag_sampling_env("*.*"), 10892221),
+            (tag_sampling_env("*e*"), 1000000),
+        ],
+    )
+    def test_metric_mismatch_exponent_notation(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, tag_value: int
+    ):
+        """Tests that an integer metric is not matched as an exponent notation such as 1.0892221e+07"""
+        with test_library, test_library.dd_start_span(name="mismatching-span", service="test") as span:
+            span.set_metric("tag", tag_value)
+
+        self.assert_mismatching_span(test_agent, span.trace_id, span.span_id, name="mismatching-span", service="test")
+
     @pytest.mark.parametrize("library_env", [tag_sampling_env("20"), tag_sampling_env("2*"), tag_sampling_env("2?")])
     def test_metric_mismatch_non_integer(self, test_agent: TestAgentAPI, test_library: APMLibrary):
         """Tests that any non-integer metrics mismatch patterns -- other than any patterns"""
