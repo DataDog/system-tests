@@ -609,13 +609,13 @@
                     "alma_linux",
                     "fedora",
                     "fedora41",
-                    "debian",
                     "rhel_7_amd64",
                     "windows"
                 ],
                 "excluded_os_names": [
-                    "RedHat_9_0_amd64",
-                    "RedHat_9_0_arm64",
+                    "Debian_11_amd64",
+                    "Debian_11_arm64",
+                    "Debian_12_arm64",
                     "Ubuntu_24_10_amd64",
                     "Ubuntu_24_10_arm64",
                     "Ubuntu_25_04_amd64",
