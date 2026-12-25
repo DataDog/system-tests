@@ -271,10 +271,13 @@ manifest:
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_generation_disabled: missing_feature (128 bit traceid is always enabled)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_generation_enabled: missing_feature (APMSP-2059)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation: missing_feature (APMSP-2059)
+  ? tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_malformed_tid_with_64_bit_traceparent
+  : missing_feature (APMSP-2059)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_in_chunk_root: missing_feature (APMSP-2059)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_in_trace_chunk: missing_feature (APMSP-2059)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_inconsistent: missing_feature (APMSP-2059)
   tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_malformed: missing_feature (APMSP-2059)
+  tests/parametric/test_128_bit_traceids.py::Test_128_Bit_Traceids::test_w3c_128_bit_propagation_tid_with_64_bit_traceparent: missing_feature (APMSP-2059)
   tests/parametric/test_config_consistency.py: '>=0.2.1'  # Modified by easy win activation script
   tests/parametric/test_config_consistency.py::Test_Config_Dogstatsd: v0.3.3
   tests/parametric/test_config_consistency.py::Test_Config_RateLimit::test_default_trace_rate_limit: '>=0.4.1-dev+926c77a'  # Created by easy win activation script
