@@ -92,7 +92,8 @@ def dict_is_in_array(needle: dict, haystack: list, *, allow_additional_fields: b
     return False
 
 
-def rc_check_request(data: dict, expected: dict, *, caching: bool):
+def rc_check_request(data: dict, expected: dict, *, caching: bool, previous_products: set[str] | None = None):
+    """Checks a request against the expected one. previous_products are the products listed by the previous request"""
     content = data["request"]["content"]
     client_state = content["client"]["state"]
     expected_client_state = expected["client"]["state"]
@@ -102,9 +103,23 @@ def rc_check_request(data: dict, expected: dict, *, caching: bool):
         # if it's not included we assume it to be 0 in the agent.
         # Our test suite will always emit SOMETHING for this
         expected_targets_version = expected_client_state.get("targets_version")
+
+        # The agent only sends configs when the reported version differs from its latest one, whatever products
+        # are listed. A request that adds a product must then report 0, or it never gets the configs of that product.
+        added_products = (
+            set(content["client"].get("products", [])) - previous_products if previous_products is not None else set()
+        )
+        if added_products:
+            expected_targets_version = 0
+
         targets_version = client_state.get("targets_version", 0)
         assert targets_version == expected_targets_version, (
             f"targetsVersion was expected to be {expected_targets_version}, not {targets_version}"
+            + (
+                f" (the request adds the products {sorted(added_products)}, so it must report 0)"
+                if added_products
+                else ""
+            )
         )
 
         # verify that the tracer is properly storing and reporting on its config state
@@ -205,15 +220,23 @@ class Test_RemoteConfigurationUpdateSequenceFeatures(RemoteConfigurationFieldsBa
             asm_features_expected_requests = json.load(f)
 
         self.assert_client_fields()
+        previous_products: set[str] | None = None
 
         def validate(data: dict) -> bool:
             """Helper to validate config request content"""
+            nonlocal previous_products
 
             if not self.response_has_been_overwritten(data):
                 return False
 
             logger.info(f"validating request number {self.request_number}")
-            rc_check_request(data, asm_features_expected_requests[self.request_number], caching=True)
+            rc_check_request(
+                data,
+                asm_features_expected_requests[self.request_number],
+                caching=True,
+                previous_products=previous_products,
+            )
+            previous_products = set(data["request"]["content"]["client"].get("products", []))
 
             self.python_request_number += 1
             if (
@@ -398,15 +421,23 @@ class Test_RemoteConfigurationUpdateSequenceFeaturesNoCache(RemoteConfigurationF
             asm_features_expected_requests = json.load(f)
 
         self.assert_client_fields()
+        previous_products: set[str] | None = None
 
         def validate(data: dict) -> bool:
             """Helper to validate config request content"""
+            nonlocal previous_products
 
             if not self.response_has_been_overwritten(data):
                 return False
 
             logger.info(f"validating request number {self.request_number}")
-            rc_check_request(data, asm_features_expected_requests[self.request_number], caching=False)
+            rc_check_request(
+                data,
+                asm_features_expected_requests[self.request_number],
+                caching=False,
+                previous_products=previous_products,
+            )
+            previous_products = set(data["request"]["content"]["client"].get("products", []))
 
             self.request_number += 1
 
