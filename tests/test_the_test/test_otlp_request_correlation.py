@@ -10,6 +10,7 @@ from utils import features, scenarios
 from utils._weblog import HttpResponse
 from utils.dd_constants import SpanKind
 from utils.interfaces._mocked_backend import _MockedBackendInterfaceValidator
+from utils.interfaces import is_otel_http_client_span
 from utils.interfaces._open_telemetry import OpenTelemetryInterfaceValidator
 
 
@@ -227,3 +228,32 @@ def test_mocked_backend_get_otel_spans_raises_on_deserialization_failure(tmp_pat
 
     with pytest.raises(ValueError, match="could not be deserialized"):
         list(interface.get_otel_spans(with_api_key="weblog-key"))
+
+
+@features.not_reported
+@scenarios.test_the_test
+@pytest.mark.parametrize(
+    ("span", "expected"),
+    [
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.request.method": "GET"}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.method": "POST"}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"url.full": "https://example.com/path"}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.url": "http://weblog:7777/"}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.response.status_code": 200}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.status_code": 0}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.host": "example.com"}}, True),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"span.type": "http"}}, True),
+        ({"kind": "SPAN_KIND_CLIENT", "attributes": {"http.request.method": "GET"}}, True),
+        ({"kind": "3", "attributes": {"url.full": "http://example.com/"}}, True),
+        ({"kind": SpanKind.SERVER.value, "attributes": {"http.request.method": "GET"}}, False),
+        ({"kind": SpanKind.INTERNAL.value, "attributes": {"http.request.method": "GET"}}, False),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"db.system": "postgresql", "server.address": "db"}}, False),
+        ({"kind": SpanKind.CLIENT.value, "type": "http.client.request", "attributes": {}}, False),
+        ({"kind": SpanKind.CLIENT.value, "attributes": {"http.url": ""}}, False),
+        ({"kind": SpanKind.CLIENT.value, "attributes": []}, False),
+        ({"kind": SpanKind.CLIENT.value, "attributes": None}, False),
+        ({"kind": True, "attributes": {"http.request.method": "GET"}}, False),
+    ],
+)
+def test_is_otel_http_client_span(span: dict[str, Any], *, expected: bool) -> None:
+    assert is_otel_http_client_span(span) is expected
