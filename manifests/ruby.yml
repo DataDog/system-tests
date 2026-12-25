@@ -2759,6 +2759,7 @@ manifest:
     - declaration: missing_feature (The flag selection provider option is not implemented)
       component_version: <2.50.0
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
+  tests/parametric/test_ffe/test_rc_config_replacement.py: '>=2.50.0'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: '>=2.50.0'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging:  # TODO: a lower version might be supported

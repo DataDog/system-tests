@@ -385,6 +385,12 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
         $ffeClient = new \DDTrace\FeatureFlags\Client();
     }
 
+    if (function_exists('dd_trace_internal_fn')) {
+        // The middleware's finalize_telemetry call unregisters this process from Remote Config notifications,
+        // so apply pending updates here.
+        \dd_trace_internal_fn('process_remote_config');
+    }
+
     $variationType = arg($req, 'variationType');
     $defaultValue = ffeNormalizeDefaultValue(arg($req, 'defaultValue'), $variationType);
     $targetingKey = arg($req, 'targetingKey');
