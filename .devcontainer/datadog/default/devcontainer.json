@@ -1,0 +1,27 @@
+// Dev container for Datadog Workspaces: `workspaces create <name> --repo DataDog/system-tests`
+// See README.md in this folder.
+{
+  "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
+  // Ubuntu 24.04 ships python3.12, the version required by system-tests. GBI "release" gets security fixes
+  "image": "registry.ddbuild.io/images/base/gbi-ubuntu_2404:release",
+  "remoteUser": "bits",
+  // Required by Workspaces to launch the ssh and docker daemons
+  "containerUser": "root",
+  // Port 22 is required by Workspaces
+  "forwardPorts": [22],
+  "features": {
+    "registry.ddbuild.io/workspaces/features/base:0.4.163372757": {},
+    "registry.ddbuild.io/workspaces/features/claude-code:0.1.162644140": {},
+    "./features/system-tests": {}
+  },
+  "waitFor": "postCreateCommand",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "timonwong.shellcheck"
+      ]
+    }
+  }
+}
