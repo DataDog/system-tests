@@ -16,7 +16,7 @@
 # * .NET:          ghcr.io/datadog/dd-trace-dotnet
 # * Java:          S3
 # * Java Lambda:   S3 (same binary as Java)
-# * PHP:           ghcr.io/datadog/dd-trace-php
+# * PHP:           S3 (dev/branches) / ghcr.io/datadog/dd-trace-php (prod)
 # * Node.js:       Direct from github source
 # * Node.js Lambda: Fetch from GitHub Actions artifact
 # * C++:           Direct from github source
@@ -278,41 +278,67 @@ elif [ "$TARGET" = "ruby" ]; then
     echo "Using $(cat ruby-load-from-bundle-add)"
 
 elif [ "$TARGET" = "php" ]; then
-    rm -rf ./*.tar.gz
+    NORMALIZED_BRANCH=""
+    if [ "${VERSION:-}" = 'prod' ]; then
+        if [ -n "${LIBRARY_TARGET_BRANCH:-}" ]; then
+            echo "Target branches can only be used with the development php packages" >&2
+            exit 1
+        fi
+    elif [ "${VERSION:-}" = 'dev' ]; then
+        if [ -n "${LIBRARY_TARGET_BRANCH:-}" ] && [ "${LIBRARY_TARGET_BRANCH}" != "master" ]; then
+            # Match dd-trace-php's "publish bundles for system tests" branch slug normalization across Linux and macOS.
+            NORMALIZED_BRANCH=$(printf '%s' "$LIBRARY_TARGET_BRANCH" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-+//' | LC_ALL=C cut -c1-63 | LC_ALL=C sed -E 's/-+$//')
+            if [ -z "$NORMALIZED_BRANCH" ] || [ "$NORMALIZED_BRANCH" = "master" ]; then
+                echo "Invalid PHP target branch '${LIBRARY_TARGET_BRANCH}' (normalized to '${NORMALIZED_BRANCH}')" >&2
+                exit 1
+            fi
+        fi
+    else
+        echo "Don't know how to load version ${VERSION:-} for $TARGET" >&2
+        exit 1
+    fi
+
+    rm -rf ./*.tar.gz ./datadog-setup.php ./temp
+    trap 'rm -rf ./temp' EXIT
     mkdir -p temp
 
-    if [ "${VERSION:-}" = 'prod' ]; then
+    if [ "${VERSION}" = 'prod' ]; then
         ../utils/scripts/docker_base_image.sh ghcr.io/datadog/dd-trace-php/dd-library-php:latest ./temp
+    else
+        case "${DOCKER_DEFAULT_PLATFORM:-${DOCKER_PLATFORM:-$(uname -m)}}" in
+            *arm64*|*aarch64*) PHP_ARCH="aarch64" ;;
+            *amd64*|*x86_64*) PHP_ARCH="x86_64" ;;
+            *) PHP_ARCH=$(uname -m) ;;
+        esac
 
-    elif [ -n "${LIBRARY_TARGET_BRANCH:-}" ]; then
-        # Match GitLab's CI_COMMIT_REF_SLUG: lowercase, non-alphanumeric → '-', collapse, truncate to 63 bytes and trim
-        NORMALIZED_BRANCH=$(echo "$LIBRARY_TARGET_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g;s/-\+/-/g;s/^-//;s/-$//' | cut -c1-63 | sed 's/-$//')
-        ghcr_login_if_token_set
-        ../utils/scripts/docker_base_image.sh \
-            "ghcr.io/datadog/dd-trace-php/dd-library-php:${NORMALIZED_BRANCH}" \
-            ./temp
+        PHP_S3_BASE="https://s3.us-east-1.amazonaws.com/dd-trace-php-builds"
+        if [ -n "$NORMALIZED_BRANCH" ]; then
+            SETUP_URL="${PHP_S3_BASE}/branches/${NORMALIZED_BRANCH}/datadog-setup.php"
+            TARBALL_BASE="${PHP_S3_BASE}/branches/${NORMALIZED_BRANCH}"
+        else
+            SETUP_URL="${PHP_S3_BASE}/latest/datadog-setup.php"
+            TARBALL_BASE="${PHP_S3_BASE}"
+        fi
 
-    elif [ "${VERSION:-}" = 'dev' ]; then
-        URL="https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/latest/datadog-setup.php"
-        echo "Downloading datadog-setup.php from: $URL"
-        curl --retry 3 --retry-delay 5 --retry-connrefused --retry-all-errors --fail --location --silent --show-error --output ./temp/datadog-setup.php "$URL"
+        echo "Downloading datadog-setup.php from: ${SETUP_URL}"
+        curl --retry 3 --retry-delay 5 --retry-connrefused --retry-all-errors --fail --location --silent --show-error --output ./temp/datadog-setup.php "${SETUP_URL}"
         echo "datadog-setup.php downloaded"
 
-        VERSION_HASH=$(grep "define('RELEASE_VERSION'" ./temp/datadog-setup.php | sed -E "s/.*urlencode\('([^']+)'\).*/\1/")
-        if [ -z "$VERSION_HASH" ]; then
-            echo "Failed to extract VERSION_HASH from datadog-setup.php"
+        VERSION_HASH=$(sed -nE \
+            -e "s/.*define\('RELEASE_VERSION', urlencode\('([^']+)'\)\).*/\1/p" \
+            -e "s/.*const RELEASE_VERSION = '([^']+)'.*/\1/p" \
+            ./temp/datadog-setup.php)
+        VERSION_HASH=${VERSION_HASH%%$'\n'*}
+        if [ -z "$VERSION_HASH" ] || [ "$VERSION_HASH" = "@release_version@" ]; then
+            echo "Failed to extract VERSION_HASH from datadog-setup.php" >&2
             exit 1
         fi
 
         VERSION_HASH_ENCODED=${VERSION_HASH//+/%2B}
-        URL="https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/${VERSION_HASH_ENCODED}/dd-library-php-${VERSION_HASH_ENCODED}-$(arch)-linux-gnu.tar.gz"
+        URL="${TARBALL_BASE}/${VERSION_HASH_ENCODED}/dd-library-php-${VERSION_HASH_ENCODED}-${PHP_ARCH}-linux-gnu.tar.gz"
         echo "Downloading dd-library-php from: $URL"
-        curl --retry 3 --retry-delay 5 --retry-connrefused --retry-all-errors --fail --location --silent --show-error --output "./temp/dd-library-php-${VERSION_HASH}-$(arch)-linux-gnu.tar.gz" "$URL"
-        echo "dd-library-php $(arch) downloaded"
-
-    else
-        echo "Don't know how to load version ${VERSION:-} for $TARGET"
-        exit 1
+        curl --retry 3 --retry-delay 5 --retry-connrefused --retry-all-errors --fail --location --silent --show-error --output "./temp/dd-library-php-${VERSION_HASH}-${PHP_ARCH}-linux-gnu.tar.gz" "$URL"
+        echo "dd-library-php ${PHP_ARCH} downloaded"
     fi
 
     mv ./temp/dd-library-php*.tar.gz . && mv ./temp/datadog-setup.php . && rm -rf ./temp
