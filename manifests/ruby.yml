@@ -3097,6 +3097,15 @@ manifest:
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_flare_content_with_debug: missing_feature  # Created by easy win activation script
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_flare_with_debug: missing_feature  # Created by easy win activation script
   tests/parametric/test_tracer_flare.py::TestTracerFlareV1::test_tracer_profiling_notracing_flare_content: missing_feature  # Created by easy win activation script
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_asm_config_delivered: missing_feature (no remote AppSec activation)
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_ffe_config_delivered:
+    - weblog_declaration:
+        "*": irrelevant
+        rails72: v2.23.0-dev
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_live_debugging_config_delivered
+  : bug (APMAPI-3022)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_new_product_requests_all_targets
+  : bug (APMAPI-3022)
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationExtraServices: missing_feature
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationUpdateSequenceASMDD: v1.13.0
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationUpdateSequenceASMDDNoCache: missing_feature

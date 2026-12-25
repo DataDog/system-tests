@@ -3660,6 +3660,12 @@ manifest:
   tests/remote_config:
     - weblog_declaration:
         aiohttp: v4.16.0  # TODO: a lower version might be supported
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_asm_config_delivered: bug (APMAPI-3022)
+  tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_ffe_config_delivered: v4.0.0
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_live_debugging_config_delivered
+  : bug (APMAPI-3022)
+  ? tests/remote_config/test_product_added_after_poll.py::Test_RemoteConfigProductAddedAfterPoll::test_new_product_requests_all_targets
+  : bug (APMAPI-3022)
   tests/remote_config/test_remote_configuration.py::Test_RemoteConfigurationExtraServices:
     - weblog_declaration:
         "*": v2.1.1
