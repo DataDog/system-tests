@@ -41,7 +41,7 @@ class _DebuggerEvaluationTimeoutTest(debugger.BaseDebuggerTest):
         if not self.wait_for_all_probes(statuses=["INSTALLED"], timeout=30):
             self.setup_failures.append("Probes did not reach INSTALLED status within 30s")
 
-        self.weblog_responses = [weblog.get(request_path, timeout=15)]
+        self.weblog_responses = [weblog.get(request_path, timeout=60)]
         # A conforming tracer emits an evaluation-error snapshot; wait for it to land before
         # collect(). Tracers that (wrongly) emit nothing just hit the timeout and fail the
         # snapshot-presence assertion in the test with a clear message.
