@@ -321,13 +321,17 @@ class Test_OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE:
 
     @pytest.mark.parametrize(
         ("library_env", "expected"),
-        [
-            pytest.param(LIBRARY_ENV, "delta", id="unset"),
-            pytest.param({**LIBRARY_ENV, VARIABLE_NAME: "DELTA"}, "delta", id="DELTA"),
-        ],
+        [pytest.param({**LIBRARY_ENV, VARIABLE_NAME: "DELTA"}, "delta", id="DELTA")],
     )
     def test_exported_payload(self, test_agent: TestAgentAPI, test_library: APMLibrary, expected: str) -> None:
         """Preserve the original test's values, attributes, timestamps, and histogram buckets."""
+        _assert_temporality(test_agent, test_library, expected, check_payload=True)
+
+    @pytest.mark.parametrize(("library_env", "expected"), [pytest.param(LIBRARY_ENV, "delta", id="unset")])
+    def test_exported_payload_datadog_default(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, expected: str
+    ) -> None:
+        """The same payload checks with Datadog's Delta default, kept apart from the OpenTelemetry cases."""
         _assert_temporality(test_agent, test_library, expected, check_payload=True)
 
     @pytest.mark.parametrize(
