@@ -442,13 +442,16 @@ func main() {
 	}()
 
 	c := make(chan os.Signal, 1)
-	signal.Notify(c, syscall.SIGTERM)
+	signal.Notify(c, syscall.SIGTERM, syscall.SIGINT)
+	defer signal.Stop(c)
 	<-c
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Bound HTTP shutdown below Docker's 10s SIGKILL grace period so deferred
+	// profiler.Stop() and tracer.Stop() still run and flush before exit.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := r.Shutdown(ctx); err != nil {
-		logrus.Fatalf("HTTP shutdown error: %v", err)
+		logrus.Errorf("HTTP shutdown error: %v", err)
 	}
 
 }
