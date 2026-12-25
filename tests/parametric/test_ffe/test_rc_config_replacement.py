@@ -43,10 +43,15 @@ def _flag(key: str, value: str) -> dict[str, Any]:
     }
 
 
-def _config(config_id: str) -> dict[str, Any]:
-    # The value of the shared flag names the configuration, so an evaluation proves which one is in use.
+def _shared_value(config_id: str, version: int) -> str:
+    return f"{config_id}@{version}"
+
+
+def _config(config_id: str, version: int) -> dict[str, Any]:
+    # The value of the shared flag names the configuration and its version, so an evaluation proves which one is
+    # in use, and that a path used before does not bring back its old content.
     # The other flag exists only in this configuration, so it must disappear with it.
-    flags = {"shared": _flag("shared", config_id), config_id: _flag(config_id, "on")}
+    flags = {"shared": _flag("shared", _shared_value(config_id, version)), config_id: _flag(config_id, "on")}
     return {
         "createdAt": "2026-01-01T00:00:00Z",
         "format": "SERVER",
@@ -56,9 +61,9 @@ def _config(config_id: str) -> dict[str, Any]:
 
 
 def _start(test_agent: TestAgentAPI, test_library: APMLibrary, config_id: str) -> None:
-    deliver(test_agent, config_id=config_id, payload=_config(config_id), version=1)
+    deliver(test_agent, config_id=config_id, payload=_config(config_id, 1), version=1)
     assert test_library.ffe_start()
-    assert _evaluate(test_library) == config_id
+    assert _evaluate(test_library) == _shared_value(config_id, 1)
 
 
 def _remove_all(test_agent: TestAgentAPI, *, version: int) -> None:
@@ -102,9 +107,10 @@ class Test_FFE_RC_Config_Replacement:
         for swap in range(1, SWAPS + 1):
             current, previous = (second, first) if swap % 2 else (first, second)
             test_agent.clear()  # Each wait logs every recorded request again.
-            deliver(test_agent, config_id=current, payload=_config(current), version=swap + 1)
+            version = swap + 1
+            deliver(test_agent, config_id=current, payload=_config(current, version), version=version)
             actual = [_evaluate(test_library, flag) for flag in ("shared", current, previous)]
-            expected = [current, "on", DEFAULT]
+            expected = [_shared_value(current, version), "on", DEFAULT]
             if actual != expected:
                 failures.append(f"replacement {swap}, {previous} by {current}: expected {expected}, got {actual}")
         assert not failures, f"{len(failures)}/{SWAPS} replacements gave wrong values:\n" + "\n".join(failures)

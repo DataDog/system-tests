@@ -385,10 +385,9 @@ $router->addRoute('POST', '/ffe/evaluate', new ClosureRequestHandler(function (R
         $ffeClient = new \DDTrace\FeatureFlags\Client();
     }
 
-    if (getenv('DD_FEATURE_FLAGS_CONFIGURATION_SOURCE') === 'remote_config'
-        && function_exists('dd_trace_internal_fn')) {
-        // PHP applies Remote Config when a request starts or when it is interrupted for an update. This CLI
-        // server is one long request, where only the first update arrived that way, so apply pending ones here.
+    if (function_exists('dd_trace_internal_fn')) {
+        // The middleware's finalize_telemetry call unregisters this process from Remote Config notifications,
+        // so apply pending updates here.
         \dd_trace_internal_fn('process_remote_config');
     }
 
