@@ -3132,6 +3132,7 @@ manifest:
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags_Feb2024_Revision::test_globs_different_casing:
     - declaration: missing_feature (Implemented in 5.38.0)
       component_version: <5.38.0
+  tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags_Feb2024_Revision::test_meta_existence_absent_tag: bug (APMAPI-0)  # TODO: placeholder, replace with the Jira ticket once filed
   tests/parametric/test_trace_sampling.py::Test_Trace_Sampling_Tags_Feb2024_Revision::test_metric_existence:
     - declaration: missing_feature (Implemented in 5.38.0)
       component_version: <5.38.0
