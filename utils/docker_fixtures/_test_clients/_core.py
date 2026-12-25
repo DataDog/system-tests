@@ -14,10 +14,10 @@ import pytest
 import requests
 from _pytest.outcomes import Failed
 
-from utils._context._image_mirror import mirror_enabled
+from utils._context._image_mirror import mirror_build_contexts, mirror_enabled
 from utils._context._mirror_builder import ensure_mirror_builder
+from utils.base_images.base_image import base_image_contexts, dockerfile_image_list
 from utils._logger import logger
-from utils.base_images.base_image import base_image_contexts
 from utils.docker_fixtures._core import get_docker_client
 
 
@@ -108,6 +108,11 @@ class TestClientFactory:
 
             for alias, image in base_image_contexts(Path(self.dockerfile).read_text()).items():
                 cmd += ["--build-context", f"{alias}=docker-image://{image}"]
+
+            # with the mirror, pin the mirrored FROM images to their locked digest: the builder's registry
+            # mirror (buildkitd.toml) would resolve their mutable mirror tag
+            for image, context in mirror_build_contexts(dockerfile_image_list(Path(self.dockerfile))).items():
+                cmd += ["--build-context", f"{image}={context}"]
 
             cmd += [
                 "-t",
