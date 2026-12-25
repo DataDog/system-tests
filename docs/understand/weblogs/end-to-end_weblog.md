@@ -1161,6 +1161,11 @@ Runs a loop `count` times in one request, sleeping one second per iteration. The
 after the loop are probed. Used to check that a probe emits at most one snapshot per trace, without starving a
 sibling probe in the same trace.
 
+#### GET /debugger/metric/<id>
+
+Calls the `MetricProbe` method with the integer `id` as an argument, and responds with a 200 status. It is the
+target of the metric probe tests on methods, whose probes use `id` as the metric value.
+
 #### GET /debugger/snapshot/capture-timeout
 
 Creates a collection containing `collectionSize` object chains. Each chain has a leaf wrapped by
