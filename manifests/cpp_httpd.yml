@@ -149,12 +149,16 @@ manifest:
   tests/stats/test_stats.py::Test_Transport_Headers: missing_feature  # Created by easy win activation script
   tests/test_baggage.py::Test_Baggage_Headers_Api_Datadog: incomplete_test_app (/otel_drop_in_baggage_api_datadog endpoint is not implemented)
   tests/test_baggage.py::Test_Baggage_Headers_Api_OTel: incomplete_test_app (/otel_drop_in_baggage_api_otel endpoint is not implemented)
-  tests/test_baggage.py::Test_Baggage_Headers_Basic: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+  tests/test_baggage.py::Test_Baggage_Headers_Basic:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+      component_version: <1.2.0
   tests/test_baggage.py::Test_Baggage_Headers_Malformed: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_baggage.py::Test_Baggage_Headers_Malformed2: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_baggage.py::Test_Baggage_Headers_Max_Bytes: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_baggage.py::Test_Baggage_Headers_Max_Items: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
-  tests/test_baggage.py::Test_Only_Baggage_Header: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+  tests/test_baggage.py::Test_Only_Baggage_Header:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+      component_version: <1.2.0
   tests/test_config_consistency.py::Test_Config_ClientIPHeaderEnabled_False: v0.2.2
   tests/test_config_consistency.py::Test_Config_ClientIPHeader_Configured: missing_feature (DD_TRACE_CLIENT_IP_HEADER not implemented)
   tests/test_config_consistency.py::Test_Config_ClientIPHeader_Precedence: missing_feature (http.client_ip is not supported)
@@ -190,12 +194,18 @@ manifest:
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags: missing_feature (Missing endpoint)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (gRPC context propagation endpoints are not implemented)
-  tests/test_distributed.py::Test_ContextPropagation_Http::test_baggage: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_baggage:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+      component_version: <1.2.0
   tests/test_distributed.py::Test_ContextPropagation_Http::test_canary_not_leaked: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
   tests/test_distributed.py::Test_ContextPropagation_Http::test_datadog_inbound_headers: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
-  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
-  tests/test_distributed.py::Test_ContextPropagation_Http::test_tracestate: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
-  tests/test_distributed.py::Test_DistributedHttp: missing_feature
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+      component_version: <1.2.0
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_tracestate:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (the proxy forwards client headers upstream, so /make_distant_call cannot isolate what the module injects)
+      component_version: <1.2.0
+  tests/test_distributed.py::Test_DistributedHttp: '>=1.2.0'  # TODO: a lower version might be supported
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts:  # Modified by easy win activation script
     - declaration: missing_feature (baggage should be implemented and conflicting trace contexts should generate span link)
