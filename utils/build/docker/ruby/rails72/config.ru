@@ -2,8 +2,10 @@
 
 require_relative "config/environment"
 require_relative "lib/grpc_weblog"
+require_relative "config/puma_preload"
 
-GrpcWeblog.start_server
+# Under preload, a Puma worker starts the server after the fork.
+GrpcWeblog.start_server unless SystemTestsPumaPreload::ENABLED
 
 run Rails.application
 Rails.application.load_server

@@ -38,7 +38,15 @@ pidfile ENV.fetch("PIDFILE") { "tmp/pids/server.pid" }
 # process behavior so workers use less memory.
 #
 # preload_app!
-preload_app! if ENV["SYSTEM_TESTS_PUMA_PRELOAD"] == "true"
+require_relative "puma_preload"
+if SystemTestsPumaPreload::ENABLED
+  preload_app!
+  # gRPC core initialized in the master is unusable in the forked workers, and
+  # the inherited server crashes them with SIGSEGV when it is stopped or
+  # finalized at exit. The first worker starts the gRPC weblog server after the
+  # fork instead, so the master creates no gRPC object.
+  on_worker_boot { |worker_index| GrpcWeblog.start_server if worker_index.zero? }
+end
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
