@@ -63,7 +63,14 @@ module GrpcWeblog
     server.handle(Handler)
     thread = Thread.new { server.run }
     server.wait_till_running(10)
+    server_pid = Process.pid
+    # Processes forked after this point, such as Puma workers under preload_app!,
+    # inherit this hook. Stopping the server in a forked child crashes gRPC core
+    # with SIGSEGV, which ends the child before the at_exit hooks registered
+    # earlier, including the tracer's final flush, run.
     at_exit do
+      next unless Process.pid == server_pid
+
       server.stop
       thread.join(5)
     end
