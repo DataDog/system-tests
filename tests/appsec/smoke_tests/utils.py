@@ -590,12 +590,12 @@ class BaseUserEventsSmokeTests:
         self.r = weblog.post("/login?auth=local", data={username_key: "test", password_key: "1234"})
 
     def test_login_success_smoke(self) -> None:
-        for _, span in interfaces.mocked_backend.get_spans(self.r):
-            meta = span.meta
+        for span in _get_spans(self.r):
+            meta = _span_meta(span)
             if meta.get("_dd.appsec.usr.login") or meta.get("appsec.events.users.login.success.usr.login"):
                 return
 
-        raise AssertionError("Agent spans should include user login event tags")
+        raise AssertionError("Backend spans should include user login event tags")
 
 
 # ---------------------------------------------------------------------------
