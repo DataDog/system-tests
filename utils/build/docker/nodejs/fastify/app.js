@@ -126,6 +126,34 @@ fastify.get('/api_security_sampling/:i', async (request, reply) => {
   return 'OK'
 })
 
+// RFC-1125 routes. find-my-way only allows an optional param at the end of the path,
+// so other optional parts are declared as one route per variant.
+const rfc1125Routes = [
+  '/api_security/multi-params-in-segment/:id.:format',
+  '/api_security/optional-params/:id.:format',
+  '/api_security/optional-params/:id',
+  '/api_security/three-params/:a-:b-:c',
+  '/api_security/static-text/user-:id',
+  '/api_security/version/v:version/items',
+  '/api_security/files/:name.json',
+  '/api_security/optional-segment/:id/:tab?',
+  '/api_security/search',
+  '/api_security/search.:format',
+  '/api_security/optional-chain',
+  '/api_security/optional-chain/:x',
+  '/api_security/optional-chain/:x/:y',
+  '/api_security/catch-all/*',
+  '/api_security/encoded/café',
+  '/api_security/param-names/:user+id/:user_id',
+  '/api_security/drafts',
+  '/api_security/drafts/preview'
+]
+for (const route of rfc1125Routes) {
+  fastify.get(route, async (request, reply) => {
+    return 'ok'
+  })
+}
+
 fastify.get('/params/:value', async (request, reply) => {
   return 'OK'
 })
@@ -391,9 +419,10 @@ try {
 
 fastify.get('/kafka/produce', async (request, reply) => {
   const topic = request.query.topic
+  const headers = request.query.headers ? JSON.parse(request.query.headers) : undefined
 
   try {
-    await kafkaProduce(topic, 'Hello from Kafka JS')
+    await kafkaProduce(topic, 'Hello from Kafka JS', headers)
     reply.status(200)
     return '[Kafka] produce ok'
   } catch (error) {
@@ -406,11 +435,12 @@ fastify.get('/kafka/produce', async (request, reply) => {
 fastify.get('/kafka/consume', async (request, reply) => {
   const topic = request.query.topic
   const timeout = request.query.timeout ? request.query.timeout * 1000 : 60000
+  const downstreamUrl = request.query.downstream_url
 
   try {
-    await kafkaConsume(topic, timeout)
+    const result = await kafkaConsume(topic, timeout, downstreamUrl)
     reply.status(200)
-    return '[Kafka] consume ok'
+    return result
   } catch (error) {
     console.error(error)
     reply.status(500)
@@ -544,10 +574,11 @@ fastify.get('/rabbitmq/produce', async (request, reply) => {
   const queue = request.query.queue
   const exchange = request.query.exchange
   const routingKey = 'systemTestDirectRoutingKeyContextPropagation'
+  const headers = request.query.headers ? JSON.parse(request.query.headers) : undefined
   console.log('[RabbitMQ] produce')
 
   try {
-    await rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ')
+    await rabbitmqProduce(queue, exchange, routingKey, 'Node.js Produce Context Propagation Test RabbitMQ', headers)
     reply.status(200)
     return '[RabbitMQ] produce ok'
   } catch (error) {
@@ -559,13 +590,14 @@ fastify.get('/rabbitmq/produce', async (request, reply) => {
 
 fastify.get('/rabbitmq/consume', async (request, reply) => {
   const queue = request.query.queue
-  const timeout = parseInt(request.query.timeout) ?? 5
+  const timeout = parseInt(request.query.timeout) || 5
+  const downstreamUrl = request.query.downstream_url
   console.log('[RabbitMQ] consume')
 
   try {
-    await rabbitmqConsume(queue, timeout * 1000)
+    const result = await rabbitmqConsume(queue, timeout * 1000, downstreamUrl)
     reply.status(200)
-    return '[RabbitMQ] consume ok'
+    return result
   } catch (error) {
     console.error(error)
     reply.status(500)
@@ -841,6 +873,18 @@ fastify.get('/flush', async (request, reply) => {
   }
 
   try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
+  try {
     await Promise.all(promises)
     reply.status(200)
     return 'OK'
@@ -1083,6 +1127,14 @@ fastify.post('/ffe', async (request, reply) => {
 
 const startServer = async () => {
   try {
+    process.once('SIGTERM', () => {
+      fastify.close((error) => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+        }
+      })
+    })
     await fastify.listen({ port: 7777, host: '0.0.0.0' })
     tracer.trace('init.service', () => {})
     console.log('listening')

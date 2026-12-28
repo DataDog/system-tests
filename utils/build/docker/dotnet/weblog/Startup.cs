@@ -21,6 +21,8 @@ namespace weblog
 
             services.AddSession();
             services.AddRazorPages();
+            // Preserve existing HTTP controller routes alongside the gRPC service.
+            services.AddGrpc(options => options.IgnoreUnknownServices = true);
             services.AddControllers(options =>
             {
                 options.ModelBinderProviders.Insert(0, new ModelBinderSwitcherProvider());
@@ -57,6 +59,7 @@ namespace weblog
             app.UseEndpoints(routeBuilder =>
             {
                 EndpointRegistry.RegisterAll(routeBuilder);
+                routeBuilder.MapGrpcService<WeblogGrpcService>();
                 routeBuilder.MapControllerRoute(
                     name: "default",
                     pattern: "{controller=Home}/{action=Index}/{id?}");

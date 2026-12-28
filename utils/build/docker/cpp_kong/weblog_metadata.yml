@@ -2,3 +2,5 @@
 
 kong:
   categories: [dd_trace]
+  excluded_scenarios:
+    - UDS  # kong-plugin-ddtrace does not support UDS (DD_APM_RECEIVER_SOCKET)

@@ -6,10 +6,10 @@ import json
 from typing import Any
 import warnings
 
-import msgpack
 
 # Relative import: mitmproxy Docker image uses /app/proxy without a top-level ``utils`` package.
 from ..trace_bytes_decoding import decode_v1_bytes_value_attribute, unpack_trace_bytes_msgpack  # noqa: TID252
+from .._utf8_validation import unpackb  # noqa: TID252
 
 
 class V1TracePayloadKeys(IntEnum):
@@ -81,6 +81,16 @@ class V1AnyValueKeys(IntEnum):
 
 
 # Keys that are strings so may arrive as indexes into the strings list
+_trace_key_strings = [
+    "container_id",
+    "language_name",
+    "language_version",
+    "tracer_version",
+    "runtime_id",
+    "env",
+    "hostname",
+    "app_version",
+]
 _chunk_key_strings = ["origin"]
 _span_key_strings = [
     "service",
@@ -148,7 +158,10 @@ def _uncompress_keys(trace_payload: dict, strings: list[str]) -> dict:
             if k == V1TracePayloadKeys.chunks:
                 uncompressed_payload[V1TracePayloadKeys.chunks.name] = _uncompress_chunks(v, strings)
             else:
-                uncompressed_payload[enum_key.name] = v
+                value = v
+                if enum_key.name in _trace_key_strings and isinstance(value, int):
+                    value = strings[value]
+                uncompressed_payload[enum_key.name] = value
         except ValueError as e:
             raise ValueError(f"Unknown V1TracePayloadKey: {k}") from e
 
@@ -181,31 +194,33 @@ def _process_trace_attributes(trace_payload: dict, strings: list[str]) -> dict:
     return trace_payload
 
 
+def _uncompress_proto_any_value(v: dict[str, Any], strings: list[str]) -> Any:  # noqa: ANN401
+    if "stringValueRef" in v:
+        return strings[v["stringValueRef"]]
+    if "boolValue" in v:
+        return v["boolValue"]
+    if "doubleValue" in v:
+        return v["doubleValue"]
+    if "intValue" in v:
+        return int(v["intValue"])
+    if "bytesValue" in v:
+        raw_b = v["bytesValue"]
+        if isinstance(raw_b, str):
+            # MessageToDict encodes bytes as base64 strings
+            raw_b = base64.b64decode(raw_b)
+        return decode_v1_bytes_value_attribute(raw_b) if isinstance(raw_b, bytes) else raw_b
+    if "arrayValue" in v:
+        return [_uncompress_proto_any_value(item, strings) for item in v["arrayValue"].get("values", [])]
+    if "keyValueList" in v:
+        return {
+            strings[int(kv.get("key", 0))]: _uncompress_proto_any_value(kv.get("value", {}), strings)
+            for kv in v["keyValueList"].get("keyValues", [])
+        }
+    raise ValueError(f"Unknown attribute value: {v}")
+
+
 def _uncompress_attributes(attrs: dict[str, dict], strings: list[str]) -> dict:
-    attrs_dict = {}
-    for k, v in attrs.items():
-        k_str = strings[int(k)]
-        if "stringValueRef" in v:
-            v_str = strings[v["stringValueRef"]]
-            attrs_dict[k_str] = v_str
-        elif "boolValue" in v:
-            attrs_dict[k_str] = v["boolValue"]
-        elif "doubleValue" in v:
-            attrs_dict[k_str] = v["doubleValue"]
-        elif "intValue" in v:
-            attrs_dict[k_str] = v["intValue"]
-        elif "bytesValue" in v:
-            raw_b = v["bytesValue"]
-            if isinstance(raw_b, str):
-                # MessageToDict encodes bytes as base64 strings
-                raw_b = base64.b64decode(raw_b)
-            attrs_dict[k_str] = decode_v1_bytes_value_attribute(raw_b) if isinstance(raw_b, bytes) else raw_b
-        elif "arrayValue" in v:
-            attrs_dict[k_str] = v["arrayValue"]
-        elif "keyValueList" in v:
-            attrs_dict[k_str] = v["keyValueList"]
-        else:
-            raise ValueError(f"Unknown attribute value: {v}")
+    attrs_dict = {strings[int(k)]: _uncompress_proto_any_value(v, strings) for k, v in attrs.items()}
     _postprocess_attribute_values(attrs_dict)
     return attrs_dict
 
@@ -321,9 +336,9 @@ def _uncompress_chunks(chunks: list, strings: list[str]) -> list:
             try:
                 # Check if k is a valid enum value by trying to create the enum
                 enum_key = V1ChunkKeys(k)
+                if enum_key.name in _chunk_key_strings and isinstance(value, int):
+                    value = strings[value]
                 if k == V1ChunkKeys.spans:
-                    if enum_key.name in _chunk_key_strings and isinstance(value, int):
-                        value = strings[v]
                     uncompressed_chunk[V1ChunkKeys.spans.name] = _uncompress_spans(value, strings)
                 else:
                     uncompressed_chunk[enum_key.name] = value
@@ -338,13 +353,10 @@ def _uncompress_chunks_values(chunks: list, strings: list[str]) -> list:
     for chunk in chunks:
         uncompressed_chunk = {}
         for k, v in chunk.items():
-            value = v
             if k == V1ChunkKeys.spans.name:
-                if k in _chunk_key_strings and isinstance(value, int):
-                    value = strings[v]
-                uncompressed_chunk[k] = _uncompress_spans_values(value, strings)
+                uncompressed_chunk[k] = _uncompress_spans_values(v, strings)
             else:
-                uncompressed_chunk[k] = value
+                uncompressed_chunk[k] = v
         uncompressed_chunks.append(uncompressed_chunk)
     return uncompressed_chunks
 
@@ -425,7 +437,7 @@ def _deserialize_base64_trace_id(chunk: dict):
 
 
 def deserialize_v1_trace(content: bytes) -> dict:
-    data: dict = msgpack.unpackb(content, unicode_errors="replace", strict_map_key=False)
+    data: dict = unpackb(content)
 
     if not isinstance(data, dict):
         warnings.warn(
@@ -494,12 +506,10 @@ def _uncompress_span_links_list(span_links: list | None, strings: list[str]) -> 
                     # If attributes can't be uncompressed, keep as-is
                     uncompressed_link["attributes"] = _uncompress_attributes(attrs, strings)
 
-        # Resolve tracestateRef to tracestate (if present as integer key)
+        # Field 4 is a streaming string: an inline string or an index in the string table
         if "trace_state" in uncompressed_link:
-            trace_state = uncompressed_link["trace_state"]
-            # If trace_state is an integer, it might be a reference to strings array
-            if isinstance(trace_state, int) and trace_state < len(strings):
-                uncompressed_link["tracestate"] = strings[trace_state]
+            trace_state = uncompressed_link.pop("trace_state")
+            uncompressed_link["tracestate"] = strings[trace_state] if isinstance(trace_state, int) else trace_state
 
         uncompressed_links.append(uncompressed_link)
     return uncompressed_links
@@ -526,11 +536,8 @@ def _uncompress_span_events_list(span_events: list | None, strings: list[str]) -
                 if enum_key == V1SpanEventKeys.time:
                     uncompressed_event["time_unix_nano"] = value
                 elif enum_key == V1SpanEventKeys.name_value:
-                    # Resolve name_value from strings array if it's an integer
-                    if isinstance(value, int) and value < len(strings):
-                        uncompressed_event["name"] = strings[value]
-                    else:
-                        uncompressed_event["name"] = value
+                    # Field 2 is a streaming string: an inline string or an index in the string table
+                    uncompressed_event["name"] = strings[value] if isinstance(value, int) else value
                 else:
                     uncompressed_event[enum_key.name] = value
             except ValueError:
@@ -633,6 +640,10 @@ def _uncompress_span_event(event: dict, strings: list[str]) -> None:
                 event["name"] = strings[name_value]
             else:
                 event["name"] = name_value
+        # Agent payload (idx.SpanEvent protobuf): the name is a reference into the strings table
+        if "nameRef" in event:
+            name_ref = event.pop("nameRef")
+            event["name"] = strings[name_ref] if isinstance(name_ref, int) else name_ref
         # Handle time -> time_unix_nano mapping
         if "time" in event and "time_unix_nano" not in event:
             event["time_unix_nano"] = event.pop("time")
@@ -664,8 +675,8 @@ def _uncompress_agent_v1_trace(data: dict, interface: str):
                 # Uncompress span links
                 for link in span.get("links", []):
                     _uncompress_span_link(link, strings)
-                # Uncompress span events (handle both camelCase and snake_case field names)
-                span_events = span.get("spanEvents") or span.get("span_events")
+                # Uncompress span events (idx.Span names the field `events`; also handle legacy-style names)
+                span_events = span.get("events") or span.get("spanEvents") or span.get("span_events")
                 if span_events:
                     for event in span_events:
                         _uncompress_span_event(event, strings)

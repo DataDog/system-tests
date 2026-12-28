@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
 using Datadog.Trace;
@@ -41,11 +42,20 @@ namespace weblog
         }
         public static IHostBuilder CreateHostBuilder(string[] args)
         {
-            string url = String.Concat("http://0.0.0.0:", "7777");
             return Host.CreateDefaultBuilder(args)
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
-                    webBuilder.UseStartup<Startup>().UseUrls(url);
+                    webBuilder.UseStartup<Startup>().ConfigureKestrel(options =>
+                    {
+                        options.ListenAnyIP(7777, listenOptions =>
+                        {
+                            listenOptions.Protocols = HttpProtocols.Http1;
+                        });
+                        options.ListenAnyIP(7778, listenOptions =>
+                        {
+                            listenOptions.Protocols = HttpProtocols.Http2;
+                        });
+                    });
                 });
         }
     }

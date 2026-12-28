@@ -4,7 +4,9 @@
 
 """Misc checks around data integrity during components' lifetime"""
 
+import json
 import string
+from typing import Any
 from utils import weblog, interfaces, rfc, features, scenarios, logger
 from utils.dd_constants import SamplingPriority
 from utils.dd_types import DataDogLibraryTrace, LibraryTraceFormat, AgentTraceFormat
@@ -48,7 +50,7 @@ class Test_TraceHeaders:
 
         def validator(data: dict):
             request_headers = {h[0].lower() for h in data["request"]["headers"]}
-            if "x-datadog-diagnostic-check" in request_headers and len(data["request"]["content"]) != 0:
+            if "x-datadog-diagnostic-check" in request_headers and _trace_count(data) != 0:
                 raise ValueError("Tracer sent a dignostic request with traces in it")
 
         interfaces.library.validate_all_traces(validator=validator, allow_no_trace=True)
@@ -64,7 +66,7 @@ class Test_TraceHeaders:
                     except ValueError as e:
                         raise ValueError(f"'x-datadog-trace-count' request header is not an integer: {value}") from e
 
-                    if trace_count != len(data["request"]["content"]):
+                    if trace_count != _trace_count(data):
                         raise ValueError("x-datadog-trace-count request header didn't match the number of traces")
 
         interfaces.library.validate_all_traces(validator=validator, allow_no_trace=True)
@@ -115,8 +117,7 @@ class Test_TraceHeaders:
         interfaces.library.validate_all_traces(validator, allow_no_trace=True)
 
 
-@features.trace_data_integrity
-class Test_LibraryHeaders:
+class BaseLibraryHeaders:
     """Misc test around headers sent by libraries"""
 
     def test_datadog_container_id(self):
@@ -209,10 +210,62 @@ class Test_LibraryHeaders:
                     assert span.raw_span["trace_id"] == trace_id
 
 
+@features.trace_data_integrity
+class Test_LibraryHeaders(BaseLibraryHeaders):
+    """Misc test around headers sent by libraries"""
+
+
+@features.efficient_trace_payload
+@scenarios.apm_tracing_efficient_payload
+class Test_LibraryHeaders_V1(BaseLibraryHeaders):
+    """Same checks as Test_LibraryHeaders, on a tracer sending V1 (/v1.0/traces) trace payloads"""
+
+    def test_v1_traces_accepted(self):
+        """The agent accepts every V1 trace payload, and at least one carries trace chunks
+
+        Without it, the inherited checks could pass on V1 requests the agent rejected,
+        whose content is not decoded
+        """
+
+        requests = list(interfaces.library.get_data("/v1.0/traces"))
+        rejected = [data["log_filename"] for data in requests if data["response"]["status_code"] != 200]
+        assert not rejected, f"The agent rejected V1 trace payloads: {rejected}"
+        assert any(_trace_count(data) > 0 for data in requests), "No V1 trace payload with trace chunks was sent"
+
+
+@features.trace_data_integrity
+class Test_ValidUTF8:
+    """All strings sent by the library are valid UTF-8
+
+    The agent repairs invalid UTF-8 (replacing it by U+FFFD) only defensively: a tracer must never send it.
+    The proxy records invalid UTF-8 it decodes (msgpack str, JSON text or lone surrogates)
+    in the ``invalid_utf8`` field of the message.
+    """
+
+    def test_library_payloads(self):
+        errors = [
+            f"{data['log_filename']} ({data['path']}): {error}"
+            for data in interfaces.library.get_data()
+            for error in data["request"].get("invalid_utf8", [])
+        ]
+
+        assert not errors, "Library sent invalid UTF-8:\n" + "\n".join(errors)
+
+
 @features.agent_data_integrity
 @scenarios.sampling
 @scenarios.default
 class Test_Agent:
+    @scenarios.default
+    def test_agent_info_lists_v1_traces(self):
+        """Agent /info lists the /v1.0/traces endpoint, so tracers can opt in to the efficient trace payload"""
+
+        # The agent healthcheck is a request to /info, its output is the /info response
+        with open(scenarios.default.agent_container.healthcheck_log_file, encoding="utf-8") as f:
+            info = json.load(f)
+
+        assert "/v1.0/traces" in info["endpoints"], f"/v1.0/traces is missing from /info endpoints {info['endpoints']}"
+
     def test_agent_do_not_drop_traces(self):
         """Agent does not drop traces"""
 
@@ -234,7 +287,7 @@ class Test_Agent:
             # sampling priority tag will be returned. This is the same logic found on the trace-agent.
             span_with_sampling_data = None
             for span in trace:
-                if span.get("metrics", {}).get("_sampling_priority_v1", None) is not None:
+                if span.get_sampling_priority() is not None:
                     if span.get("parent_id") in (0, None):
                         return span
                     elif span_with_sampling_data is None:
@@ -250,8 +303,7 @@ class Test_Agent:
             if not span:
                 continue
 
-            metrics = span["metrics"]
-            sampling_priority = metrics.get("_sampling_priority_v1")
+            sampling_priority = span.get_sampling_priority()
             if sampling_priority in (SamplingPriority.AUTO_KEEP, SamplingPriority.USER_KEEP):
                 trace_ids_reported_by_tracer.add(trace.trace_id_as_int)
                 if trace.trace_id_as_int not in trace_ids_reported_by_agent:
@@ -266,5 +318,16 @@ class Test_Agent:
             raise ValueError("Some traces have not been reported by the agent. See logs for more details")
 
 
+def _trace_count(data: dict[str, Any]) -> int:
+    """Number of traces in a /traces request: v1.0 payloads carry them as chunks"""
+    content = data["request"]["content"]
+    if data["path"] == "/v1.0/traces":
+        return len(content.get("chunks") or [])
+    return len(content)
+
+
 def _empty_request(data: dict):
-    return "content" not in data["request"] or not data["request"]["content"]
+    if "content" not in data["request"] or not data["request"]["content"]:
+        return True
+    # a V1 payload is a map even when it carries no trace
+    return data["path"] == "/v1.0/traces" and _trace_count(data) == 0

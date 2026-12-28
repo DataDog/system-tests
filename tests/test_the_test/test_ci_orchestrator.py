@@ -1,4 +1,5 @@
 from functools import lru_cache
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from utils._context._scenarios import get_all_scenarios, Scenario
 from utils.scripts.ci_orchestrators.workflow_data import (
     _get_execution_time,
     _get_endtoend_weblogs,
+    get_docker_ssi_matrix,
     get_endtoend_definitions,
 )
 
@@ -106,13 +108,18 @@ def test_execution_time_does_not_log_exact_match() -> None:
 
 
 @scenarios.test_the_test
-def test_ipv6_is_not_supported_for_uds_weblogs():
+def test_uds_scenario_is_supported_for_dd_trace_weblogs():
     def _is_supported(weblog: WeblogMetaData, scenario: Scenario) -> bool:
         return weblog.support_scenario(scenario.name, scenario.weblog_categories)
 
-    assert not _is_supported(get_weblog("dotnet", "uds"), scenarios.ipv6)
-    assert not _is_supported(get_weblog("python", "uds-flask"), scenarios.ipv6)
+    assert _is_supported(get_weblog("dotnet", "poc"), scenarios.uds)
+    assert _is_supported(get_weblog("python", "flask-poc"), scenarios.uds)
+    assert not _is_supported(get_weblog("cpp_kong", "kong"), scenarios.uds)
     assert _is_supported(get_weblog("python", "flask-poc"), scenarios.ipv6)
+    assert scenarios.uds.use_uds is True
+    assert scenarios.uds.uds_mode is True
+    assert scenarios.default.use_uds is False
+    assert scenarios.default.uds_mode is False
 
 
 @scenarios.test_the_test
@@ -130,6 +137,18 @@ def test_fiber_v2_orchestrion_weblog() -> None:
     assert jobs[0]["weblog"] == weblog.name
     assert jobs[0]["weblog_build_required"]
     assert jobs[0]["scenarios"] == ["DEFAULT"]
+
+
+@scenarios.test_the_test
+def test_get_endtoend_definitions_filters_scenarios_by_library():
+    # OTEL_INTEGRATIONS.get_libraries() is {"python_otel", "java_otel"}
+    scenario_map = {"endtoend": [scenarios.otel_integrations]}
+
+    defs = get_endtoend_definitions("python_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert len(defs["endtoend_defs"]["parallel_jobs"]) > 0
+
+    defs = get_endtoend_definitions("nodejs_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert defs["endtoend_defs"]["parallel_jobs"] == []
 
 
 @scenarios.test_the_test
@@ -224,3 +243,48 @@ def test_all_weblog_has_metadata():
                 assert name in known_weblog_names, (
                     f"Please add {name} in utils/build/docker/{library}/weblog_metadata.yml"
                 )
+
+
+def _write_docker_ssi_files(folder: Path) -> tuple[str, str, str]:
+    images = {
+        "docker_ssi_images": [{"name": "Ubuntu_22_amd64", "image": "ubuntu:22.04", "architecture": "linux/amd64"}]
+    }
+    runtimes = {
+        "docker_ssi_runtimes": {
+            "python": [
+                {"version_id": "PY314", "version": "3.14.10"},
+                {"version_id": "PY316A2", "version": "3.16.0a2", "expected_ssi_result": "abort"},
+            ]
+        }
+    }
+    docker_ssi = {
+        "scenario_matrix": [{"scenarios": ["DOCKER_SSI"], "weblogs": [{"python": ["py-app", "py-explicit-app"]}]}],
+        "weblogs_spec": {
+            "python": [
+                {
+                    "name": "py-app",
+                    "supported_images": [{"name": "Ubuntu_22_amd64", "allowed_runtime_versions": ["*"]}],
+                },
+                {
+                    "name": "py-explicit-app",
+                    "supported_images": [{"name": "Ubuntu_22_amd64", "allowed_runtime_versions": ["PY314", "PY316A2"]}],
+                },
+            ]
+        },
+    }
+    paths = []
+    for name, content in (("images.json", images), ("runtimes.json", runtimes), ("docker_ssi.json", docker_ssi)):
+        path = folder / name
+        path.write_text(json.dumps(content))
+        paths.append(str(path))
+    return paths[0], paths[1], paths[2]
+
+
+@scenarios.test_the_test
+def test_docker_ssi_matrix_excludes_abort_runtimes(tmp_path: Path) -> None:
+    images, runtimes, docker_ssi = _write_docker_ssi_files(tmp_path)
+
+    matrix: dict = get_docker_ssi_matrix(images, runtimes, docker_ssi, [scenarios.docker_ssi], "python")
+
+    assert matrix["DOCKER_SSI"]["py-app"] == [{"ubuntu:22.04": ["3.14.10"], "arch": "linux/amd64"}]
+    assert matrix["DOCKER_SSI"]["py-explicit-app"] == [{"ubuntu:22.04": ["3.14.10"], "arch": "linux/amd64"}]

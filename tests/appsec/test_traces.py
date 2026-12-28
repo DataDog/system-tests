@@ -66,13 +66,15 @@ class Test_AppSecEventSpanTags:
     """AppSec correctly fill span tags."""
 
     def setup_custom_span_tags(self):
-        weblog.get("/waf", params={"key": "\n :"})  # rules.http_protocol_violation.crs_921_160
-        weblog.get("/waf", headers={"random-key": "acunetix-user-agreement"})  # rules.security_scanner.crs_913_110
+        self.requests = [
+            weblog.get("/waf", params={"key": "\n :"}),  # rules.http_protocol_violation.crs_921_160
+            weblog.get("/waf", headers={"random-key": "acunetix-user-agreement"}),  # rules.security_scanner.crs_913_110
+        ]
 
     def test_custom_span_tags(self):
         """AppSec should store in all APM spans some tags when enabled."""
 
-        spans = [span for _, span in interfaces.library.get_root_spans()]
+        spans = [span for request in self.requests for _, span in interfaces.library.get_root_spans(request=request)]
         assert spans, "No root spans to validate"
         spans = [s for s in spans if s.get("type") in ("web", "serverless")]
         assert spans, "No spans of type web or serverless to validate"

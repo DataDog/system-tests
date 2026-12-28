@@ -19,6 +19,7 @@ import (
 	"systemtests.weblog/_shared/common"
 	"systemtests.weblog/_shared/dbm"
 	"systemtests.weblog/_shared/grpc"
+	"systemtests.weblog/_shared/rabbitmq"
 	"systemtests.weblog/_shared/rasp"
 
 	saramatrace "github.com/DataDog/dd-trace-go/contrib/IBM/sarama/v2"
@@ -277,27 +278,36 @@ func main() {
 
 		topic := r.URL.Query().Get("topic")
 		if len(topic) == 0 {
-			w.Write([]byte("missing param 'topic'"))
 			w.WriteHeader(422)
+			w.Write([]byte("missing param 'topic'"))
 			return
 		}
 
-		_, _, err := kafkaProduce(topic, message)
+		var customHeaders map[string]string
+		if raw := r.URL.Query().Get("headers"); raw != "" {
+			if err := json.Unmarshal([]byte(raw), &customHeaders); err != nil {
+				w.WriteHeader(400)
+				w.Write([]byte(err.Error()))
+				return
+			}
+		}
+
+		_, _, err := kafkaProduce(r.Context(), topic, message, customHeaders)
 		if err != nil {
-			w.Write([]byte(err.Error()))
 			w.WriteHeader(500)
+			w.Write([]byte(err.Error()))
 			return
 		}
 
-		w.Write([]byte("OK"))
 		w.WriteHeader(200)
+		w.Write([]byte("OK"))
 	})
 
 	mux.HandleFunc("/kafka/consume", func(w http.ResponseWriter, r *http.Request) {
 		topic := r.URL.Query().Get("topic")
 		if len(topic) == 0 {
-			w.Write([]byte("missing param 'topic'"))
 			w.WriteHeader(422)
+			w.Write([]byte("missing param 'topic'"))
 			return
 		}
 
@@ -306,14 +316,19 @@ func main() {
 			timeout = 20
 		}
 
-		message, status, err := kafkaConsume(topic, timeout)
+		downstreamURL := r.URL.Query().Get("downstream_url")
+		message, status, err := kafkaConsume(topic, timeout, downstreamURL)
 		if err != nil {
 			panic(err)
 		}
 
-		w.Write([]byte(message))
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
+		w.Write([]byte(message))
 	})
+
+	mux.HandleFunc("/rabbitmq/produce", rabbitmq.ProduceHandler)
+	mux.HandleFunc("/rabbitmq/consume", rabbitmq.ConsumeHandler)
 
 	mux.HandleFunc("/user_login_success_event", func(w http.ResponseWriter, r *http.Request) {
 		uquery := r.URL.Query()
@@ -526,7 +541,7 @@ func main() {
 				return
 			}
 
-			_, _, err := kafkaProduce(queue, message)
+			_, _, err := kafkaProduce(r.Context(), queue, message, nil)
 			if err != nil {
 				w.WriteHeader(500)
 				w.Write([]byte(err.Error()))
@@ -538,7 +553,7 @@ func main() {
 				timeout = 20
 			}
 
-			_, _, err = kafkaConsume(queue, timeout)
+			_, _, err = kafkaConsume(queue, timeout, "")
 			if err != nil {
 				w.WriteHeader(500)
 				w.Write([]byte(err.Error()))
@@ -761,6 +776,7 @@ func main() {
 
 	mux.HandleFunc("/requestdownstream", common.Requestdownstream)
 	mux.HandleFunc("/returnheaders", common.Returnheaders)
+	mux.HandleFunc("/grpc/call", grpc.CallHandler)
 
 	mux.HandleFunc("/rasp/lfi", rasp.LFI)
 	mux.HandleFunc("/rasp/multiple", rasp.LFIMultiple)
@@ -788,6 +804,28 @@ func main() {
 	mux.HandleFunc("/stub_dbm", dbm.StubDbmHandler)
 
 	mux.HandleFunc("/ffe", common.FFeEval())
+
+	// RFC-1125 normalized route endpoints (see docs/understand/weblogs/end-to-end_weblog.md).
+	// ServeMux wildcards must be whole segments named with Go identifiers, and it has no
+	// optional parameters: optional parts are separate routes, and multi-param segments,
+	// static text around a parameter and non-identifier names are not declared.
+	for _, route := range []string{
+		"/api_security/optional-params/{id}",
+		"/api_security/optional-segment/{id}",
+		"/api_security/optional-segment/{id}/{tab}",
+		"/api_security/catch-all/{path...}",
+		"/api_security/search",
+		"/api_security/optional-chain",
+		"/api_security/optional-chain/{x}",
+		"/api_security/optional-chain/{x}/{y}",
+		"/api_security/encoded/café",
+		"/api_security/drafts",
+		"/api_security/drafts/preview",
+	} {
+		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte("ok"))
+		})
+	}
 
 	var d DebuggerController
 	mux.HandleFunc("/debugger/log", d.logProbe)
@@ -908,12 +946,12 @@ func write(w http.ResponseWriter, r *http.Request, d []byte) {
 func headers(w http.ResponseWriter, r *http.Request) {
 	//Data used for header content is irrelevant here, only header presence is checked
 	w.Header().Set("content-type", "text/plain")
-	w.Header().Set("content-length", "42")
+	w.Header().Set("content-length", "15")
 	w.Header().Set("content-language", "en-US")
 	w.Write([]byte("Hello, headers!"))
 }
 
-func kafkaProduce(topic, message string) (int32, int64, error) {
+func kafkaProduce(ctx context.Context, topic, message string, customHeaders map[string]string) (int32, int64, error) {
 	var server = "kafka:9092"
 
 	cfg := sarama.NewConfig()
@@ -932,6 +970,12 @@ func kafkaProduce(topic, message string) (int32, int64, error) {
 		Partition: 0,
 		Value:     sarama.StringEncoder(message),
 	}
+	for k, v := range customHeaders {
+		msg.Headers = append(msg.Headers, sarama.RecordHeader{Key: []byte(k), Value: []byte(v)})
+	}
+	if span, ok := tracer.SpanFromContext(ctx); ok {
+		_ = tracer.Inject(span.Context(), saramatrace.NewProducerMessageCarrier(msg))
+	}
 
 	partition, offset, err := producer.SendMessage(msg)
 	if err != nil {
@@ -942,7 +986,7 @@ func kafkaProduce(topic, message string) (int32, int64, error) {
 	return partition, offset, nil
 }
 
-func kafkaConsume(topic string, timeout int64) (string, int, error) {
+func kafkaConsume(topic string, timeout int64, downstreamURL string) (string, int, error) {
 	var server = "kafka:9092"
 	cfg := sarama.NewConfig()
 
@@ -965,9 +1009,30 @@ func kafkaConsume(topic string, timeout int64) (string, int, error) {
 	for {
 		select {
 		case receivedMsg := <-partitionConsumer.Messages():
-			responseOutput := fmt.Sprintf("Consumed message.\n\tOffset: %s\n\tMessage: %s\n", fmt.Sprint(receivedMsg.Offset), string(receivedMsg.Value))
-			logrus.Print(responseOutput)
-			return responseOutput, 200, nil
+			rawHeaders := make(map[string]string, len(receivedMsg.Headers))
+			for _, h := range receivedMsg.Headers {
+				if h != nil {
+					rawHeaders[string(h.Key)] = string(h.Value)
+				}
+			}
+			result := map[string]any{
+				"message": string(receivedMsg.Value),
+				"headers": rawHeaders,
+			}
+			if downstreamURL != "" {
+				var spanOpts []tracer.StartSpanOption
+				if sctx, extErr := tracer.Extract(saramatrace.NewConsumerMessageCarrier(receivedMsg)); extErr == nil && sctx != nil {
+					spanOpts = append(spanOpts, tracer.ChildOf(sctx))
+				}
+				span, spanCtx := tracer.StartSpanFromContext(context.Background(), "kafka.consume.process", spanOpts...)
+				if downstreamHeaders := common.FetchDownstream(spanCtx, downstreamURL); downstreamHeaders != nil {
+					result["downstream_headers"] = downstreamHeaders
+				}
+				span.Finish()
+			}
+			out, _ := json.Marshal(result)
+			logrus.Print(string(out))
+			return string(out), 200, nil
 		case <-timeOutTimer.C:
 			timedOutMessage := "TimeOut"
 			logrus.Print(timedOutMessage)

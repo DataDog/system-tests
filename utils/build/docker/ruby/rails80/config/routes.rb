@@ -24,11 +24,14 @@ Rails.application.routes.draw do
 
   get '/kafka/produce' => 'system_test#kafka_produce'
   get '/kafka/consume' => 'system_test#kafka_consume'
+  get '/rabbitmq/produce' => 'system_test#rabbitmq_produce'
+  get '/rabbitmq/consume' => 'system_test#rabbitmq_consume'
 
   get '/params/:value' => 'system_test#handle_path_params'
   get '/spans' => 'system_test#generate_spans'
   get '/status' => 'system_test#status'
   get '/read_file' => 'system_test#read_file'
+  get '/security/thread_context_sharing' => 'system_test#thread_context_sharing'
   get '/trace/manual_keep_drop' => 'system_test#trace_manual_keep_drop'
   get '/make_distant_call' => 'system_test#make_distant_call'
 
@@ -59,6 +62,7 @@ Rails.application.routes.draw do
 
   get '/requestdownstream' => 'system_test#request_downstream'
   get '/returnheaders' => 'system_test#return_headers'
+  get '/grpc/call' => 'system_test#grpc_call'
 
   get '/debugger/init' => 'debugger#init'
   get '/debugger/pii' => 'debugger#pii'
@@ -69,6 +73,9 @@ Rails.application.routes.draw do
   %w(operators strings collections null exception).each do |sub|
     get "/debugger/expression/#{sub}" => "debugger#expression_#{sub}"
   end
+  get '/debugger/budgets/:loops' => 'debugger#budgets'
+  get '/debugger/correlation' => 'debugger#correlation'
+  get '/debugger/correlation/loop/:loops' => 'debugger#correlation_loop'
 
   scope '/rasp' do
     get 'sqli' => 'rasp#sqli'

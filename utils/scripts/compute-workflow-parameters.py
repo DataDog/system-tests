@@ -44,6 +44,7 @@ class CiData:
         explicit_binaries_artifact: str,
         system_tests_dev_mode: bool,
         ci_environment: str | None,
+        include_scenarios_times: bool = False,
     ):
         # this data struture is a dict where:
         #  the key is the workflow identifier
@@ -88,6 +89,7 @@ class CiData:
             maximum_parallel_jobs=256,
             unique_id=self.unique_id,
             binaries_artifact=self.binaries_artifact,
+            include_scenarios_times=include_scenarios_times,
         )
 
         self.data["parametric"] = {
@@ -217,22 +219,21 @@ class CiData:
             _ = all_scenarios_groups[group]
 
         for scenario in existing_scenarios.values():
-            # TODO change the variable "github_workflow" to "ci_workflow" in the scenario object
-            if not scenario.github_workflow:
+            if not scenario.ci_workflow:
                 continue
 
-            if scenario.github_workflow not in result:
-                result[scenario.github_workflow] = []
+            if scenario.ci_workflow not in result:
+                result[scenario.ci_workflow] = []
 
             if scenario.name in excluded_scenario_names:
                 continue
 
             if scenario.name in scenario_names:
-                result[scenario.github_workflow].append(scenario)
+                result[scenario.ci_workflow].append(scenario)
             else:
                 for group in scenario_group_names:
                     if all_scenarios_groups[group] in scenario.scenario_groups:
-                        result[scenario.github_workflow].append(scenario)
+                        result[scenario.ci_workflow].append(scenario)
                         break
 
         return result
@@ -269,7 +270,11 @@ if __name__ == "__main__":
         help="Expected execution time of the workflow",
         default=-1,
     )
-    # how long the workflow is expected to run
+    parser.add_argument(
+        "--include-scenarios-times",
+        action="store_true",
+        help="Add the expected execution time of each scenario to end-to-end jobs",
+    )
     parser.add_argument(
         "--output",
         "-o",
@@ -312,4 +317,5 @@ if __name__ == "__main__":
         explicit_binaries_artifact=args.explicit_binaries_artifact,
         system_tests_dev_mode=args.system_tests_dev_mode == "true",
         ci_environment=args.ci_environment,
+        include_scenarios_times=args.include_scenarios_times,
     ).export(export_format=args.format, output=args.output)

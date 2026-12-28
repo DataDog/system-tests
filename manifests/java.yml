@@ -12,7 +12,6 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_AIGuardStandalone_APMDisabledMarker:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-spring-boot: '>=1.66.0'
         spring-boot-wildfly: '>=1.66.0'
         spring-boot-openliberty: '>=1.66.0'
         spring-boot-undertow: '>=1.66.0'
@@ -47,12 +46,19 @@ manifest:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         "spring-boot": v1.54.0
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
-  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags:
+    - weblog_declaration:
+        "*": irrelevant (just one weblog is enough to test the SDK)
+        "spring-boot": v1.70.0-SNAPSHOT
+  tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe:
+    - weblog_declaration:
+        "*": irrelevant (just one weblog is enough to test the SDK)
+        "spring-boot": v1.70.0-SNAPSHOT
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
         "spring-boot": v1.57.0
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature (AI Guard SDK has no MCP servers option)
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction:
     - weblog_declaration:
         "*": irrelevant (just one weblog is enough to test the SDK)
@@ -127,10 +133,11 @@ manifest:
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_datadog_otel_span:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-912)
       component_version: <1.66.0
-      weblog: [uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-undertow, spring-boot-payara]
+      weblog: [spring-boot-wildfly, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-undertow, spring-boot-payara]
     - declaration: bug (APMAPI-912)
-      excluded_weblog: [uds-spring-boot, spring-boot-wildfly, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-undertow, spring-boot-payara]
+      excluded_weblog: [spring-boot-wildfly, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-undertow, spring-boot-payara]
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags:
     - weblog_declaration:
         spring-boot-3-native: irrelevant
@@ -154,7 +161,6 @@ manifest:
         spring-boot-3-native: missing_feature (/e2e_single_span endpoint is only implemented in Java Spring Boot at the moment)
         vertx3: missing_feature (/e2e_single_span endpoint is only implemented in Java Spring Boot at the moment)
         vertx4: missing_feature (/e2e_single_span endpoint is only implemented in Java Spring Boot at the moment)
-        uds-spring-boot: v1.66.0  # TODO: a lower version might be supported
         spring-boot-wildfly: v1.66.0  # TODO: a lower version might be supported
         spring-boot-jetty: v1.66.0  # TODO: a lower version might be supported
         spring-boot-openliberty: v1.66.0  # TODO: a lower version might be supported
@@ -244,7 +250,6 @@ manifest:
         spring-boot-jetty: v1.52.0
         spring-boot-undertow: v1.52.0
         spring-boot-openliberty: v1.52.0
-        uds-spring-boot: v1.52.0
         spring-boot-payara: v1.52.0
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_authentication:
     - weblog_declaration:
@@ -253,7 +258,6 @@ manifest:
         spring-boot-openliberty: irrelevant (Not applicable to weblog variant)
         spring-boot-payara: irrelevant (Not applicable to weblog variant)
         spring-boot-wildfly: irrelevant (Not applicable to weblog variant)
-        uds-spring-boot: irrelevant (Not applicable to weblog variant)
         spring-boot-jetty: irrelevant (Not applicable to weblog variant)
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_request_body_type:
     - weblog_declaration:
@@ -265,7 +269,6 @@ manifest:
         spring-boot-openliberty: irrelevant (Not applicable to weblog variant)
         spring-boot-payara: irrelevant (Not applicable to weblog variant)
         spring-boot-wildfly: irrelevant (Not applicable to weblog variant)
-        uds-spring-boot: irrelevant (Not applicable to weblog variant)
         spring-boot-jetty: irrelevant (Not applicable to weblog variant)
   tests/appsec/api_security/test_endpoint_fallback.py: missing_feature
   tests/appsec/api_security/test_endpoints.py: irrelevant (language not implementing this feature)
@@ -364,7 +367,6 @@ manifest:
         play: '>=1.66.0'
         vertx3: '>=1.66.0'
         ratpack: '>=1.66.0'
-        uds-spring-boot: '>=1.66.0'
         spring-boot-wildfly: '>=1.66.0'
         jersey-grizzly2: '>=1.66.0'
         vertx4: '>=1.66.0'
@@ -387,9 +389,219 @@ manifest:
         ratpack: v1.66.0  # TODO: a lower version might be supported
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams: missing_feature
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute::test_static_route:
+    - weblog_declaration:
+        vertx3: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
+        vertx4: incomplete_test_app (the weblog declares /waf as a regex route, which has no normalized route)
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
+    - weblog_declaration:
+        resteasy-netty3: incomplete_test_app (RESTEasy returns 404 for a path with '//')
+        spring-boot: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-jetty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-openliberty: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-payara: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-undertow: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+        spring-boot-wildfly: incomplete_test_app (the weblog's Spring Security StrictHttpFirewall rejects a path with '//')
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        play: incomplete_test_app (parameter names cannot contain '-')
+        ratpack: incomplete_test_app (parameter names cannot contain '-')
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: incomplete_test_app (parameter names cannot contain '-')
+        vertx4: incomplete_test_app (parameter names cannot contain '-')
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:
+    - weblog_declaration:
+        '*': missing_feature
+        akka-http: '>=1.69.1'
+        play: v1.70.0-SNAPSHOT
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        ratpack: v1.70.0-SNAPSHOT
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
+    - weblog_declaration:
+        '*': missing_feature (only Spring MVC sets the normalized route)
+        akka-http: incomplete_test_app (akka-http path matchers do not name the values they extract)
+        ratpack: incomplete_test_app (Ratpack path tokens take a whole segment)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-jetty: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0-SNAPSHOT
+        spring-boot-payara: v1.70.0-SNAPSHOT
+        spring-boot-undertow: v1.70.0-SNAPSHOT
+        spring-boot-wildfly: v1.70.0-SNAPSHOT
+        vertx3: v1.70.0-SNAPSHOT
+        vertx4: v1.70.0-SNAPSHOT
+        jersey-grizzly2: v1.70.0-SNAPSHOT
+        resteasy-netty3: v1.70.0-SNAPSHOT
+        play: v1.70.0-SNAPSHOT
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection:
     - weblog_declaration:
         "*": v1.66.0-SNAPSHOT
@@ -463,7 +675,6 @@ manifest:
         spring-boot-payara: v1.29.0
         spring-boot-undertow: v1.29.0
         spring-boot-wildfly: v1.29.0
-        uds-spring-boot: v1.29.0
   tests/appsec/iast/sink/test_hardcoded_secrets.py::Test_HardcodedSecretsExtended: missing_feature
   tests/appsec/iast/sink/test_hardcoded_secrets.py::Test_HardcodedSecrets_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_hardcoded_secrets.py::Test_HardcodedSecrets_StackTrace: irrelevant (not expected to have a stack trace)
@@ -476,7 +687,6 @@ manifest:
         spring-boot-payara: v1.27.0
         spring-boot-undertow: v1.27.0
         spring-boot-wildfly: v1.27.0
-        uds-spring-boot: v1.27.0
   tests/appsec/iast/sink/test_header_injection.py::TestHeaderInjection::test_telemetry_metric_executed_sink:
     - declaration: missing_feature (Metrics not implemented)
       component_version: <1.22.0
@@ -498,7 +708,6 @@ manifest:
         spring-boot-payara: v1.47.0
         spring-boot-undertow: v1.47.0
         spring-boot-wildfly: v1.47.0
-        uds-spring-boot: v1.47.0
   tests/appsec/iast/sink/test_header_injection.py::TestHeaderInjection_StackTrace::test_stack_trace:
     - declaration: flaky (APPSEC-59975)
       component_version: '>=1.56.0'
@@ -849,7 +1058,7 @@ manifest:
   tests/appsec/iast/sink/test_unvalidated_redirect.py::TestUnvalidatedRedirect::test_insecure:
     - weblog_declaration:
         vertx3: irrelevant (vertx3 redirects using location header)
-  tests/appsec/iast/sink/test_unvalidated_redirect.py::TestUnvalidatedRedirect::test_secure:  # Easy win for spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx4 and version 1.58.2+06122213c8
+  tests/appsec/iast/sink/test_unvalidated_redirect.py::TestUnvalidatedRedirect::test_secure:  # Easy win for spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx4 and version 1.58.2+06122213c8
     - declaration: missing_feature (weblog does not respond)
     - weblog_declaration:
         vertx3: irrelevant (vertx3 redirects using location header)
@@ -1022,13 +1231,13 @@ manifest:
       component_version: <1.17.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
   tests/appsec/iast/source/test_body.py::TestRequestBody::test_telemetry_metric_instrumented_source:
     - declaration: missing_feature (Metrics not implemented)
       component_version: <1.9.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
     - declaration: bug (APMRP-360)
       component_version: '>=1.13.0 <1.17.0'
   tests/appsec/iast/source/test_cookie_name.py::TestCookieName:
@@ -1051,7 +1260,7 @@ manifest:
       component_version: <1.9.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
     - declaration: bug (APMRP-360)
       component_version: '>=1.16.0 <1.22.0'
     - declaration: missing_feature (Not working as expected)
@@ -1072,13 +1281,13 @@ manifest:
       component_version: <1.17.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
   tests/appsec/iast/source/test_cookie_value.py::TestCookieValue::test_telemetry_metric_instrumented_source:
     - declaration: missing_feature (Metrics not implemented)
       component_version: <1.17.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
   tests/appsec/iast/source/test_graphql_resolver.py::TestGraphqlResolverArgument: missing_feature
   tests/appsec/iast/source/test_header_name.py::TestHeaderName:
     - weblog_declaration:
@@ -1096,7 +1305,7 @@ manifest:
       component_version: <1.16.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
     - declaration: missing_feature (Metrics not implemented)
       weblog: [jersey-grizzly2, vertx4]
   tests/appsec/iast/source/test_header_name.py::TestHeaderName::test_telemetry_metric_instrumented_source:
@@ -1104,7 +1313,7 @@ manifest:
       component_version: <1.16.0
     - declaration: missing_feature (Metrics not implemented)
       component_version: '<1.22.0'
-      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native, uds-spring-boot]
+      excluded_weblog: [spring-boot, spring-boot-jetty, spring-boot-undertow, spring-boot-openliberty, spring-boot-wildfly, spring-boot-payara, spring-boot-3-native]
     - declaration: missing_feature (Metrics not implemented)
       weblog: [jersey-grizzly2, vertx4]
   tests/appsec/iast/source/test_header_value.py::TestHeaderValue:
@@ -1676,6 +1885,92 @@ manifest:
         resteasy-netty3: missing_feature (login endpoints not implemented)
         vertx3: missing_feature (login endpoints not implemented)
         vertx4: missing_feature (login endpoints not implemented)
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard:
+    - weblog_declaration:
+        "*": v1.65.0-SNAPSHOT
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast:
+    - weblog_declaration:
+        play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
+  tests/appsec/smoke_tests/test_security.py:
+    - weblog_declaration:
+        "*": v1.60.3
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard:
+    - weblog_declaration:
+        "*": v1.62.0
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast:
+    - weblog_declaration:
+        play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp:
+    - weblog_declaration:
+        spring-boot-payara: v1.66.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp::test_ssrf_smoke:
+    - weblog_declaration:
+        vertx3: missing_feature (APPSEC-55781)
+        vertx4: missing_feature (APPSEC-55781)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_RemoteConfig::test_rasp_blocking_smoke:
+    - weblog_declaration:
+        spring-boot-payara: missing_feature (APPSEC-54966)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_UserEvents:
+    - weblog_declaration:
+        akka-http: incomplete_test_app (login endpoints not implemented)
+        jersey-grizzly2: incomplete_test_app (login endpoints not implemented)
+        play: incomplete_test_app (login endpoints not implemented)
+        ratpack: incomplete_test_app (login endpoints not implemented)
+        resteasy-netty3: incomplete_test_app (login endpoints not implemented)
+        vertx3: incomplete_test_app (login endpoints not implemented)
+        vertx4: incomplete_test_app (login endpoints not implemented)
+  tests/appsec/smoke_tests/test_security_otlp.py:
+    - weblog_declaration:
+        "*": v1.62.0
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        play, ratpack: incomplete_test_app (The weblog does not implement the IAST path endpoint)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        spring-boot-payara: v1.66.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp::test_ssrf_smoke:
+    - weblog_declaration:
+        vertx3, vertx4: missing_feature (APPSEC-55781)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig::test_rasp_blocking_smoke:
+    - weblog_declaration:
+        spring-boot-payara: missing_feature (APPSEC-54966)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents:
+    - weblog_declaration:
+        akka-http: incomplete_test_app (login endpoints not implemented)
+        jersey-grizzly2: incomplete_test_app (login endpoints not implemented)
+        play: incomplete_test_app (login endpoints not implemented)
+        ratpack: incomplete_test_app (login endpoints not implemented)
+        resteasy-netty3: incomplete_test_app (login endpoints not implemented)
+        vertx3: incomplete_test_app (login endpoints not implemented)
+        vertx4: incomplete_test_app (login endpoints not implemented)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py:
+    - weblog_declaration:
+        "*": v1.62.0
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp:
+    - declaration: "missing_feature (The Java exporter does not emit OTLP structured reports; dd-trace-java#13391)"
+      component_version: '<1.70.0-SNAPSHOT'
+    - weblog_declaration:
+        spring-boot-payara: v1.66.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_ssrf_smoke:
+    - weblog_declaration:
+        vertx3, vertx4: missing_feature (APPSEC-55781)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_UserEvents:
+    - weblog_declaration:
+        akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, vertx3, vertx4: incomplete_test_app (login endpoints not implemented)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding:
     - weblog_declaration:
         "*": v1.65.0-SNAPSHOT
@@ -1993,7 +2288,6 @@ manifest:
   tests/appsec/test_automated_user_and_session_tracking.py::Test_Automated_User_Blocking::test_user_blocking_sdk:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-spring-boot: '>=1.66.0'
         spring-boot-wildfly: '>=1.66.0'
         spring-boot-openliberty: '>=1.66.0'
         spring-boot-undertow: '>=1.66.0'
@@ -2046,7 +2340,6 @@ manifest:
     - weblog_declaration:
         "*": v1.62.0-SNAPSHOT
         spring-boot: v1.61.0-SNAPSHOT
-        uds-spring-boot: v1.61.0-SNAPSHOT
         spring-boot-jetty: v1.64.0-SNAPSHOT
         spring-boot-payara: v1.63.0-SNAPSHOT
         vertx3: v1.64.0-SNAPSHOT
@@ -2061,7 +2354,6 @@ manifest:
         play: v1.66.0  # TODO: a lower version might be supported
         vertx3: v1.66.0  # TODO: a lower version might be supported
         ratpack: v1.66.0  # TODO: a lower version might be supported
-        uds-spring-boot: v1.66.0  # TODO: a lower version might be supported
         spring-boot-wildfly: v1.66.0  # TODO: a lower version might be supported
         jersey-grizzly2: v1.66.0  # TODO: a lower version might be supported
         vertx4: v1.66.0  # TODO: a lower version might be supported
@@ -2096,7 +2388,6 @@ manifest:
         spring-boot-payara: v1.35.0  # earlier, but real version not known
         spring-boot-undertow: v0.111.0
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
-        uds-spring-boot: v0.110.0
         vertx3: v1.7.0
         vertx4: v1.7.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers:
@@ -2114,7 +2405,6 @@ manifest:
         spring-boot-payara: v1.35.0  # earlier, but real version not known
         spring-boot-undertow: v0.111.0
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
-        uds-spring-boot: v0.110.0
         vertx3: v1.7.0
         vertx4: v1.7.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_method:
@@ -2132,7 +2422,6 @@ manifest:
         spring-boot-payara: v1.35.0  # earlier, but real version not known
         spring-boot-undertow: v0.111.0
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
-        uds-spring-boot: v0.110.0
         vertx3: v1.7.0
         vertx4: v1.7.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_method::test_blocking_before:
@@ -2160,7 +2449,6 @@ manifest:
         spring-boot-payara: v1.35.0  # earlier, but real version not known
         spring-boot-undertow: v0.111.0
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
-        uds-spring-boot: v0.110.0
         vertx3: v1.7.0
         vertx4: v1.7.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_uri:
@@ -2178,7 +2466,6 @@ manifest:
         spring-boot-payara: v1.35.0  # earlier, but real version not known
         spring-boot-undertow: v0.111.0
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
-        uds-spring-boot: v0.110.0
         vertx3: v1.7.0
         vertx4: v1.7.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_response_headers:
@@ -2274,7 +2561,6 @@ manifest:
         jersey-grizzly2: '>=1.67.0'
         akka-http: '>=1.67.0'
         spring-boot-openliberty: '>=1.67.0'
-        uds-spring-boot: '>=1.67.0'
         vertx3: '>=1.67.0'
         resteasy-netty3: '>=1.67.0'
         spring-boot-payara: '>=1.67.0'
@@ -2491,7 +2777,7 @@ manifest:
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
         spring-boot-openliberty: v0.115.0
         vertx3: v1.7.0
-  tests/appsec/test_ip_blocking_full_denylist.py::Test_AppSecIPBlockingFullDenylist::test_blocked_ips:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.58.2+06122213c8
+  tests/appsec/test_ip_blocking_full_denylist.py::Test_AppSecIPBlockingFullDenylist::test_blocked_ips:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.58.2+06122213c8
     - declaration: bug (APMRP-360)
       component_version: '>=1.22.0'
     - declaration: missing_feature
@@ -2524,7 +2810,7 @@ manifest:
     - weblog_declaration:
         "*": v1.51.0
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/appsec/test_remote_config_rule_changes.py::Test_AsmDdMultiConfiguration::test_asm_dd_multiconfig_capability:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.59.0
+  tests/appsec/test_remote_config_rule_changes.py::Test_AsmDdMultiConfiguration::test_asm_dd_multiconfig_capability:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.59.0
     - weblog_declaration:
         '*': 1.58.2
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -2613,27 +2899,27 @@ manifest:
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_After_Vulnerable_Call:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_Registered_At_Load_Time:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Deduplication:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Dependencies_Have_Metadata:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_First_Hit_Wins:
     - weblog_declaration:
         "*": irrelevant (endpoint only implemented in spring-boot weblog)
-        spring-boot: v1.64.0-SNAPSHOT
+        spring-boot: v1.69.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarConfigurationMetric: missing_feature
   tests/appsec/test_service_activation_metric.py::TestServiceActivationEnvVarMetric: missing_feature
@@ -2666,7 +2952,7 @@ manifest:
     - weblog_declaration:
         "*": v1.39.0
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/appsec/test_trace_tagging.py::Test_TraceTaggingRules:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.59.0
+  tests/appsec/test_trace_tagging.py::Test_TraceTaggingRules:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.59.0
     - weblog_declaration:
         '*': 1.58.2
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -2675,7 +2961,7 @@ manifest:
         akka-http: missing_feature
         play: missing_feature
         jersey-grizzly2: missing_feature
-  tests/appsec/test_trace_tagging.py::Test_TraceTaggingRulesRcCapability:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.59.0
+  tests/appsec/test_trace_tagging.py::Test_TraceTaggingRulesRcCapability:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.59.0
     - weblog_declaration:
         '*': 1.58.2
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
@@ -3064,7 +3350,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
     - declaration: missing_feature (DEBUG-4929)
       component_version: '<1.59.0'
   tests/debugger/test_debugger_capture_expressions.py::Test_Debugger_Method_Capture_Expressions:
@@ -3076,7 +3361,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
     - declaration: missing_feature (Not yet implemented)
       component_version: '<=1.54.0'
   tests/debugger/test_debugger_capture_expressions_errors.py::Test_Debugger_Filter_Rejected_Capture_Expression_Error:
@@ -3088,7 +3372,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
     - declaration: missing_feature (Method capture expressions are not implemented)
       component_version: '<=1.54.0'
   tests/debugger/test_debugger_code_origins.py::Test_Debugger_Code_Origins:
@@ -3100,7 +3383,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_code_origins.py::Test_Debugger_Code_Origins::test_code_origin_entry_present:
     - weblog_declaration:
         "*": missing_feature (Implemented for spring-mvc)
@@ -3114,7 +3396,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
         play: v1.66.0  # TODO: a lower version might be supported
         vertx3: v1.66.0  # TODO: a lower version might be supported
         ratpack: v1.66.0  # TODO: a lower version might be supported
@@ -3131,14 +3412,17 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   ? tests/debugger/test_debugger_condition_errors.py::Test_Debugger_Runtime_Condition_Error::test_runtime_condition_error_rate_limited
-  : bug (DEBUG-5704)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (DEBUG-5704)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot, spring-boot-wildfly, spring-boot-undertow, spring-boot-jetty]
+    - declaration: bug (DEBUG-5704)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot, spring-boot-wildfly, spring-boot-undertow, spring-boot-jetty]
   tests/debugger/test_debugger_exception_replay.py::Test_Debugger_Exception_Replay:
     - weblog_declaration:
         "*": missing_feature
         spring-boot: v1.56.0-SNAPSHOT
-        uds-spring-boot: v1.56.0-SNAPSHOT
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
@@ -3218,7 +3502,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.33.0
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Capture_Timeout_Guardrail:
     - weblog_declaration:
         "*": missing_feature
@@ -3228,7 +3511,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Line_Probe: irrelevant (Line-probe variant is only used by Node.js and Ruby)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Evaluation_Timeout_Method_Probe: missing_feature (Debugger evaluation timeout guardrail not implemented yet)
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Snapshot_Size_Guardrail:
@@ -3240,7 +3522,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Code_Origin:
     - weblog_declaration:
         "*": missing_feature
@@ -3250,7 +3531,6 @@ manifest:
         spring-boot-payara: v1.48.0
         spring-boot-undertow: v1.48.0
         spring-boot-wildfly: v1.48.0
-        uds-spring-boot: v1.48.0
     - declaration: missing_feature
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Code_Origin_Default_On: irrelevant (Scoped to dotnet rollout in this PR)
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation:
@@ -3262,7 +3542,8 @@ manifest:
         spring-boot-payara: v1.48.0
         spring-boot-undertow: v1.48.0
         spring-boot-wildfly: v1.48.0
-        uds-spring-boot: v1.48.0
+  ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_dynamic_instrumentation_apm_multiconfig
+  : v1.54.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay:
     - weblog_declaration:
         "*": missing_feature
@@ -3272,7 +3553,6 @@ manifest:
         spring-boot-payara: v1.60.1  # TODO: a lower version might be supported
         spring-boot-undertow: v1.60.1  # TODO: a lower version might be supported
         spring-boot-wildfly: v1.60.1  # TODO: a lower version might be supported
-        uds-spring-boot: v1.60.1  # TODO: a lower version might be supported
   ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay::test_inproduct_enablement_exception_replay_apm_multiconfig
   : bug (DEBUG-4736)
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Multiconfig_Partial_Update:
@@ -3284,7 +3564,6 @@ manifest:
         spring-boot-payara: v1.54.0
         spring-boot-undertow: v1.54.0
         spring-boot-wildfly: v1.54.0
-        uds-spring-boot: v1.54.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Probe_Removal:
     - weblog_declaration:
         "*": missing_feature
@@ -3294,7 +3573,6 @@ manifest:
         spring-boot-payara: v1.48.0
         spring-boot-undertow: v1.48.0
         spring-boot-wildfly: v1.48.0
-        uds-spring-boot: v1.48.0
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction:
     - weblog_declaration:
         "*": missing_feature
@@ -3304,7 +3582,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.33.0
   tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction::test_pii_redaction_method_full:
     - declaration: missing_feature (keywords are not fully redacted)
       component_version: <1.34
@@ -3317,7 +3594,6 @@ manifest:
         spring-boot-payara: v1.49.0
         spring-boot-undertow: v1.49.0
         spring-boot-wildfly: v1.49.0
-        uds-spring-boot: v1.49.0
   ? tests/debugger/test_debugger_pii.py::Test_Debugger_PII_Redaction_Excluded_Identifiers::test_pii_redaction_log_probe_map_rendering
   : - declaration: bug (DEBUG-5958)
       component_version: <1.67.1
@@ -3330,7 +3606,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_per_trace_budget: incomplete_test_app (no /debugger/correlation/loop endpoint)
   tests/debugger/test_debugger_probe_budgets.py::Test_Debugger_Probe_Budgets::test_span_probe_expression_budgets:
     - declaration: bug (DEBUG-3797)
@@ -3344,7 +3619,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Line_Probe_Snaphots::test_process_tags_snapshot:
     - weblog_declaration:
         spring-boot-3-native: missing_feature (Not yet implemented)
@@ -3360,7 +3634,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots:
     - weblog_declaration:
         "*": missing_feature
@@ -3370,7 +3643,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_probe_snapshot.py::Test_Debugger_Method_Probe_Snaphots_With_SCM:
     - weblog_declaration:
         "*": missing_feature
@@ -3380,7 +3652,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses:
     - weblog_declaration:
         "*": missing_feature
@@ -3390,20 +3661,23 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_different_casing
   :  # TODO: a lower version might be supported
     - declaration: bug (DEBUG-5105)
       component_version: <1.63.0
-      weblog: [spring-boot-undertow, uds-spring-boot, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
+      weblog: [spring-boot-undertow, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
     - declaration: bug (DEBUG-5105)
-      excluded_weblog: [spring-boot-undertow, uds-spring-boot, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
+      excluded_weblog: [spring-boot-undertow, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_windows_path:  # TODO: a lower version might be supported
     - declaration: bug (DEBUG-5109)
       component_version: <1.63.0
-      weblog: [spring-boot-undertow, uds-spring-boot, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
+      weblog: [spring-boot-undertow, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
     - declaration: bug (DEBUG-5109)
-      excluded_weblog: [spring-boot-undertow, uds-spring-boot, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
+      excluded_weblog: [spring-boot-undertow, spring-boot-openliberty, spring-boot-payara, spring-boot, spring-boot-wildfly, spring-boot-jetty]
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses:
     - weblog_declaration:
         "*": missing_feature
@@ -3413,7 +3687,6 @@ manifest:
         spring-boot-payara: v1.38.0
         spring-boot-undertow: v1.38.0
         spring-boot-wildfly: v1.38.0
-        uds-spring-boot: v1.38.0
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe:
     - weblog_declaration:
         "*": v1.67.0
@@ -3421,6 +3694,7 @@ manifest:
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe::test_remove_config_with_other_config_remaining: missing_feature (DI config deletion does not restore local enablement while other APM_TRACING configs remain)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: incomplete_test_app (no /debugger/correlation endpoint)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6451)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb:
     - weblog_declaration:
         "*": missing_feature
@@ -3428,7 +3702,6 @@ manifest:
         spring-boot-jetty: v1.38.0
         spring-boot-openliberty: v1.38.0
         spring-boot-undertow: v1.38.0
-        uds-spring-boot: v1.38.0
         # TODO(andrei): un-skip when v1.63.0 is released
         vertx3: v1.63.0  # TODO: a lower version might be supported
         jersey-grizzly2: v1.63.0  # TODO: a lower version might be supported
@@ -3442,9 +3715,9 @@ manifest:
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_event_metadata:  # TODO: a lower version might be supported
     - declaration: missing_feature (extended event schema not yet shipped)
       component_version: <1.63.0
-      weblog: [vertx3, spring-boot-undertow, uds-spring-boot, jersey-grizzly2, spring-boot-openliberty, akka-http, resteasy-netty3, spring-boot-payara, spring-boot, spring-boot-wildfly, ratpack, spring-boot-jetty, play, vertx4]
+      weblog: [vertx3, spring-boot-undertow, jersey-grizzly2, spring-boot-openliberty, akka-http, resteasy-netty3, spring-boot-payara, spring-boot, spring-boot-wildfly, ratpack, spring-boot-jetty, play, vertx4]
     - declaration: missing_feature (extended event schema not yet shipped)
-      excluded_weblog: [vertx3, spring-boot-undertow, uds-spring-boot, jersey-grizzly2, spring-boot-openliberty, akka-http, resteasy-netty3, spring-boot-payara, spring-boot, spring-boot-wildfly, ratpack, spring-boot-jetty, play, vertx4]
+      excluded_weblog: [vertx3, spring-boot-undertow, jersey-grizzly2, spring-boot-openliberty, akka-http, resteasy-netty3, spring-boot-payara, spring-boot, spring-boot-wildfly, ratpack, spring-boot-jetty, play, vertx4]
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_symdb_upload:
     - weblog_declaration:
         play: missing_feature
@@ -3463,7 +3736,6 @@ manifest:
         spring-boot-jetty: v1.38.0
         spring-boot-openliberty: v1.38.0
         spring-boot-undertow: v1.38.0
-        uds-spring-boot: v1.38.0
         vertx3: v1.58.2+06122213c8  # Modified by easy win activation script
         ratpack: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-wildfly: v1.58.2+06122213c8  # Modified by easy win activation script
@@ -3482,7 +3754,6 @@ manifest:
         spring-boot-payara: v1.68.0
         spring-boot-undertow: v1.68.0
         spring-boot-wildfly: v1.68.0
-        uds-spring-boot: v1.68.0
   tests/docker_ssi/test_docker_ssi.py::TestDockerSSIFeatures::test_injection_metadata:
     - declaration: missing_feature (Not implemented yet)
       component_version: <1.52.0
@@ -3495,6 +3766,14 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3514,7 +3793,29 @@ manifest:
       weblog: [spring-boot]
     - declaration: bug (FFL-2184)
       excluded_weblog: [spring-boot]
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.70.0-SNAPSHOT
+  tests/ffe/test_evaluation_telemetry_opt_out.py:
+    - weblog_declaration:
+        "*": incomplete_test_app (weblog has no /ffe endpoint)
+        spring-boot: v1.68.0
+        spring-boot-openliberty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-undertow: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-jetty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-payara: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-wildfly: v1.70.0  # TODO: a lower version might be supported
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics:
+    - weblog_declaration:
+        "*": incomplete_test_app (weblog has no /ffe endpoint)
+        spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-payara: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-jetty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-undertow: v1.70.0  # TODO: a lower version might be supported
+    - weblog_declaration:
+        spring-boot-wildfly: incomplete_test_app (weblog has no /ffe endpoint)
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3527,11 +3828,140 @@ manifest:
         "*": irrelevant
         spring-boot: v1.56.0
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_EXP_5_Missing_Targeting_Key: bug (FFL-1729)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id: missing_feature (EX-3415)
-  tests/ffe/test_flag_eval_evp.py: missing_feature (FFL-2446)
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_flag_eval_evp.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2446)
+      component_version: <1.70.0
+      weblog: [spring-boot-openliberty, spring-boot-undertow, spring-boot-jetty, spring-boot-payara, spring-boot, spring-boot-wildfly]
+    - declaration: missing_feature (FFL-2446)
+      excluded_weblog: [spring-boot-openliberty, spring-boot-undertow, spring-boot-jetty, spring-boot-payara, spring-boot, spring-boot-wildfly]
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Basic:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Burst_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Context_Bounds:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Count:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Direct:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Sidecar:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Load_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_Absent_Hashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_False_Hashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_True_Unhashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Runtime_Default:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
   tests/ffe/test_flag_eval_metrics.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3541,15 +3971,33 @@ manifest:
         "*": irrelevant
         spring-boot: v1.63.0
   tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard.py: missing_feature (APPSEC-68977, AI Guard/Anthropic integration not yet wired into INTEGRATION_FRAMEWORKS)
+  tests/integration_frameworks/llm/anthropic/test_anthropic_ai_guard_mcp.py: missing_feature (AI Guard MCP tool calls not implemented)
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integration_frameworks/llm/openai/test_openai_ai_guard.py: missing_feature (APPSEC-68977, AI Guard/OpenAI integration not yet wired into INTEGRATION_FRAMEWORKS)
   tests/integration_frameworks/llm/openai/test_openai_ai_guard_mcp.py: missing_feature (AI Guard MCP tool calls not implemented)
   tests/integration_frameworks/llm/openai/test_openai_apm.py: v1.61.0
   tests/integration_frameworks/llm/openai/test_openai_llmobs.py: v1.61.0
+  tests/integration_frameworks/llm/openai_agents: irrelevant (the openai-agents tests need an openai_agents weblog, which java does not have)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v0.2.0  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.69.1
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from Kafka headers)
+      excluded_weblog: [spring-boot]
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto Kafka headers)
+      excluded_weblog: [spring-boot]
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
@@ -3560,6 +4008,22 @@ manifest:
   : missing_feature (Expected to fail, Java defaults to using Xray headers to propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Java does not extract message attribute context for Kinesis)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Java defaults to using Xray headers to propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.69.1
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not extract W3C baggage from RabbitMQ headers)
+      excluded_weblog: [spring-boot]
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (dd-java-agent does not inject W3C baggage onto RabbitMQ headers)
+      excluded_weblog: [spring-boot]
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
@@ -3596,7 +4060,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
@@ -3605,7 +4068,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Not implemented yet)
@@ -3614,7 +4076,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_mssql_instance_name:
     - declaration: missing_feature (Not implemented yet)
@@ -3623,7 +4084,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_name: "irrelevant (\"Java is using the correct span: db.instance\")"
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_row_count:
@@ -3633,7 +4093,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
@@ -3642,7 +4101,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
@@ -3651,7 +4109,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_db_system:
     - declaration: missing_feature (not implemented yet)
@@ -3660,7 +4117,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_not_obfuscate_query:
     - declaration: missing_feature (The Java tracer normalizing the SQL by replacing literals to reduce resource-name cardinality)
@@ -3669,7 +4125,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MsSql::test_runtime_id:
     - declaration: missing_feature (not implemented yet)
@@ -3678,7 +4133,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql:
     - weblog_declaration:
@@ -3688,14 +4142,12 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
     - weblog_declaration:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Not implemented yet)
@@ -3703,7 +4155,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_name: "irrelevant (\"Java is using the correct span: db.instance\")"
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_row_count:
@@ -3712,7 +4163,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
@@ -3720,7 +4170,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
@@ -3728,7 +4177,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_db_system:
     - declaration: missing_feature (not implemented yet)
@@ -3736,7 +4184,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_not_obfuscate_query:
     - declaration: missing_feature (The Java tracer normalizing the SQL by replacing literals to reduce resource-name cardinality)
@@ -3744,7 +4191,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_MySql::test_runtime_id:
     - declaration: missing_feature (not implemented yet)
@@ -3752,7 +4198,6 @@ manifest:
         spring-boot-undertow: missing_feature
         spring-boot-openliberty: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres:
     - weblog_declaration:
@@ -3762,7 +4207,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_connection_string:
     - declaration: missing_feature (not implemented yet)
@@ -3771,7 +4215,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_jdbc_drive_classname:
     - declaration: missing_feature (Not implemented yet)
@@ -3780,7 +4223,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_name: "irrelevant (\"Java is using the correct span: db.instance\")"
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_row_count:
@@ -3790,7 +4232,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_sql_table:
     - declaration: missing_feature (not implemented yet)
@@ -3799,7 +4240,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_statement_query:
     - declaration: missing_feature (not implemented yet)
@@ -3808,7 +4248,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_db_system:
     - declaration: missing_feature (not implemented yet)
@@ -3817,7 +4256,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_not_obfuscate_query:
     - declaration: missing_feature (The Java tracer normalizing the SQL by replacing literals to reduce resource-name cardinality)
@@ -3826,7 +4264,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::Test_Postgres::test_runtime_id:
     - declaration: missing_feature (not implemented yet)
@@ -3835,7 +4272,6 @@ manifest:
         spring-boot-openliberty: missing_feature
         spring-boot-payara: missing_feature
         spring-boot-wildfly: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot-jetty: missing_feature
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_connection_string: missing_feature (not implemented yet)
   tests/integrations/test_db_integrations_sql.py::_BaseDatadogDbIntegrationTestClass::test_db_jdbc_drive_classname: missing_feature (Not implemented yet)
@@ -3891,7 +4327,6 @@ manifest:
         spring-boot-wildfly: v1.68.2  # TODO: a lower version might be supported
         spring-boot-jetty: v1.68.2  # TODO: a lower version might be supported
         spring-boot-payara: v1.68.2  # TODO: a lower version might be supported
-        uds-spring-boot: v1.68.2  # TODO: a lower version might be supported
         spring-boot-undertow: v1.68.2  # TODO: a lower version might be supported
   tests/integrations/test_dsm.py::Test_DsmKafka:
     - weblog_declaration:
@@ -3958,12 +4393,7 @@ manifest:
     - weblog_declaration:
         "*": v1.61.0-SNAPSHOT
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  ? tests/integrations/test_inferred_proxy.py::Test_AWS_API_Gateway_Inferred_Span_Creation_v2::test_api_gateway_http_inferred_span_creation_optional_tags
-  : - declaration: flaky (IDMPL-1241)
-      component_version: '>=1.67.1'
-      weblog: play
-  ? tests/integrations/test_inferred_proxy.py::Test_AWS_API_Gateway_Inferred_Span_Creation_v2::test_api_gateway_rest_inferred_span_creation_with_error
-  : - declaration: flaky (IDMPL-1241)
+    - declaration: flaky (IDMPL-1241)
       component_version: '>=1.67.1'
       weblog: play
   tests/integrations/test_mongo.py::Test_Mongo: bug (APMAPI-729)
@@ -3984,7 +4414,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
   tests/otel/test_tracing_otlp.py::Test_Otel_Tracing_OTLP:
     - weblog_declaration:
@@ -4004,9 +4433,9 @@ manifest:
   tests/otel/test_tracing_otlp.py::Test_Otlp_Forwards_Inherited_Ot:  # TODO: a lower version might be supported
     - declaration: missing_feature (APMAPI-2172)
       component_version: <1.66.0
-      weblog: [ratpack, akka-http, uds-spring-boot, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
+      weblog: [ratpack, akka-http, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
     - declaration: missing_feature (APMAPI-2172)
-      excluded_weblog: [ratpack, akka-http, uds-spring-boot, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
+      excluded_weblog: [ratpack, akka-http, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
   tests/parametric/otel_env_vars/test_otel_blrp_export_timeout.py::Test_OTEL_BLRP_EXPORT_TIMEOUT: v1.62.0
   tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_blrp_max_export_batch_size.py::Test_OTEL_BLRP_MAX_EXPORT_BATCH_SIZE::test_invalid_value_is_ignored
@@ -4014,9 +4443,14 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_max_queue_size.py::Test_OTEL_BLRP_MAX_QUEUE_SIZE: v1.62.0
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY: v1.62.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: v1.60.0
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT::test_empty_endpoint_falls_back_to_default
-  : bug (APMAPI-2412)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2412)
+      component_version: <1.69.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT::test_otlp_custom_endpoint_grpc
   : bug (APMAPI-2503, APMAPI-2528)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS: v1.56.0
@@ -4025,23 +4459,33 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_logs_headers: v1.62.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_logs_override: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_logs_percent_encoded_value
-  : - component_version: <1.62.0
-      declaration: missing_feature
-    - component_version: '>=1.62.0'
-      declaration: bug (APMAPI-2471)
+  : v1.69.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_metrics_percent_encoded_value
-  : bug (APMAPI-2471)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2471)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_empty_inherits_general
-  : bug (APMAPI-2474)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2474)
+      component_version: <1.69.0
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT::test_empty_falls_back_to_global_endpoint
-  : bug (APMAPI-2412)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2412)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS::test_empty_falls_back
-  : bug (APMAPI-2474)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2474)
+      component_version: <1.69.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS::test_logs_percent_encoded_value
-  : bug (APMAPI-2471)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2471)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: v1.62.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_case_insensitive
   : bug (APMAPI-2503)
@@ -4064,17 +4508,28 @@ manifest:
   : irrelevant (Datadog intentionally falls back to 30000 ms)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION: v1.60.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_empty_inherits_general
-  : bug (APMAPI-2474)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2474)
+      component_version: <1.69.0
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not implemented)
+      component_version: '<1.66.0'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT::test_empty_falls_back_to_global_endpoint
-  : bug (APMAPI-2412)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2412)
+      component_version: <1.69.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT::test_otlp_metrics_custom_endpoint_grpc
   : bug (APMAPI-2503, APMAPI-2528)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_headers.py::Test_OTEL_EXPORTER_OTLP_METRICS_HEADERS: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_headers.py::Test_OTEL_EXPORTER_OTLP_METRICS_HEADERS::test_empty_falls_back
-  : bug (APMAPI-2474)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2474)
+      component_version: <1.69.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_headers.py::Test_OTEL_EXPORTER_OTLP_METRICS_HEADERS::test_metrics_percent_encoded_value
-  : bug (APMAPI-2471)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2471)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: v1.56.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL::test_case_insensitive
   : bug (APMAPI-2503)
@@ -4123,10 +4578,14 @@ manifest:
   : irrelevant (Datadog intentionally falls back to 7500 ms)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_endpoint.py::Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: v1.61.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_endpoint.py::Test_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT::test_empty_falls_back_to_global_endpoint
-  : bug (APMAPI-2412)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2412)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_headers.py::Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS: v1.61.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_headers.py::Test_OTEL_EXPORTER_OTLP_TRACES_HEADERS::test_empty_is_treated_as_unset
-  : bug (APMAPI-2474)
+  :  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2474)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_protocol.py::Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: v1.61.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_traces_protocol.py::Test_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL::test_grpc_protocol_is_used_for_trace_export
   : bug (APMAPI-2503)
@@ -4144,18 +4603,21 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_console: missing_feature (Only otlp and none exporters are implemented)
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_deprecated_values: missing_feature (Only otlp and none exporters are implemented)
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_development_values: missing_feature (Only otlp and none exporters are implemented)
-  tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_empty:
+  tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_empty:  # Easy win for all weblogs and version 1.69.0
     - declaration: missing_feature
       component_version: "<1.62.0"
     - declaration: bug (APMAPI-2485)
       component_version: ">=1.62.0"
-  tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_invalid:
+  tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_invalid:  # Easy win for all weblogs and version 1.69.0
     - declaration: missing_feature
       component_version: "<1.62.0"
     - declaration: bug (APMAPI-2485)
       component_version: ">=1.62.0"
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_none: v1.62.0
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_otlp: v1.62.0
+  tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_otlp_in_list:
+    - declaration: bug (APMAPI-2485)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_logs_exporter.py::Test_OTEL_LOGS_EXPORTER::test_spec_default: v1.62.0
   tests/parametric/otel_env_vars/test_otel_metric_export_interval.py::Test_OTEL_METRIC_EXPORT_INTERVAL: v1.56.0
   tests/parametric/otel_env_vars/test_otel_metric_export_interval.py::Test_OTEL_METRIC_EXPORT_INTERVAL::test_spec_default: irrelevant (Datadog intentionally defaults to 10000 ms)
@@ -4169,8 +4631,15 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_console: missing_feature (Only otlp and none metrics exporters are implemented)
   tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_deprecated_values: missing_feature (Only otlp and none metrics exporters are implemented)
   tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_development_values: missing_feature (Only otlp and none metrics exporters are implemented)
-  tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_empty_is_unset: bug (APMAPI-2485)
-  tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_invalid_is_ignored: bug (APMAPI-2485)
+  tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_empty_is_unset:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2485)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_invalid_is_ignored:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2485)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_otlp_in_list:
+    - declaration: bug (APMAPI-2485)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_metrics_exporter.py::Test_OTEL_METRICS_EXPORTER::test_prometheus: missing_feature (Only otlp and none metrics exporters are implemented)
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS: v1.57.0
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS::test_default_matches_specification: irrelevant (Datadog intentionally includes the Datadog propagator by default)
@@ -4184,18 +4653,36 @@ manifest:
   ? tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_reserved_attributes_are_mapped
   : v1.66.0
   tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED: v1.54.0
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_datadog_configuration_takes_precedence: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_default_matches_specification: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_stable_false: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_logs: missing_feature (OTEL_SDK_DISABLED does not disable OTLP logs export)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_metrics: missing_feature (OTEL_SDK_DISABLED does not disable OTLP metrics export)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_traces: missing_feature (DD_TRACE_OTEL_ENABLED takes precedence over OTEL_SDK_DISABLED)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_tracing: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
-  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_overrides_otel_traces_exporter: missing_feature (OTEL_SDK_DISABLED does not disable OTLP trace export)
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_datadog_configuration_takes_precedence:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_default_matches_specification:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_stable_false:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_logs:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED does not disable OTLP logs export)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_metrics:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED does not disable OTLP metrics export)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_otel_traces:  # TODO: a lower version might be supported
+    - declaration: missing_feature (DD_TRACE_OTEL_ENABLED takes precedence over OTEL_SDK_DISABLED)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_disables_tracing:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED is not mapped to DD_TRACE_ENABLED)
+      component_version: <1.69.0
+  tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED::test_true_overrides_otel_traces_exporter:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTEL_SDK_DISABLED does not disable OTLP trace export)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME: v1.54.0
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_default_follows_otel_spec: irrelevant
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_default_matches_specification: v1.57.0
-  tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_empty_is_treated_as_unset: bug (APMAPI-2412)
+  tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_empty_is_treated_as_unset:  # TODO: a lower version might be supported
+    - declaration: bug (APMAPI-2412)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_logs_service_name: v1.66.0
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_logs_service_name_takes_precedence: v1.66.0
   tests/parametric/otel_env_vars/test_otel_service_name.py::Test_OTEL_SERVICE_NAME::test_metrics_service_name: v1.66.0
@@ -4208,6 +4695,9 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_traces_exporter.py::Test_OTEL_TRACES_EXPORTER::test_development_values: missing_feature (OTLP stdout trace export is not implemented)
   tests/parametric/otel_env_vars/test_otel_traces_exporter.py::Test_OTEL_TRACES_EXPORTER::test_empty_is_treated_as_unset: bug (APMAPI-2485)
   tests/parametric/otel_env_vars/test_otel_traces_exporter.py::Test_OTEL_TRACES_EXPORTER::test_invalid_is_ignored: bug (APMAPI-2485)
+  tests/parametric/otel_env_vars/test_otel_traces_exporter.py::Test_OTEL_TRACES_EXPORTER::test_otlp_in_list:
+    - declaration: bug (APMAPI-2485)
+      component_version: <1.69.0
   tests/parametric/otel_env_vars/test_otel_traces_exporter.py::Test_OTEL_TRACES_EXPORTER::test_zipkin_exporter: missing_feature (Zipkin trace export is not implemented)
   tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER: v1.57.0
   tests/parametric/otel_env_vars/test_otel_traces_sampler.py::Test_OTEL_TRACES_SAMPLER::test_dd_trace_sample_ignore_parent_false: missing_feature (dd_trace_sample_ignore_parent requires an RFC, this feature is not implemented in any language)
@@ -4244,6 +4734,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_telemetry_timeout:
     - declaration: bug (APMLP-302)
       component_version: <1.58.2+06122213c8
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: incomplete_test_app (the test app always sets dd.trace.otel.enabled=true as a system property)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: incomplete_test_app (the test app always enables the OpenTelemetry tracing API with -Ddd.trace.otel.enabled=true)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: incomplete_test_app (the test app always sets dd.trace.otel.enabled=true as a system property)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v1.34.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled: v1.32.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way:
@@ -4299,13 +4793,19 @@ manifest:
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_stable_true_preserves_default_agentless
   : v1.65.0
   tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Warm_State_Preservation: v1.65.0
+  tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
+  tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
+  tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: v1.56.0
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags: missing_feature (FFL-1694)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: v1.69.0-SNAPSHOT
   tests/parametric/test_ffe/test_exposure_hooks.py: v1.68.0-SNAPSHOT
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_evaluation_feature_aggregation: missing_feature (Test agent needs EVP flagevaluation capture)
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_multiprovider_exposure_guard: irrelevant (Go exposure hook composition guard)
-  tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_flag_selection.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (The flag selection provider option is not implemented)
+      component_version: <1.70.0
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v1.66.0
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
@@ -4326,6 +4826,7 @@ manifest:
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_migrated_single_key_propagate_valid: 'missing_feature (Need to remove b3=b3multi alias)'
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage: '>=1.58.2+06122213c8'  # Modified by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_header_D005: missing_feature  # Created by easy win activation script
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_percent_literal_D018: incomplete_test_app (parametric app get_baggage reads OpenTracing baggage items, not the extracted W3C baggage)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_D008: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_all_D009: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_inject_header_D004: missing_feature  # Created by easy win activation script
@@ -4379,6 +4880,8 @@ manifest:
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_known_elements_not_duplicated
   : - declaration: bug (APMAPI-2293)
       component_version: <1.66.0-SNAPSHOT
+  ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_member_max_length_with_long_origin
+  : bug (APMAPI-3093)
   tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_skips_malformed_elements:
     - declaration: bug (APMAPI-2293)
       component_version: <1.66.0-SNAPSHOT
@@ -4420,6 +4923,7 @@ manifest:
     - declaration: bug (APMAPI-1937)
       component_version: <1.63.0-SNAPSHOT
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_MeterProvider::test_otel_get_meter_by_distinct_scope_attributes: irrelevant (OTel API does not support scope attributes on Java)
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series: v1.69.0
   ? tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint::test_otlp_custom_endpoint_grpc
   : incomplete_test_app (GPRC fails for system-test but works with real collector)
   ? tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint::test_otlp_metrics_custom_endpoint_grpc
@@ -4503,7 +5007,9 @@ manifest:
       component_version: <=1.23.0
   tests/parametric/test_otel_tracestate_sampling.py::Test_OtelTracestateSampling: v1.67.0-SNAPSHOT  # Easy win for all weblogs and version 1.66.0
   tests/parametric/test_otlp_trace_metrics.py: v1.66.0-SNAPSHOT
-  tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_3_disabled_by_default: missing_feature (OTLP trace metrics are still auto-enabled without OTEL_TRACES_SPAN_METRICS_ENABLED=true)
+  tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_3_disabled_by_default:  # TODO: a lower version might be supported
+    - declaration: missing_feature (OTLP trace metrics are still auto-enabled without OTEL_TRACES_SPAN_METRICS_ENABLED=true)
+      component_version: <1.70.0
   tests/parametric/test_otlp_trace_metrics.py::Test_FR01_Enablement_Configuration::test_fr01_6_disabled_when_apm_tracing_disabled: missing_feature (OTLP trace metrics are still emitted when DD_APM_TRACING_ENABLED=false)
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_AdditionalTags::test_fr08_10_dd_tags_tracer_tags_resource_attributes: missing_feature (DD_TAGS is not yet reported as datadog.tracer_tags on the OTLP trace metrics resource)
   tests/parametric/test_otlp_trace_metrics.py::Test_FR08_AdditionalTags::test_fr08_11_otel_resource_attributes_env_tracer_tags: missing_feature (OTEL_RESOURCE_ATTRIBUTES is not yet reported as datadog.tracer_tags on the OTLP trace metrics resource)
@@ -4518,7 +5024,9 @@ manifest:
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Baggage::test_remove_all_baggage: incomplete_test_app (baggage endpoints are not implemented)  # Created by easy win activation script
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Baggage::test_remove_baggage: incomplete_test_app (baggage endpoints are not implemented)  # Created by easy win activation script
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Baggage::test_set_baggage: incomplete_test_app (baggage endpoints are not implemented)  # Created by easy win activation script
-  tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Crash: bug (APMAPI-778)  # The crash endpoint does not kill the application
+  tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Crash:  # The crash endpoint does not kill the application
+    - declaration: bug (APMAPI-778)
+      component_version: <1.69.1
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_DDTrace_Current_Span: bug (APMAPI-778)  # Fails to retreive the current span after a span has finished
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_FFE_Start: v1.56.0
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_Otel_Baggage: missing_feature (otel baggage is not supported)
@@ -4538,6 +5046,7 @@ manifest:
       component_version: <1.66.0
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: v1.65.0-SNAPSHOT+7071ae2ed6
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v1.55.0-SNAPSHOT
+  tests/parametric/test_profiling_remote_config.py: v1.70.0
   tests/parametric/test_sampling_manual.py::Test_Manual_Sampling: v1.59.0-SNAPSHOT+419da213f7
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: v1.61.0-SNAPSHOT  # https://github.com/DataDog/dd-trace-java/pull/10802
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate::test_sampling_knuth_sample_rate_trace_sampling_rule: v1.62.0-SNAPSHOT  # https://github.com/DataDog/dd-trace-java/pull/11068
@@ -4660,7 +5169,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         spring-boot: '>=1.64.2'
-        uds-spring-boot: '>=1.64.2'
         resteasy-netty3: '>=1.64.2'
         ratpack: '>=1.64.2'
         spring-boot-openliberty: '>=1.64.2'
@@ -4677,7 +5185,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         spring-boot: '>=1.64.2'
-        uds-spring-boot: '>=1.64.2'
         resteasy-netty3: '>=1.64.2'
         ratpack: '>=1.64.2'
         spring-boot-openliberty: '>=1.64.2'
@@ -4694,7 +5201,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         spring-boot: '>=1.64.2'
-        uds-spring-boot: '>=1.64.2'
         resteasy-netty3: '>=1.64.2'
         ratpack: '>=1.64.2'
         spring-boot-openliberty: '>=1.64.2'
@@ -4730,7 +5236,6 @@ manifest:
         spring-boot: v1.56.0
         spring-boot-3-native: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-payara: v1.59.0  # Modified by easy win activation script
-        uds-spring-boot: v1.59.0  # Modified by easy win activation script
         spring-boot-openliberty: v1.59.0  # Modified by easy win activation script
         spring-boot-jetty: v1.59.0  # Modified by easy win activation script
         spring-boot-undertow: v1.59.0  # Modified by easy win activation script
@@ -4773,7 +5278,6 @@ manifest:
         spring-boot-openliberty: v1.53.0
         spring-boot-undertow: v1.53.0
         spring-boot-wildfly: v1.53.0
-        uds-spring-boot: v1.53.0
   tests/test_baggage.py::Test_Baggage_Headers_Max_Items:
     - weblog_declaration:
         "*": v1.53.0
@@ -4799,9 +5303,9 @@ manifest:
   tests/test_config_consistency.py::Test_Config_ClientIPHeader_Precedence:  # Modified by easy win activation script
     - declaration: missing_feature (does not support x-forwarded header)
       component_version: <1.58.2+06122213c8
-      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, spring-boot-3-native, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, spring-boot-3-native, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
     - declaration: missing_feature (does not support x-forwarded header)
-      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, spring-boot-3-native, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, spring-boot-3-native, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
   tests/test_config_consistency.py::Test_Config_ClientTagQueryString_Configured:
     - weblog_declaration:
         "*": v1.43.0
@@ -4890,6 +5394,25 @@ manifest:
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v1.39.0
   tests/test_data_integrity.py::Test_LibraryHeaders: v1.29.0
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        akka-http: '>=1.62.0'
+        jersey-grizzly2: '>=1.62.0'
+        play: '>=1.62.0'
+        ratpack: '>=1.62.0'
+        resteasy-netty3: '>=1.62.0'
+        spring-boot: '>=1.62.0'
+        spring-boot-3-native: '>=1.62.0'
+        spring-boot-jetty: '>=1.62.0'
+        spring-boot-openliberty: '>=1.62.0'
+        spring-boot-payara: '>=1.62.0'
+        spring-boot-undertow: '>=1.62.0'
+        spring-boot-wildfly: '>=1.62.0'
+        uds-spring-boot: '>=1.62.0'
+        vertx3: '>=1.62.0'
+        vertx4: '>=1.62.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env: missing_feature (not implemented yet)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         akka-http: missing_feature (Missing endpoint)
@@ -4900,6 +5423,39 @@ manifest:
         spring-boot-3-native: missing_feature (Missing endpoint)
         vertx3: missing_feature (Missing endpoint)
         vertx4: missing_feature (Missing endpoint)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (gRPC context propagation endpoints are only implemented on spring-boot weblogs)
+        spring-boot: v1.58.2
+        spring-boot-jetty: v1.58.2
+        spring-boot-openliberty: v1.58.2
+        spring-boot-payara: v1.58.2
+        spring-boot-undertow: v1.58.2
+        spring-boot-wildfly: v1.58.2
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+    - declaration: missing_feature (dd-trace-java does not extract W3C baggage on gRPC server)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_baggage:  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
+      component_version: <1.70.0
+      weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+    - declaration: missing_feature (dd-trace-java does not inject W3C baggage on gRPC client)
+      excluded_weblog: [spring-boot-payara, spring-boot-openliberty, spring-boot-jetty, spring-boot-wildfly, spring-boot, spring-boot-undertow]
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
+        play: v1.60.1
+        spring-boot: v1.58.2
+        spring-boot-jetty: v1.58.2
+        spring-boot-openliberty: v1.58.2
+        spring-boot-payara: v1.58.2
+        spring-boot-undertow: v1.58.2
+        spring-boot-wildfly: v1.58.2
+        vertx3: v1.58.2
+        vertx4: v1.58.2
   tests/test_distributed.py::Test_DistributedHttp:  # Modified by easy win activation script
     - weblog_declaration:
         '*': missing_feature
@@ -4911,7 +5467,6 @@ manifest:
         spring-boot-undertow: '>=1.58.2+06122213c8'
         spring-boot-openliberty: '>=1.58.2+06122213c8'
         play: '>=1.58.2+06122213c8'
-        uds-spring-boot: '>=1.58.2+06122213c8'
         spring-boot-payara: '>=1.58.2+06122213c8'
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts:
     - declaration: missing_feature (implementation specs have not been determined)
@@ -4961,7 +5516,6 @@ manifest:
         spring-boot-payara: v1.54.0-SNAPSHOT+c2aec92b86
         spring-boot-undertow: v1.54.0-SNAPSHOT+c2aec92b86
         spring-boot-wildfly: v1.54.0-SNAPSHOT+c2aec92b86
-        uds-spring-boot: v1.54.0-SNAPSHOT+c2aec92b86
         vertx3: v1.54.0-SNAPSHOT+c2aec92b86
         vertx4: v1.54.0-SNAPSHOT+c2aec92b86
   tests/test_library_conf.py::Test_ExtractBehavior_Default:
@@ -4974,7 +5528,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
         play: v1.60.1  # TODO: a lower version might be supported
   tests/test_library_conf.py::Test_ExtractBehavior_Ignore:
@@ -4988,7 +5541,6 @@ manifest:
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
         play: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
   tests/test_library_conf.py::Test_ExtractBehavior_Restart:
     - weblog_declaration:
@@ -5000,7 +5552,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
         play: v1.60.1  # TODO: a lower version might be supported
   tests/test_library_conf.py::Test_ExtractBehavior_Restart_Otel:
@@ -5011,7 +5562,6 @@ manifest:
         spring-boot-payara: v1.58.2+06122213c8
         spring-boot-undertow: v1.58.2+06122213c8
         spring-boot-wildfly: v1.58.2+06122213c8
-        uds-spring-boot: v1.58.2+06122213c8
         play: incomplete_test_app (OTel endpoint not implemented in play weblog)
         vertx3: incomplete_test_app (OTel endpoint not implemented in vertx3 weblog)
         vertx4: incomplete_test_app (OTel endpoint not implemented in vertx4 weblog)
@@ -5026,7 +5576,6 @@ manifest:
         spring-boot-jetty: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-undertow: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-openliberty: v1.58.2+06122213c8  # Modified by easy win activation script
-        uds-spring-boot: v1.58.2+06122213c8  # Modified by easy win activation script
         spring-boot-payara: v1.58.2+06122213c8  # Modified by easy win activation script
         play: v1.60.1  # TODO: a lower version might be supported
   tests/test_library_conf.py::Test_HeaderTags:
@@ -5035,8 +5584,11 @@ manifest:
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/test_library_conf.py::Test_HeaderTags_Colon_Leading: v0.102.0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Trailing: v0.102.0
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig: missing_feature
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags: missing_feature
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig:
+    - weblog_declaration:
+        "*": v1.54.0
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/test_library_conf.py::Test_HeaderTags_Long: v0.102.0
   tests/test_library_conf.py::Test_HeaderTags_Short: v0.102.0
   tests/test_library_conf.py::Test_HeaderTags_Whitespace_Header: v0.102.0
@@ -5085,11 +5637,11 @@ manifest:
         spring-boot-3-native: '>=1.69.0'
         spring-boot-jetty: '>=1.69.0'
         spring-boot: '>=1.69.0'
-        uds-spring-boot: '>=1.69.0'
         play: '>=1.69.0'
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value:
     - weblog_declaration:
         spring-boot-3-native: missing_feature
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_logs:
     - weblog_declaration:
         spring-boot-3-native: missing_feature
@@ -5107,7 +5659,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_ForceKeepClearsTh:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_ForceKeepClearsTh:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: v1.66.0  # TODO: a lower version might be supported
@@ -5127,7 +5679,7 @@ manifest:
         jersey-grizzly2: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
-  tests/test_otel_tracestate_sampling.py::Test_ForwardInboundOtUnchanged:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_ForwardInboundOtUnchanged:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5135,7 +5687,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_ForwardInboundOtUnchangedWhenDropped:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_ForwardInboundOtUnchangedWhenDropped:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5151,7 +5703,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_PreserveDdAndOtherVendors:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_PreserveDdAndOtherVendors:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5159,7 +5711,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_PreserveTracestateMemberOrder:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_PreserveTracestateMemberOrder:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5167,7 +5719,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_SampledWithoutOtNotFabricated:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_SampledWithoutOtNotFabricated:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: v1.66.0  # TODO: a lower version might be supported
@@ -5175,7 +5727,7 @@ manifest:
         ratpack: v1.66.0  # TODO: a lower version might be supported
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_ThOnlyDoesNotFabricateRv:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_ThOnlyDoesNotFabricateRv:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5183,7 +5735,7 @@ manifest:
         ratpack: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         resteasy-netty3: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
         spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
-  tests/test_otel_tracestate_sampling.py::Test_ThOnlyDoesNotFabricateRvWhenDropped:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.66.0
+  tests/test_otel_tracestate_sampling.py::Test_ThOnlyDoesNotFabricateRvWhenDropped:  # Easy win for play, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.66.0
     - weblog_declaration:
         "*": v1.67.0-SNAPSHOT
         akka-http: incomplete_test_app (endpoint does not support fetching headers injected to downstream call)
@@ -5194,9 +5746,9 @@ manifest:
   tests/test_otlp_runtime_metrics.py::Test_OtlpRuntimeMetrics::test_dd_metrics_are_absent:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-1952)
       component_version: <1.66.0
-      weblog: [ratpack, akka-http, spring-boot-3-native, uds-spring-boot, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
+      weblog: [ratpack, akka-http, spring-boot-3-native, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
     - declaration: bug (APMAPI-1952)
-      excluded_weblog: [ratpack, akka-http, spring-boot-3-native, uds-spring-boot, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
+      excluded_weblog: [ratpack, akka-http, spring-boot-3-native, vertx3, vertx4, play, spring-boot-wildfly, spring-boot, spring-boot-jetty, resteasy-netty3, spring-boot-openliberty, jersey-grizzly2, spring-boot-undertow, spring-boot-payara]
   tests/test_otlp_runtime_metrics.py::Test_OtlpRuntimeMetrics::test_otel_metrics_are_present_and_attributed:
     - weblog_declaration:
         "*": v1.63.0-SNAPSHOT
@@ -5290,9 +5842,9 @@ manifest:
   tests/test_standard_tags.py::Test_StandardTagsNetworkClientIp::test_network_client_ip:  # TODO: a lower version might be supported
     - declaration: missing_feature (APPSEC-62219)
       component_version: <1.66.0
-      weblog: [play, vertx3, ratpack, uds-spring-boot, spring-boot-wildfly, jersey-grizzly2, vertx4, spring-boot-undertow, spring-boot-openliberty, spring-boot-jetty, akka-http, spring-boot, resteasy-netty3, spring-boot-payara]
+      weblog: [play, vertx3, ratpack, spring-boot-wildfly, jersey-grizzly2, vertx4, spring-boot-undertow, spring-boot-openliberty, spring-boot-jetty, akka-http, spring-boot, resteasy-netty3, spring-boot-payara]
     - declaration: missing_feature (APPSEC-62219)
-      excluded_weblog: [play, vertx3, ratpack, uds-spring-boot, spring-boot-wildfly, jersey-grizzly2, vertx4, spring-boot-undertow, spring-boot-openliberty, spring-boot-jetty, akka-http, spring-boot, resteasy-netty3, spring-boot-payara]
+      excluded_weblog: [play, vertx3, ratpack, spring-boot-wildfly, jersey-grizzly2, vertx4, spring-boot-undertow, spring-boot-openliberty, spring-boot-jetty, akka-http, spring-boot, resteasy-netty3, spring-boot-payara]
   tests/test_standard_tags.py::Test_StandardTagsReferrerHostname: missing_feature
   tests/test_standard_tags.py::Test_StandardTagsRoute:
     - weblog_declaration:
@@ -5321,7 +5873,6 @@ manifest:
         spring-boot: v1.23.0
         ratpack: v1.66.0  # TODO: a lower version might be supported
         akka-http: v1.66.0  # TODO: a lower version might be supported
-        uds-spring-boot: v1.66.0  # TODO: a lower version might be supported
         vertx3: v1.66.0  # TODO: a lower version might be supported
         vertx4: v1.66.0  # TODO: a lower version might be supported
         play: v1.66.0  # TODO: a lower version might be supported
@@ -5348,7 +5899,6 @@ manifest:
         akka-http: '>=1.58.2+06122213c8'
         spring-boot-openliberty: '>=1.58.2+06122213c8'
         play: '>=1.58.2+06122213c8'
-        uds-spring-boot: '>=1.58.2+06122213c8'
         spring-boot-payara: '>=1.58.2+06122213c8'
   tests/test_telemetry.py::Test_Log_Generation::test_log_generation_enabled:  # Created by easy win activation script
     - weblog_declaration:
@@ -5389,15 +5939,15 @@ manifest:
   tests/test_telemetry.py::Test_ProductsDisabled::test_app_started_product_disabled:  # Modified by easy win activation script
     - declaration: missing_feature (feature not implemented)
       component_version: <1.58.2+06122213c8
-      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
     - declaration: missing_feature (feature not implemented)
-      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
   tests/test_telemetry.py::Test_ProductsDisabled::test_debugger_products_disabled:  # Modified by easy win activation script
     - declaration: missing_feature (will be default on since 1.55.0)
       component_version: <1.58.2+06122213c8
-      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
     - declaration: missing_feature (will be default on since 1.55.0)
-      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, uds-spring-boot, spring-boot-payara]
+      excluded_weblog: [vertx3, ratpack, spring-boot-wildfly, resteasy-netty3, vertx4, spring-boot-jetty, jersey-grizzly2, spring-boot, spring-boot-undertow, akka-http, spring-boot-openliberty, play, spring-boot-payara]
   tests/test_telemetry.py::Test_Telemetry:
     - weblog_declaration:
         "*": v0.108.1
@@ -5440,7 +5990,7 @@ manifest:
   tests/test_telemetry.py::Test_Telemetry::test_telemetry_proxy_enrichment:  # Created by easy win activation script
     - weblog_declaration:
         spring-boot-3-native: missing_feature (GraalVM. Tracing support only)
-  tests/test_telemetry.py::Test_TelemetryEnhancedConfigReporting:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, uds-spring-boot, vertx3, vertx4 and version 1.60.3
+  tests/test_telemetry.py::Test_TelemetryEnhancedConfigReporting:  # Easy win for akka-http, jersey-grizzly2, play, ratpack, resteasy-netty3, spring-boot, spring-boot-jetty, spring-boot-openliberty, spring-boot-payara, spring-boot-undertow, spring-boot-wildfly, vertx3, vertx4 and version 1.60.3
     - weblog_declaration:
         "*": v1.61.0-SNAPSHOT  # Normalization of telemetry keys updated in https://github.com/DataDog/dd-trace-java/pull/10823
         spring-boot-3-native: missing_feature (GraalVM. Tracing support only)
@@ -5448,7 +5998,6 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         spring-boot-wildfly: '>=1.60.3'
-        uds-spring-boot: '>=1.60.3'
         akka-http: '>=1.60.3'
         ratpack: '>=1.60.3'
         spring-boot-openliberty: '>=1.60.3'
@@ -5462,15 +6011,18 @@ manifest:
         spring-boot: '>=1.60.3'
         vertx4: '>=1.60.3'
   tests/test_telemetry.py::Test_TelemetryV2: v1.23.0
-  tests/test_the_test/test_json_report.py::Test_Mock: v0.2.1
-  tests/test_the_test/test_json_report.py::Test_NotReleased: missing_feature
+  tests/test_the_test/test_junit_report.py::Test_Mock: v0.2.1
+  tests/test_the_test/test_junit_report.py::Test_NotReleased: missing_feature
+  tests/test_uds.py::Test_UDS_Metrics:
+    - weblog_declaration:
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
+        spring-boot-openliberty: incomplete_test_app (needs investigation to understand why test is failing)
   tests/test_v1_payloads.py:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         vertx4: '>=1.62.0'
         jersey-grizzly2: '>=1.62.0'
         ratpack: '>=1.62.0'
-        uds-spring-boot: '>=1.62.0'
         spring-boot-wildfly: '>=1.62.0'
         spring-boot-undertow: '>=1.62.0'
         spring-boot-payara: '>=1.62.0'
@@ -5496,7 +6048,6 @@ manifest:
         spring-boot-wildfly: missing_feature
         akka-http: missing_feature
         ratpack: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot: missing_feature
         jersey-grizzly2: missing_feature
   tests/test_v1_payloads.py::Test_V1SpanEvents:
@@ -5513,6 +6064,5 @@ manifest:
         spring-boot-wildfly: missing_feature
         akka-http: missing_feature
         ratpack: missing_feature
-        uds-spring-boot: missing_feature
         spring-boot: missing_feature
         jersey-grizzly2: missing_feature

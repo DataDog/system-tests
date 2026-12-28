@@ -39,9 +39,20 @@ print_usage() {
     echo -e ""
 }
 
+# In GitLab CI, single-platform builds can use the runner's built-in Docker
+# BuildKit driver without creating a docker-container builder (which pulls
+# moby/buildkit from Docker Hub). Multi-platform builds still need it.
+needs_container_builder() {
+    [[ -z "${GITLAB_CI:-}" || "${#platforms[@]}" -gt 1 ]]
+}
+
 # Create the buildx builder used by this script. A failed attempt can leave
 # the builder unusable, so callers remove it before retrying.
 setup_buildx() {
+    if ! needs_container_builder; then
+        echo "Using default Docker BuildKit builder in GitLab CI for single-platform build"
+        return 0
+    fi
     echo "Setting up Docker Buildx..."
     if ! docker buildx inspect dd-builder >/dev/null 2>&1; then
         docker buildx create --name dd-builder --driver docker-container --bootstrap || return $?
@@ -92,8 +103,10 @@ run_docker_build() {
             return "${exit_code}"
         fi
 
-        echo -e "${YELLOW}Removing buildx builder dd-builder before retry${NC}"
-        docker buildx rm --force dd-builder >/dev/null 2>&1 || true
+        if needs_container_builder; then
+            echo -e "${YELLOW}Removing buildx builder dd-builder before retry${NC}"
+            docker buildx rm --force dd-builder >/dev/null 2>&1 || true
+        fi
 
         echo -e "${YELLOW}Waiting ${delay} seconds before retry${NC}"
         sleep "${delay}"

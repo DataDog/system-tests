@@ -22,7 +22,9 @@ def _flatten_otlp_attributes(attributes: list[dict]) -> Iterator[tuple[str, Any]
         elif v.get("kvlistValue") is not None:
             yield key_value["key"], v["kvlistValue"]
         elif v.get("bytesValue") is not None:
-            yield key_value["key"], v["bytesValue"]
+            # Preserve the bytesValue carrier wrapper so tests can distinguish OTLP bytesValue
+            # (base64-encoded in protobuf JSON) from an identical stringValue.
+            yield key_value["key"], {"bytesValue": v["bytesValue"]}
         else:
             raise ValueError(f"Unknown attribute value: {v}")
 

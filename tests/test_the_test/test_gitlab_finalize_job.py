@@ -46,9 +46,8 @@ def _write(path: Path, content: str = "") -> Path:
 
 
 @scenarios.test_the_test
-def test_docker_profile_publishes_reports_on_system_tests_main(tmp_path: Path, commands: list[list[str]]):
+def test_docker_profile_uploads_the_junit_report(tmp_path: Path, commands: list[list[str]]):
     logs = tmp_path / "system-tests" / "logs_docker_ssi"
-    _write(logs / "feature_parity.json", "{}")
     _write(logs / "reportJunit.xml", "<testsuites/>")
     job = _job("docker", tmp_path, SCENARIO="DOCKER_SSI", CI_PROJECT_NAME="system-tests", CI_COMMIT_BRANCH="main")
 
@@ -58,20 +57,9 @@ def test_docker_profile_publishes_reports_on_system_tests_main(tmp_path: Path, c
     assert (reports / "reportJunit.xml").is_file()
     assert [command[:3] for command in commands] == [
         ["datadog-ci", "tag", "--level"],
-        ["curl", "-X", "POST"],
         ["datadog-ci", "junit", "upload"],
         ["bash", str(tmp_path / "system-tests" / "utils" / "scripts" / "gitlab_print_logs.sh")],
     ]
-    assert f"@{reports / 'feature_parity.json'}" in commands[1]
-
-
-@scenarios.test_the_test
-def test_feature_parity_is_only_published_on_system_tests_main(tmp_path: Path, commands: list[list[str]]):
-    _write(tmp_path / "system-tests" / "logs_docker_ssi" / "feature_parity.json", "{}")
-    job = _job("docker", tmp_path, SCENARIO="DOCKER_SSI", CI_PROJECT_NAME="dd-trace-java", CI_COMMIT_BRANCH="main")
-
-    assert finalizer.finalize(job) == 0
-    assert not [command for command in commands if command[0] == "curl"]
 
 
 @scenarios.test_the_test
@@ -80,8 +68,7 @@ def test_aws_profile_uploads_to_s3_and_keeps_large_files_out_of_the_artifacts(
 ):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     logs = tmp_path / "system-tests" / "logs_simple_installer_auto_injection"
-    _write(logs / "vm_feature_parity.json", "{}")
-    _write(logs / "feature_parity.json", "{}")
+    logs.mkdir(parents=True)
     with (logs / "large.log").open("wb") as large_file:
         large_file.truncate(finalizer.MAX_ARTIFACT_FILE_SIZE + 1)
     job = _job(
@@ -103,8 +90,6 @@ def test_aws_profile_uploads_to_s3_and_keeps_large_files_out_of_the_artifacts(
     assert (tmp_path / "home" / ".aws" / "config").read_text() == "apm-ecosystems-reliability-profile/config\n"
     reports = tmp_path / "project" / "reports" / "logs_simple_installer_auto_injection"
     assert not (reports / "large.log").exists()
-    uploaded = [command[-1] for command in commands if command[0] == "curl"]
-    assert uploaded == [f"@{reports / 'vm_feature_parity.json'}"]
 
 
 @scenarios.test_the_test
@@ -151,9 +136,13 @@ def test_ssi_profiles_upload_junit_reports_from_any_repository(
     ("profile", "variable"),
     [("docker", "ONBOARDING_FILTER_ENV"), ("aws", "ONBOARDING_FILTER_ENV"), ("k8s", "REPORT_ENVIRONMENT")],
 )
-def test_junit_reports_are_labelled_with_the_generated_job_environment(tmp_path: Path, profile: str, variable: str):
+def test_junit_reports_are_labelled_with_the_generated_job_environment(
+    tmp_path: Path, profile: str, variable: str
+) -> None:
     assert _job(profile, tmp_path, **{variable: "dev"}).ci_environment == "dev"
     assert _job(profile, tmp_path, CI_ENVIRONMENT="custom").ci_environment == "custom"
+    assert _job(profile, tmp_path, CI_ENVIRONMENT="prod", SYSTEM_TESTS_CI_ENVIRONMENT="dev").ci_environment == "dev"
+    assert _job(profile, tmp_path, SYSTEM_TESTS_CI_ENVIRONMENT="prod", **{variable: "dev"}).ci_environment == "dev"
     assert _job(profile, tmp_path).ci_environment == "prod"
 
 
@@ -257,3 +246,89 @@ def test_generated_jobs_point_to_the_checkout_they_run_in(
     pipeline = build_ssi_gitlab_pipeline("php", matrix_data, "dev")
 
     assert {job: pipeline[job]["variables"]["SYSTEM_TESTS_DIR"] for job in expected_dirs} == expected_dirs
+
+
+def _run_print_logs(tmp_path: Path, **env: str) -> str:
+    """Run gitlab_print_logs.sh from a working directory that has a reports/ folder."""
+    script = Path("utils/scripts/gitlab_print_logs.sh").resolve()
+    process_env = {key: value for key, value in os.environ.items() if not key.startswith(("CI_", "PRINT_LOGS_"))}
+    result = subprocess.run(
+        ["bash", str(script)],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={**process_env, **env},
+    )
+    return result.stdout
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("status", ["success", "canceled"])
+def test_print_logs_does_not_dump_files_unless_the_job_failed(tmp_path: Path, status: str):
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "docker.log", "some content\n")
+    _write(tmp_path / "run_output.log", "run summary\n")
+
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS=status, CI_PROJECT_DIR=str(tmp_path))
+
+    assert "some content" not in output
+    assert "run summary" not in output
+    assert "section_start" not in output
+    assert "skipping log dump" in output
+
+
+@scenarios.test_the_test
+def test_print_logs_dumps_only_the_configured_tail_on_failure(tmp_path: Path):
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "long.log", "".join(f"long {i}\n" for i in range(1, 11)))
+    _write(tmp_path / "reports" / "logs_docker_ssi" / "short.log", "short 1\nshort 2\n")
+
+    _write(tmp_path / "run_output.log", "".join(f"run {i}\n" for i in range(1, 11)))
+
+    output = _run_print_logs(tmp_path, CI_JOB_STATUS="failed", PRINT_LOGS_TAIL_LINES="3", CI_PROJECT_DIR=str(tmp_path))
+
+    assert "[... showing last 3 of 10 lines" in output
+    assert "long 7\n" not in output
+    assert all(f"long {i}\n" in output for i in (8, 9, 10))
+    assert "short 1\nshort 2\n" in output
+    assert output.count("showing last") == 1
+    assert [line for line in output.splitlines() if line.startswith("run ")] == ["run 8", "run 9", "run 10"]
+
+
+@scenarios.test_the_test
+def test_collapsible_logs_never_dump_the_whole_file(tmp_path: Path):
+    log = _write(tmp_path / "big.log", "".join(f"row {i}\n" for i in range(1, 501)))
+
+    result = subprocess.run(
+        ["bash", "utils/scripts/gitlab_collapsible_logs.sh", str(log), "section", "header"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    rows = [line for line in result.stdout.splitlines() if line.startswith("row ")]
+    assert rows == [f"row {i}" for i in range(301, 501)]
+
+
+@pytest.mark.parametrize("build_status", [0, 3])
+@scenarios.test_the_test
+def test_docker_ssi_build_output_is_collapsed_and_keeps_the_exit_code(
+    tmp_path: Path, build_status: int, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("CI_PROJECT_NAME", "system-tests")
+    matrix_data: dict[str, dict] = {
+        "aws_ssi_scenario_defs": {},
+        "dockerssi_scenario_defs": {"DOCKER_SSI": {"php-app": [{"ubuntu:22.04": ["8.3"], "arch": "linux/amd64"}]}},
+        "libinjection_scenario_defs": {},
+    }
+    pipeline = build_ssi_gitlab_pipeline("php", matrix_data, "dev")
+    job = next(
+        job for job in pipeline.values() if isinstance(job, dict) and job.get("extends") == ".base_docker_ssi_job"
+    )
+    build_step = job["script"][1]
+    _write(tmp_path / "utils" / "scripts" / "use_prebuilt_runner_venv.sh", f"echo building\nexit {build_status}\n")
+
+    result = subprocess.run(["bash", "-c", build_step], cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    assert result.returncode == build_status
+    assert result.stdout.index("section_start") < result.stdout.index("building") < result.stdout.index("section_end")
+    assert "[collapsed=true]" in result.stdout

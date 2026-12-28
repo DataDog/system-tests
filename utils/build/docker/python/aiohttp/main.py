@@ -22,13 +22,14 @@ import ddtrace
 import psycopg2
 import stripe
 import xmltodict
+import yaml
 from aiohttp import web
-from ddtrace._trace.pin import Pin
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.appsec import track_user_sdk
 from ddtrace.constants import MANUAL_DROP_KEY, MANUAL_KEEP_KEY
 from ddtrace.contrib.aiohttp import trace_app
 from ddtrace.contrib.trace_utils import set_user
+from ddtrace.internal import telemetry
 from ddtrace.openfeature import DataDogProvider
 from ddtrace.trace import tracer
 from iast import (
@@ -220,7 +221,7 @@ async def read_file(request: web.Request) -> web.Response:
 async def create_extra_service(request: web.Request) -> web.Response:
     service_name = request.query.get("serviceName", "")
     if service_name:
-        Pin.override(aiohttp, service=service_name)
+        tracer.trace("extra.service", service=service_name).finish()
     return web.Response(text="OK")
 
 
@@ -907,46 +908,86 @@ async def iast_source_path_parameter(request: web.Request) -> web.Response:
     return web.Response(text="OK")
 
 
+def _sampling_path_traversal_get(param: object) -> None:
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+
+
+def _sampling_path_traversal_post(param: object) -> None:
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+    with contextlib.suppress(Exception):
+        open(param).close()  # noqa: PTH123
+
+
 @routes.get("/iast/sampling-by-route-method-count/{id}")
 @routes.post("/iast/sampling-by-route-method-count/{id}")
 async def iast_sampling_by_route_method(request: web.Request) -> web.Response:
-    """Report the same path traversal vulnerability from 15 different code locations.
+    """Report the same path traversal vulnerability from 15 different code locations per method.
 
     The IAST sampling algorithm should only report the first 2 vulnerabilities per request and skip the rest,
     then report the next 2 vulnerabilities in subsequent requests.
-    Each open() must stay inline, on its own line, to be a distinct vulnerability location.
+    Each open() must stay inline, on its own line, to be a distinct vulnerability location, and GET and POST
+    use different lines so that each route and method combination reports its own 15 locations.
     """
-    param = request.query.get("param") if request.query else (await request.post()).get("param")
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
-    with contextlib.suppress(Exception):
-        open(param).close()  # noqa: PTH123
+    if request.query:
+        _sampling_path_traversal_get(request.query.get("param"))
+    else:
+        _sampling_path_traversal_post((await request.post()).get("param"))
     return web.Response(text="OK")
 
 
@@ -1125,6 +1166,18 @@ async def iast_code_injection_secure(request: web.Request) -> web.Response:
     return web.Response(text="OK")
 
 
+@routes.get("/iast/untrusted_deserialization/test_insecure")
+async def iast_untrusted_deserialization_insecure(request: web.Request) -> web.Response:
+    _ = yaml.unsafe_load(request.query.get("name"))
+    return web.Response(text="OK")
+
+
+@routes.get("/iast/untrusted_deserialization/test_secure")
+async def iast_untrusted_deserialization_secure(request: web.Request) -> web.Response:
+    _ = yaml.unsafe_load("name: example")
+    return web.Response(text="OK")
+
+
 @routes.post("/iast/xss/test_insecure")
 async def iast_xss_insecure(request: web.Request) -> web.Response:
     param = (await request.post()).get("param")
@@ -1195,6 +1248,21 @@ async def stripe_webhook(request: web.Request) -> web.Response:
         return web.json_response(event.data.object)
     except Exception as e:  # noqa: BLE001
         return web.json_response({"error": str(e)}, status=403)
+
+
+@routes.get("/flush")
+async def flush(request: web.Request) -> web.Response:
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return web.Response(text="OK")
 
 
 def make_app() -> web.Application:

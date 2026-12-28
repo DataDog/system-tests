@@ -30,6 +30,7 @@ from moto import mock_aws
 import mock
 import urllib3
 import xmltodict
+import yaml
 import graphene
 
 
@@ -103,6 +104,7 @@ if os.environ.get("CONFIG_CHAINING_TEST", "").lower() == "true":
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.constants import MANUAL_DROP_KEY
 from ddtrace.constants import MANUAL_KEEP_KEY
+from ddtrace.internal import telemetry
 from ddtrace.internal.datastreams import data_streams_processor
 from ddtrace.internal.datastreams.processor import DsmPathwayCodec
 from ddtrace.data_streams import set_consume_checkpoint
@@ -119,18 +121,22 @@ openfeature_client = api.get_client()
 
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
 
 # Patch kombu and urllib3 since they are not patched automatically
-ddtrace.patch_all(kombu=True, urllib3=True)
+ddtrace.patch_all(kombu=True, urllib3=True, grpc=True)
+
+_GRPC_CALL_FN = None
+if os.environ.get("UWSGI_ENABLED", "false") == "false":
+    try:
+        from integrations.grpc_service import call_grpc as _GRPC_CALL_FN
+        from integrations.grpc_service import start_grpc_server
+
+        start_grpc_server()
+    except ImportError:
+        pass
 
 try:
     from ddtrace.contrib.trace_utils import set_user
@@ -637,9 +643,8 @@ def trace_manual_keep_drop():
 def thread_context_sharing():
     path = flask_request.args["path"]
 
-    # Exercise a greenlet switch in flask-poc. uds-flask remains the synchronous
-    # baseline, while uwsgi-poc handles the request on one of its native threads.
-    if os.environ.get("UWSGI_ENABLED", "false") == "false" and os.environ.get("UDS_WEBLOG", "0") != "1":
+    # Exercise a greenlet switch in flask-poc. uwsgi-poc handles the request on one of its native threads.
+    if os.environ.get("UWSGI_ENABLED", "false") == "false":
         gevent.sleep(0)
 
     span = tracer.current_span()
@@ -848,8 +853,10 @@ def produce_kafka_message():
     The goal of this endpoint is to trigger kafka producer calls
     """
     topic = flask_request.args.get("topic", "DistributedTracing")
+    headers_raw = flask_request.args.get("headers")
+    headers = json.loads(headers_raw) if headers_raw else None
     message = b"Distributed Tracing Test from Python for Kafka!"
-    output = kafka_produce(topic, message)
+    output = kafka_produce(topic, message, headers=headers)
     if "error" in output:
         return output, 400
     else:
@@ -863,7 +870,8 @@ def consume_kafka_message():
     """
     topic = flask_request.args.get("topic", "DistributedTracing")
     timeout = int(flask_request.args.get("timeout", 60))
-    output = kafka_consume(topic, "apm_test", timeout)
+    downstream_url = flask_request.args.get("downstream_url")
+    output = kafka_consume(topic, f"apm_test_{topic}", timeout, downstream_url=downstream_url)
     if "error" in output:
         return output, 400
     else:
@@ -954,8 +962,10 @@ def produce_rabbitmq_message():
     queue = flask_request.args.get("queue", "DistributedTracingContextPropagation")
     exchange = flask_request.args.get("exchange", "DistributedTracingContextPropagation")
     routing_key = flask_request.args.get("routing_key", "DistributedTracingContextPropagationRoutingKey")
+    headers_raw = flask_request.args.get("headers")
+    headers = json.loads(headers_raw) if headers_raw else None
     message = "Hello from Python RabbitMQ Context Propagation Test"
-    output = rabbitmq_produce(queue, exchange, routing_key, message)
+    output = rabbitmq_produce(queue, exchange, routing_key, message, headers=headers)
     if "error" in output:
         return output, 400
     else:
@@ -968,7 +978,8 @@ def consume_rabbitmq_message():
     exchange = flask_request.args.get("exchange", "DistributedTracingContextPropagation")
     routing_key = flask_request.args.get("routing_key", "DistributedTracingContextPropagationRoutingKey")
     timeout = int(flask_request.args.get("timeout", 60))
-    output = rabbitmq_consume(queue, exchange, routing_key, timeout)
+    downstream_url = flask_request.args.get("downstream_url")
+    output = rabbitmq_consume(queue, exchange, routing_key, timeout, downstream_url=downstream_url)
     if "error" in output:
         return output, 400
     else:
@@ -1512,6 +1523,19 @@ def view_iast_code_injection_secure():
     return resp
 
 
+@app.route("/iast/untrusted_deserialization/test_insecure", methods=["GET"])
+def view_iast_untrusted_deserialization_insecure():
+    name = flask_request.args.get("name")
+    _ = yaml.unsafe_load(name)
+    return Response("OK")
+
+
+@app.route("/iast/untrusted_deserialization/test_secure", methods=["GET"])
+def view_iast_untrusted_deserialization_secure():
+    _ = yaml.unsafe_load("name: example")
+    return Response("OK")
+
+
 @app.route("/iast/xss/test_insecure", methods=["POST"])
 def view_iast_xss_insecure():
     param = flask_request.form["param"]
@@ -1843,7 +1867,7 @@ def db():
 def create_extra_service():
     new_service_name = request.args.get("serviceName", default="", type=str)
     if new_service_name:
-        Pin.override(Flask, service=new_service_name)
+        tracer.trace("extra.service", service=new_service_name).finish()
     return Response("OK")
 
 
@@ -1864,6 +1888,16 @@ def return_headers(*args, **kwargs):
     for key, value in flask_request.headers.items():
         headers[key] = value
     return jsonify(headers)
+
+
+@app.route("/grpc/call", methods=["GET"])
+def grpc_call():
+    if _GRPC_CALL_FN is None:
+        return jsonify({"error": "gRPC is not enabled on this weblog"}), 501
+    target = flask_request.args.get("target") or "localhost:7778"
+    downstream_url = flask_request.args.get("downstream_url") or None
+    result = _GRPC_CALL_FN(target=target, downstream_url=downstream_url)
+    return Response(result, mimetype="application/json")
 
 
 @app.route("/vulnerablerequestdownstream", methods=["GET", "POST", "OPTIONS"])
@@ -2299,7 +2333,10 @@ def ai_guard_evaluate():
         from ddtrace.appsec.track_user_sdk import track_user_id
 
         should_block = flask_request.headers.get("X-AI-Guard-Block", "false").lower() == "true"
-        messages = flask_request.get_json()
+        # The body is a list of messages, or an object with the messages and the MCP servers they reference.
+        body = flask_request.get_json()
+        messages = body.get("messages") if isinstance(body, dict) else body
+        mcp_servers = body.get("mcp_servers") if isinstance(body, dict) else None
 
         user_id = flask_request.headers.get("X-User-Id")
         session_id = flask_request.headers.get("X-Session-Id")
@@ -2307,7 +2344,9 @@ def ai_guard_evaluate():
             track_user_id(user_id, session_id=session_id)
 
         client = new_ai_guard_client(endpoint=os.environ.get("DD_AI_GUARD_ENDPOINT"))
-        evaluation = client.evaluate(messages, Options(block=should_block))
+        # mcp_servers is only passed when sent, so tracers without the argument keep working.
+        kwargs = {"mcp_servers": mcp_servers} if mcp_servers is not None else {}
+        evaluation = client.evaluate(messages, Options(block=should_block), **kwargs)
         return jsonify(evaluation), 200
 
     except AIGuardAbortError as e:
@@ -2322,7 +2361,11 @@ def ai_guard_evaluate():
             error_response["tag_probs"] = tag_probs
         return jsonify(error_response), 403
     except Exception as e:
-        return jsonify({"error": str(e), "type": e.__class__.__name__}), 500
+        # A client error keeps the errors of the AI Guard response, the only detail of a rejected request.
+        errors = getattr(e, "errors", None)
+        if not isinstance(errors, list):
+            errors = []
+        return jsonify({"error": str(e), "type": e.__class__.__name__, "errors": errors}), 500
 
 
 @app.route("/stripe/create_checkout_session", methods=["POST"])
@@ -2386,7 +2429,7 @@ async def llm():
 
 @app.route("/sca/vulnerable-call")
 def sca_requests_vulnerable_call():
-    """Trigger a call to requests.sessions.Session.send (CVE-2024-35195 target)."""
+    """Trigger the synthetic advisory's requests.sessions.Session.send target."""
     session = requests.Session()
     try:
         session.get("http://localhost:1")
@@ -2397,10 +2440,25 @@ def sca_requests_vulnerable_call():
 
 @app.route("/sca/vulnerable-call-alt")
 def sca_requests_vulnerable_call_alt():
-    """Alternate call site for same CVE-2024-35195 target (first-hit-wins test)."""
+    """Alternate call site for the same synthetic advisory (first-hit-wins test)."""
     session = requests.Session()
     try:
         session.post("http://localhost:1", data="x")
     except Exception:
         pass
     return "OK"
+
+
+@app.route("/flush")
+def flush():
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return Response("OK")

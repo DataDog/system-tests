@@ -77,6 +77,10 @@ class ParametricTestClientFactory(TestClientFactory):
                 # temporary workaround for the test server to be able to run the command
                 env["SYSTEM_TESTS_EXTRA_COMMAND_ARGUMENTS"] = " ".join(library_extra_command_arguments)
 
+        # Copy the tracer log files on the host, as the container is removed at the end of the test.
+        # The .NET SDK writes them in /var/log/datadog/dotnet by default
+        tracer_log_folder = env.get("DD_TRACE_LOG_DIRECTORY", "/var/log/datadog")
+
         with (
             self.get_client_log_file(request) as log_file,
             docker_run(
@@ -93,6 +97,7 @@ class ParametricTestClientFactory(TestClientFactory):
                 # the next test on this xdist worker reuses the same host port. SIGKILLing
                 # mid-shutdown was the most likely cause of rare container-exit flakes.
                 stop_timeout=5,
+                folders_to_collect={tracer_log_folder: self.get_test_output_folder(request) / "tracer_logs"},
             ) as container,
         ):
             test_server_timeout = 60
@@ -816,17 +821,33 @@ class ParametricTestClientApi(TestClientApi):
 
         return _TestOtelSpan(self, span_response["span_id"], span_response["trace_id"])
 
+    def ffe_core_provider(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Exercise a locally initialized provider through OpenFeature in a fresh process."""
+        response = self._session.post(self._url("/ffe/core-provider"), json=options, timeout=15)
+        response.raise_for_status()
+        return cast("dict[str, Any]", response.json())
+
+    def ffe_fetch_precomputed_configuration(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Fetch a context-bound snapshot and exercise its wire with the packaged Node provider."""
+        response = self._session.post(self._url("/ffe/fetch-precomputed-configuration"), json=options, timeout=15)
+        response.raise_for_status()
+        return cast("dict[str, Any]", response.json())
+
     def ffe_fetch_rules_configuration(self, options: dict[str, Any]) -> dict[str, Any]:
         """Fetch and serialize portable rules in a process without tracer/provider initialization."""
         response = self._session.post(self._url("/ffe/fetch-rules-configuration"), json=options, timeout=15)
         response.raise_for_status()
         return cast("dict[str, Any]", response.json())
 
-    def ffe_start(self, configuration: dict | None = None, *, flag_selection: object = None) -> bool:
+    def ffe_start(
+        self, configuration: dict | None = None, *, flag_selection: dict[str, list[str]] | None = None
+    ) -> bool:
         """Initialize the FFE (Feature Flagging & Experimentation) provider.
 
-        flag_selection, unless None, is sent as is in the flag_selection field; None omits the field. The test app must
-        pass it untouched to the SDK's flag selection provider option: only the SDK canonicalizes and validates it.
+        flag_selection is the object {tags?: string[], keyPatterns?: string[]} that the typed SDK APIs take; other
+        shapes are not part of the contract. Unless None, it is sent as is in the flag_selection field; None omits the
+        field. The test app must pass it untouched to the SDK's flag selection provider option: only the SDK
+        canonicalizes and validates it.
 
         Returns:
             bool: True if the provider was initialized successfully, False otherwise
@@ -838,7 +859,7 @@ class ParametricTestClientApi(TestClientApi):
         if flag_selection is not None:
             payload["flag_selection"] = flag_selection
 
-        resp = self._session.post(self._url("/ffe/start"), json=payload)
+        resp = self._session.post(self._url("/ffe/start"), json=payload, timeout=self.timeout)
         return HTTPStatus(resp.status_code).is_success
 
     def ffe_evaluate(
@@ -894,7 +915,7 @@ class ParametricTestClientApi(TestClientApi):
         if fail_after_hook:
             payload["failAfterHook"] = True
 
-        resp = self._session.post(self._url("/ffe/evaluate"), json=payload)
+        resp = self._session.post(self._url("/ffe/evaluate"), json=payload, timeout=self.timeout)
         return resp.json()
 
     def otel_get_meter(
@@ -1033,6 +1054,26 @@ class ParametricTestClientApi(TestClientApi):
                 "attributes": attributes,
             },
         )
+
+    def otel_set_asynchronous_observations(
+        self, meter_name: str, kind: str, name: str, unit: str, description: str, observations: list[dict]
+    ) -> None:
+        """Replace the observations reported by the callback of an asynchronous instrument.
+
+        `kind` is "counter", "updowncounter" or "gauge". The instrument is identified like in the
+        create_asynchronous_* endpoints. Each observation is a dict with a `value` and an `attributes` dict.
+        """
+        self._session.post(
+            self._url("/metrics/otel/set_asynchronous_observations"),
+            json={
+                "meter_name": meter_name,
+                "kind": kind,
+                "name": name,
+                "unit": unit,
+                "description": description,
+                "observations": observations,
+            },
+        ).raise_for_status()
 
     def otel_metrics_force_flush(self) -> bool:
         resp = self._session.post(self._url("/metrics/otel/force_flush"), json={}).json()
@@ -1289,6 +1330,11 @@ class APMLibrary:
     ) -> None:
         self._client.otel_create_asynchronous_gauge(meter_name, name, unit, description, value, attributes)
 
+    def otel_set_asynchronous_observations(
+        self, meter_name: str, kind: str, name: str, unit: str, description: str, observations: list[dict]
+    ) -> None:
+        self._client.otel_set_asynchronous_observations(meter_name, kind, name, unit, description, observations)
+
     def otel_metrics_force_flush(self) -> bool:
         return self._client.otel_metrics_force_flush()
 
@@ -1315,7 +1361,17 @@ class APMLibrary:
         """Fetch and serialize portable rules without initializing a tracer or provider."""
         return self._client.ffe_fetch_rules_configuration(options)
 
-    def ffe_start(self, configuration: dict | None = None, *, flag_selection: object = None) -> bool:
+    def ffe_core_provider(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Exercise the standalone provider without initializing the tracer."""
+        return self._client.ffe_core_provider(options)
+
+    def ffe_fetch_precomputed_configuration(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Fetch precomputed assignments without initializing the tracer."""
+        return self._client.ffe_fetch_precomputed_configuration(options)
+
+    def ffe_start(
+        self, configuration: dict | None = None, *, flag_selection: dict[str, list[str]] | None = None
+    ) -> bool:
         """Initialize the FFE (Feature Flagging & Experimentation) provider."""
         return self._client.ffe_start(configuration, flag_selection=flag_selection)
 

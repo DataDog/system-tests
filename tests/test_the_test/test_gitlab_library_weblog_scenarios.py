@@ -20,7 +20,7 @@ def _params(weblog: str, scenario_names: list[str], *, parametric: bool = False)
             if scenario_names
             else [],
         },
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {"enable": parametric, "job_count": 2, "job_matrix": [1, 2], "workers": 4},
     }
 

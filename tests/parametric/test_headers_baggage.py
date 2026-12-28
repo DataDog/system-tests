@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 from utils.docker_fixtures.spec.trace import find_only_span, span_has_no_parent
 from utils import features, scenarios
 from utils.docker_fixtures import TestAgentAPI
@@ -294,6 +296,24 @@ class Test_Headers_Baggage:
             header_size = len(baggage_header[1].encode("utf-8"))
             assert len(items) == 2
             assert header_size <= max_bytes
+
+    def test_baggage_extract_percent_literal_D018(self, test_library: APMLibrary) -> None:
+        """A percent-encoded '%' (%25) in a baggage value is decoded to a literal '%'"""
+        with test_library.dd_extract_headers_and_make_child_span(
+            "test_baggage_extract_percent_literal_D018", [("baggage", "a=%2544")]
+        ) as span:
+            assert span.get_baggage("a") == "%44"
+
+    def test_baggage_propagate_percent_literal_D019(self, test_library: APMLibrary) -> None:
+        """A literal '%' in a baggage value is percent-encoded on injection, so it survives propagation"""
+        with test_library:
+            headers = test_library.dd_make_child_span_and_get_headers(
+                [("x-datadog-trace-id", "123456789"), ("x-datadog-parent-id", "987654321"), ("baggage", "a=%2544")]
+            )
+
+        assert "baggage" in headers
+        items = dict(item.strip().split("=", 1) for item in headers["baggage"].split(","))
+        assert {key: unquote(value) for key, value in items.items()} == {"a": "%44"}
 
 
 @features.baggage_span_tags

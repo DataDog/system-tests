@@ -223,10 +223,14 @@ def _server_span(request: HttpResponse) -> HttpSpan:
         f"could not correlate a SERVER span to request {request_id} by user agent; "
         f"the correlated OTLP payloads contained {server_span_count} SERVER spans"
     )
-    assert len(matched_spans) == 1, (
-        f"expected exactly one SERVER span correlated to request {request_id}, found {len(matched_spans)}"
+    # HTTP instrumentation can wrap a framework SERVER span for the same request.
+    # Select the outer span independently of the order in which they were exported.
+    span_ids = {(span["traceId"], span["spanId"]) for span in matched_spans}
+    outer_spans = [span for span in matched_spans if (span["traceId"], span.get("parentSpanId")) not in span_ids]
+    assert len(outer_spans) == 1, (
+        f"expected one outermost SERVER span correlated to request {request_id}, found {len(outer_spans)}"
     )
-    return matched_spans[0]
+    return outer_spans[0]
 
 
 def _client_span(request: HttpResponse) -> HttpSpan:
@@ -793,3 +797,18 @@ class Test_OtelSemantics_SamplingRules:
         assert _attributes(server_span).get("_dd.rule_psr") == 1, (
             "the GET* rule must keep the server trace whether or not the route was resolved before client sampling"
         )
+
+    def setup_otel_http_request_method_is_available_to_sampling_rules(self) -> None:
+        self.matched_response = weblog.request("POST", "/waf", data={"value": "sampling"})
+
+    def test_otel_http_request_method_is_available_to_sampling_rules(self) -> None:
+        assert self.matched_response.status_code == 200
+        matched_span = _server_span(self.matched_response)
+        assert _attributes(matched_span).get("http.request.method") == "POST"
+        assert _attributes(matched_span).get("_dd.rule_psr") == 1, (
+            "the http.request.method=POST tag rule must be the sampling rule that kept the POST method call"
+        )
+        trace_id = matched_span.get("traceId")
+        assert trace_id, "the request-correlated matched span carries no traceId"
+        matched_trace = [span for span in _iter_otlp_spans(self.matched_response) if span.get("traceId") == trace_id]
+        assert matched_trace, "the matched trace must contain at least one exported span"

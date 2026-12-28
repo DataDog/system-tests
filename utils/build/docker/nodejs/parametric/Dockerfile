@@ -1,21 +1,11 @@
-FROM node:18.20.8-bookworm-slim
-
-COPY --from=oven/bun:1.4.0 /usr/local/bin/bun /usr/local/bin/bun
-
-RUN apt-get update && apt-get -y install bash curl git jq \
-  || sleep 60 && apt-get update && apt-get -y install bash curl git jq
-
-RUN node --version && npm --version && bun --version && curl --version
+# The base image holds the OS packages, bun, and the node_modules installed from parametric/package.json
+FROM system_tests_base_nodejs_nodejs_parametric
 
 WORKDIR /usr/app
-COPY utils/build/docker/nodejs/parametric/package.json utils/build/docker/nodejs/parametric/bun.lock /usr/app/
 COPY utils/build/docker/nodejs/parametric/*.js /usr/app/
 COPY utils/build/docker/nodejs/parametric/*.sh /usr/app/
-COPY utils/build/docker/nodejs/parametric/npm/* /usr/app/
 
-RUN bun install --frozen-lockfile --network-concurrency 8 --linker=hoisted
-
-COPY utils/build/docker/nodejs/parametric/../install_ddtrace.sh binaries* /binaries/
+COPY utils/build/docker/nodejs/install_ddtrace.sh binaries* /binaries/
 RUN /binaries/install_ddtrace.sh
 RUN mkdir /parametric-tracer-logs
 

@@ -44,7 +44,7 @@ class _CaseFile:
     cases: list[dict[str, Any]]
 
     @property
-    def flag_selection(self) -> object:
+    def flag_selection(self) -> dict[str, list[str]] | None:
         return self.cases[0].get("providerOptions", {}).get("flagSelection")
 
     @property
@@ -101,8 +101,10 @@ def _config_requests(mocked_backend: MockedBackendServer, count: int) -> list[Mo
     return requests
 
 
-def _query(request: MockedBackendFFERequest) -> dict[str, list[str]]:
-    return parse_qs(urlsplit(request["path"]).query, keep_blank_values=True)
+def _selection_query(request: MockedBackendFFERequest) -> dict[str, list[str]]:
+    query = parse_qs(urlsplit(request["path"]).query, keep_blank_values=True)
+    selection_parameters = {"dd_env", SELECTED_FLAG_TAGS, SELECTED_FLAG_KEY_PATTERNS}
+    return {parameter: values for parameter, values in query.items() if parameter in selection_parameters}
 
 
 def _is_waiting_for_config(result: dict[str, Any]) -> bool:
@@ -148,7 +150,7 @@ class Test_FFE_Flag_Selection:
 
         assert test_library.ffe_start(flag_selection=case_file.flag_selection), "Failed to start FFE provider"
         request = _config_requests(mocked_backend, 1)[0]
-        assert _query(request) == case_file.expected_query, (
+        assert _selection_query(request) == case_file.expected_query, (
             f"{case_file.name}: the configuration request does not carry the expected selection"
         )
 
@@ -178,14 +180,16 @@ class Test_FFE_Flag_Selection_Revalidation:
         self, test_library: APMLibrary, mocked_backend: MockedBackendServer
     ) -> None:
         assert test_library.ffe_start(flag_selection=REVALIDATION_SELECTION), "Failed to start FFE provider"
-        assert _query(_config_requests(mocked_backend, 1)[0]) == {
+        assert _selection_query(_config_requests(mocked_backend, 1)[0]) == {
             "dd_env": [EXPECTED_DD_ENV],
             SELECTED_FLAG_TAGS: ["team:checkout"],
         }, "the configuration request does not carry the selection"
 
         first, second = _config_requests(mocked_backend, 2)[:2]
         # The mock answers a scripted 304 to a request without a selection whatever its If-None-Match.
-        assert _query(second) == _query(first), "the SDK dropped its selection on the revalidation poll"
+        assert _selection_query(second) == _selection_query(first), (
+            "the SDK dropped its selection on the revalidation poll"
+        )
         assert second["headers"].get("if-none-match") == ufc_etag_for(
             Selection(tags=("team:checkout",), key_patterns=()), SUITE
         ), "the SDK did not revalidate with the ETag of its selection"

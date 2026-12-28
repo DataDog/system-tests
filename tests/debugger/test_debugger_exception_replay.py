@@ -54,10 +54,26 @@ def normalize_approval_data(data: object) -> object:
     versions, so exclude them from both sides of the approval comparison too.
     """
     if isinstance(data, dict):
+        if isinstance(data.get("attributes"), dict):
+            # Native v1 promotes these tags to span fields; converted legacy payloads
+            # may also retain copies in attributes. Compare the shared top-level values.
+            promoted_attributes = {"env": "envRef", "version": "versionRef", "span.kind": "kind"}
+            data = {
+                **data,
+                "attributes": {
+                    key: value for key, value in data["attributes"].items() if promoted_attributes.get(key) not in data
+                },
+            }
         return {
             key: normalize_approval_data(value)
             for key, value in data.items()
-            if key not in {"_dd.convertedv1", "_dd.sdk.otlp_export", "_dd.appsec.normalized_route"}
+            if key
+            not in {
+                "_dd.convertedv1",
+                "_dd.sdk.otlp_export",
+                "_dd.appsec.normalized_route",
+                "componentRef",  # native v1 component metadata is unrelated to exception replay
+            }
         }
 
     if isinstance(data, list):
@@ -447,6 +463,13 @@ class Test_Debugger_Exception_Replay(debugger.BaseDebuggerTest):
                         "_dd.p.tid",  # high trace ID bits, not present in all versions
                         "http.response.headers.content-length",  # not emitted by all tracer versions
                     }:
+                        keys_to_remove.append(meta_key)
+                    elif meta_key.startswith("_dd.debug.error.") and any(
+                        meta_key.endswith("." + suffix) and meta_key.removesuffix(suffix) + "snapshot_id" in span_meta
+                        for suffix in ("no_capture_reason", "frame_data.name")
+                    ):
+                        # Before dd-trace-dotnet #9854, .NET also tagged a captured frame as missing, which
+                        # adds frame_data.name and no_capture_reason: drop both so approvals match either tracer.
                         keys_to_remove.append(meta_key)
                     elif meta_key.endswith(("id", "hash", "version")) or meta_key in {
                         "http.request.headers.user-agent",

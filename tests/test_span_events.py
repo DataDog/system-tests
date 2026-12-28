@@ -27,6 +27,12 @@ class Test_SpanEvents_WithAgentSupport:
         assert "span_events" in span
         assert "events" not in meta
 
+        agent_spans = [s for s in interfaces.mocked_backend.get_spans_list(self.r) if s.get_span_events()]
+        assert agent_spans, "Expected trace-agent to forward native span events to mocked_backend"
+        assert any("events" not in s.meta for s in agent_spans), (
+            "Expected trace-agent to preserve native span events without falling back to the `events` tag"
+        )
+
     def setup_v05_default_format(self):
         self.r = weblog.get("/add_event")
 
@@ -39,6 +45,9 @@ class Test_SpanEvents_WithAgentSupport:
         meta = span.get("meta", {})
         assert "span_events" not in span
         assert "events" in meta
+
+        agent_spans = [s for s in interfaces.mocked_backend.get_spans_list(self.r) if s.get_span_events()]
+        assert agent_spans, "Expected trace-agent to forward v0.5 span events to mocked_backend"
 
 
 @features.span_events
@@ -60,3 +69,6 @@ class Test_SpanEvents_WithoutAgentSupport:
         meta = span.get("meta", {})
         assert "span_events" not in span
         assert "events" in meta
+
+        agent_spans = [s for s in interfaces.mocked_backend.get_spans_list(self.r) if s.get_span_events()]
+        assert agent_spans, "Expected trace-agent to forward tag-serialized span events to mocked_backend"

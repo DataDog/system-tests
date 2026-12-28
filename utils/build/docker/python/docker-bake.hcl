@@ -15,6 +15,8 @@ group "default" {
     "tornado",
     "aiohttp",
     "openai-py",
+    "litellm-py",
+    "openai_agents-py",
     "parametric",
   ]
 }
@@ -75,6 +77,18 @@ target "openai-py" {
   inherits   = ["_common"]
   dockerfile = "openai-py.base.Dockerfile"
   tags       = ["datadog/system-tests:openai-py.base"]
+}
+
+target "litellm-py" {
+  inherits   = ["_common"]
+  dockerfile = "litellm-py.base.Dockerfile"
+  tags       = ["datadog/system-tests:litellm-py.base"]
+}
+
+target "openai_agents-py" {
+  inherits   = ["_common"]
+  dockerfile = "openai_agents-py.base.Dockerfile"
+  tags       = ["datadog/system-tests:openai_agents-py.base"]
 }
 
 target "parametric" {

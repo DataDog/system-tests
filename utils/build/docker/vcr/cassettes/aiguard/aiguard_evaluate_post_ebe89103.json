@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://app.datadoghq.com/api/v2/ai-guard/evaluate",
+    "headers": {
+      "Content-Type": "application/json",
+      "dd-ai-guard-version": "4.18.0rc1",
+      "dd-ai-guard-source": "SDK",
+      "dd-ai-guard-language": "python",
+      "datadog-entity-id": "in-33315",
+      "Content-Length": "779"
+    },
+    "body": "{\"data\": {\"attributes\": {\"messages\": [{\"role\": \"assistant\", \"tool_calls\": [{\"id\": \"call_123\", \"function\": {\"name\": \"atlassian_search_issues\", \"arguments\": \"{\\\"query\\\":\\\"APPSEC\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_1\"}}, {\"id\": \"call_124\", \"function\": {\"name\": \"local-docs_search\", \"arguments\": \"{\\\"query\\\":\\\"APPSEC\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_2\"}}]}], \"meta\": {\"service\": \"weblog\", \"env\": \"system-tests\"}, \"mcp_servers\": [{\"id\": \"mcp_1\", \"managed_by\": \"client\", \"name\": \"atlassian\", \"url\": \"https://mcp.example.com/mcp\", \"transport\": \"streamable_http\", \"tools\": {\"atlassian_search_issues\": \"search_issues\"}}, {\"id\": \"mcp_2\", \"managed_by\": \"client\", \"name\": \"local-docs\", \"transport\": \"stdio\", \"command\": \"uvx\", \"args\": [\"mcp-example\"], \"tools\": {\"local-docs_search\": \"search\"}}]}}}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "content-type": "application/vnd.api+json",
+      "vary": "Accept-Encoding",
+      "x-frame-options": "SAMEORIGIN",
+      "content-length": "409",
+      "date": "Fri, 11 Dec 2026 13:27:27 GMT",
+      "x-ratelimit-limit": "700",
+      "x-ratelimit-period": "60",
+      "x-ratelimit-remaining": "699",
+      "x-ratelimit-reset": "33",
+      "x-ratelimit-name": "ai_guard_evaluate_per_org",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+    },
+    "body": "{\"data\":{\"id\":\"0923c217-dc8b-4a66-9fe7-f28fe25122ab\",\"type\":\"evaluations\",\"attributes\":{\"action\":\"ALLOW\",\"extra_tags\":[{\"key\":\"ai_guard.evaluate_id\",\"value\":\"0923c217-dc8b-4a66-9fe7-f28fe25122ab\"},{\"key\":\"ai_guard.profile\",\"value\":\"default\"},{\"key\":\"ai_guard.agent_type\",\"value\":\"custom_agent\"}],\"global_prob\":0.0189208984375,\"is_blocking_enabled\":false,\"reason\":\"No rule match.\",\"tag_probs\":null,\"tags\":[]}}}"
+  }
+}

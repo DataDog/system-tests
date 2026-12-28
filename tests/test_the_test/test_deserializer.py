@@ -1,3 +1,4 @@
+from tests.schemas.utils.schemas_validators import SchemaValidator
 from utils import scenarios
 from utils.proxy.traces.trace_v1 import (
     V1AnyValueKeys,
@@ -7,7 +8,12 @@ from utils.proxy.traces.trace_v1 import (
     _uncompress_agent_v1_trace,
 )
 import base64
+import json
 import msgpack
+from utils.proxy._deserializer import deserialize
+from utils.proxy._flow_writer import ObjectDumpEncoder
+from utils.proxy._utf8_validation import check_lone_surrogates, collect_invalid_utf8, unpackb
+from utils.proxy.trace_bytes_decoding import decode_v1_bytes_value_attribute
 from utils import pytest
 
 
@@ -251,9 +257,9 @@ def test_deserialize_v1_trace_bytes_attributes_match_convert_bytes_values():
 
     Non-v1 msgpack traces run ``_convert_bytes_values`` after unpack (see
     ``utils/proxy/_deserializer.py``): bytes under path ``[][].meta_struct`` are
-    decoded with ``msgpack.unpackb``; all other bytes are ASCII-decoded to str.
+    decoded with ``msgpack.unpackb``; all other bytes are UTF-8-decoded to str.
 
-    v1 has no ``meta_struct``; the same two behaviors should apply to span (and
+    v1 has no ``meta_struct``; similar behaviors apply to span (and
     chunk / link / event) attributes whose wire type is **bytes_value**:
     msgpack payloads become structured Python values; plain ASCII payloads
     become str. Implemented in ``utils/proxy/trace_bytes_decoding.py`` and
@@ -361,6 +367,194 @@ def test_deserialize_v1_trace_key_value_list_attribute():
 
 
 @scenarios.test_the_test
+def test_deserialize_v1_trace_validates_against_schema():
+    """A full featured v1 payload must validate against /library/v1.0/traces-request.json.
+
+    SchemaValidator silently skips endpoints without a schema file, and Test_DdtraceSchemas only
+    validates the payloads that tracers send during an end-to-end run. This test keeps the schema in
+    sync with what deserialize_v1_trace produces, without requiring an end-to-end run.
+    """
+    trace_id = bytes(range(16))
+    content = msgpack.packb(
+        {
+            2: "container-id",
+            3: "java",
+            4: "17.0.1",
+            5: "1.42.0",
+            6: "runtime-id",
+            7: "system-tests",
+            8: "weblog-host",
+            9: "1.0.0",
+            10: ["_dd.p.tid", 1, "6666666666666666"],
+            11: [
+                {
+                    1: 2,
+                    2: "synthetics",
+                    3: ["_dd.p.dm", 1, "-3"],
+                    4: [
+                        {
+                            1: "weblog",
+                            2: "servlet.request",
+                            3: "GET /status",
+                            4: 1234567890,
+                            5: 0,
+                            6: 1700000000000000000,
+                            7: 150000,
+                            8: True,
+                            9: ["_dd.top_level", 3, 1.0, "http.status_code", 4, 500],
+                            10: "web",
+                            11: [
+                                {
+                                    1: bytes(range(16, 32)),
+                                    2: 987654321,
+                                    3: ["link-key", 1, "link-value"],
+                                    4: "dd=s:2;t.dm:-3",
+                                    5: 2147483649,
+                                }
+                            ],
+                            12: [{1: 1700000000000000001, 2: "exception", 3: ["type", 1, "RuntimeException"]}],
+                            # each string is sent inline at most once per payload: env and version
+                            # repeat the payload env (7) and app_version (9), so they are indexes
+                            13: 6,
+                            14: 8,
+                            15: "servlet",
+                            16: 2,
+                        }
+                    ],
+                    5: False,
+                    6: trace_id,
+                    7: 3,
+                }
+            ],
+        }
+    )
+
+    # The schema sees the payload as persisted by the proxy, after a JSON round trip
+    payload = json.loads(json.dumps(deserialize_v1_trace(content), cls=ObjectDumpEncoder))
+    span = payload["chunks"][0]["spans"][0]
+    assert span["env"] == "system-tests"
+    assert span["version"] == "1.0.0"
+    assert span["span_links"][0]["tracestate"] == "dd=s:2;t.dm:-3"
+
+    data = {"path": "/v1.0/traces", "log_filename": "v1.0_traces.json", "request": {"content": payload}}
+    validator = SchemaValidator("library")
+
+    assert [error.message for error in validator.get_errors(data)] == []
+
+    # a tracer keeping the v0.4 integer error flag must be reported, and not silently ignored
+    span["error"] = 1
+    assert [error.data_path for error in validator.get_errors(data)] == ["$.chunks[].spans[].error"]
+
+
+@scenarios.test_the_test
+def test_deserialize_v1_trace_resolves_payload_and_chunk_string_refs():
+    """TracerPayload fields 2-9, the chunk origin and the span link tracestate are streaming strings.
+
+    When a tracer sends them as indexes in the string table, they must be resolved, and index 0 is
+    the empty string.
+    """
+    content = msgpack.packb(
+        {
+            1: ["php", "8.3.0", "1.28.0", "runtime-id", "prod", "weblog-host", "2.0.0", "rum", "svc", "op", "dd=s:1"],
+            2: 0,
+            3: 1,
+            4: 2,
+            5: 3,
+            6: 4,
+            7: 5,
+            8: 6,
+            9: 7,
+            11: [
+                {
+                    2: 8,
+                    4: [{1: 9, 2: 10, 4: 1, 11: [{1: bytes(16), 2: 2, 4: 11}]}],
+                    6: bytes(range(16)),
+                }
+            ],
+        }
+    )
+
+    payload = deserialize_v1_trace(content)
+
+    assert {k: v for k, v in payload.items() if k not in ("strings", "chunks")} == {
+        "container_id": "",
+        "language_name": "php",
+        "language_version": "8.3.0",
+        "tracer_version": "1.28.0",
+        "runtime_id": "runtime-id",
+        "env": "prod",
+        "hostname": "weblog-host",
+        "app_version": "2.0.0",
+    }
+    chunk = payload["chunks"][0]
+    assert chunk["origin"] == "rum"
+    span = chunk["spans"][0]
+    assert (span["service"], span["name"]) == ("svc", "op")
+    assert span["span_links"][0]["tracestate"] == "dd=s:1"
+    assert "trace_state" not in span["span_links"][0]
+
+
+@scenarios.test_the_test
+def test_deserialize_v1_trace_resolves_streamed_back_references():
+    """Tracers don't send an explicit string table: they inline each string on first use, then send its index.
+
+    libdatadog writes the chunks (field 11) before the payload fields 2-9, and the chunk origin after
+    the spans, so payload fields often arrive as indexes of strings first seen in a span. dd-trace-go
+    sends the origin of every chunk after the first one with the same origin as an index.
+    """
+    content = msgpack.packb(
+        {
+            11: [
+                {
+                    6: bytes(range(16)),
+                    4: [{1: "svc", 2: "op", 3: "res", 13: "prod", 14: "2.0.0", 15: "net/http"}],
+                    2: "rum",  # 7
+                },
+                {
+                    6: bytes(range(16, 32)),
+                    4: [{1: 1, 2: "op2", 3: 3, 13: 4, 14: 5}],
+                    2: 7,
+                },
+            ],
+            2: 0,
+            3: "go",
+            4: "go1.23",
+            5: "v2.10.1",
+            6: "runtime-id",
+            7: 4,
+            8: 0,
+            9: 5,
+        }
+    )
+
+    payload = deserialize_v1_trace(content)
+
+    assert {k: v for k, v in payload.items() if k != "chunks"} == {
+        "container_id": "",
+        "language_name": "go",
+        "language_version": "go1.23",
+        "tracer_version": "v2.10.1",
+        "runtime_id": "runtime-id",
+        "env": "prod",
+        "hostname": "",
+        "app_version": "2.0.0",
+    }
+    first, second = payload["chunks"]
+    assert first["origin"] == second["origin"] == "rum"
+    span = second["spans"][0]
+    assert (span["service"], span["name"], span["resource"], span["env"], span["version"]) == (
+        "svc",
+        "op2",
+        "res",
+        "prod",
+        "2.0.0",
+    )
+
+    data = {"path": "/v1.0/traces", "log_filename": "v1.0_traces.json", "request": {"content": payload}}
+    assert [error.message for error in SchemaValidator("library").get_errors(data)] == []
+
+
+@scenarios.test_the_test
 def test_decode_appsec_s_value_accepts_bytes():
     """Test that _dd.appsec.s.* values arriving as bytes (e.g. MessagePack bin) are decoded.
 
@@ -376,3 +570,219 @@ def test_decode_appsec_s_value_accepts_bytes():
     # Invalid UTF-8 bytes raise ValueError
     with pytest.raises(ValueError, match="Invalid UTF-8"):
         decode_appsec_s_value(b"\xff\xfe")
+
+
+@scenarios.test_the_test
+def test_uncompress_agent_v1_trace_with_span_events():
+    """Test that span events names and attributes are resolved from the strings table in idxTracerPayloads."""
+    data = {
+        "idxTracerPayloads": [
+            {
+                "strings": [
+                    "",
+                    "exception",
+                    "exception.type",
+                    "ValueError",
+                    "exception.escaped",
+                    "attempt",
+                    "tags",
+                    "a",
+                ],
+                "chunks": [
+                    {
+                        "traceID": base64.b64encode(bytes(16)).decode("utf-8"),
+                        "spans": [
+                            {
+                                "events": [
+                                    {
+                                        "time": "1794607861156080339",
+                                        "nameRef": 1,
+                                        "attributes": {
+                                            "2": {"stringValueRef": 3},
+                                            "4": {"boolValue": False},
+                                            "5": {"intValue": "2"},
+                                            "6": {"arrayValue": {"values": [{"stringValueRef": 7}, {"intValue": "0"}]}},
+                                        },
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+
+    result = _uncompress_agent_v1_trace(data, "agent")
+
+    event = result["idxTracerPayloads"][0]["chunks"][0]["spans"][0]["events"][0]
+    assert event == {
+        "time_unix_nano": "1794607861156080339",
+        "name": "exception",
+        "attributes": {"exception.type": "ValueError", "exception.escaped": False, "attempt": 2, "tags": ["a", 0]},
+    }
+
+
+@scenarios.test_the_test
+def test_uncompress_agent_v1_trace_int_and_key_value_list_attributes():
+    """Agent v1 protobuf attributes convert int64 strings to ints and recursively uncompress keyValueList/arrayValue."""
+    from google.protobuf.json_format import MessageToDict  # noqa: PLC0415
+    from typing import Any  # noqa: PLC0415
+    from utils.proxy._decoders.protobuf_schemas import TracePayload  # noqa: PLC0415
+
+    msg: Any = TracePayload()
+    tp = msg.idxTracerPayloads.add()
+    tp.strings.extend(
+        ["exploit", "_dd.appsec.enabled", "_dd.stack", "language", "php", "id", "stack-id", "frames", "line"]
+    )
+    chunk = tp.chunks.add()
+    chunk.traceID = bytes([0] * 15 + [1])
+    span = chunk.spans.add()
+    span.attributes[1].intValue = 1
+
+    kv_exp = span.attributes[2].keyValueList.keyValues.add()
+    kv_exp.key = 0  # default 0 omitted by MessageToDict -> "exploit"
+    elem = kv_exp.value.arrayValue.values.add()
+    kv_lang = elem.keyValueList.keyValues.add()
+    kv_lang.key = 3
+    kv_lang.value.stringValueRef = 4
+    kv_id = elem.keyValueList.keyValues.add()
+    kv_id.key = 5
+    kv_id.value.stringValueRef = 6
+    kv_frames = elem.keyValueList.keyValues.add()
+    kv_frames.key = 7
+    frame = kv_frames.value.arrayValue.values.add()
+    kv_line = frame.keyValueList.keyValues.add()
+    kv_line.key = 8
+    kv_line.value.intValue = 21
+
+    result = MessageToDict(TracePayload.FromString(msg.SerializeToString()))
+    _uncompress_agent_v1_trace(result, "agent")
+
+    attrs = result["idxTracerPayloads"][0]["chunks"][0]["spans"][0]["attributes"]
+    assert attrs["_dd.appsec.enabled"] == 1
+    assert isinstance(attrs["_dd.appsec.enabled"], int)
+    assert attrs["_dd.stack"] == {
+        "exploit": [{"language": "php", "id": "stack-id", "frames": [{"line": 21}]}],
+    }
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_is_recorded_and_replaced():
+    content = b"\x92\xa5hello\xa3a\xffb"  # ["hello", "a\xffb"] where "a\xffb" is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        result = unpackb(content)
+
+    assert result == ["hello", "a�b"]
+    assert len(errors) == 1
+    assert "invalid start byte" in errors[0]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_v1_string_table_is_recorded():
+    content = b"\x81\x02\xa5a\xc3(bc"  # {2: "a\xc3(bc"}, container_id is not valid UTF-8
+
+    with collect_invalid_utf8() as errors:
+        deserialize_v1_trace(content=content)
+
+    assert len(errors) == 1
+
+
+@scenarios.test_the_test
+def test_valid_utf8_records_nothing():
+    with collect_invalid_utf8() as errors:
+        assert unpackb(msgpack.packb(["café", "\U0001f600"])) == ["café", "\U0001f600"]
+        check_lone_surrogates({"k": ["ok"]}, "JSON")
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_lone_surrogate_in_json_is_recorded():
+    with collect_invalid_utf8() as errors:
+        check_lone_surrogates(json.loads('{"a": ["ok", "\\ud800"]}'), "JSON")
+
+    assert errors == ["JSON at .a[1]: lone surrogate in '\\ud800'"]
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8():
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\x91\x81\xa4name\xa2\xc3(", "library", None)
+
+    assert len(data["request"]["invalid_utf8"]) == 1
+    assert "traceback" not in data["request"]
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_not_msgpack_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        assert decode_v1_bytes_value_attribute(b"plain") == "plain"
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_v1_bytes_value_attribute_parsing_as_msgpack_by_chance_is_not_recorded():
+    with collect_invalid_utf8() as errors:
+        decode_v1_bytes_value_attribute(b"\xa1\xff")  # binary value, also a msgpack str holding invalid UTF-8
+
+    assert errors == []
+
+
+@scenarios.test_the_test
+def test_deserialize_stores_invalid_utf8_even_if_deserialization_fails():
+    data: dict = {
+        "path": "/v0.5/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", b"\x91\xa2\xc3(", "library", None)  # not a v0.5 payload, holding invalid UTF-8
+
+    assert "traceback" in data["request"]
+    assert len(data["request"]["invalid_utf8"]) == 1
+
+
+def _deserialize_v04_span(span: dict) -> dict:
+    data: dict = {
+        "path": "/v0.4/traces",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/msgpack")]},
+    }
+    deserialize(data, "request", msgpack.packb([[span]]), "library", None)
+    return data["request"]
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_struct_is_not_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta_struct": {"appsec": b"\x91\xa2\xc3("}})
+
+    assert "invalid_utf8" not in request
+    assert "traceback" not in request
+
+
+@scenarios.test_the_test
+def test_invalid_utf8_in_meta_sent_as_bin_is_recorded():
+    request = _deserialize_v04_span({"name": "ok", "meta": {"good": "café".encode(), "bad": b"a\xc3(b"}})
+
+    assert request["content"][0][0]["meta"]["good"] == "café"
+    assert len(request["invalid_utf8"]) == 1
+    assert "[][].meta.bad" in request["invalid_utf8"][0]
+
+
+@scenarios.test_the_test
+def test_json_with_utf8_bom_is_accepted():
+    data: dict = {
+        "path": "/telemetry/proxy/api/v2/apmtelemetry",
+        "log_filename": "x.json",
+        "request": {"headers": [("Content-Type", "application/json")]},
+    }
+    deserialize(data, "request", b'\xef\xbb\xbf{"a": "caf\xc3\xa9"}', "library", None)
+
+    assert data["request"]["content"] == {"a": "café"}
+    assert "invalid_utf8" not in data["request"]

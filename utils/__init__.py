@@ -21,9 +21,14 @@ from utils._logger import logger
 from utils import interfaces, _remote_config as remote_config
 from utils.interfaces._core import ValidationError
 from utils._features import features
+from utils.docker_fixtures import FrameworkTestClientApi, TestAgentAPI
+from utils.docker_fixtures.parametric import LogLevel
 
 __all__ = [
+    "FrameworkTestClientApi",
     "HttpResponse",
+    "LogLevel",
+    "TestAgentAPI",
     "ValidationError",
     "auxiliary_test",
     "bug",

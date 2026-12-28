@@ -1,4 +1,5 @@
 from abc import ABC
+from functools import cache
 import os
 import platform
 import re
@@ -22,9 +23,10 @@ from utils._context.component_version import ComponentVersion, Version
 from utils._context.docker import get_docker_client, log_host_diagnostics
 from utils._context._image_mirror import mirror_image
 from utils._context.constants import ContainerPorts
-from utils.base_images.base_image import base_image_contexts
+from utils.base_images.base_image import base_image_aliases
 from utils._context.weblog_metadata import WeblogMetaData
 from utils.docker_fixtures._core import extra_hosts_for_environment
+from utils.proxy.config import DEFAULT_APM_RECEIVER_SOCKET, DEFAULT_DOGSTATSD_RECEIVER_SOCKET
 from utils.proxy.tuf import get_tuf_root_json
 from utils.mocked_backend import MOCKED_BACKEND_DOMAIN, MockedBackendClient, MockedBackendServer
 from utils.mocked_backend.ffe import EVALUATION_SUITES_RELATIVE_PATH, UFC_FIXTURE_RELATIVE_PATH
@@ -49,6 +51,10 @@ from utils.interfaces import StdoutLogsInterface, LibraryStdoutInterface
 
 _DEFAULT_NETWORK_NAME = "system-tests_default"
 _NETWORK_NAME = "bridge" if "GITLAB_CI" in os.environ else _DEFAULT_NETWORK_NAME
+# Host folder shared by the agent and the weblog for their Unix sockets, one per log folder. It's kept out of
+# the log folder: CI jobs upload `logs*/` as artifacts, and artifact uploaders can't read socket files.
+_AGENT_SOCKET_HOST_DIR = ".sockets"
+_APM_SOCKET_CONTAINER_DIR = "/var/run/datadog"
 
 
 def create_network() -> Network:
@@ -72,6 +78,29 @@ _CONFLICT_RETRY_DELAY = 2
 def create_inject_volume():
     logger.debug(f"Create volume {_VOLUME_INJECTOR_NAME}")
     get_docker_client().volumes.create(_VOLUME_INJECTOR_NAME)
+
+
+@cache
+def _load_image_archive(archive: Path) -> str:
+    """Load a `docker save` archive, and return the name of the image it contains"""
+
+    # never logger.stdout() here: containers are also built by utils/scripts/get-image-list.py, whose stdout is a
+    # compose document
+    logger.info(f"Loading image from {archive}")
+    # the tags of the archive, as reported by docker: unlike images.load(), it doesn't include the other tags the
+    # loaded image may already have locally
+    tags = []
+    with archive.open("rb") as f:
+        for chunk in get_docker_client().api.load_image(f):
+            if "error" in chunk:
+                pytest.exit(f"Failed to load {archive}: {chunk['error']}", 1)
+            if chunk.get("stream", "").startswith("Loaded image: "):
+                tags.append(chunk["stream"].removeprefix("Loaded image: ").strip())
+
+    if len(tags) != 1:
+        pytest.exit(f"{archive} must contain one tagged image, it contains {tags}", 1)
+
+    return tags[0]
 
 
 class TestedContainer:
@@ -145,10 +174,16 @@ class TestedContainer:
         self.network_aliases = network_aliases or []
 
     def _get_image_name(self, binary_file_name: str | None, default_name: str) -> str:
-        # if the container provide binary_file_name, then a file named binaries/{binary_file_name}
-        # may exists and contains the name of the image to use for this container
+        # if the container provide binary_file_name, the image to use for this container is, by order of precedence:
+        # * the image in binaries/{binary_file_name}.tar, a `docker save` archive, loaded instead of pulled
+        # * the image named in binaries/{binary_file_name}
+        # * default_name
         if binary_file_name is None:
             return default_name
+
+        archive = Path(f"binaries/{binary_file_name}.tar")
+        if archive.is_file():
+            return _load_image_archive(archive)
 
         try:
             with open(f"binaries/{binary_file_name}", encoding="utf-8") as f:
@@ -207,6 +242,18 @@ class TestedContainer:
     @property
     def log_folder_path(self):
         return f"{self.host_project_dir}/{self.host_log_folder}/docker/{self.name}"
+
+    def _mount_agent_socket_dir(self) -> None:
+        socket_dir = Path(self.host_project_dir) / _AGENT_SOCKET_HOST_DIR / self.host_log_folder
+        socket_dir.mkdir(mode=0o777, exist_ok=True, parents=True)
+        # Unlike the log folder, this one isn't reset at each run: drop the sockets a previous run left behind
+        for path in socket_dir.iterdir():
+            if path.is_socket():
+                path.unlink()
+        self.volumes[f"./{_AGENT_SOCKET_HOST_DIR}/{self.host_log_folder}"] = {
+            "bind": _APM_SOCKET_CONTAINER_DIR,
+            "mode": "rw",
+        }
 
     def get_existing_container(self) -> Container:
         for container in get_docker_client().containers.list(all=True, filters={"name": self.container_name}):
@@ -706,6 +753,7 @@ class ProxyContainer(TestedContainer):
         client_drop_p0s: bool | None = None,
         obfuscation_version: int | None | Literal["MISSING"] = None,
         enable_ipv6: bool,
+        use_uds: bool = False,
     ) -> None:
         """Parameters:
         span_events: Whether the agent supports the native serialization of span events
@@ -713,19 +761,33 @@ class ProxyContainer(TestedContainer):
             mocking the tracer remote config
 
         """
+        self.use_uds = use_uds
 
         # Adjust healthcheck for IPv6 scenarios
         host_target = "::1" if enable_ipv6 else "localhost"
         socket_family = "socket.AF_INET6" if enable_ipv6 else "socket.AF_INET"
+        healthcheck_script = (
+            f"import socket; s=socket.socket({socket_family}); s.settimeout(2); "
+            f"s.connect(('{host_target}', {ProxyPorts.weblog})); s.close()"
+        )
+        if use_uds:
+            healthcheck_script += (
+                f"; import os, stat; "
+                f"u=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); u.settimeout(2); "
+                f"u.connect('{DEFAULT_APM_RECEIVER_SOCKET}'); u.close(); "
+                f"assert stat.S_ISSOCK(os.stat('{DEFAULT_DOGSTATSD_RECEIVER_SOCKET}').st_mode)"
+            )
 
         super().__init__(
             image_name="datadog/system-tests:proxy-v1",
             name="proxy",
             environment={
-                "DD_SITE": os.environ.get("DD_SITE"),
+                # the OTLP intake port forwards to the mocked backend, like the senders of every scenario
+                "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "DD_API_KEY": os.environ.get("DD_API_KEY"),
                 "DD_APP_KEY": os.environ.get("DD_APP_KEY"),
                 "SYSTEM_TESTS_IPV6": str(enable_ipv6),
+                "SYSTEM_TESTS_UDS": str(use_uds),
             },
             working_dir="/app",
             volumes={
@@ -734,7 +796,7 @@ class ProxyContainer(TestedContainer):
             ports={f"{ProxyPorts.proxy_commands}/tcp": ("127.0.0.1", ProxyPorts.proxy_commands)},
             command="python -m proxy.core",
             healthcheck={
-                "test": f"python -c \"import socket; s=socket.socket({socket_family}); s.settimeout(2); s.connect(('{host_target}', {ProxyPorts.weblog})); s.close()\"",  # noqa: E501
+                "test": f'python -c "{healthcheck_script}"',
                 "retries": 30,
             },
         )
@@ -762,6 +824,8 @@ class ProxyContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
+        if self.use_uds:
+            self._mount_agent_socket_dir()
 
         # Write tracer mocked responses JSON
         tracer_mocks_path = f"{self.log_folder_path}/{MockedTracerResponse.internal_filename}"
@@ -779,6 +843,18 @@ class ProxyContainer(TestedContainer):
 
         # mount mocked responses valid for the entire scenario
         self.volumes[tracer_mocks_path] = {"bind": f"/app/logs/{MockedTracerResponse.internal_filename}", "mode": "ro"}
+
+    def remove(self):
+        # Proxy writes flows on a background thread (see utils/proxy/_flow_writer.py). Its response hook
+        # acknowledges the tracer as soon as a flow is queued, so writes may still be in flight at teardown.
+        # TestedContainer.remove() calls docker rm --force which sends SIGKILL and skips the proxy's done
+        # hook, losing queued flows. Pre-stop so docker sends SIGTERM first and the done hook flushes.
+        if self._container:
+            try:
+                self._container.stop(timeout=30)
+            except APIError as e:
+                logger.info(f"Fail to stop container {self.name} before remove ({e})")
+        super().remove()
 
 
 class MockedBackendContainer(TestedContainer):
@@ -805,8 +881,10 @@ class MockedBackendContainer(TestedContainer):
             image_name="datadog/system-tests:proxy-v1",
             # a valid hostname: some HTTP clients reject an underscore
             name="mocked-backend",
-            # Docker rejects aliases on the default bridge network, used on GitLab (see _NETWORK_NAME). If a tls
-            # scenario runs there, map these hostnames to this container with extra_hosts on the senders instead
+            # Docker rejects aliases on the default bridge network. End-to-end scenarios never use it: they create
+            # their own network (system-tests-ipv4 or -ipv6, see DockerScenario._create_network). Only
+            # create_network() uses bridge, on GitLab (see _NETWORK_NAME), for Docker SSI and the fuzzer, which don't
+            # start this container. If one ever does, map these hostnames with extra_hosts on the senders instead
             network_aliases=list(MockedBackendServer.tls_hostnames) if tls else None,
             working_dir="/app",
             volumes={
@@ -929,7 +1007,13 @@ class AgentContainer(TestedContainer):
         rc_backend_enabled: bool = False,
         mocked_backend: bool = False,
         environment: dict[str, str | None] | None = None,
+        agent_image_variant: Literal["classic", "full"] = "classic",
     ) -> None:
+        self.agent_image_variant: Literal["classic", "full"] = agent_image_variant
+        """'classic': datadog/agent:latest (core/trace agent with built-in OTLP receiver, binaries/agent-image).
+        'full': datadog/agent:latest-full (adds bundled DDOT Collector otel-agent, binaries/agent-image-full).
+        """
+
         environment = environment or {}
         environment.update(
             {
@@ -952,13 +1036,39 @@ class AgentContainer(TestedContainer):
             environment["DD_REMOTE_CONFIGURATION_CONFIG_ROOT"] = tuf_root_json
             environment["DD_REMOTE_CONFIGURATION_DIRECTOR_ROOT"] = tuf_root_json
 
+        image_name = "datadog/agent:latest"
+        binary_file_name = "agent-image"
+        healthcheck_test = (
+            f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info"
+        )
+
+        if agent_image_variant == "full":
+            image_name = "datadog/agent:latest-full"
+            binary_file_name = "agent-image-full"
+            # Enable DDOT's otel-agent OTLP endpoint instead of the core Agent OTLP endpoint.
+            environment.update(
+                {
+                    "DD_OTELCOLLECTOR_ENABLED": "true",
+                    "DD_OTLP_CONFIG_TRACES_ENABLED": "false",
+                    "DD_OTLP_CONFIG_METRICS_ENABLED": "false",
+                    "DD_OTLP_CONFIG_LOGS_ENABLED": "false",
+                }
+            )
+            healthcheck_test = (
+                "sh -c 'curl --fail --silent --show-error --max-time 2 --output /dev/null "
+                '--header "Content-Type: application/json" --data "{}" http://localhost:4318/v1/traces && '
+                f"{healthcheck_test}'"
+            )
+        elif agent_image_variant != "classic":
+            raise ValueError(f"Unsupported agent_image_variant: {agent_image_variant!r}")
+
         super().__init__(
             name="agent",
-            image_name="datadog/agent:latest",
-            binary_file_name="agent-image",
+            image_name=image_name,
+            binary_file_name=binary_file_name,
             environment=environment,
             healthcheck={
-                "test": f"curl --fail --silent --show-error --max-time 2 http://localhost:{self.apm_receiver_port}/info",
+                "test": healthcheck_test,
                 "retries": 60,
             },
             stdout_interface=interfaces.agent_stdout,
@@ -972,11 +1082,31 @@ class AgentContainer(TestedContainer):
             },
         )
 
+    def configure(self, *, host_log_folder: str, replay: bool):
+        super().configure(host_log_folder=host_log_folder, replay=replay)
+
+        # read from the image, so that the version is known before the agent starts
+        version = self.image.labels.get("org.opencontainers.image.version", "")
+        if not version:
+            pytest.exit(
+                f"The agent image {self.image.name} has no org.opencontainers.image.version label, "
+                "so its version can't be known before it starts. Add this label to the image.",
+                1,
+            )
+        self.agent_version = ComponentVersion("agent", version).version
+
     def post_start(self):
         with open(self.healthcheck_log_file, encoding="utf-8") as f:
             data = json.load(f)
 
-        self.agent_version = ComponentVersion("agent", data["version"]).version
+        reported_version = Version(data["version"])
+        # dev images labels have more build metadata than /info: compare without it
+        # e.g. 7.87.0-devel+git.810.4e18469.pipeline.153953738 vs 7.87.0-devel+git.810.4e18469
+        if reported_version.truncate("prerelease") != self.agent_version.truncate("prerelease"):
+            pytest.exit(
+                f"The agent runs {reported_version}, but its image {self.image.name} is labeled {self.agent_version}",
+                1,
+            )
 
         logger.stdout(f"Agent: {self.agent_version}")
         logger.stdout(f"Backend: {self.dd_site}")
@@ -1073,10 +1203,11 @@ class BuddyContainer(TestedContainer):
 
 
 def dockerfile_image_list(dockerfile: Path) -> list[str]:
-    """Return the images referenced in the FROM lines of a Dockerfile.
+    """Return the images pulled by the FROM lines of a Dockerfile.
 
-    system-tests base-image aliases are resolved to their locked reference, and
-    ARG defaults are substituted. Unresolved placeholders are kept as-is.
+    ARG defaults are substituted, unresolved placeholders are kept as-is. system-tests
+    base-image aliases are skipped: they are not pulled by the Dockerfile, build.sh supplies
+    them as named build contexts (see utils/base_images/base_image.py).
     """
     result: list[str] = []
     args: dict[str, str] = {}
@@ -1084,14 +1215,15 @@ def dockerfile_image_list(dockerfile: Path) -> list[str]:
     pattern = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<image_name>\S+)", re.IGNORECASE)
     arg_pattern = re.compile(r"^ARG\s+(?P<arg_name>[^\s]+)\s*=\s*(?P<arg_value>[^\s]+)")
     dockerfile_text = dockerfile.read_text()
-    base_contexts = base_image_contexts(dockerfile_text)
+    base_aliases = base_image_aliases(dockerfile_text)
     for line in dockerfile_text.splitlines():
         if match := arg_pattern.match(line):
             args[match.group("arg_name")] = match.group("arg_value")
 
         if match := pattern.match(line):
             image_name = match.group("image_name")
-            image_name = base_contexts.get(image_name, image_name)
+            if image_name in base_aliases:
+                continue
 
             for name, value in args.items():
                 image_name = image_name.replace(f"${name}", value)
@@ -1118,8 +1250,10 @@ class WeblogContainer(TestedContainer):
         runtime_metrics_enabled: bool = False,
         additional_trace_header_tags: tuple[str, ...] = (),
         use_proxy: bool = True,
+        use_uds: bool = False,
         volumes: dict | None = None,
     ) -> None:
+        self._use_uds = use_uds
         self.host_port = weblog.port
         self.container_port = 7777
 
@@ -1169,7 +1303,10 @@ class WeblogContainer(TestedContainer):
             base_environment["DD_TRACE_SAMPLE_RATE"] = str(tracer_sampling_rate)
             base_environment["DD_TRACE_SAMPLING_RULES"] = json.dumps([{"sample_rate": tracer_sampling_rate}])
 
-        if use_proxy:
+        if use_uds:
+            base_environment["DD_APM_RECEIVER_SOCKET"] = DEFAULT_APM_RECEIVER_SOCKET
+            base_environment["DD_DOGSTATSD_SOCKET"] = DEFAULT_DOGSTATSD_RECEIVER_SOCKET
+        elif use_proxy:
             # set the tracer to send data to runner (it will forward them to the agent)
             base_environment["DD_AGENT_HOST"] = "proxy"
             base_environment["DD_DOGSTATSD_HOST"] = "proxy"
@@ -1233,6 +1370,19 @@ class WeblogContainer(TestedContainer):
 
         return dockerfile_image_list(Path(f"utils/build/docker/{library}/{weblog}.Dockerfile"))
 
+    def _mount_sca_cve_file(self, library: str) -> None:
+        """When the scenario sets _DD_APPSEC_SCA_CVE_FILE, mount there the synthetic SCA advisories of the library"""
+        container_path = self.environment.get("_DD_APPSEC_SCA_CVE_FILE")
+        if container_path is None:
+            return
+
+        # Lambda tracers read the same advisory format as their regular counterpart
+        host_path = Path("utils/build/docker") / library.removesuffix("_lambda") / "sca_advisories.json"
+        if not host_path.is_file():
+            raise FileNotFoundError(f"_DD_APPSEC_SCA_CVE_FILE is set, but {host_path} does not exist for {library}")
+
+        self.volumes[f"./{host_path}"] = {"bind": container_path, "mode": "ro"}
+
     def configure(self, *, host_log_folder: str, replay: bool):
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
@@ -1242,12 +1392,27 @@ class WeblogContainer(TestedContainer):
         self._library = ComponentVersion(library, self.image.labels["system-tests-library-version"])
         self.weblog_variant = self.image.labels["system-tests-weblog-variant"]
 
+        if self.uds_mode:
+            self._mount_agent_socket_dir()
+            self.environment["DD_APM_RECEIVER_SOCKET"] = DEFAULT_APM_RECEIVER_SOCKET
+            self.environment["DD_DOGSTATSD_SOCKET"] = DEFAULT_DOGSTATSD_RECEIVER_SOCKET
+            for agent_transport_env in (
+                "DD_AGENT_HOST",
+                "DD_TRACE_AGENT_PORT",
+                "DD_TRACE_AGENT_URL",
+                "DD_DOGSTATSD_HOST",
+                "DD_DOGSTATSD_PORT",
+                "DD_DOGSTATSD_URL",
+            ):
+                self.environment.pop(agent_transport_env, None)
+
         # Some weblogs like uwsgi-poc may have known connection issues, when cpu is under heavy load.
         # In this case, we retry the request a few times if the connection was aborted to avoid flaky tests.
         if self.weblog_variant == "uwsgi-poc":
             weblog.set_request_default_retry(5)
 
         self._set_aws_auth_environment()
+        self._mount_sca_cve_file(library)
 
         metadata = next((w for w in WeblogMetaData.load(library) if w.name == self.weblog_variant), None)
         if metadata is not None and metadata.request_timeout is not None:
@@ -1261,6 +1426,26 @@ class WeblogContainer(TestedContainer):
             header_tags = "user-agent"
         else:
             header_tags = ""
+
+        if library == "java":
+            # The tracer logs to a dedicated file, so that the other loggers of the weblog can't interleave
+            # their lines with its multi-line logs. JDK_JAVA_OPTIONS is read by the java launcher only, so it
+            # does not replace the JAVA_TOOL_OPTIONS set by the weblogs
+            log_file_option = (
+                f"-Ddatadog.slf4j.simpleLogger.logFile=/var/log/system-tests/{interfaces.JAVA_TRACER_LOG_FILENAME}"
+            )
+            existing_options = self.environment.get("JDK_JAVA_OPTIONS")
+            self.environment["JDK_JAVA_OPTIONS"] = (
+                f"{existing_options} {log_file_option}" if existing_options else log_file_option
+            )
+
+            if not replay:
+                # Created by the tracer, the file would get the umask of the app server: Liberty's server script
+                # removes all permissions for others (umask o=), so the host user could not read it
+                log_file = Path(f"{self.log_folder_path}/logs/{interfaces.JAVA_TRACER_LOG_FILENAME}")
+                log_file.unlink(missing_ok=True)
+                log_file.touch()
+                log_file.chmod(0o666)
 
         if library == "ruby" and "rails" in self.weblog_variant:
             # Ensure ruby on rails apps log to stdout
@@ -1336,9 +1521,9 @@ class WeblogContainer(TestedContainer):
     def flush(self) -> None:
         if self.library.name not in (
             "nodejs",
+            "python",
             "ruby",
         ):
-            # only nodejs and ruby supports it
             return
 
         try:
@@ -1402,12 +1587,11 @@ class WeblogContainer(TestedContainer):
 
     @property
     def uds_socket(self) -> str | None:
-        assert self.image.env is not None, "No env set"
-        return self.image.env.get("DD_APM_RECEIVER_SOCKET", None)
+        return self.environment.get("DD_APM_RECEIVER_SOCKET", None) if self._use_uds else None
 
     @property
     def uds_mode(self) -> bool:
-        return self.uds_socket is not None
+        return self._use_uds
 
     @property
     def telemetry_heartbeat_interval(self):
@@ -1562,6 +1746,10 @@ class RabbitMqContainer(TestedContainer):
             name="rabbitmq",
             allow_old_container=True,
             ports={"5672": ("127.0.0.1", 5672)},
+            # Wait for the AMQP listener, opened at the end of the broker boot, so that weblogs do not get
+            # "Connection refused". Do not use rabbitmq-diagnostics: run as root (docker exec) before the
+            # broker creates its Erlang cookie, it creates a cookie the broker cannot read, and the broker crashes.
+            healthcheck={"test": "nc -z 127.0.0.1 5672", "retries": 60},
         )
 
 
@@ -1596,6 +1784,17 @@ class LocalstackContainer(TestedContainer):
             ports={"4566": ("127.0.0.1", 4566)},
             volumes={"/var/run/docker.sock": {"bind": "/var/run/docker.sock", "mode": "rw"}},
         )
+
+
+class LocalstackKinesisContainer(LocalstackContainer):
+    def __init__(self) -> None:
+        super().__init__()
+        # The first Kinesis call installs and starts the mock backend. Wait for it before test traffic.
+        self.healthcheck = {
+            "test": "timeout 3s env AWS_MAX_ATTEMPTS=1 awslocal kinesis list-streams --region us-east-1 --no-paginate",
+            "retries": 30,
+            "interval": 5_000_000_000,
+        }
 
 
 class MySqlContainer(SqlDbTestedContainer):
@@ -1664,12 +1863,13 @@ class OpenTelemetryCollectorContainer(TestedContainer):
     ) -> None:
         self.config_file = config_file
 
+        # a remote docker host publishes the ports on its own address. Otherwise (no DOCKER_HOST, or a local unix
+        # socket, e.g. colima), they are on localhost
+        self._otel_host = "localhost"
         if "DOCKER_HOST" in os.environ:
             m = re.match(r"(?:ssh:|tcp:|fd:|)//(?:[^@]+@|)([^:]+)", os.environ["DOCKER_HOST"])
             if m is not None:
                 self._otel_host = m.group(1)
-        else:
-            self._otel_host = "localhost"
 
         self._otel_port = 13133
 
@@ -1739,10 +1939,7 @@ class APMTestAgentContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool) -> None:
         super().configure(host_log_folder=host_log_folder, replay=replay)
-        self.volumes[f"./{self.host_log_folder}/interfaces/test_agent_socket"] = {
-            "bind": "/var/run/datadog/",
-            "mode": "rw",
-        }
+        self._mount_agent_socket_dir()
 
 
 class VCRCassettesContainer(TestedContainer):
@@ -1847,10 +2044,7 @@ class DockerSSIContainer(TestedContainer):
 
     def configure(self, *, host_log_folder: str, replay: bool) -> None:
         super().configure(host_log_folder=host_log_folder, replay=replay)
-        self.volumes[f"./{self.host_log_folder}/interfaces/test_agent_socket"] = {
-            "bind": "/var/run/datadog/",
-            "mode": "rw",
-        }
+        self._mount_agent_socket_dir()
 
     def get_env(self, env_var: str):
         """Get env variables from the container"""
@@ -1919,12 +2113,6 @@ class ExternalProcessingContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-service-extensions-callout-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest"
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -1944,7 +2132,8 @@ class ExternalProcessingContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/service-extensions-callout:latest",
+            binary_file_name="golang-service-extensions-callout-image",
             name="extproc",
             volumes=volumes,
             environment=environment,
@@ -1993,12 +2182,6 @@ class StreamProcessingOffloadContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-haproxy-spoa-image", encoding="utf-8") as f:
-                image = f.read().strip()
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest"
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -2016,7 +2199,8 @@ class StreamProcessingOffloadContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/haproxy-spoa:latest",
+            binary_file_name="golang-haproxy-spoa-image",
             name="stream-processing-offload",
             volumes=volumes,
             environment=environment,
@@ -2074,20 +2258,6 @@ class ApimCalloutContainer(GoProcessorContainer):
         env: dict[str, str | None] | None = None,
         volumes: dict[str, dict[str, str]] | None = None,
     ) -> None:
-        try:
-            with open("binaries/golang-apim-callout-image", encoding="utf-8") as f:
-                image = f.read().strip()
-            # never logger.stdout() from a container constructor: containers are also built by
-            # utils/scripts/get-image-list.py, whose stdout IS the compose document consumed by
-            # `docker compose` in .github/actions/pull_images. The resolved tag still reaches
-            # stdout on a real run, via GoProcessorContainer.post_start().
-            logger.info(f"apim-callout image: {image} (from binaries/golang-apim-callout-image)")
-        except FileNotFoundError:
-            image = "ghcr.io/datadog/dd-trace-go/apim-callout:latest"
-            # the downgrade is significant: without the pointer file we test released code instead
-            # of the commit under test
-            logger.warning(f"binaries/golang-apim-callout-image not found, falling back to released image {image}")
-
         environment: dict[str, str | None] = {
             "DD_APPSEC_ENABLED": "true",
             "DD_SERVICE": "service_test",
@@ -2109,7 +2279,8 @@ class ApimCalloutContainer(GoProcessorContainer):
             volumes = {}
 
         super().__init__(
-            image_name=image,
+            image_name="ghcr.io/datadog/dd-trace-go/apim-callout:latest",
+            binary_file_name="golang-apim-callout-image",
             name="apim-callout",
             volumes=volumes,
             environment=environment,

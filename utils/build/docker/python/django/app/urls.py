@@ -6,11 +6,10 @@ import os
 import random
 import shlex
 import subprocess
-import xmltodict
 import sys
+import xmltodict
 from pathlib import Path
 import boto3
-import django
 import httpx
 import requests
 import stripe
@@ -24,6 +23,7 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods
 from moto import mock_aws
 import urllib3
+import yaml
 from iast import (
     weak_cipher,
     weak_cipher_secure_algorithm,
@@ -38,6 +38,7 @@ import ddtrace
 from ddtrace.appsec import trace_utils as ato_user_sdk_v1
 from ddtrace.constants import MANUAL_DROP_KEY
 from ddtrace.constants import MANUAL_KEEP_KEY
+from ddtrace.internal import telemetry
 
 try:
     from ddtrace.appsec import track_user_sdk
@@ -56,13 +57,9 @@ except ImportError:
     track_user_sdk = TUS()
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin, tracer
-    except ImportError:
-        from ddtrace import tracer, Pin
+    from ddtrace import tracer
 
 
 ddtrace.patch_all(urllib3=True)
@@ -535,7 +532,12 @@ def view_cmdi_secure(request):
 @csrf_exempt
 def view_iast_path_traversal_insecure(request):
     path = request.POST.get("path", "")
-    os.mkdir(path)
+    try:
+        os.mkdir(path)
+    except FileExistsError:
+        # Still exercise mkdir on every request, including for the pre-mounted smoke directory.
+        if not os.path.isdir(path):
+            raise
     return HttpResponse("OK")
 
 
@@ -892,6 +894,17 @@ def view_iast_code_injection_secure(request):
     return HttpResponse("OK", status=200)
 
 
+def view_iast_untrusted_deserialization_insecure(request):
+    name = request.GET.get("name")
+    _ = yaml.unsafe_load(name)
+    return HttpResponse("OK", status=200)
+
+
+def view_iast_untrusted_deserialization_secure(request):
+    _ = yaml.unsafe_load("name: example")
+    return HttpResponse("OK", status=200)
+
+
 def trace_manual_keep_drop(request):
     decision = request.GET.get("decision")
     if decision not in ("keep", "drop"):
@@ -1082,7 +1095,7 @@ def get_value(request):
 def create_extra_service(request):
     new_service_name = request.GET.get("serviceName", default="")
     if new_service_name:
-        Pin.override(django, service=new_service_name)
+        tracer.trace("extra.service", service=new_service_name).finish()
     return HttpResponse("OK")
 
 
@@ -1274,6 +1287,20 @@ def stripe_webhook(request):
         return JsonResponse({"error": str(e)}, status=403)
 
 
+def flush(request):
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return HttpResponse("OK")
+
+
 urlpatterns = [
     path("", hello_world),
     path("api_security/sampling/<int:status_code>", api_security_sampling_status),
@@ -1356,6 +1383,8 @@ urlpatterns = [
     path("iast/header_injection/test_secure", view_iast_header_injection_secure),
     path("iast/code_injection/test_insecure", view_iast_code_injection_insecure),
     path("iast/code_injection/test_secure", view_iast_code_injection_secure),
+    path("iast/untrusted_deserialization/test_insecure", view_iast_untrusted_deserialization_insecure),
+    path("iast/untrusted_deserialization/test_secure", view_iast_untrusted_deserialization_secure),
     path("iast/header_injection/test_insecure", view_iast_header_injection_insecure),
     path("iast/sampling-by-route-method-count/<str:id>", view_iast_sampling_by_route_method),
     path("iast/sampling-by-route-method-count-2/<str:id>", view_iast_sampling_by_route_method_2),
@@ -1384,4 +1413,5 @@ urlpatterns = [
     path("stripe/create_checkout_session", stripe_create_checkout_session),
     path("stripe/create_payment_intent", stripe_create_payment_intent),
     path("stripe/webhook", stripe_webhook),
+    path("flush", flush),
 ]
