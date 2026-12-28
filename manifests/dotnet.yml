@@ -360,33 +360,18 @@ manifest:
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security_otlp.py: v3.41.0
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard: missing_feature (AI Guard SDK is not implemented)
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:  # TODO: a lower version might be supported
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      component_version: <3.61.1
-      weblog: [poc]
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      excluded_weblog: [poc]
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:  # TODO: a lower version might be supported
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      component_version: <3.61.1
-      weblog: [poc]
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      excluded_weblog: [poc]
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig:  # TODO: a lower version might be supported
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      component_version: <3.61.1
-      weblog: [poc]
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      excluded_weblog: [poc]
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:  # TODO: a lower version might be supported
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      component_version: <3.60.0
-      weblog: [poc]
-    - declaration: missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)
-      excluded_weblog: [poc]
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats::test_attack_detection_smoke:
-    - weblog_declaration:
-        poc: v3.61.1  # TODO: a lower version might be supported
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
+    - component_version: '<3.60.0'
+      declaration: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:
+    - component_version: '<3.60.0'
+      declaration: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig:
+    - component_version: '<3.60.0'
+      declaration: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats:
+    - component_version: '<3.60.0'
+      declaration: "missing_feature (The .NET OTLP exporter does not emit the security report and metadata; dd-trace-dotnet#9715)"
   tests/appsec/smoke_tests/test_security_otlp_direct.py: v3.60.0
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v3.50.0
   tests/appsec/test_alpha.py::Test_Basic: v1.28.6
@@ -1551,6 +1536,7 @@ manifest:
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Host_Name::test_hostname_from_dd_hostname: missing_feature (DD_HOSTNAME to host.name resource attribute mapping not yet implemented)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Lifecycle: missing_feature (No public Datadog meter-provider shutdown operation)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Resource_Attributes: v3.54.0
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Synchronous_Cumulative_Carry_Forward: v3.60.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Telemetry::test_telemetry_exporter_configurations:  # Modified by easy win activation script
     - declaration: missing_feature (OTel metrics telemetry metrics (otel.metrics_export_attempts) not yet fully flushed in time)
       component_version: <3.36.0
@@ -1806,7 +1792,13 @@ manifest:
       weblog: [poc]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [poc]
-  tests/test_data_integrity.py::Test_LibraryHeaders_V1: missing_feature
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        poc: '>=3.61.1'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_v1_traces_accepted:
+    - weblog_declaration:
+        poc: missing_feature
   tests/test_distributed.py::Test_ContextPropagation_Grpc: v3.26.3
   tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_ContextPropagation_Grpc::test_http_to_grpc_ot_baggage: missing_feature (dd-trace-dotnet does not support legacy ot-baggage-* headers)

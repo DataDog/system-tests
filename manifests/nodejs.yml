@@ -1191,19 +1191,13 @@ manifest:
   tests/appsec/smoke_tests/test_security_otlp.py: *ref_5_98_0
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard:
     - weblog_declaration:
-        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        "*": *ref_6_28_0
         fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
-        express5: v6.32.0  # TODO: a lower version might be supported
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast:
     - weblog_declaration:
-        "*": missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
+        "*": *ref_6_28_0
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
-        express5: v6.32.0  # TODO: a lower version might be supported
-        fastify: v6.32.0  # TODO: a lower version might be supported
-  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp:  # Easy win for express5, fastify, nextjs and version 6.32.0
-    - declaration: missing_feature (The Node.js exporter encodes structured reports as JSON bytes rather than MessagePack)
-    - weblog_declaration:
-        nextjs: v6.19.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp: *ref_6_28_0
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig::test_rasp_blocking_smoke:
     - weblog_declaration:
         nextjs: v6.27.0  # TODO: a lower version might be supported
@@ -1211,7 +1205,10 @@ manifest:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
-  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: '>=5.139.0 <6.0.0 || >=6.28.0'
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: *ref_6_28_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_UserEvents:
+    - weblog_declaration:
+        fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
@@ -2960,6 +2957,7 @@ manifest:
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Host_Name::test_hostname_from_dd_hostname: missing_feature (DD_HOSTNAME to host.name resource attribute mapping not yet implemented)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Lifecycle: '>=5.127.0 <6.0.0 || >=6.16.0'
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Resource_Attributes: '>=6.21.0'  # TODO: a lower version might be supported
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Synchronous_Cumulative_Carry_Forward: bug (APMAPI-2811)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Telemetry::test_telemetry_metrics_grpc: missing_feature (Does not support grpc)
   tests/parametric/test_otel_span_methods.py::Test_Otel_Span_Methods::test_otel_add_event_meta_serialization:
     - declaration: missing_feature (Implemented in v5.17.0 & v4.41.0)
