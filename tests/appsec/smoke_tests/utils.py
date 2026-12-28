@@ -197,6 +197,47 @@ def _is_appsec_event(span: _SmokeSpan) -> bool:
     return is_same_boolean(actual=span.meta.get("appsec.event"), expected="true")
 
 
+def _otlp_tracestate_dd_fields(span: dict[str, Any]) -> dict[str, str]:
+    raw = span.get("traceState") or span.get("trace_state")
+    if not isinstance(raw, str) or not raw:
+        return {}
+    for member in raw.split(","):
+        key, sep, value = member.strip().partition("=")
+        if sep and key == "dd":
+            fields: dict[str, str] = {}
+            for pair in value.split(";"):
+                fkey, fsep, fval = pair.partition(":")
+                if fsep and fkey:
+                    fields[fkey] = fval
+            return fields
+    return {}
+
+
+def _is_root_span(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_root_span(span)
+    return span.get("parentID") in (None, 0, "0")
+
+
+def _span_tag(span: _SmokeSpan, name: str) -> object:
+    if isinstance(span, dict):
+        return _otlp_attrs(span).get(name)
+    return span.get_tag(name)
+
+
+def _span_resource(span: _SmokeSpan) -> str | None:
+    if isinstance(span, dict):
+        resource = _otlp_attrs(span).get("resource.name") or span.get("name")
+        return resource if isinstance(resource, str) else None
+    return span.get_span_resource()
+
+
+def _span_trace_id_hex(span: _SmokeSpan) -> str | None:
+    if isinstance(span, dict):
+        return interfaces.otlp_trace_id_to_hex(span.get("traceId") or span.get("trace_id"))
+    return str(span.trace.trace_id)
+
+
 def _sampling_priority(span: _SmokeSpan) -> int | None:
     if isinstance(span, dict):
         value = _otlp_attrs(span).get("_sampling_priority_v1")
@@ -206,6 +247,12 @@ def _sampling_priority(span: _SmokeSpan) -> int | None:
             return value
         if isinstance(value, float) and value.is_integer():
             return int(value)
+        ts_priority = _otlp_tracestate_dd_fields(span).get("s")
+        if ts_priority is not None:
+            try:
+                return int(ts_priority)
+            except ValueError:
+                return None
         return None
     return span.get_sampling_priority()
 
@@ -717,17 +764,31 @@ class BaseIastSmokeTests:
 _AI_GUARD_SMOKE_MESSAGES = [{"role": "user", "content": "What is the weather like today?"}]
 
 
-def _attributed_to_ai_guard(span: DataDogAgentSpan, *, allow_trace_source: bool = False) -> bool:
+def _attributed_to_ai_guard(span: _SmokeSpan, *, allow_trace_source: bool = False) -> bool:
     # With APM on (or AppSec off), AI Guard is the decision maker. With APM off and AppSec on
     # (APPSEC_STANDALONE_APM_STANDALONE), an SDK such as Java may keep the request span as AppSec
     # (-5) before AI Guard evaluates and record AI Guard in the _dd.p.ts trace source bitmask.
+    expected_dm = f"-{SamplingMechanism.AI_GUARD}"
+    if isinstance(span, dict):
+        attrs = _otlp_attrs(span)
+        dd_ts = _otlp_tracestate_dd_fields(span)
+        if attrs.get("_dd.p.dm") == expected_dm or dd_ts.get("t.dm") == expected_dm:
+            return True
+        if not allow_trace_source:
+            return False
+        trace_source = attrs.get(TRACE_SOURCE_PROPAGATION_KEY) or dd_ts.get("t.ts")
+        return (
+            isinstance(trace_source, str)
+            and bool(re.fullmatch(r"[0-9a-fA-F]{2}", trace_source))
+            and bool(int(trace_source, 16) & TraceSource.AI_GUARD)
+        )
     if span.trace.format == AgentTraceFormat.efficient_trace_payload_format:
         if (
             isinstance(span.trace.raw_trace, dict)
             and span.trace.raw_trace.get("samplingMechanism") == SamplingMechanism.AI_GUARD
         ):
             return True
-    elif span.get_tag("_dd.p.dm") == f"-{SamplingMechanism.AI_GUARD}":
+    elif span.get_tag("_dd.p.dm") == expected_dm:
         return True
     if not allow_trace_source:
         return False
@@ -739,6 +800,41 @@ def _attributed_to_ai_guard(span: DataDogAgentSpan, *, allow_trace_source: bool 
     )
 
 
+def _ai_guard_evaluation_spans(trace_ids: set[str]) -> list[tuple[_SmokeSpan, int | None]]:
+    """Return ``(span, effective_sampling_priority)`` for every ``ai_guard`` span belonging to ``trace_ids``."""
+    if _is_direct_otlp():
+        api_key = getattr(context.scenario, "weblog_api_key", None)
+        # Group spans by (intake request filename, trace_id) so a child ai_guard span in the same OTLP batch
+        # as a kept root span inherits that batch's priority (mirroring native chunk-level priority).
+        batch_priorities: dict[tuple[str, str], int] = {}
+        matched: list[tuple[str, str, dict[str, Any]]] = []
+        for data, _, span in interfaces.mocked_backend.get_otel_spans(with_api_key=api_key):
+            tid = _span_trace_id_hex(span)
+            if tid not in trace_ids:
+                continue
+            batch_key = (str(data.get("log_filename", "")), tid)
+            prio = _sampling_priority(span)
+            if prio == SamplingPriority.USER_KEEP:
+                batch_priorities[batch_key] = prio
+            if _span_resource(span) == "ai_guard":
+                matched.append((batch_key[0], tid, span))
+        return [
+            (
+                span,
+                _sampling_priority(span) if _sampling_priority(span) is not None else batch_priorities.get((fn, tid)),
+            )
+            for fn, tid, span in matched
+        ]
+
+    return [
+        (span, span.get_sampling_priority())
+        for _, trace in interfaces.mocked_backend.get_traces()
+        if str(trace.trace_id) in trace_ids
+        for span in trace.spans
+        if span.get_span_resource() == "ai_guard"
+    ]
+
+
 class BaseAiGuardSmokeTests:
     """Verify that an AI Guard evaluation reaches intake, kept and attributed to AI Guard, with its decision and messages."""
 
@@ -748,33 +844,25 @@ class BaseAiGuardSmokeTests:
     def test_ai_guard_smoke(self) -> None:
         assert self.r.status_code == 200
         # Only the server span carries the request ID; the evaluation span can arrive in another chunk.
-        request_spans = [
-            span for span in interfaces.mocked_backend.get_spans_list(self.r) if span.get("parentID") in (None, 0, "0")
-        ]
+        request_spans = [span for span in _get_spans(self.r) if _is_root_span(span)]
         assert request_spans, "No root span for the evaluation request reached backend intake"
-        kept = [span for span in request_spans if span.get_sampling_priority() == SamplingPriority.USER_KEEP]
+        kept = [span for span in request_spans if _sampling_priority(span) == SamplingPriority.USER_KEEP]
         assert kept, "AI Guard request lost its USER_KEEP priority at intake"
         allow_trace_source = context.scenario is scenarios.appsec_standalone_apm_standalone
         attributed = [span for span in kept if _attributed_to_ai_guard(span, allow_trace_source=allow_trace_source)]
         assert attributed, "AI Guard request lost its AI Guard attribution"
-        event_spans = [span for span in attributed if span.get_tag("ai_guard.event") in (True, "true")]
+        event_spans = [span for span in attributed if _span_tag(span, "ai_guard.event") in (True, "true")]
         assert event_spans, "AI Guard request lost its ai_guard.event tag at intake"
 
-        trace_ids = {span.trace.trace_id for span in event_spans}
-        evaluation_spans = [
-            span
-            for _, trace in interfaces.mocked_backend.get_traces()
-            if trace.trace_id in trace_ids
-            for span in trace.spans
-            if span.get_span_resource() == "ai_guard"
-        ]
+        trace_ids = {tid for span in event_spans if (tid := _span_trace_id_hex(span)) is not None}
+        evaluation_spans = _ai_guard_evaluation_spans(trace_ids)
         assert evaluation_spans, "Request trace reached intake without its AI Guard evaluation"
-        for span in evaluation_spans:
-            assert span.get_sampling_priority() == SamplingPriority.USER_KEEP, (
+        for span, priority in evaluation_spans:
+            assert priority == SamplingPriority.USER_KEEP, (
                 "AI Guard evaluation chunk lost its USER_KEEP priority at intake"
             )
-            assert span.get_tag("ai_guard.action") == "ALLOW"
-            payloads = span.get_structured_payloads("ai_guard")
+            assert _span_tag(span, "ai_guard.action") == "ALLOW"
+            payloads = _structured_payloads(span, "ai_guard")
             assert payloads, "AI Guard evaluation lost its structured payload at intake"
             for payload in payloads:
                 assert payload.get("messages") == _AI_GUARD_SMOKE_MESSAGES, "AI Guard messages changed in transit"
