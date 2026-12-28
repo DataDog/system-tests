@@ -3906,6 +3906,7 @@ manifest:
         spring-boot-jetty: missing_feature (FFL-2446)
         spring-boot-openliberty: missing_feature (FFL-2446)
         spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Environment_Identity: missing_feature (FFL-3668)
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
     - weblog_declaration:
         spring-boot-undertow: missing_feature (FFL-2446)
