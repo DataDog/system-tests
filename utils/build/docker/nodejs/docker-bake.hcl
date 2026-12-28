@@ -11,6 +11,7 @@ group "default" {
     "fastify",
     "express4-typescript",
     "nextjs",
+    "parametric",
   ]
 }
 
@@ -47,4 +48,10 @@ target "nextjs" {
   inherits   = ["_common"]
   dockerfile = "nextjs.base.Dockerfile"
   tags       = ["datadog/system-tests:nextjs.base"]
+}
+
+target "parametric" {
+  inherits   = ["_common"]
+  dockerfile = "parametric.base.Dockerfile"
+  tags       = ["datadog/system-tests:nodejs-parametric.base"]
 }

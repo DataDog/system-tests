@@ -873,6 +873,18 @@ fastify.get('/flush', async (request, reply) => {
   }
 
   try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
+  try {
     await Promise.all(promises)
     reply.status(200)
     return 'OK'
@@ -1115,6 +1127,14 @@ fastify.post('/ffe', async (request, reply) => {
 
 const startServer = async () => {
   try {
+    process.once('SIGTERM', () => {
+      fastify.close((error) => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+        }
+      })
+    })
     await fastify.listen({ port: 7777, host: '0.0.0.0' })
     tracer.trace('init.service', () => {})
     console.log('listening')

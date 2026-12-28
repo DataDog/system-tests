@@ -26,6 +26,7 @@ require (
 	github.com/lib/pq v1.10.2
 	github.com/mattn/go-sqlite3 v1.14.32
 	github.com/open-feature/go-sdk v1.17.0
+	github.com/rabbitmq/amqp091-go v1.10.0
 	github.com/sirupsen/logrus v1.9.3
 	github.com/vektah/gqlparser/v2 v2.5.63
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.49.0

@@ -1342,6 +1342,10 @@ timing. When the array is absent or empty, evaluate the single `targetingKey`.
 The response must be JSON and include at least `value` and `reason`. Error
 responses should also include `errorCode` and `errorMessage`.
 
+The Ruby `rails72` weblog also sets the `X-System-Tests-Runtime-Id` header to the
+runtime ID of the process that served the request, so that a test can reach every
+worker of a preloading server.
+
 ### POST /ffe/provider-options
 
 This endpoint accepts the same body as `POST /ffe`, plus two optional booleans,
@@ -1353,6 +1357,14 @@ requests with the same combination. When test setup applies a Remote Config
 fixture, ensure that the configured provider can evaluate against that fixture
 before its first evaluation. Keep the default `/ffe` client
 unchanged. If the SDK lacks either option, respond with status 501.
+
+### GET /ffe/provider-events
+
+Returns the OpenFeature provider events that the default provider emitted in the
+process serving the request, in order: `{"events": [{"type": "PROVIDER_READY", "message": null}]}`.
+Record `PROVIDER_READY`, `PROVIDER_ERROR` and `PROVIDER_STALE` through SDK event
+handlers registered before the provider is set at boot. `message` is the event
+message, or `null`.
 
 ### GET /healthcheck
 

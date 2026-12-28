@@ -244,6 +244,7 @@ Then run the tests from the repo root folder:
 Use one of the four options:
 
 - Add a `.tar.gz` or a `.whl` file in `binaries`, pip will install it
+  - Wheels of other packages (for example an unreleased `ddtrace_native-*.whl`) can be put next to the `ddtrace` wheel: pip installs them as dependencies of `ddtrace` instead of searching PyPI
 - Add a `python-load-from-pip` file in `binaries`, its content will be sent to `pip install`
 - Add a `python-load-from-s3` file in `binaries`, with a dd-trace-py commit ID or branch inside, the corresponding wheel will be loaded from S3
 - Clone the dd-trace-py repo inside `binaries`: `cd binaries && git clone https://github.com/DataDog/dd-trace-py.git`

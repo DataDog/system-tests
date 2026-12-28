@@ -51,7 +51,9 @@ from utils.interfaces import StdoutLogsInterface, LibraryStdoutInterface
 
 _DEFAULT_NETWORK_NAME = "system-tests_default"
 _NETWORK_NAME = "bridge" if "GITLAB_CI" in os.environ else _DEFAULT_NETWORK_NAME
-_AGENT_SOCKET_HOST_DIR = "interfaces/test_agent_socket"
+# Host folder shared by the agent and the weblog for their Unix sockets, one per log folder. It's kept out of
+# the log folder: CI jobs upload `logs*/` as artifacts, and artifact uploaders can't read socket files.
+_AGENT_SOCKET_HOST_DIR = ".sockets"
 _APM_SOCKET_CONTAINER_DIR = "/var/run/datadog"
 
 
@@ -242,9 +244,13 @@ class TestedContainer:
         return f"{self.host_project_dir}/{self.host_log_folder}/docker/{self.name}"
 
     def _mount_agent_socket_dir(self) -> None:
-        socket_dir = Path(self.host_project_dir) / self.host_log_folder / _AGENT_SOCKET_HOST_DIR
+        socket_dir = Path(self.host_project_dir) / _AGENT_SOCKET_HOST_DIR / self.host_log_folder
         socket_dir.mkdir(mode=0o777, exist_ok=True, parents=True)
-        self.volumes[f"./{self.host_log_folder}/{_AGENT_SOCKET_HOST_DIR}"] = {
+        # Unlike the log folder, this one isn't reset at each run: drop the sockets a previous run left behind
+        for path in socket_dir.iterdir():
+            if path.is_socket():
+                path.unlink()
+        self.volumes[f"./{_AGENT_SOCKET_HOST_DIR}/{self.host_log_folder}"] = {
             "bind": _APM_SOCKET_CONTAINER_DIR,
             "mode": "rw",
         }
@@ -1740,6 +1746,10 @@ class RabbitMqContainer(TestedContainer):
             name="rabbitmq",
             allow_old_container=True,
             ports={"5672": ("127.0.0.1", 5672)},
+            # Wait for the AMQP listener, opened at the end of the broker boot, so that weblogs do not get
+            # "Connection refused". Do not use rabbitmq-diagnostics: run as root (docker exec) before the
+            # broker creates its Erlang cookie, it creates a cookie the broker cannot read, and the broker crashes.
+            healthcheck={"test": "nc -z 127.0.0.1 5672", "retries": 60},
         )
 
 

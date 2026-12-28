@@ -42,6 +42,7 @@ const { snsPublish, snsConsume } = require('./integrations/messaging/aws/sns')
 const { sqsProduce, sqsConsume } = require('./integrations/messaging/aws/sqs')
 const { kafkaProduce, kafkaConsume } = require('./integrations/messaging/kafka/kafka')
 const { rabbitmqProduce, rabbitmqConsume } = require('./integrations/messaging/rabbitmq/rabbitmq')
+const { startGrpcServer, callGrpc } = require('./integrations/grpc')
 
 // Unstructured logging (plain text)
 const plainLogger = console
@@ -748,6 +749,18 @@ app.get('/flush', (req, res) => {
     promises.push(promisify((err) => tracer._pluginManager._pluginsByName.openai.logger.flush(err))())
   }
 
+  try {
+    const { metrics } = require('@opentelemetry/api')
+    const meterProvider = metrics.getMeterProvider()
+    if (typeof meterProvider?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.forceFlush()))
+    } else if (typeof meterProvider?.reader?.forceFlush === 'function') {
+      promises.push(Promise.resolve(meterProvider.reader.forceFlush()))
+    }
+  } catch (err) {
+    console.error('Unable to flush OpenTelemetry meter provider:', err)
+  }
+
   Promise.all(promises).then(() => {
     res.status(200).send('OK')
   }).catch((err) => {
@@ -776,6 +789,16 @@ app.get('/vulnerablerequestdownstream', async (req, res) => {
 
 app.get('/returnheaders', (req, res) => {
   res.json({ ...req.headers })
+})
+
+app.get('/grpc/call', async (req, res) => {
+  try {
+    const target = req.query.target || '127.0.0.1:7778'
+    const result = await callGrpc(target, req.query.downstream_url)
+    res.type('application/json').send(result)
+  } catch (e) {
+    res.status(500).json({ error: String(e) })
+  }
 })
 
 app.get('/set_cookie', (req, res) => {
@@ -1012,7 +1035,17 @@ const initGraphQL = () => {
     : Promise.resolve()
 }
 
-const startServer = () => {
+const startServer = async () => {
+  // The gRPC listener must be up before the HTTP server reports ready: the health check probes
+  // HTTP only, so CI could otherwise start gRPC tests with no gRPC listener bound yet.
+  let grpcServer
+  try {
+    grpcServer = await startGrpcServer()
+  } catch (err) {
+    console.error('Failed to start gRPC server:', err)
+    process.exit(1)
+  }
+
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       if (req.url.startsWith('/resource_renaming')) {
@@ -1024,24 +1057,21 @@ const startServer = () => {
       }
     })
 
-    // Direct-EVP shutdown coverage needs Docker's SIGTERM to reach the ordinary Node
-    // process and let dd-trace's beforeExit hooks flush. Keep this opt-in so other
-    // scenarios retain the weblog's historical signal behavior.
-    if (process.env.SYSTEM_TESTS_FFE_SHUTDOWN_FLUSH_ENABLED === 'true') {
-      process.once('SIGTERM', () => {
-        server.close(error => {
-          if (error) {
-            console.error('Failed to close server during SIGTERM:', error)
-            process.exitCode = 1
-            return
-          }
-          console.log(JSON.stringify({
-            event: 'system_tests.ffe.shutdown.server_closed',
-            timestamp: new Date().toISOString()
-          }))
-        })
+    process.once('SIGTERM', () => {
+      grpcServer.forceShutdown()
+      server.close(error => {
+        if (error) {
+          console.error('Failed to close server during SIGTERM:', error)
+          process.exitCode = 1
+          return
+        }
+        console.log(JSON.stringify({
+          event: 'system_tests.ffe.shutdown.server_closed',
+          timestamp: new Date().toISOString()
+        }))
       })
-    }
+      server.closeIdleConnections?.()
+    })
 
     server.listen(7777, '0.0.0.0', () => {
       tracer.trace('init.service', () => {})

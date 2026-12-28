@@ -3761,6 +3761,14 @@ manifest:
     - weblog_declaration:
         "*": irrelevant
         spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch:
+    - weblog_declaration:
+        "*": irrelevant
+        spring-boot: v1.65.0
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3788,10 +3796,21 @@ manifest:
     - weblog_declaration:
         "*": incomplete_test_app (weblog has no /ffe endpoint)
         spring-boot: v1.68.0
+        spring-boot-openliberty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-undertow: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-jetty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-payara: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-wildfly: v1.70.0  # TODO: a lower version might be supported
   tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics:
     - weblog_declaration:
         "*": incomplete_test_app (weblog has no /ffe endpoint)
         spring-boot: v1.70.0-SNAPSHOT
+        spring-boot-openliberty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-payara: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-jetty: v1.70.0  # TODO: a lower version might be supported
+        spring-boot-undertow: v1.70.0  # TODO: a lower version might be supported
+    - weblog_declaration:
+        spring-boot-wildfly: incomplete_test_app (weblog has no /ffe endpoint)
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": irrelevant
@@ -3804,11 +3823,140 @@ manifest:
         "*": irrelevant
         spring-boot: v1.56.0
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_EXP_5_Missing_Targeting_Key: bug (FFL-1729)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears: missing_feature (EX-3415)
-  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id: missing_feature (EX-3415)
-  tests/ffe/test_flag_eval_evp.py: missing_feature (FFL-2446)
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
+    - declaration: missing_feature (EX-3415)
+      component_version: <1.70.0
+      weblog: [spring-boot]
+    - declaration: missing_feature (EX-3415)
+      excluded_weblog: [spring-boot]
+  tests/ffe/test_flag_eval_evp.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2446)
+      component_version: <1.70.0
+      weblog: [spring-boot-openliberty, spring-boot-undertow, spring-boot-jetty, spring-boot-payara, spring-boot, spring-boot-wildfly]
+    - declaration: missing_feature (FFL-2446)
+      excluded_weblog: [spring-boot-openliberty, spring-boot-undertow, spring-boot-jetty, spring-boot-payara, spring-boot, spring-boot-wildfly]
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Basic:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Burst_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Context_Bounds:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Count:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Direct:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Sidecar:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Load_Aggregation:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_Absent_Hashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_False_Hashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_True_Unhashed:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Runtime_Default:
+    - weblog_declaration:
+        spring-boot-undertow: missing_feature (FFL-2446)
+        spring-boot: missing_feature (FFL-2446)
+        spring-boot-wildfly: missing_feature (FFL-2446)
+        spring-boot-jetty: missing_feature (FFL-2446)
+        spring-boot-openliberty: missing_feature (FFL-2446)
+        spring-boot-payara: missing_feature (FFL-2446)
   tests/ffe/test_flag_eval_metrics.py:
     - weblog_declaration:
         "*": irrelevant
@@ -4649,7 +4797,9 @@ manifest:
   tests/parametric/test_ffe/test_exposure_hooks.py: v1.68.0-SNAPSHOT
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_evaluation_feature_aggregation: missing_feature (Test agent needs EVP flagevaluation capture)
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_multiprovider_exposure_guard: irrelevant (Go exposure hook composition guard)
-  tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_flag_selection.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (The flag selection provider option is not implemented)
+      component_version: <1.70.0
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v1.66.0
@@ -5239,6 +5389,25 @@ manifest:
   tests/test_config_consistency.py::Test_Config_UnifiedServiceTagging_Default: v1.39.0
   tests/test_data_integrity.py::Test_LibraryHeaders: v1.29.0
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env: missing_feature (not implemented yet)
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        akka-http: '>=1.62.0'
+        jersey-grizzly2: '>=1.62.0'
+        play: '>=1.62.0'
+        ratpack: '>=1.62.0'
+        resteasy-netty3: '>=1.62.0'
+        spring-boot: '>=1.62.0'
+        spring-boot-3-native: '>=1.62.0'
+        spring-boot-jetty: '>=1.62.0'
+        spring-boot-openliberty: '>=1.62.0'
+        spring-boot-payara: '>=1.62.0'
+        spring-boot-undertow: '>=1.62.0'
+        spring-boot-wildfly: '>=1.62.0'
+        uds-spring-boot: '>=1.62.0'
+        vertx3: '>=1.62.0'
+        vertx4: '>=1.62.0'
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env: missing_feature (not implemented yet)
   tests/test_data_integrity.py::Test_TraceHeaders::test_trace_header_container_tags:
     - weblog_declaration:
         akka-http: missing_feature (Missing endpoint)

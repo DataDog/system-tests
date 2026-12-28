@@ -25,6 +25,8 @@ Rails.application.routes.draw do
 
   get '/kafka/produce' => 'system_test#kafka_produce'
   get '/kafka/consume' => 'system_test#kafka_consume'
+  get '/rabbitmq/produce' => 'system_test#rabbitmq_produce'
+  get '/rabbitmq/consume' => 'system_test#rabbitmq_consume'
 
   get '/params/:value' => 'system_test#handle_path_params'
   get '/spans' => 'system_test#generate_spans'
@@ -61,6 +63,7 @@ Rails.application.routes.draw do
 
   get '/requestdownstream' => 'system_test#request_downstream'
   get '/returnheaders' => 'system_test#return_headers'
+  get '/grpc/call' => 'system_test#grpc_call'
 
   get '/otel_drop_in_default_propagator_extract' => 'system_test#otel_drop_in_default_propagator_extract'
   get '/otel_drop_in_default_propagator_inject' => 'system_test#otel_drop_in_default_propagator_inject'
@@ -101,6 +104,7 @@ Rails.application.routes.draw do
   post '/ffe' => 'open_feature#evaluate'
   post '/ffe/start' => 'open_feature#start'
   post '/ffe/evaluate' => 'open_feature#evaluate'
+  get '/ffe/provider-events' => 'open_feature#provider_events'
 
   post '/ai_guard/evaluate' => 'ai_guard#evaluate'
 

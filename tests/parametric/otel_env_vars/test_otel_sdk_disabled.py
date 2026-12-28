@@ -50,12 +50,12 @@ def _assert_tracing_kept(
     # value rather than by a library that ignores the variable.
     with test_library_factory({**library_env, "OTEL_SDK_DISABLED": "true"}) as library:
         _emit_span(library)
-    with pytest.raises(ValueError):
-        test_agent.wait_for_num_traces(num=1)
+        with pytest.raises(ValueError):
+            test_agent.wait_for_num_traces(num=1)
 
     with test_library_factory(library_env) as library:
         _emit_span(library)
-    assert test_agent.wait_for_num_traces(num=1)
+        assert test_agent.wait_for_num_traces(num=1)
 
 
 UNSET_AND_EMPTY_VALUES = [
@@ -101,12 +101,12 @@ class Test_OTEL_SDK_DISABLED:
         # that was never disabled.
         with test_library_factory({**library_env, "DD_TRACE_ENABLED": None}) as library:
             _emit_span(library)
-        with pytest.raises(ValueError):
-            test_agent.wait_for_num_traces(num=1)
+            with pytest.raises(ValueError):
+                test_agent.wait_for_num_traces(num=1)
 
         with test_library_factory(library_env) as library:
             _emit_span(library)
-        assert test_agent.wait_for_num_traces(num=1)
+            assert test_agent.wait_for_num_traces(num=1)
 
     @pytest.mark.parametrize("library_env", [{"OTEL_SDK_DISABLED": "false"}])
     def test_stable_false(
@@ -139,12 +139,12 @@ class Test_OTEL_SDK_DISABLED:
     ) -> None:
         with test_library_factory({**library_env, "OTEL_SDK_DISABLED": None}) as library:
             generate_default_counter_data_point(library, COUNTER)
-        test_agent.wait_for_num_otlp_metrics(num=1)
+            test_agent.wait_for_num_otlp_metrics(num=1)
 
         with test_library_factory(library_env) as library:
             generate_default_counter_data_point(library, COUNTER)
-        with pytest.raises(ValueError):
-            test_agent.wait_for_num_otlp_metrics(num=1)
+            with pytest.raises(ValueError):
+                test_agent.wait_for_num_otlp_metrics(num=1)
 
     @pytest.mark.parametrize(
         "library_env",
@@ -162,12 +162,12 @@ class Test_OTEL_SDK_DISABLED:
     ) -> None:
         with test_library_factory({**library_env, "OTEL_SDK_DISABLED": None}) as library:
             _emit_log(library)
-        test_agent.wait_for_num_log_payloads(1)
+            test_agent.wait_for_num_log_payloads(1)
 
         with test_library_factory(library_env) as library:
             _emit_log(library)
-        with pytest.raises(ValueError):
-            test_agent.wait_for_num_log_payloads(1)
+            with pytest.raises(ValueError):
+                test_agent.wait_for_num_log_payloads(1)
 
     @pytest.mark.parametrize(
         "library_env",
@@ -184,12 +184,12 @@ class Test_OTEL_SDK_DISABLED:
         # Control: DD_TRACE_OTEL_ENABLED=true alone captures spans created through the OpenTelemetry API.
         with test_library_factory({**library_env, "OTEL_SDK_DISABLED": None}) as library:
             _emit_otel_span(library)
-        assert test_agent.wait_for_num_traces(num=1)
+            assert test_agent.wait_for_num_traces(num=1)
 
         with test_library_factory(library_env) as library:
             _emit_otel_span(library)
-        with pytest.raises(ValueError):
-            test_agent.wait_for_num_traces(num=1)
+            with pytest.raises(ValueError):
+                test_agent.wait_for_num_traces(num=1)
 
     @pytest.mark.parametrize(
         "library_env",
@@ -207,8 +207,8 @@ class Test_OTEL_SDK_DISABLED:
     ) -> None:
         with test_library_factory({**library_env, "OTEL_SDK_DISABLED": None}) as library:
             _emit_span(library)
-        assert test_agent.wait_for_otlp_requests("/v1/traces"), "The control run did not export OTLP traces"
+            assert test_agent.wait_for_otlp_requests("/v1/traces"), "The control run did not export OTLP traces"
 
         with test_library_factory(library_env) as library:
             _emit_span(library)
-        assert not test_agent.wait_for_otlp_requests("/v1/traces")
+            assert not test_agent.wait_for_otlp_requests("/v1/traces")

@@ -18,6 +18,7 @@ system_tests.egg-info/
 ngrok
 
 logs*/
+.sockets/
 
 .DS_store
 

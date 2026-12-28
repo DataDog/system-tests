@@ -1954,6 +1954,11 @@ manifest:
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry_Metrics: missing_feature (Debugger telemetry metrics are not implemented)
   tests/docker_ssi/test_docker_ssi_appsec.py::TestDockerSSIAppsecFeatures::test_telemetry_source_ssi: v2.0.0
   tests/ffe/test_agentless_configuration.py: v2.11.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: v2.11.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_Flag_Parse_Error_Isolation::test_valid_flag_unaffected:  # TODO: a lower version might be supported
     - declaration: bug (FFL-2184)
       component_version: <2.10.0
@@ -1972,7 +1977,20 @@ manifest:
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_EVP: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Exposures: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Metrics: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      component_version: <2.12.0
+      weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics::test_counts:
+    - weblog_declaration:
+        gin: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        chi: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        fiber-v2-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        echo: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py: v2.6.0-dev  # Easy win for chi, echo, gin, net-http, net-http-orchestrion, uds-echo and version 2.5.0
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct: v2.12.0-dev
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct_Shutdown:
@@ -2043,15 +2061,15 @@ manifest:
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
     - weblog_declaration:
         "*": incomplete_test_app (RabbitMQ propagation endpoints are not implemented)
-        net-http: incomplete_test_app (Endpoint not implemented)
-        net-http-orchestrion: incomplete_test_app (Endpoint not implemented)
-        net-http-span-pool: incomplete_test_app (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        net-http: missing_feature (Endpoint not implemented)
-        net-http-orchestrion: missing_feature (Endpoint not implemented)
-        net-http-span-pool: missing_feature (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
@@ -2881,6 +2899,20 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:
     - declaration: missing_feature (Implemented in v1.72.0)
       component_version: <1.73.0-dev
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        net-http: v2.7.0
+        net-http-orchestrion: v2.7.0
+        gin: v2.9.1
+        envoy: v2.10.1
+        apim: v2.10.1
+        haproxy: v2.10.1
+        fiber-v2-orchestrion: v2.10.1
+        uds-echo: v2.9.1
+        echo: v2.9.1
+        chi: v2.9.1
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id: irrelevant (implemented but not testable)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: v1.38.0 (APMRP-360)
   tests/test_distributed.py::Test_ContextPropagation_Grpc:
     - weblog_declaration:

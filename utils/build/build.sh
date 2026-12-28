@@ -18,7 +18,14 @@ readonly ALIAS_CACHE_FROM="R" #read cache
 readonly ALIAS_CACHE_TO="W" #write cache
 
 readonly DEFAULT_TEST_LIBRARY=nodejs
-readonly DEFAULT_BUILD_IMAGES=weblog,runner
+HOST_ARCH=$(uname -m)
+readonly HOST_ARCH
+if [[ "$HOST_ARCH" == "arm64" || "$HOST_ARCH" == "aarch64" ]]; then
+    # Temporary workaround until datadog/system-tests:proxy-v1 is published multi-arch (linux/amd64 + linux/arm64).
+    readonly DEFAULT_BUILD_IMAGES=weblog,runner,proxy
+else
+    readonly DEFAULT_BUILD_IMAGES=weblog,runner
+fi
 readonly DEFAULT_DOCKER_MODE=0
 readonly DEFAULT_SAVE_TO_BINARIES=0
 

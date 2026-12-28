@@ -82,13 +82,18 @@ class Test_SamplingRateCappedIncrease:
         """Verify that the tracer ramps up sampling rate gradually instead of jumping directly."""
         # Only look at spans from AFTER the low-rate phase to avoid the default 1.0 at startup
         agent_psr_values = set()
+        kept_post_ramp_rates: dict[int, float] = {}
 
-        for idx, (_, span) in enumerate(interfaces.library.get_root_spans()):
+        for idx, (trace, span) in enumerate(interfaces.library.get_root_spans()):
             if idx < self.spans_before_ramp:
                 continue
             agent_psr = span.get("metrics", {}).get("_dd.agent_psr")
             if agent_psr is not None:
-                agent_psr_values.add(round(agent_psr, 4))
+                rounded = round(agent_psr, 4)
+                agent_psr_values.add(rounded)
+                priority = span.get_sampling_priority()
+                if priority is not None and priority > 0:  # AUTO_KEEP (1) or USER_KEEP (2)
+                    kept_post_ramp_rates[trace.trace_id_as_int] = rounded
 
         logger.info(f"Observed _dd.agent_psr values (ramp phase): {sorted(agent_psr_values)}")
 
@@ -105,4 +110,24 @@ class Test_SamplingRateCappedIncrease:
             f"Expected at least one intermediate _dd.agent_psr value between {LOW_RATE} and {HIGH_RATE}, "
             f"but only saw: {sorted(agent_psr_values)}. "
             "The tracer should cap sampling rate increases to 2x per interval, not jump directly."
+        )
+
+        assert kept_post_ramp_rates, "Expected at least one kept post-ramp trace with _dd.agent_psr"
+        matched_backend_traces = 0
+        for _, agent_trace in interfaces.mocked_backend.get_traces():
+            expected_rate = kept_post_ramp_rates.get(agent_trace.trace_id_as_int)
+            if expected_rate is None:
+                continue
+            matched_backend_traces += 1
+            backend_rates = [
+                round(agent_psr, 4)
+                for span in agent_trace.spans
+                if (agent_psr := span.metrics.get("_dd.agent_psr")) is not None
+            ]
+            assert any(abs(rate - expected_rate) < 0.0001 for rate in backend_rates), (
+                f"Expected trace-agent to preserve _dd.agent_psr={expected_rate} on kept post-ramp trace "
+                f"{agent_trace.trace_id}, got {backend_rates}"
+            )
+        assert matched_backend_traces > 0, (
+            "Expected trace-agent to forward kept post-ramp traces with _dd.agent_psr to mocked_backend"
         )

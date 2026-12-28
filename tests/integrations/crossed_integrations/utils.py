@@ -10,7 +10,7 @@ from http import HTTPStatus
 from typing import Any, ClassVar
 from urllib.parse import unquote
 
-from utils import HttpResponse
+from utils import HttpResponse, interfaces
 
 _TRACEPARENT_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
 _ZERO_TRACE_ID = "0" * 32
@@ -156,12 +156,7 @@ def parse_tracestate(values: list[str]) -> dict[str, str]:
     return entries
 
 
-def assert_traceparent(
-    headers: dict[str, list[str]],
-    case: PropagationCase,
-    *,
-    require_new_span_id: bool = True,
-) -> tuple[str, str, str]:
+def parse_traceparent(headers: dict[str, list[str]]) -> tuple[str, str, str]:
     values = headers.get("traceparent", [])
     assert values, f"Missing 'traceparent' header; observed keys: {sorted(headers.keys())}"
     tp = values[0].strip().lower()
@@ -170,14 +165,26 @@ def assert_traceparent(
     trace_id, span_id, flags = match.groups()
     assert trace_id != _ZERO_TRACE_ID, f"traceparent has all-zero trace_id: {tp!r}"
     assert span_id != _ZERO_SPAN_ID, f"traceparent has all-zero span_id: {tp!r}"
-    assert trace_id == case.trace_id, f"Expected trace_id {case.trace_id}, got {trace_id} (traceparent={tp!r})"
+    return trace_id, span_id, flags
+
+
+def assert_traceparent(
+    headers: dict[str, list[str]],
+    case: PropagationCase,
+    *,
+    require_new_span_id: bool = True,
+) -> tuple[str, str, str]:
+    trace_id, span_id, flags = parse_traceparent(headers)
+    assert trace_id == case.trace_id, (
+        f"Expected trace_id {case.trace_id}, got {trace_id} (span_id={span_id!r}, flags={flags!r})"
+    )
     if require_new_span_id:
         assert span_id != case.parent_id, f"Expected a new child span_id, but got inbound parent_id {case.parent_id}"
     expected_sampled = int(case.trace_flags, 16) & 0x01
     observed_sampled = int(flags, 16) & 0x01
     assert observed_sampled == expected_sampled, (
         f"Expected sampled bit {expected_sampled} (from {case.trace_flags!r}), got {observed_sampled} "
-        f"(flags={flags!r}, traceparent={tp!r})"
+        f"(flags={flags!r}, trace_id={trace_id!r})"
     )
     return trace_id, span_id, flags
 
@@ -212,22 +219,25 @@ def assert_ot_baggage(headers: dict[str, list[str]], case: PropagationCase) -> N
     assert case.ot_baggage_value in values, f"Expected {header_name}={case.ot_baggage_value!r}, got {values!r}"
 
 
+def _datadog_trace_and_parent(headers: dict[str, list[str]]) -> tuple[str, str]:
+    trace_ids = headers.get("x-datadog-trace-id", [])
+    parent_ids = headers.get("x-datadog-parent-id", [])
+    assert trace_ids, f"Missing 'x-datadog-trace-id' header; observed keys: {sorted(headers.keys())}"
+    assert parent_ids, f"Missing 'x-datadog-parent-id' header; observed keys: {sorted(headers.keys())}"
+    parent_raw = parent_ids[0].strip()
+    assert parent_raw.isdigit(), f"Invalid x-datadog-parent-id: {parent_raw!r}"
+    assert int(parent_raw) > 0, f"Invalid x-datadog-parent-id: {parent_raw!r}"
+    return trace_ids[0].strip(), parent_raw
+
+
 def assert_datadog_headers(
     headers: dict[str, list[str]],
     case: PropagationCase,
     *,
     require_new_parent_id: bool = True,
 ) -> None:
-    trace_ids = headers.get("x-datadog-trace-id", [])
-    parent_ids = headers.get("x-datadog-parent-id", [])
-    assert trace_ids, f"Missing 'x-datadog-trace-id' header; observed keys: {sorted(headers.keys())}"
-    assert parent_ids, f"Missing 'x-datadog-parent-id' header; observed keys: {sorted(headers.keys())}"
-    assert trace_ids[0].strip() == case.dd_trace_id_low, (
-        f"Expected x-datadog-trace-id={case.dd_trace_id_low}, got {trace_ids[0]!r}"
-    )
-    parent_raw = parent_ids[0].strip()
-    assert parent_raw.isdigit(), f"Invalid x-datadog-parent-id: {parent_raw!r}"
-    assert int(parent_raw) > 0, f"Invalid x-datadog-parent-id: {parent_raw!r}"
+    trace_raw, parent_raw = _datadog_trace_and_parent(headers)
+    assert trace_raw == case.dd_trace_id_low, f"Expected x-datadog-trace-id={case.dd_trace_id_low}, got {trace_raw!r}"
     if require_new_parent_id:
         assert parent_raw != case.dd_parent_id_dec, (
             f"Expected new x-datadog-parent-id, got inbound parent {case.dd_parent_id_dec}"
@@ -237,6 +247,45 @@ def assert_datadog_headers(
 def assert_canary_not_leaked(headers: dict[str, list[str]], case: PropagationCase) -> None:
     assert case.canary_header not in headers, (
         f"Unrelated canary header {case.canary_header!r} was leaked across boundary: {headers[case.canary_header]!r}"
+    )
+
+
+def assert_downstream_traceparent(downstream_headers: dict[str, list[str]], wire_headers: dict[str, list[str]]) -> None:
+    wire_trace_id, wire_parent_id, wire_flags = parse_traceparent(wire_headers)
+    trace_id, span_id, flags = parse_traceparent(downstream_headers)
+    assert trace_id == wire_trace_id, (
+        f"Downstream request is on trace {trace_id}, but the wire message carried {wire_trace_id}: "
+        "the consumer did not extract the message context"
+    )
+    assert span_id != wire_parent_id, (
+        f"Downstream request reuses the wire parent id {wire_parent_id} instead of continuing under a new span"
+    )
+    expected_sampled = int(wire_flags, 16) & 0x01
+    observed_sampled = int(flags, 16) & 0x01
+    assert observed_sampled == expected_sampled, (
+        f"Expected sampled bit {expected_sampled} (from wire flags {wire_flags!r}), got {observed_sampled} "
+        f"(flags={flags!r}, trace_id={trace_id!r})"
+    )
+
+
+def assert_downstream_datadog_headers(
+    downstream_headers: dict[str, list[str]], wire_headers: dict[str, list[str]]
+) -> None:
+    wire_trace_id, wire_parent_id, _ = parse_traceparent(wire_headers)
+    expected_trace_id = str(int(wire_trace_id[16:], 16))
+    trace_ids = downstream_headers.get("x-datadog-trace-id", [])
+    parent_ids = downstream_headers.get("x-datadog-parent-id", [])
+    assert trace_ids, f"Missing 'x-datadog-trace-id' header; observed keys: {sorted(downstream_headers.keys())}"
+    assert parent_ids, f"Missing 'x-datadog-parent-id' header; observed keys: {sorted(downstream_headers.keys())}"
+    assert trace_ids[0].strip() == expected_trace_id, (
+        f"Downstream request is on trace {trace_ids[0]!r}, but the wire message carried {expected_trace_id}: "
+        "the consumer did not extract the message context"
+    )
+    parent_raw = parent_ids[0].strip()
+    assert parent_raw.isdigit(), f"Invalid x-datadog-parent-id: {parent_raw!r}"
+    assert int(parent_raw) > 0, f"Invalid x-datadog-parent-id: {parent_raw!r}"
+    assert int(parent_raw) != int(wire_parent_id, 16), (
+        f"Downstream request reuses the wire parent id {wire_parent_id} instead of continuing under a new span"
     )
 
 
@@ -336,7 +385,7 @@ class MessagingContextPropagationCase:
 
     def test_consume_traceparent(self) -> None:
         assert_traceparent(self._wire_headers(), self.case, require_new_span_id=False)
-        assert_traceparent(self._downstream_headers(), self.case)
+        assert_downstream_traceparent(self._downstream_headers(), self._wire_headers())
 
     def setup_consume_tracestate(self) -> None:
         self._ensure_consume_setup()
@@ -364,7 +413,7 @@ class MessagingContextPropagationCase:
 
     def test_consume_datadog_headers(self) -> None:
         assert_traceparent(self._wire_headers(), self.case, require_new_span_id=False)
-        assert_datadog_headers(self._downstream_headers(), self.case)
+        assert_downstream_datadog_headers(self._downstream_headers(), self._wire_headers())
 
     def setup_consume_canary_not_leaked(self) -> None:
         self._ensure_consume_setup()
@@ -372,5 +421,23 @@ class MessagingContextPropagationCase:
     def test_consume_canary_not_leaked(self) -> None:
         assert self.case.canary_header in self._wire_headers(), "Precondition: canary must be present on wire message"
         downstream_headers = self._downstream_headers()
-        assert_traceparent(downstream_headers, self.case)
+        assert_downstream_traceparent(downstream_headers, self._wire_headers())
         assert_canary_not_leaked(downstream_headers, self.case)
+
+    def setup_consume_receive_span(self) -> None:
+        self._ensure_consume_setup()
+
+    def test_consume_receive_span(self) -> None:
+        wire_trace_id, wire_parent_id, _ = parse_traceparent(self._wire_headers())
+        wire_parent_as_int = int(wire_parent_id, 16)
+        receive_spans = [
+            span
+            for _, trace, span in interfaces.library.get_spans()
+            if trace.trace_id_equals(int(wire_trace_id[16:], 16))
+            and span.get("type") != "web"
+            and int(span.get("parent_id") or 0) == wire_parent_as_int
+        ]
+        assert receive_spans, (
+            f"No span parented to the wire message context {wire_parent_id} was reported: "
+            "the consumer did not extract the message context"
+        )
