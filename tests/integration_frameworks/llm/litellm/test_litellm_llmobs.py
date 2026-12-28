@@ -5,7 +5,7 @@ from tests.integration_frameworks.llm.utils import LlmObsSpanEvent, assert_llmob
 from utils import features, pytest, scenarios
 from utils.docker_fixtures import FrameworkTestClientApi, TestAgentAPI
 
-from .utils import BaseLitellmTest, assert_gateway_marker, span_kind, wait_for_llmobs_span_events
+from .utils import BaseLitellmTest, assert_gateway_marker, span_kind
 
 
 MODEL = "gpt-4o-mini"
@@ -44,7 +44,7 @@ def _call(
         )
 
     expected_kinds = ["workflow", "llm"] if body.get("use_router") else ["llm"]
-    span_events = wait_for_llmobs_span_events(test_agent, num=len(expected_kinds))
+    span_events = test_agent.wait_for_llmobs_span_events(num=len(expected_kinds), wait_loops=50)
     assert [span_kind(span_event) for span_event in span_events] == expected_kinds
     return span_events
 

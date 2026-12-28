@@ -14,7 +14,7 @@ import (
 )
 
 func Requestdownstream(w http.ResponseWriter, r *http.Request) {
-	client := httpClient()
+	client := HTTPClient()
 	req, _ := http.NewRequest(http.MethodGet, "http://127.0.0.1:7777/returnheaders", nil)
 	req = req.WithContext(r.Context())
 	res, err := client.Do(req)

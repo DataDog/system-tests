@@ -1,41 +1,9 @@
-import time
-
-import requests
-
 from tests.integration_frameworks.llm.utils import LlmObsSpanEvent
 from utils import irrelevant, context
-from utils.docker_fixtures import TestAgentAPI
 
 
 @irrelevant("litellm" not in context.weblog_variant)
 class BaseLitellmTest: ...
-
-
-def _llmobs_span_events(test_agent: TestAgentAPI) -> list[LlmObsSpanEvent] | None:
-    try:
-        llmobs_requests = test_agent.llmobs_requests()
-    except requests.exceptions.RequestException:
-        return None
-    return [span for request in llmobs_requests for event in request for span in event["spans"]]
-
-
-def wait_for_llmobs_span_events(
-    test_agent: TestAgentAPI, num: int, wait_loops: int = 50, settle_loops: int = 5
-) -> list[LlmObsSpanEvent]:
-    """Poll until num span events arrived, then settle_loops more, so a late event also fails the count."""
-    span_events: list[LlmObsSpanEvent] = []
-    for _ in range(wait_loops):
-        span_events = _llmobs_span_events(test_agent) or span_events
-        if len(span_events) >= num:
-            break
-        time.sleep(0.1)
-    else:
-        return sorted(span_events, key=lambda span: span["start_ns"])
-
-    for _ in range(settle_loops):
-        time.sleep(0.1)
-        span_events = _llmobs_span_events(test_agent) or span_events
-    return sorted(span_events, key=lambda span: span["start_ns"])
 
 
 def span_kind(span_event: LlmObsSpanEvent) -> str | None:

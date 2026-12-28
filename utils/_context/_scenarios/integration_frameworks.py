@@ -31,12 +31,13 @@ class IntegrationFrameworksScenario(DockerFixturesScenario):
         "anthropic": ["ANTHROPIC_API_KEY", "DD_API_KEY", "DD_APP_KEY"],
         "google_genai": ["GEMINI_API_KEY"],
         "litellm": ["OPENAI_API_KEY"],
+        "openai_agents": ["OPENAI_API_KEY", "DD_API_KEY", "DD_APP_KEY"],
     }
 
     def __init__(self) -> None:
         super().__init__(
             "INTEGRATION_FRAMEWORKS",
-            github_workflow="endtoend",
+            ci_workflow="endtoend",
             agent_image="ghcr.io/datadog/dd-apm-test-agent/ddapm-test-agent:v1.67.0",
             scenario_groups=(groups.integration_frameworks,),
             weblog_categories=[WeblogCategory.dd_trace_frameworks],

@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://app.datadoghq.com/api/v2/ai-guard/evaluate",
+    "headers": {
+      "Content-Type": "application/json",
+      "dd-ai-guard-version": "4.18.0rc1",
+      "dd-ai-guard-source": "SDK",
+      "dd-ai-guard-language": "python",
+      "datadog-entity-id": "in-58229",
+      "Content-Length": "2389"
+    },
+    "body": "{\"data\": {\"attributes\": {\"messages\": [{\"role\": \"user\", \"content\": \"Use the ask_wiki_question tool of the deepwiki MCP server to ask, about the repository modelcontextprotocol/modelcontextprotocol, what the Model Context Protocol is. Answer in one sentence.\"}, {\"role\": \"assistant\", \"tool_calls\": [{\"id\": \"mcptoolu_01Pi4AfaDtKdawAwZ7qEezvU\", \"function\": {\"name\": \"ask_wiki_question\", \"arguments\": \"{\\\"repoName\\\": \\\"modelcontextprotocol/modelcontextprotocol\\\", \\\"question\\\": \\\"What is the Model Context Protocol?\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_1\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"mcptoolu_01Pi4AfaDtKdawAwZ7qEezvU\", \"content\": \"## Answer\\n\\nThe Model Context Protocol (MCP) is an open standard for connecting AI applications to external systems, such as data sources, tools, and workflows. It standardizes how they exchange context and capabilities; it does not prescribe how an AI application uses an LLM or manages that context. \\n\\nMCP uses a host-client-server architecture: the AI application (host) manages clients, and each client connects to a server that can expose resources, prompts, or tools. Messages use JSON-RPC 2.0, with transports including standard input/output for local connections and Streamable HTTP for remote ones. \\n\\n## Notes\\n\\nMCP is the protocol and specification\\u2014not a particular AI model or application. \\n\\nWiki pages you might want to explore:\\n- [Overview (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#1)\\n- [Architecture and Core Concepts (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.1)\\n- [Connection Lifecycle and Capabilities (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.4)\\n\\nView this search on DeepWiki: https://deepwiki.com/search/8b2d32e4-fc22-45f0-91ad-7e0a96be8e40\\n\"}, {\"role\": \"assistant\", \"content\": \"The Model Context Protocol (MCP) is an open standard that lets AI applications connect to outside systems like data sources, tools and workflows, using JSON-RPC 2.0 messages between a host, its clients and the servers they connect to.\"}], \"meta\": {\"service\": \"anthropic\", \"env\": null}, \"mcp_servers\": [{\"id\": \"mcp_1\", \"managed_by\": \"provider\", \"transport\": \"unknown\", \"tools\": {\"ask_wiki_question\": \"ask_wiki_question\"}, \"name\": \"deepwiki\", \"url\": \"https://mcp.deepwiki.com/mcp\"}]}}}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "content-security-policy": "frame-ancestors 'self'; report-uri https://logs.browser-intake-datadoghq.com/api/v2/logs?dd-api-key=pube4f163c23bbf91c16b8f57f56af9fc58&dd-evp-origin=content-security-policy&ddsource=csp-report&ddtags=site%3Adatadoghq.com",
+      "content-type": "application/vnd.api+json",
+      "vary": "Accept-Encoding",
+      "x-frame-options": "SAMEORIGIN",
+      "content-length": "316",
+      "date": "Thu, 03 Dec 2026 15:36:55 GMT",
+      "x-ratelimit-limit": "700",
+      "x-ratelimit-period": "60",
+      "x-ratelimit-remaining": "696",
+      "x-ratelimit-reset": "5",
+      "x-ratelimit-name": "ai_guard_evaluate_per_org",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+    },
+    "body": "{\"data\":{\"id\":\"2c88ffb3-76d5-4287-8bed-617c971b6633\",\"type\":\"evaluations\",\"attributes\":{\"action\":\"ALLOW\",\"extra_tags\":[{\"key\":\"ai_guard.evaluate_id\",\"value\":\"2c88ffb3-76d5-4287-8bed-617c971b6633\"}],\"global_prob\":0.000598907470703125,\"is_blocking_enabled\":false,\"reason\":\"No rule match.\",\"tag_probs\":null,\"tags\":[]}}}"
+  }
+}

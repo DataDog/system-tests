@@ -12,7 +12,7 @@ from utils.tools import get_rid_from_user_agent
 from utils._logger import logger
 from utils.dd_constants import RemoteConfigApplyState, Capabilities
 from utils.dd_types import DataDogLibrarySpan, DataDogLibraryTrace
-from utils.interfaces._core import ProxyBasedInterfaceValidator
+from utils.interfaces._core import ProxyBasedInterfaceValidator, _RidStore
 from utils.interfaces._library.appsec import _WafAttack, _ReportedHeader
 from utils.interfaces._library.miscs import _SpanTagValidator
 from utils.interfaces._library.telemetry import (
@@ -40,6 +40,11 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
     def __init__(self, name: str):
         super().__init__(name)
         self.ready = threading.Event()
+        self._rid_store: _RidStore[DataDogLibraryTrace, DataDogLibrarySpan] = _RidStore(self._lock, self.get_traces)
+
+    def _append_data(self, data: dict):
+        super()._append_data(data)
+        self._rid_store.reset()
 
     def ingest_file(self, src_path: str):
         self.ready.set()
@@ -80,6 +85,15 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             if isinstance(request, HttpResponse) and request.status_code is None:
                 logger.warning("HTTP app failed to respond, it will very probably fail")
 
+        if rid is not None:
+            traces = self._rid_store.get_traces(rid)
+            if not traces:
+                logger.warning("No trace found")
+            for data, trace in traces:
+                logger.debug(f"Found a trace in {trace.log_filename}")
+                yield data, trace
+            return
+
         trace_found = False
         for data in self.get_data(path_filters=self.trace_paths):
             content = data["request"]["content"]
@@ -90,16 +104,8 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
             if data["path"] in ("/v0.4/traces", "/v0.5/traces"):
                 for trace in content:
                     result = DataDogLibraryTrace.from_legacy(data, trace)
-                    if rid is None:
-                        trace_found = True
-                        yield data, result
-                    else:
-                        for span in result.spans:
-                            if rid == span.get_rid():
-                                logger.debug(f"Found a trace in {result.log_filename}")
-                                trace_found = True
-                                yield data, result
-                                break
+                    trace_found = True
+                    yield data, result
 
             elif data["path"] == "/v1.0/traces":
                 if not content.get("chunks"):
@@ -107,16 +113,8 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
 
                 for trace in content.get("chunks"):
                     result = DataDogLibraryTrace.from_v1(data, trace)
-                    if rid is None:
-                        trace_found = True
-                        yield data, result
-                    else:
-                        for span in result.spans:
-                            if rid == span.get_rid():
-                                logger.debug(f"Found a trace in {result.log_filename}")
-                                trace_found = True
-                                yield data, result
-                                break
+                    trace_found = True
+                    yield data, result
 
             else:
                 raise ValueError(f"Unkown trace path: {data['path']}")
@@ -133,6 +131,18 @@ class LibraryInterfaceValidator(ProxyBasedInterfaceValidator):
         request will be returned.
         """
         rid = request.get_rid() if request else None
+
+        if rid is not None and not full_trace:
+            logger.debug(f"Try to find traces related to request {rid}")
+            if isinstance(request, HttpResponse) and request.status_code is None:
+                logger.warning("HTTP app failed to respond, it will very probably fail")
+            spans = self._rid_store.get_spans(rid)
+            if not spans:
+                logger.warning("No trace found")
+            for data, trace, span in spans:
+                logger.debug(f"Found a span in {trace.log_filename}")
+                yield data, trace, span
+            return
 
         for data, trace in self.get_traces(request=request):
             for span in trace.spans:

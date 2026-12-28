@@ -19,7 +19,6 @@ group "default" {
     "spring-boot-payara",
     "spring-boot-undertow",
     "spring-boot-wildfly",
-    "uds-spring-boot",
     "vertx3",
     "vertx4",
   ]
@@ -27,12 +26,6 @@ group "default" {
 
 target "_common" {
   context = "."
-}
-
-target "uds-spring-boot" {
-  inherits   = ["_common"]
-  dockerfile = "uds-spring-boot.base.Dockerfile"
-  tags       = ["datadog/system-tests:uds-spring-boot.base"]
 }
 
 target "vertx3" {

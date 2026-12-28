@@ -14,6 +14,7 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags: missing_feature
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactedMessagesInSDKResponse: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_Redaction: missing_feature
@@ -34,13 +35,18 @@ manifest:
         "*": missing_feature (missing /e2e_otel_span endpoint on weblog)
         net-http: v0.1  # real version not known
         net-http-span-pool: v0.1  # real version not known
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace:
+    - declaration: missing_feature (otelhttp v0.69.0+ names server spans after the HTTP method)
+      component_version: <=2.14.0-dev
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy:
+    - declaration: irrelevant (otelhttp v0.69.0+ names server spans after the HTTP method)
+      component_version: '>=2.14.0-dev'
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags::test_remote_config_process_tags_svc:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
         gin: '>=2.9.1'
         net-http: '>=2.9.1'
         fiber-v2-orchestrion: '>=2.10.1'
-        uds-echo: '>=2.9.1'
         echo: '>=2.9.1'
         chi: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
@@ -50,7 +56,6 @@ manifest:
         gin: '>=2.9.1'
         net-http: '>=2.9.1'
         fiber-v2-orchestrion: '>=2.10.1'
-        uds-echo: '>=2.9.1'
         echo: '>=2.9.1'
         chi: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
@@ -60,7 +65,6 @@ manifest:
         gin: '>=2.9.1'
         net-http: '>=2.9.1'
         fiber-v2-orchestrion: '>=2.10.1'
-        uds-echo: '>=2.9.1'
         echo: '>=2.9.1'
         chi: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
@@ -109,7 +113,6 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         echo: v2.7.0-dev  # Automatic with orchestrion, semi-manual without
-        uds-echo: v2.9.1  # TODO: a lower version might be supported
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_authentication: irrelevant (Not supported)
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_request_body_type: irrelevant (Not supported)
   tests/appsec/api_security/test_endpoint_discovery.py::Test_Endpoint_Discovery::test_optional_response_body_type: irrelevant (Not supported)
@@ -138,7 +141,6 @@ manifest:
         gin: v2.1.0-dev  # Using response helper functions
         net-http: v2.1.0-dev  # Using SDK-style
         net-http-span-pool: v2.1.0-dev  # Using SDK-style
-        uds-echo: v2.5.0  # Modified by easy win activation script
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (Fiber v2 has no HTTP AppSec integration)
   tests/appsec/api_security/test_schemas.py::Test_Schema_Response_Body_env_var:  # Modified by easy win activation script
@@ -155,7 +157,6 @@ manifest:
         gin: v2.1.0-dev  # Using response helper functions
         net-http: v2.1.0-dev  # Using SDK-style
         net-http-span-pool: v2.1.0-dev  # Using SDK-style
-        uds-echo: v2.5.0  # Modified by easy win activation script
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (Fiber v2 has no HTTP AppSec integration)
   tests/appsec/api_security/test_schemas_auth.py:  # TODO: a lower version might be supported
@@ -170,51 +171,69 @@ manifest:
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": missing_feature
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/catch-all not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
+    - weblog_declaration:
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux redirects /api_security/catch-all// to a cleaned path)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/multi-params-in-segment, /three-params not implemented in Go weblogs)
+        "*": incomplete_test_app (router allows one parameter per segment)
+        chi, fiber-v2-orchestrion: v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-chain not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/search not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText::test_optional_after_static_text_present
+  : - weblog_declaration:
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcards must be whole segments)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-params not implemented in Go weblogs)
+        "*": v2.14.0-dev
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_optional_routes_are_distinct
+  : - weblog_declaration:
+        echo, gin, net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (router allows one parameter per segment)
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams::test_with_optional:
+    - weblog_declaration:
+        echo, gin, net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (router allows one parameter per segment)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/optional-segment not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/drafts[/preview] not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/param-names not implemented in Go weblogs)
+        "*": v2.14.0-dev
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcard names must be Go identifiers)
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": missing_feature
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/encoded not implemented in Go weblogs)
+        "*": v2.14.0-dev
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
     - weblog_declaration:
         envoy, apim, haproxy: irrelevant (not applicable to proxies)
-        "*": incomplete_test_app (/api_security/static-text, /version, /files not implemented in Go weblogs)
+        "*": v2.14.0-dev
+        net-http, net-http-orchestrion, net-http-span-pool: incomplete_test_app (ServeMux wildcards must be whole segments)
+  ? tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment::test_static_text_after_param
+  : - weblog_declaration:
+        echo, gin: incomplete_test_app (parameter name runs to the next slash)
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_StackTrace: missing_feature
@@ -736,8 +755,10 @@ manifest:
     - declaration: missing_feature (Fiber v2 has no HTTP AppSec integration)
       weblog: fiber-v2-orchestrion
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_AppSecStandaloneAPMStandalone_UserEvents: missing_feature
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py: v2.7.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard: missing_feature (AI Guard SDK is not implemented)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_ApiSecurity:  # Easy win for fiber-v2-orchestrion and version 2.12.0
     - declaration: missing_feature (Fiber v2 has no HTTP AppSec integration)
       weblog: fiber-v2-orchestrion
@@ -768,6 +789,39 @@ manifest:
     - declaration: missing_feature (Fiber v2 has no HTTP AppSec integration)
       weblog: fiber-v2-orchestrion
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_UserEvents: missing_feature
+  tests/appsec/smoke_tests/test_security_otlp.py:
+    - weblog_declaration:
+        "*": v2.8.0
+        fiber-v2-orchestrion: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_AiGuard: missing_feature (AI Guard SDK is not implemented)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp: missing_feature (The Go exporter does not encode structured reports as MessagePack byte attributes)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp::test_lfi_smoke:
+    - weblog_declaration:
+        '*': irrelevant (LFI detection requires Orchestrion)
+        fiber-v2-orchestrion: missing_feature (The Fiber weblog does not report the LFI rule match)
+        net-http-orchestrion: v2.7.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Rasp::test_shi_smoke: irrelevant (there is no equivalent to system(3) in go)
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig:
+    - declaration: "missing_feature (Go does not export the AppSec JSON fallback over OTLP; dd-trace-go#5678)"
+      component_version: '<2.13.0-dev.1'
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_RemoteConfig::test_rasp_blocking_smoke:
+    - weblog_declaration:
+        '*': irrelevant (LFI detection requires Orchestrion)
+        fiber-v2-orchestrion: missing_feature (The Fiber weblog does not block LFI after the RC rule update)
+        net-http-orchestrion: v2.7.0
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_Threats::test_attack_detection_smoke:
+    - declaration: "missing_feature (Go does not export the AppSec JSON fallback over OTLP; dd-trace-go#5678)"
+      component_version: '<2.13.0-dev.1'
+  tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents: incomplete_test_app (The Go weblogs do not implement the /login endpoint)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_lfi_smoke:
+    - weblog_declaration:
+        '*': irrelevant (LFI detection requires Orchestrion)
+        fiber-v2-orchestrion: missing_feature (The Fiber weblog does not report the LFI rule match)
+        net-http-orchestrion: 2.14.0-dev
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_shi_smoke: irrelevant (there is no equivalent to system(3) in go)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding:
     - weblog_declaration:
         "*": v2.11.0-dev
@@ -791,7 +845,6 @@ manifest:
         '*': missing_feature
         chi: '>=2.5.0'
         echo: '>=2.5.0'
-        uds-echo: '>=2.5.0'
         gin: '>=2.5.0'
         net-http-orchestrion: '>=2.5.0'
         net-http: '>=2.5.0'
@@ -803,7 +856,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -814,7 +866,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -826,7 +877,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -838,7 +888,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -850,7 +899,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -862,7 +910,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -873,7 +920,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -885,7 +931,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
     - weblog_declaration:
@@ -898,7 +943,6 @@ manifest:
         chi: '>=2.10.0'
         net-http-orchestrion: '>=2.10.0'
         net-http: '>=2.10.0'
-        uds-echo: '>=2.10.0'
         fiber-v2-orchestrion: v2.10.1  # TODO: a lower version might be supported
   tests/appsec/test_asm_standalone.py::Test_AppSecStandalone_NotEnabled:
     - weblog_declaration:
@@ -1248,7 +1292,6 @@ manifest:
         '*': missing_feature
         chi: '>=2.5.0'
         echo: '>=2.5.0'
-        uds-echo: '>=2.5.0'
         gin: '>=2.5.0'
         net-http-orchestrion: '>=2.5.0'
         net-http: '>=2.5.0'
@@ -1260,7 +1303,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
         fiber-v2-orchestrion: missing_feature (Fiber v2 has no HTTP AppSec integration)
@@ -1271,7 +1313,6 @@ manifest:
         gin: missing_feature
         net-http: missing_feature
         net-http-span-pool: missing_feature
-        uds-echo: missing_feature
         chi: missing_feature
         net-http-orchestrion: missing_feature
         fiber-v2-orchestrion: missing_feature (Fiber v2 has no HTTP AppSec integration)
@@ -1279,15 +1320,38 @@ manifest:
     - weblog_declaration:
         '*': missing_feature
         fiber-v2-orchestrion: '>=2.12.0'
+        chi: v2.12.0  # TODO: a lower version might be supported
+        net-http: v2.12.0  # TODO: a lower version might be supported
+        gin: v2.12.0  # TODO: a lower version might be supported
+        echo: v2.12.0  # TODO: a lower version might be supported
+        net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
   tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc:
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_and_authentication_headers
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   ? tests/appsec/test_extended_data_collection.py::Test_ExtendedRequestHeadersDataCollection::test_extended_data_collection_with_rc_header_limit
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature
+    - weblog_declaration:
+        echo: missing_feature
+        gin: missing_feature
+        chi: missing_feature
+        net-http-orchestrion: missing_feature
+        net-http: missing_feature
   tests/appsec/test_extended_data_collection.py::Test_ExtendedResponseHeadersDataCollection: missing_feature
   tests/appsec/test_extended_header_collection.py::Test_ExtendedHeaderCollection: missing_feature
   tests/appsec/test_extended_request_body_collection.py::Test_ExtendedRequestBodyCollection: missing_feature
@@ -1861,11 +1925,15 @@ manifest:
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses:  # TODO: a lower version might be supported
     - declaration: missing_feature (feature not implemented)
       component_version: <2.9.1
-      weblog: [gin, net-http, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      weblog: [gin, net-http, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
     - declaration: missing_feature (feature not implemented)
-      excluded_weblog: [gin, net-http, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      excluded_weblog: [gin, net-http, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_log_line_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_metric_line_status: missing_feature (Not yet implemented)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_different_casing
+  : irrelevant (Go source-file matching is case-sensitive)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_unknown_path_prefix
+  : irrelevant (Go source-file matching does not strip unknown prefixes)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_span_decoration_line_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses: v2.2.3
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_metric_status: missing_feature (Not yet implemented)
@@ -1873,33 +1941,56 @@ manifest:
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses::test_span_method_status: missing_feature (Not yet implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: missing_feature (no per-trace coordinated sampling; probabilistic per-trace rate not implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6452)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb: v2.2.3
   # TODO(andrei): un-skip when datadog-agent v7.79.0 is released (Go's symdb upload comes from the agent, not from dd-trace-go)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb::test_event_metadata:  # TODO: a lower version might be supported
     - declaration: missing_feature (extended event schema not yet shipped)
       component_version: <2.9.1
-      weblog: [gin, net-http, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      weblog: [gin, net-http, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
     - declaration: missing_feature (extended event schema not yet shipped)
-      excluded_weblog: [gin, net-http, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      excluded_weblog: [gin, net-http, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry: missing_feature
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry_Metrics: missing_feature (Debugger telemetry metrics are not implemented)
   tests/docker_ssi/test_docker_ssi_appsec.py::TestDockerSSIAppsecFeatures::test_telemetry_source_ssi: v2.0.0
   tests/ffe/test_agentless_configuration.py: v2.11.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: v2.11.0-dev
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_Flag_Parse_Error_Isolation::test_valid_flag_unaffected:  # TODO: a lower version might be supported
     - declaration: bug (FFL-2184)
       component_version: <2.10.0
-      weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
+      weblog: [echo, gin, chi, net-http-orchestrion, net-http]
     - declaration: bug (FFL-2184)
-      excluded_weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
+      excluded_weblog: [echo, gin, chi, net-http-orchestrion, net-http]
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Down_From_Start: v2.4.0
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_RC_Unavailable: v2.4.0
   tests/ffe/test_dynamic_evaluation.py::Test_FFE_Unknown_Operator_Tolerance::test_unknown_operator_errors:  # TODO: a lower version might be supported
     - declaration: bug (FFL-2182)
       component_version: <2.10.0
-      weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
+      weblog: [echo, gin, chi, net-http-orchestrion, net-http]
     - declaration: bug (FFL-2182)
-      excluded_weblog: [echo, gin, chi, net-http-orchestrion, net-http, uds-echo]
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [echo, gin, chi, net-http-orchestrion, net-http]
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: missing_feature (Evaluation telemetry and exposures switches are not released yet)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_EVP: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Exposures: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Metrics: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      component_version: <2.12.0
+      weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics::test_counts:
+    - weblog_declaration:
+        gin: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        chi: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        fiber-v2-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        echo: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py: v2.6.0-dev  # Easy win for chi, echo, gin, net-http, net-http-orchestrion, uds-echo and version 2.5.0
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct: v2.12.0-dev
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct_Shutdown:
@@ -1911,27 +2002,27 @@ manifest:
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3414)
       component_version: <2.11.2
-      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
     - declaration: missing_feature (EX-3414)
-      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3414)
       component_version: <2.11.2
-      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
     - declaration: missing_feature (EX-3414)
-      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3414)
       component_version: <2.11.2
-      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
     - declaration: missing_feature (EX-3414)
-      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3414)
       component_version: <2.11.2
-      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
     - declaration: missing_feature (EX-3414)
-      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, uds-echo, echo]
+      excluded_weblog: [chi, gin, net-http-orchestrion, net-http, fiber-v2-orchestrion, echo]
   tests/ffe/test_flag_eval_evp.py: v2.10.0-dev
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Direct: v2.12.0-dev
   tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Sidecar: v2.12.0-dev
@@ -1949,6 +2040,12 @@ manifest:
         "*": irrelevant
         net-http: v0.1  # real version not known
         net-http-span-pool: v0.1  # real version not known
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": incomplete_test_app (Kafka propagation endpoints are not implemented)
+        net-http: v2.9.1
+        net-http-orchestrion: missing_feature (orchestrion sarama instrumentation does not propagate context across SendMessage/ConsumePartition)
+        net-http-span-pool: v2.9.1
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES:
     - weblog_declaration:
         "*": irrelevant
@@ -1961,12 +2058,18 @@ manifest:
   : missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_kinesis.py::_BaseKinesis::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": incomplete_test_app (RabbitMQ propagation endpoints are not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        net-http: missing_feature (Endpoint not implemented)
-        net-http-orchestrion: missing_feature (Endpoint not implemented)
-        net-http-span-pool: missing_feature (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
@@ -2140,7 +2243,6 @@ manifest:
         gin: '>=2.9.1'
         net-http: '>=2.9.1'
         fiber-v2-orchestrion: '>=2.10.1'
-        uds-echo: '>=2.9.1'
         echo: '>=2.9.1'
         chi: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
@@ -2157,7 +2259,6 @@ manifest:
         fiber-v2-orchestrion: '>=2.11.1'
         echo: '>=2.11.1'
         net-http: '>=2.11.1'
-        uds-echo: '>=2.11.1'
         net-http-orchestrion: '>=2.11.1'
         gin: '>=2.11.1'
         chi: '>=2.11.1'
@@ -2172,6 +2273,9 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY: v2.12.0
   tests/parametric/otel_env_vars/test_otel_blrp_schedule_delay.py::Test_OTEL_BLRP_SCHEDULE_DELAY::test_zero_value: bug (APMAPI-2502)  # OTel Go SDK replaces values below 1 with the default
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_compression.py::Test_OTEL_EXPORTER_OTLP_COMPRESSION::test_http_json_gzip:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_endpoint.py::Test_OTEL_EXPORTER_OTLP_ENDPOINT: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS: v2.6.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_headers.py::Test_OTEL_EXPORTER_OTLP_HEADERS::test_logs_percent_encoded_value
@@ -2179,6 +2283,9 @@ manifest:
     - declaration: bug (APMAPI-2497)
       component_version: <2.12.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_compression.py::Test_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_endpoint.py::Test_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: v2.7.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS: v2.7.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_headers.py::Test_OTEL_EXPORTER_OTLP_LOGS_HEADERS::test_logs_percent_encoded_value
@@ -2186,23 +2293,28 @@ manifest:
     - declaration: bug (APMAPI-2497)
       component_version: <2.12.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: v2.7.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_default: irrelevant (The SDK documents HTTP JSON as its logs default)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_documented_json_default
-  : bug (APMAPI-2501)
+  : irrelevant (Go logs default to http/protobuf)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_empty:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_http_json: bug (APMAPI-2501)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_protocol.py::Test_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL::test_invalid:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_logs_timeout.py::Test_OTEL_EXPORTER_OTLP_LOGS_TIMEOUT: missing_feature (OTLP exporter timeout configuration is not centralized)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION: '>=2.11.1'  # TODO: a lower version might be supported
+  ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_compression.py::Test_OTEL_EXPORTER_OTLP_METRICS_COMPRESSION::test_http_json_gzip
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_endpoint.py::Test_OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_headers.py::Test_OTEL_EXPORTER_OTLP_METRICS_HEADERS: v2.6.0
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: v2.6.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_protocol.py::Test_OTEL_EXPORTER_OTLP_METRICS_PROTOCOL::test_http_json
-  : missing_feature (OTLP HTTP JSON exporter is not implemented)
+  : - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_temporality_preference.py::Test_OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE
   : v2.5.0
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_temporality_preference.py::Test_OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE::test_default_matches_specification
@@ -2213,15 +2325,18 @@ manifest:
   : missing_feature (LowMemory temporality is not implemented)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_metrics_timeout.py::Test_OTEL_EXPORTER_OTLP_METRICS_TIMEOUT: missing_feature (OTLP exporter timeout configuration is not centralized)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL: v2.5.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL::test_http_json: missing_feature (OTLP HTTP JSON exporter is not implemented)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs: v2.7.0
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_default: irrelevant (The SDK documents HTTP JSON as its logs default)
   ? tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_documented_json_default
-  : bug (APMAPI-2501)
+  : irrelevant (Go logs default to http/protobuf)
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_empty:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
-  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_http_json: bug (APMAPI-2501)
+  tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_http_json:
+    - declaration: missing_feature (OTLP HTTP JSON exporter is not released yet)
+      component_version: '<2.14.0-dev'
   tests/parametric/otel_env_vars/test_otel_exporter_otlp_protocol.py::Test_OTEL_EXPORTER_OTLP_PROTOCOL_Logs::test_invalid:  # TODO: a lower version might be supported
     - declaration: bug (APMAPI-2501)
       component_version: <2.11.2
@@ -2268,8 +2383,12 @@ manifest:
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS::test_duplicate_propagators: bug (APMAPI-2582)
   tests/parametric/otel_env_vars/test_otel_propagators.py::Test_OTEL_PROPAGATORS::test_xray: missing_feature (X-Ray propagation is not implemented)
   tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES: v2.3.0
-  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_invalid_value_is_discarded: bug (APMAPI-2432)
-  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_percent_encoded_separators: bug (APMAPI-2425)
+  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_invalid_value_is_discarded:
+    - declaration: bug (APMAPI-2432)
+      component_version: '<2.14.0-dev'
+  tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_percent_encoded_separators:
+    - declaration: bug (APMAPI-2425)
+      component_version: '<2.14.0-dev'
   ? tests/parametric/otel_env_vars/test_otel_resource_attributes.py::Test_OTEL_RESOURCE_ATTRIBUTES::test_reserved_attributes_are_mapped
   : '>=2.12.0'  # TODO: a lower version might be supported
   tests/parametric/otel_env_vars/test_otel_sdk_disabled.py::Test_OTEL_SDK_DISABLED: '>=2.12.0'  # TODO: a lower version might be supported
@@ -2319,6 +2438,10 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash: irrelevant (Go crashtracking reports through Error Tracking EVP, not telemetry logs)
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: v2.11.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_telemetry_timeout: irrelevant (Go crashtracking reports through Error Tracking EVP, not telemetry logs)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: irrelevant (DD_TRACE_OTEL_ENABLED only applies to Orchestrion builds, and the test app registers the TracerProvider itself)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v1.64.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled: v1.61.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled::test_tracing_client_tracing_disable_one_way: irrelevant
@@ -2350,6 +2473,7 @@ manifest:
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart: incomplete_test_app (The parametric test app does not emit restart span links or preserve baggage)
   tests/parametric/test_extract_behavior.py::Test_ExtractBehavior_Restart_With_Extract_First: missing_feature (DD_TRACE_PROPAGATION_EXTRACT_FIRST=true is unsupported; dd-trace-go panics when extraction fails)
   tests/parametric/test_ffe/test_configuration_sources.py: v2.11.0-dev  # Easy win for all weblogs and version 2.10.1
+  tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: v2.5.0-dev
@@ -2358,6 +2482,7 @@ manifest:
   tests/parametric/test_ffe/test_exposure_hooks.py: v2.13.0-dev  # Easy win for all weblogs and version 2.12.0
   tests/parametric/test_ffe/test_exposure_hooks.py::Test_FFE_ExposureHooks::test_evaluation_feature_aggregation: missing_feature (Test agent needs EVP flagevaluation capture)
   tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
   tests/parametric/test_ffe/test_serial_id_metadata.py: v2.10.1
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata:
@@ -2383,6 +2508,7 @@ manifest:
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_migrated_single_key_propagate_valid: missing_feature (Need to remove b3=b3multi alias)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage: '>=2.5.0'  # Modified by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_header_D005: missing_feature  # Created by easy win activation script
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_percent_literal_D018: incomplete_test_app (parametric app does not implement /trace/span/get_baggage)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_D008: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_all_D009: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_inject_header_D004: missing_feature  # Created by easy win activation script
@@ -2390,6 +2516,9 @@ manifest:
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D013: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D014: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D015: missing_feature  # Created by easy win activation script
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_propagate_percent_literal_D019:
+    - declaration: bug (APMLP-2166)
+      component_version: '<2.14.0-dev'
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_D010: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_all_D011: missing_feature  # Created by easy win activation script
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_set_D006: missing_feature  # Created by easy win activation script
@@ -2445,6 +2574,8 @@ manifest:
   tests/parametric/test_headers_tracecontext.py::Test_Headers_Tracecontext::test_tracestate_w3c_p_inject:
     - declaration: missing_feature (Not implemented)
       component_version: <1.64.0
+  ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_member_max_length_with_long_origin
+  : bug (APMAPI-3090)
   tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_propagate_propagatedtags:  # TODO: a lower version might be supported
     - declaration: "missing_feature (\"False Bug: header[3,6]: can't guarantee the order of strings in the tracestate since they came from the map. BUG: header[4,5]: w3cTraceID shouldn't be present\")"
       component_version: <2.9.1
@@ -2541,6 +2672,7 @@ manifest:
   tests/parametric/test_parametric_endpoints.py::Test_Parametric_Write_Log: v2.10.1
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_one_span_default: missing_feature (partial flushing not enabled by default)
   tests/parametric/test_process_discovery.py::Test_ProcessDiscovery: v2.2.3
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=2.8.0'
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_appsec_enabled_sst011: bug (APMAPI-737)
   tests/parametric/test_sampling_span_tags.py::Test_Sampling_Span_Tags::test_tags_child_dropped_sst001: bug (APMAPI-737)
@@ -2623,29 +2755,29 @@ manifest:
   tests/test_baggage.py::Test_Baggage_Headers_Basic:  # TODO: a lower version might be supported
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
       component_version: <2.9.1
-      weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
-      excluded_weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      excluded_weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
   tests/test_baggage.py::Test_Baggage_Headers_Malformed: v2.2.3
   tests/test_baggage.py::Test_Baggage_Headers_Malformed2: v2.2.3
   tests/test_baggage.py::Test_Baggage_Headers_Max_Bytes:  # TODO: a lower version might be supported
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
       component_version: <2.9.1
-      weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo]
+      weblog: [net-http, gin, chi, net-http-orchestrion, echo]
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
-      excluded_weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo]
+      excluded_weblog: [net-http, gin, chi, net-http-orchestrion, echo]
   tests/test_baggage.py::Test_Baggage_Headers_Max_Items:  # TODO: a lower version might be supported
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
       component_version: <2.9.1
-      weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
-      excluded_weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      excluded_weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
   tests/test_baggage.py::Test_Only_Baggage_Header:  # TODO: a lower version might be supported
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
       component_version: <2.9.1
-      weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
     - declaration: incomplete_test_app (/make_distant_call endpoint is not correctly implemented)
-      excluded_weblog: [uds-echo, net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
+      excluded_weblog: [net-http, gin, chi, net-http-orchestrion, echo, fiber-v2-orchestrion]
   tests/test_config_consistency.py::Test_Config_ClientIPHeaderEnabled_False: v1.70.1
   tests/test_config_consistency.py::Test_Config_ClientIPHeader_Configured:
     - weblog_declaration:
@@ -2689,30 +2821,29 @@ manifest:
   tests/test_config_consistency.py::Test_Config_LogInjection_128Bit_TraceId_Enabled:  # Modified by easy win activation script
     - declaration: bug (APMLP-659)
       component_version: <2.5.0
-      weblog: [chi, echo, uds-echo, gin, net-http]
+      weblog: [chi, echo, gin, net-http]
     - declaration: bug (APMLP-659)
-      excluded_weblog: [chi, echo, uds-echo, gin, net-http]
+      excluded_weblog: [chi, echo, gin, net-http]
   tests/test_config_consistency.py::Test_Config_LogInjection_128Bit_TraceId_Enabled::test_incoming_64bit_traceid:  # Created by easy win activation script
     - weblog_declaration:
         echo: bug (APMLP-659)
         gin: bug (APMLP-659)
         net-http: bug (APMLP-659)
-        uds-echo: bug (APMLP-659)
         chi: bug (APMLP-659)
     - weblog_declaration:
         fiber-v2-orchestrion: bug (APMLP-659)
   tests/test_config_consistency.py::Test_Config_LogInjection_Default_Structured:  # Modified by easy win activation script
     - declaration: incomplete_test_app (weblog endpoint not implemented)
       component_version: <2.5.0
-      weblog: [chi, echo, uds-echo, gin, net-http]
+      weblog: [chi, echo, gin, net-http]
     - declaration: incomplete_test_app (weblog endpoint not implemented)
-      excluded_weblog: [chi, echo, uds-echo, gin, net-http]
+      excluded_weblog: [chi, echo, gin, net-http]
   tests/test_config_consistency.py::Test_Config_LogInjection_Default_Unstructured:  # Modified by easy win activation script
     - declaration: incomplete_test_app (weblog endpoint not implemented)
       component_version: <2.5.0
-      weblog: [chi, echo, uds-echo, gin, net-http]
+      weblog: [chi, echo, gin, net-http]
     - declaration: incomplete_test_app (weblog endpoint not implemented)
-      excluded_weblog: [chi, echo, uds-echo, gin, net-http]
+      excluded_weblog: [chi, echo, gin, net-http]
   tests/test_config_consistency.py::Test_Config_LogInjection_Enabled: incomplete_test_app (weblog endpoint not implemented)
   tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Configured: v1.67.0
   ? tests/test_config_consistency.py::Test_Config_ObfuscationQueryStringRegexp_Configured::test_query_string_obfuscation_configured_client
@@ -2768,11 +2899,44 @@ manifest:
   tests/test_data_integrity.py::Test_LibraryHeaders::test_datadog_external_env:
     - declaration: missing_feature (Implemented in v1.72.0)
       component_version: <1.73.0-dev
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1:
+    - weblog_declaration:
+        '*': missing_feature
+        net-http: v2.7.0
+        net-http-orchestrion: v2.7.0
+        gin: v2.9.1
+        envoy: v2.10.1
+        apim: v2.10.1
+        haproxy: v2.10.1
+        fiber-v2-orchestrion: v2.10.1
+        uds-echo: v2.9.1
+        echo: v2.9.1
+        chi: v2.9.1
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id: irrelevant (implemented but not testable)
   tests/test_data_integrity.py::Test_TraceHeaders::test_traces_header_present: v1.38.0 (APMRP-360)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc:
+    - weblog_declaration:
+        "*": incomplete_test_app (Endpoint not implemented)
+        chi: v2.9.1
+        echo: v2.9.1
+        fiber-v2-orchestrion: v2.10.1
+        gin: v2.9.1
+        net-http: v2.9.1
+        net-http-orchestrion: v2.9.1
+        net-http-span-pool: v2.9.1
+  tests/test_distributed.py::Test_ContextPropagation_Http:
+    - weblog_declaration:
+        "*": incomplete_test_app (Endpoint not implemented)
+        chi: ">=2.9.1"
+        echo: ">=2.9.1"
+        fiber-v2-orchestrion: ">=2.10.1"
+        gin: ">=2.9.1"
+        net-http: ">=2.9.1"
+        net-http-orchestrion: ">=2.9.1"
+        net-http-span-pool: ">=2.9.1"
   tests/test_distributed.py::Test_DistributedHttp:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-echo: '>=2.9.1'
         net-http: '>=2.9.1'
         gin: '>=2.9.1'
         chi: '>=2.9.1'
@@ -2789,15 +2953,14 @@ manifest:
   tests/test_distributed.py::Test_Synthetics_APM_Datadog:  # Modified by easy win activation script
     - declaration: bug (APMAPI-901)
       component_version: <2.5.0
-      weblog: [chi, echo, uds-echo, gin, net-http-orchestrion, net-http]
+      weblog: [chi, echo, gin, net-http-orchestrion, net-http]
     - declaration: bug (APMAPI-901)
-      excluded_weblog: [chi, echo, uds-echo, gin, net-http-orchestrion, net-http]
+      excluded_weblog: [chi, echo, gin, net-http-orchestrion, net-http]
   tests/test_distributed.py::Test_Synthetics_APM_Datadog::test_synthetics_browser:  # Created by easy win activation script
     - weblog_declaration:
         echo: bug (APMAPI-901)
         gin: bug (APMAPI-901)
         net-http: bug (APMAPI-901)
-        uds-echo: bug (APMAPI-901)
         chi: bug (APMAPI-901)
         net-http-orchestrion: bug (APMAPI-901)
     - weblog_declaration:
@@ -2885,9 +3048,9 @@ manifest:
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration:  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
       component_version: <2.12.0
-      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
   ? tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_Spans_Http_ErrorStatusConfiguration::test_server_error_statuses_config_excludes_500
   : - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2897,9 +3060,9 @@ manifest:
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics:  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
       component_version: <2.12.0
-      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_OTLP_TraceMetrics::test_trace_metric_agrees_with_server_error:
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2909,35 +3072,33 @@ manifest:
   tests/test_otel_http_semantics.py::Test_OtelSemantics_SamplingRules:  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
       component_version: <2.12.0
-      weblog: [gin, echo, net-http, chi, uds-echo, net-http-orchestrion]
+      weblog: [gin, echo, net-http, chi, net-http-orchestrion]
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-      excluded_weblog: [gin, echo, net-http, chi, uds-echo, net-http-orchestrion]
+      excluded_weblog: [gin, echo, net-http, chi, net-http-orchestrion]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client:  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
       component_version: <2.12.0
-      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, uds-echo, net-http-orchestrion]
+      excluded_weblog: [gin, echo, net-http, fiber-v2-orchestrion, chi, net-http-orchestrion]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Client::test_span_name_unknown_method:
     - weblog_declaration:
         net-http-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
         echo: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-        uds-echo: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
         chi: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
         gin: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server:  # TODO: a lower version might be supported
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
       component_version: <2.10.1
-      weblog: [gin, net-http, uds-echo, echo, chi, net-http-orchestrion]
+      weblog: [gin, net-http, echo, chi, net-http-orchestrion]
     - declaration: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
-      excluded_weblog: [gin, net-http, uds-echo, echo, chi, net-http-orchestrion]
+      excluded_weblog: [gin, net-http, echo, chi, net-http-orchestrion]
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server::test_client_address:
     - weblog_declaration:
         chi: v2.12.0  # TODO: a lower version might be supported
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2947,7 +3108,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2960,7 +3120,6 @@ manifest:
         chi: v2.12.0  # TODO: a lower version might be supported
         echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
   tests/test_otel_http_semantics.py::Test_OtelSemantics_Spans_Http_Server::test_network_peer_address:
@@ -2969,7 +3128,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2979,7 +3137,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2989,7 +3146,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -2999,7 +3155,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3009,7 +3164,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3019,7 +3173,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3029,7 +3182,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3039,7 +3191,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3049,7 +3200,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3059,7 +3209,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3069,7 +3218,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3079,7 +3227,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3089,7 +3236,6 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
@@ -3099,12 +3245,12 @@ manifest:
         echo: v2.12.0  # TODO: a lower version might be supported
         net-http-orchestrion: v2.12.0  # TODO: a lower version might be supported
         net-http: v2.12.0  # TODO: a lower version might be supported
-        uds-echo: v2.12.0  # TODO: a lower version might be supported
         gin: v2.12.0  # TODO: a lower version might be supported
     - weblog_declaration:
         fiber-v2-orchestrion: missing_feature (DD_TRACE_OTEL_SEMANTICS_ENABLED not implemented)
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs: v2.12.0-dev
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_configured_value: irrelevant (DD_TRACE_OTEL_ENABLED and the shared OTLP settings are not reported)
+  tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_dd_sdk_mode: missing_feature
   tests/test_otel_startup_logs.py::Test_OTEL_Startup_Logs::test_metrics:
     - declaration: incomplete_test_app (weblog does not import ddtrace/opentelemetry/metric)
       weblog: [net-http-span-pool]
@@ -3154,7 +3300,6 @@ manifest:
         gin: '>=2.9.1'
         net-http: '>=2.9.1'
         fiber-v2-orchestrion: '>=2.10.1'
-        uds-echo: '>=2.9.1'
         echo: '>=2.9.1'
         chi: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
@@ -3176,7 +3321,6 @@ manifest:
         fiber-v2-orchestrion: '>=2.11.1'
         echo: '>=2.9.1'
         net-http: '>=2.9.1'
-        uds-echo: '>=2.9.1'
         net-http-orchestrion: '>=2.9.1'
         gin: '>=2.9.1'
         chi: '>=2.9.1'
@@ -3292,15 +3436,14 @@ manifest:
   tests/test_telemetry.py::Test_Metric_Generation_Enabled:  # Modified by easy win activation script
     - declaration: missing_feature (checks for metrics from the tracer)
       component_version: <2.5.0
-      weblog: [chi, echo, uds-echo, gin, net-http-orchestrion, net-http]
+      weblog: [chi, echo, gin, net-http-orchestrion, net-http]
     - declaration: missing_feature (checks for metrics from the tracer)
-      excluded_weblog: [chi, echo, uds-echo, gin, net-http-orchestrion, net-http]
+      excluded_weblog: [chi, echo, gin, net-http-orchestrion, net-http]
   tests/test_telemetry.py::Test_Metric_Generation_Enabled::test_metric_general_logs_created:  # Created by easy win activation script
     - weblog_declaration:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3310,7 +3453,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3320,7 +3462,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3330,7 +3471,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3340,7 +3480,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3350,7 +3489,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3360,7 +3498,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3370,7 +3507,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3380,7 +3516,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3390,7 +3525,6 @@ manifest:
         echo: missing_feature (checks for metrics from the tracer)
         gin: missing_feature (checks for metrics from the tracer)
         net-http: missing_feature (checks for metrics from the tracer)
-        uds-echo: missing_feature (checks for metrics from the tracer)
         chi: missing_feature (checks for metrics from the tracer)
         net-http-orchestrion: missing_feature (checks for metrics from the tracer)
     - weblog_declaration:
@@ -3414,7 +3548,6 @@ manifest:
   tests/test_telemetry.py::Test_TelemetryEnhancedConfigReporting:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
-        uds-echo: '>=2.9.1'
         net-http: '>=2.9.1'
         gin: '>=2.9.1'
         chi: '>=2.9.1'
@@ -3425,7 +3558,6 @@ manifest:
     - weblog_declaration:
         echo: missing_feature
         chi: missing_feature
-        uds-echo: missing_feature
         fiber-v2-orchestrion: missing_feature
         net-http-orchestrion: missing_feature
         net-http: missing_feature
@@ -3442,20 +3574,18 @@ manifest:
         apim: v2.10.1  # TODO: a lower version might be supported
         haproxy: v2.10.1  # TODO: a lower version might be supported
         fiber-v2-orchestrion: v2.10.1  # TODO: a lower version might be supported
-        uds-echo: v2.9.1  # TODO: a lower version might be supported
         echo: v2.9.1  # TODO: a lower version might be supported
         chi: v2.9.1  # TODO: a lower version might be supported
   tests/test_v1_payloads.py::Test_V1PayloadByDefault:  # TODO: a lower version might be supported
     - declaration: missing_feature (v1 is the default since v2.10.0-rc.1, but it is gated on client-side stats, which the DEFAULT scenario disables, so the tracer downgrades to v0.4)
       component_version: <2.10.1
-      weblog: [gin, apim, envoy, net-http, haproxy, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      weblog: [gin, apim, envoy, net-http, haproxy, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
     - declaration: missing_feature (v1 is the default since v2.10.0-rc.1, but it is gated on client-side stats, which the DEFAULT scenario disables, so the tracer downgrades to v0.4)
-      excluded_weblog: [gin, apim, envoy, net-http, haproxy, fiber-v2-orchestrion, uds-echo, echo, chi, net-http-orchestrion]
+      excluded_weblog: [gin, apim, envoy, net-http, haproxy, fiber-v2-orchestrion, echo, chi, net-http-orchestrion]
   tests/test_v1_payloads.py::Test_V1Payloads: v2.7.0
   tests/test_v1_payloads.py::Test_V1SpanEvents:
     - weblog_declaration:
         chi: missing_feature
         echo: missing_feature
-        uds-echo: missing_feature
         fiber-v2-orchestrion: missing_feature
         gin: missing_feature

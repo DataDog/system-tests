@@ -189,7 +189,10 @@ class Test_RemoteConfigurationUpdateSequenceFeatures(RemoteConfigurationFieldsBa
         with open("tests/remote_config/rc_mocked_responses_asm_features.json", "r", encoding="utf-8") as f:
             payloads = json.load(f)
 
-        remote_config.send_sequential_commands(payloads)
+        with open("tests/remote_config/rc_expected_requests_asm_features.json", "r", encoding="utf-8") as f:
+            expected_requests = json.load(f)
+
+        remote_config.send_sequential_commands(payloads, expected_requests=expected_requests)
 
     @bug(
         context.library >= "java@1.4.0" and context.agent_version < "1.8.0" and context.appsec_rules_file is not None,
@@ -280,13 +283,16 @@ class Test_RemoteConfigurationUpdateSequenceLiveDebugging(RemoteConfigurationFie
         with open("tests/remote_config/rc_mocked_responses_live_debugging.json", "r", encoding="utf-8") as f:
             probe_sets = json.load(f)
 
+        with open("tests/remote_config/rc_expected_requests_live_debugging.json", "r", encoding="utf-8") as f:
+            expected_requests = json.load(f)
+
         payloads = []
         version = 1
         for probe_set in probe_sets:
             payloads.append(remote_config.build_debugger_command(probe_set, version))
             version += 1
 
-        remote_config.send_sequential_commands(payloads)
+        remote_config.send_sequential_commands(payloads, expected_requests=expected_requests)
 
     def test_tracer_update_sequence(self):
         """Test update sequence, based on a scenario mocked in the proxy"""
@@ -329,7 +335,10 @@ class Test_RemoteConfigurationUpdateSequenceASMDD(RemoteConfigurationFieldsBasic
         with open("tests/remote_config/rc_mocked_responses_asm_dd.json", "r", encoding="utf-8") as f:
             payloads = json.load(f)
 
-        remote_config.send_sequential_commands(payloads)
+        with open("tests/remote_config/rc_expected_requests_asm_dd.json", "r", encoding="utf-8") as f:
+            expected_requests = json.load(f)
+
+        remote_config.send_sequential_commands(payloads, expected_requests=expected_requests)
 
     @irrelevant(
         context.library >= "java@1.4.0" and context.appsec_rules_file is not None,
@@ -377,7 +386,10 @@ class Test_RemoteConfigurationUpdateSequenceFeaturesNoCache(RemoteConfigurationF
         with open("tests/remote_config/rc_mocked_responses_asm_features_nocache.json", "r", encoding="utf-8") as f:
             payloads = json.load(f)
 
-        remote_config.send_sequential_commands(payloads)
+        with open("tests/remote_config/rc_expected_requests_asm_features.json", "r", encoding="utf-8") as f:
+            expected_requests = json.load(f)
+
+        remote_config.send_sequential_commands(payloads, expected_requests=expected_requests)
 
     def test_tracer_update_sequence(self):
         """Test update sequence, based on a scenario mocked in the proxy"""
@@ -419,7 +431,10 @@ class Test_RemoteConfigurationUpdateSequenceASMDDNoCache(RemoteConfigurationFiel
         with open("tests/remote_config/rc_mocked_responses_asm_dd_nocache.json", "r", encoding="utf-8") as f:
             payloads = json.load(f)
 
-        remote_config.send_sequential_commands(payloads)
+        with open("tests/remote_config/rc_expected_requests_asm_dd.json", "r", encoding="utf-8") as f:
+            expected_requests = json.load(f)
+
+        remote_config.send_sequential_commands(payloads, expected_requests=expected_requests)
 
     def test_tracer_update_sequence(self):
         """Test update sequence, based on a scenario mocked in the proxy"""

@@ -89,6 +89,9 @@ capabilities:
     '>=5.83.0':
       - APM_TRACING_MULTICONFIG
 
+    '>=5.139.0 <6.0.0-0 || >=6.28.0':
+      - APM_TRACING_DATA_STREAMS_ENABLED
+
     '>=5.83.0 <5.128.0 || >=5.131.0 <6.0.0-0 || >=6.0.0-0 <6.17.0 || >=6.20.0 <7.0.0-0 || >=7.0.0':
       - APM_TRACING_ENABLE_CODE_ORIGIN
       - APM_TRACING_ENABLE_DYNAMIC_INSTRUMENTATION

@@ -32,3 +32,10 @@
 - ✅ Store the response and wait result during setup, then assert and inspect the captured data in `test_*`.
 - ❌ Poll for traces in `test_*` after the containers have stopped, or assert expected trace contents from `setup_*`.
 - Ref: [End-to-end test flow](../../../docs/understand/test-flow.md#end-to-end-scenario), [Flushing default behavior](../../../docs/edit/flushing.md#default-behavior)
+
+### LIFE-005: Do not assume that one flush holds all the data.
+- Severity: P1
+- Flag: Tracers flush metrics, stats, and spans on an interval, so data can split across flushes or buckets. Merge the data across all requests and buckets by its key before you check it. Do not compare an exact metric count with the number of requests unless the wait covers every flush. If the test asserts that nothing extra happened, keep waiting for longer than the flush interval.
+- Detect: A test asserts one stats bucket or reads only bucket [0]. A test compares a scenario-wide metric count with a request count. A wait for an exact count returns as soon as that count appears.
+- ✅ Merge the v0.6 stats entries across all requests and buckets by aggregation key, then check the sums.
+- ❌ assert len(buckets) == 1

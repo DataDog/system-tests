@@ -18,7 +18,7 @@ MINIMAL_PARAMS = {
         "parallel_weblogs": [{"name": "flask"}],
         "parallel_jobs": [{"weblog": "flask", "scenarios": ["DEFAULT"], "weblog_build_required": True}],
     },
-    "miscs": {"binaries_artifact": "flask-binaries"},
+    "miscs": {"binaries_artifact": "flask-binaries", "ci_environment": "custom"},
     "parametric": {"enable": False, "parallel_jobs": []},
 }
 
@@ -39,7 +39,7 @@ def _timed_params(weblog: str, times: dict[str, int]) -> dict:
                 }
             ],
         },
-        "miscs": {"binaries_artifact": ""},
+        "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
         "parametric": {"enable": False, "parallel_jobs": []},
     }
 
@@ -126,7 +126,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_c.json").write_text(json.dumps(params))
@@ -180,7 +180,7 @@ class Test_BuildPipeline:
                     {"weblog": "envoy", "scenarios": ["GO_PROXIES_DEFAULT"], "weblog_build_required": False}
                 ],
             },
-            "miscs": {"binaries_artifact": "envoy-binaries"},
+            "miscs": {"binaries_artifact": "envoy-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_golang.json").write_text(json.dumps(params))
@@ -206,6 +206,8 @@ class Test_BuildPipeline:
                 "SYSTEM_TESTS_WEBLOG_BUILD_REQUIRED": "false",
                 "SYSTEM_TESTS_BINARIES_ARTIFACT_PATH": "bin",
                 "SYSTEM_TESTS_SCENARIOS": "GO_PROXIES_DEFAULT",
+                # binaries of upstream jobs: the custom CI environment, for Test Optimization
+                "SYSTEM_TESTS_REPORT_ENVIRONMENT": "custom",
             },
             "needs": [{"job": "envoy-binaries", "artifacts": True, "pipeline": "$UPSTREAM_PIPELINE_ID"}],
         }
@@ -269,7 +271,7 @@ class Test_BuildPipeline:
                     }
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -293,7 +295,7 @@ class Test_BuildPipeline:
                     {"weblog": "flask", "scenarios": ["DEFAULT", "SAMPLING"], "weblog_build_required": True}
                 ],
             },
-            "miscs": {"binaries_artifact": ""},
+            "miscs": {"binaries_artifact": "", "ci_environment": "prod"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_python.json").write_text(json.dumps(params))
@@ -345,6 +347,20 @@ class Test_BuildPipeline:
         assert build_pipeline._grouped_run_job_timeout({"expected_job_time": 900}) == "35 minutes"  # noqa: SLF001
         # never less than the timeout of .system_tests_run
         assert build_pipeline._grouped_run_job_timeout({"expected_job_time": 300}) == "20 minutes"  # noqa: SLF001
+
+    def test_parametric_job_timeout_is_scaled_for_fewer_jobs(self) -> None:
+        """.system_tests_parametric has the timeout of the default number of parametric jobs: with fewer jobs, each
+        one runs more tests.
+        """
+        spec, _ = yaml.safe_load_all(Path("utils/ci/gitlab/main.yml").read_text())
+        default_job_count = spec["spec"]["inputs"]["parametric_job_count"]["default"]
+        assert default_job_count == build_pipeline.DEFAULT_PARAMETRIC_JOB_COUNT
+        assert build_pipeline._hidden_job_timeout_minutes(".system_tests_parametric") == 30  # noqa: SLF001
+
+        assert build_pipeline._parametric_job_timeout(default_job_count) is None  # noqa: SLF001
+        assert build_pipeline._parametric_job_timeout(8) is None  # noqa: SLF001
+        assert build_pipeline._parametric_job_timeout(4) == "45 minutes"  # noqa: SLF001
+        assert build_pipeline._parametric_job_timeout(1) == "180 minutes"  # noqa: SLF001
 
     def test_scheduler_is_deterministic(self) -> None:
         """Ties are broken by the order of the params, then by scenario names."""
@@ -641,7 +657,7 @@ class Test_BuildPipeline:
                     {"weblog": "express5", "scenarios": ["DEFAULT"], "weblog_build_required": True},
                 ],
             },
-            "miscs": {"binaries_artifact": "nodejs-binaries"},
+            "miscs": {"binaries_artifact": "nodejs-binaries", "ci_environment": "custom"},
             "parametric": {"enable": False, "parallel_jobs": []},
         }
         (tmp_path / "params_nodejs.json").write_text(json.dumps(params))

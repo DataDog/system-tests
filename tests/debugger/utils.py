@@ -197,6 +197,7 @@ class BaseDebuggerTest:
                 "golang": [117],
                 "nodejs": [165],
                 "php": [269],
+                "ruby": [267],
             },
             "LogProbe": {"nodejs": [20], "php": [118]},
             "Pii": {"java": [66], "dotnet": [66], "python": [66], "ruby": [66], "nodejs": [64], "php": [144]},
@@ -261,8 +262,8 @@ class BaseDebuggerTest:
             "Correlation": {"nodejs": [178]},
             "CorrelationMiddle": {"nodejs": [184]},
             "CorrelationLeaf": {"nodejs": [188]},
-            "CorrelationLoopBody": {"golang": [144], "nodejs": [194]},
-            "CorrelationLoopSibling": {"golang": [147], "nodejs": [197]},
+            "CorrelationLoopBody": {"golang": [144], "nodejs": [194], "ruby": [256]},
+            "CorrelationLoopSibling": {"golang": [147], "nodejs": [197], "ruby": [259]},
         }
 
         return definitions.get(method, {}).get(language, [])
@@ -368,9 +369,7 @@ class BaseDebuggerTest:
                             source_file = "debugger/index.js"
                     elif language == "golang":
                         variant = context.weblog_variant or "net-http"
-                        # Some variants share a build directory (e.g. uds-echo builds from echo/)
-                        go_build_dir = {"uds-echo": "echo"}.get(variant, variant)
-                        source_file = f"{go_build_dir}/debugger.go"
+                        source_file = f"{variant}/debugger.go"
                     elif language == "php":
                         # The weblog is served from /var/www/html. PHP matches sourceFile as a path suffix,
                         # so a leading directory the runtime path lacks does not match.

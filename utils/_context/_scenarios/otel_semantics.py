@@ -66,8 +66,7 @@ class OtelSemanticsOtlp(DdTraceEndToEndScenario):
                 "DD_TRACE_OTEL_ENABLED": "true",
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_TRACES_EXPORTER": "otlp",
-                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
             },
             include_opentelemetry=True,
             open_telemetry_interface_timeout=5,
@@ -91,8 +90,7 @@ class OtelSemanticsOtlpCustomErrorStatuses(DdTraceEndToEndScenario):
                 "DD_TRACE_OTEL_ENABLED": "true",
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_TRACES_EXPORTER": "otlp",
-                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
             },
             include_opentelemetry=True,
             open_telemetry_interface_timeout=5,
@@ -115,11 +113,9 @@ class OtelSemanticsOtlpTraceMetrics(DdTraceEndToEndScenario):
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_TRACES_EXPORTER": "otlp",
                 "OTEL_TRACES_SPAN_METRICS_ENABLED": "true",
-                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
                 "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL": "http/json",
-                "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/metrics",
-                "OTEL_EXPORTER_OTLP_METRICS_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/metrics",
                 "_DD_TRACE_METRICS_OTEL_FLUSH_INTERVAL": "1000",
             },
             include_opentelemetry=True,
@@ -141,12 +137,14 @@ class OtelSemanticsOtlpSamplingRules(DdTraceEndToEndScenario):
                 "DD_TRACE_OTEL_SEMANTICS_ENABLED": "true",
                 "DD_TRACE_OTEL_ENABLED": "true",
                 "DD_TRACE_SAMPLING_RULES": (
-                    '[{"resource":"HTTP*","sample_rate":1.0},{"resource":"GET*","sample_rate":1.0},{"sample_rate":0.0}]'
+                    '[{"resource":"HTTP*","sample_rate":1.0},'
+                    '{"resource":"GET*","sample_rate":1.0},'
+                    '{"tags": {"http.request.method": "POST"},"sample_rate":1.0},'
+                    '{"sample_rate":0.0}]'
                 ),
                 "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
                 "OTEL_TRACES_EXPORTER": "otlp",
-                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.open_telemetry_weblog}/v1/traces",
-                "OTEL_EXPORTER_OTLP_TRACES_HEADERS": "dd-protocol=otlp,dd-otlp-path=agent",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": f"http://proxy:{ProxyPorts.otlp_agent}/v1/traces",
             },
             include_opentelemetry=True,
             open_telemetry_interface_timeout=5,

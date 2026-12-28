@@ -14,6 +14,13 @@ from utils.interfaces._core import InterfaceValidator
 from utils._context.component_version import ComponentVersion
 
 
+def get_log_message(line: str) -> str | None:
+    if not line.lstrip().startswith("{"):
+        return line
+    message = json.loads(line).get("message")
+    return message if isinstance(message, str) else None
+
+
 class _LogsInterfaceValidator(InterfaceValidator):
     def __init__(self, name: str, new_log_line_pattern: str | None = None):
         super().__init__(name)

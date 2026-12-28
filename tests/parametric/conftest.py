@@ -14,6 +14,7 @@ from utils.docker_fixtures import TestAgentAPI, ParametricTestClientApi as APMLi
 from utils.docker_fixtures._test_agent import DEFAULT_OTLP_HTTP_PORT, DEFAULT_OTLP_GRPC_PORT
 from utils.docker_fixtures._core import get_host_port
 from utils.docker_fixtures._test_agent_pool import WorkerAgentPool
+from utils.interfaces import get_log_message
 from utils.mocked_backend import MockedBackendServer
 
 
@@ -297,8 +298,8 @@ def restart_and_get_runtime_id(test_agent: TestAgentAPI, test_library: APMLibrar
     return test_agent.wait_for_telemetry_runtime_id(exclude=previous_runtime_id)
 
 
-def nodejs_startup_config(test_library: APMLibrary) -> dict:
-    """Parse the tracer's published `DATADOG TRACER CONFIGURATION - {json}` startup line.
+def nodejs_startup_config(test_library: APMLibrary) -> dict[str, object]:
+    """Read the tracer's startup configuration from plain text or a JSON log message.
 
     Some facts have no telemetry signal: an unreachable agent never delivers telemetry (so the
     resolved agent URL is unobservable that way), and OTEL_LOG_LEVEL=debug toggles debug logging
@@ -307,7 +308,12 @@ def nodejs_startup_config(test_library: APMLibrary) -> dict:
     """
     marker = "DATADOG TRACER CONFIGURATION - "
     for line in test_library.get_logs().splitlines():
-        index = line.find(marker)
-        if index != -1:
-            return json.loads(line[index + len(marker) :])
+        if marker not in line:
+            continue
+        message = get_log_message(line)
+        if message is None:
+            continue
+        _, separator, configuration = message.partition(marker)
+        if separator:
+            return json.loads(configuration)
     raise AssertionError("No 'DATADOG TRACER CONFIGURATION' line found in container logs")

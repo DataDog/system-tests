@@ -64,8 +64,9 @@ java -jar /client/tracer/dd-java-agent.jar  > /client/SYSTEM_TESTS_LIBRARY_VERSI
 if [ "$CUSTOM_DD_OPENFEATURE_COUNT" = 0 ]; then
     # release versions are printed as X.Y.Z~<sha>
     DD_OPENFEATURE_VERSION=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/' /client/SYSTEM_TESTS_LIBRARY_VERSION)
-    DD_OPENFEATURE_URL="https://repo1.maven.org/maven2/com/datadoghq/dd-openfeature/${DD_OPENFEATURE_VERSION}/dd-openfeature-${DD_OPENFEATURE_VERSION}.jar"
-    echo "Using dd-openfeature from Maven Central: ${DD_OPENFEATURE_URL}"
+    # Same source as the agent: Maven Central rate-limits CI runners (HTTP 429)
+    DD_OPENFEATURE_URL="https://github.com/DataDog/dd-trace-java/releases/download/v${DD_OPENFEATURE_VERSION}/dd-openfeature-${DD_OPENFEATURE_VERSION}.jar"
+    echo "Using dd-openfeature from Github release: ${DD_OPENFEATURE_URL}"
     if ! wget --tries=3 --retry-connrefused -O /client/tracer/dd-openfeature.jar --no-cache "$DD_OPENFEATURE_URL"; then
         echo "Failed to download dd-openfeature ${DD_OPENFEATURE_VERSION}" >&2
         exit 1

@@ -18,6 +18,7 @@ system_tests.egg-info/
 ngrok
 
 logs*/
+.sockets/
 
 .DS_store
 
@@ -87,4 +88,3 @@ go.work*
 .claude/worktrees/
 .worktrees/
 .omc/
-.review-learning/

@@ -1,9 +1,7 @@
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-app
+# .NET SDK, see utils/build/docker/dotnet/parametric-build.base.Dockerfile
+FROM system_tests_base_dotnet_dotnet_parametric_build AS build-app
 WORKDIR /app
-
-# Opt-out of .NET SDK CLI telemetry
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 # dotnet restore. A .nupkg in binaries/ (for example a dd-trace-dotnet PR build) joins the floating-version
 # restore, so a newer local Datadog.FeatureFlags.OpenFeature wins over nuget.org.
@@ -21,21 +19,17 @@ RUN dotnet publish --no-restore -c Release -o out
 
 ##################
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-version-tool
+FROM system_tests_base_dotnet_dotnet_parametric_build AS build-version-tool
 WORKDIR /app
-
-# Opt-out of .NET SDK CLI telemetry
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 COPY utils/build/docker/dotnet/parametric/../GetAssemblyVersion ./
 RUN dotnet publish -c Release -o out
 
 ##################
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+# ASP.NET Core runtime + curl, see utils/build/docker/dotnet/parametric-runtime.base.Dockerfile
+FROM system_tests_base_dotnet_dotnet_parametric_runtime AS runtime
 WORKDIR /app
-
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y curl
 
 # install dd-trace-dotnet (must be done before setting LD_PRELOAD)
 COPY utils/build/docker/dotnet/install_ddtrace.sh binaries/ /binaries/

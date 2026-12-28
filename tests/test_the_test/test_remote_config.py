@@ -1,5 +1,7 @@
 import base64
+from collections.abc import Callable
 import json
+from unittest.mock import patch
 
 from utils import remote_config as rc, scenarios
 from utils.dd_constants import Capabilities
@@ -292,3 +294,69 @@ def test_apm_tracing_capabilities_exclude_sdk_configuration():
     assert Capabilities.SDK_CONFIGURATION not in rc.APM_TRACING_CAPABILITIES
     assert rc.LEGACY_APM_TRACING_CAPABILITIES <= rc.APM_TRACING_CAPABILITIES
     assert Capabilities.APM_TRACING_MULTICONFIG in rc.APM_TRACING_CAPABILITIES
+
+
+def _make_rc_poll(runtime_id: str, overwrite_index: int | None) -> dict:
+    headers = [("st-proxy-overwrite-rc-response", str(overwrite_index))] if overwrite_index is not None else []
+    return {
+        "path": "/v0.7/config",
+        "request": {"content": {"client": {"client_tracer": {"runtime_id": runtime_id}}}},
+        "response": {"headers": headers},
+    }
+
+
+@scenarios.test_the_test
+def test_send_sequential_commands_default_waits_for_commands_plus_ack():
+    commands = [{"cmd": 0}, {"cmd": 1}]
+    polls = [
+        _make_rc_poll("rt-1", None),
+        _make_rc_poll("rt-1", 0),
+        _make_rc_poll("rt-1", 1),
+        _make_rc_poll("rt-1", 1),  # 1st ACK (count=3 == len(commands)+1)
+    ]
+    seen: list[int | None] = []
+
+    def fake_wait_for(fn: Callable[[dict], bool], timeout: int) -> bool:
+        del timeout
+        for i, p in enumerate(polls):
+            if fn(p):
+                seen.append(i)
+                return True
+        return False
+
+    with (
+        patch.object(rc.SequentialRemoteConfigJsonMockedTracerResponse, "send"),
+        patch.object(rc.library, "wait_for", side_effect=fake_wait_for),
+    ):
+        rc.send_sequential_commands(commands)
+
+    assert seen == [3]
+
+
+@scenarios.test_the_test
+def test_send_sequential_commands_infers_count_from_expected_requests():
+    commands = [{"cmd": 0}, {"cmd": 1}]
+    expected_requests = [{"req": 0}, {"req": 1}, {"req": 2}, {"req": 3}]  # len == 4 == len(commands) + 2
+    polls = [
+        _make_rc_poll("rt-1", 0),
+        _make_rc_poll("rt-1", 1),
+        _make_rc_poll("rt-1", 1),  # 1st ACK (count=3) - must keep waiting
+        _make_rc_poll("rt-1", 1),  # 2nd ACK (count=4) - satisfies expected_requests
+    ]
+    seen: list[int | None] = []
+
+    def fake_wait_for(fn: Callable[[dict], bool], timeout: int) -> bool:
+        del timeout
+        for i, p in enumerate(polls):
+            if fn(p):
+                seen.append(i)
+                return True
+        return False
+
+    with (
+        patch.object(rc.SequentialRemoteConfigJsonMockedTracerResponse, "send"),
+        patch.object(rc.library, "wait_for", side_effect=fake_wait_for),
+    ):
+        rc.send_sequential_commands(commands, expected_requests=expected_requests)
+
+    assert seen == [3]

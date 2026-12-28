@@ -118,6 +118,16 @@ function normalizeConfig (config) {
 }
 
 const port = process.env.FRAMEWORK_TEST_CLIENT_SERVER_PORT || 80
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
+});
+
+process.once('SIGTERM', () => {
+  server.close((error) => {
+    if (error) {
+      console.error('Failed to close server during SIGTERM:', error);
+      process.exitCode = 1;
+    }
+  });
+  server.closeIdleConnections?.();
 });

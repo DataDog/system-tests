@@ -18,7 +18,14 @@ readonly ALIAS_CACHE_FROM="R" #read cache
 readonly ALIAS_CACHE_TO="W" #write cache
 
 readonly DEFAULT_TEST_LIBRARY=nodejs
-readonly DEFAULT_BUILD_IMAGES=weblog,runner
+HOST_ARCH=$(uname -m)
+readonly HOST_ARCH
+if [[ "$HOST_ARCH" == "arm64" || "$HOST_ARCH" == "aarch64" ]]; then
+    # Temporary workaround until datadog/system-tests:proxy-v1 is published multi-arch (linux/amd64 + linux/arm64).
+    readonly DEFAULT_BUILD_IMAGES=weblog,runner,proxy
+else
+    readonly DEFAULT_BUILD_IMAGES=weblog,runner
+fi
 readonly DEFAULT_DOCKER_MODE=0
 readonly DEFAULT_SAVE_TO_BINARIES=0
 
@@ -319,15 +326,12 @@ build() {
 
                 # When the image mirror is enabled, create (or reuse) a buildx
                 # builder whose buildkitd daemon is configured to redirect all
-                # FROM pulls through registry.ddbuild.io/system-tests/mirror.
+                # FROM pulls through registry.ddbuild.io/system-tests/mirror, and
+                # runs from the mirrored buildkit image (see utils/_context/_mirror_builder.py).
                 MIRROR_BUILDER_ARG=""
                 if [[ "${USE_IMAGE_MIRROR:-}" =~ ^(1|true|yes)$ ]]; then
-                    if ! docker buildx inspect system-tests-mirror &>/dev/null 2>&1; then
-                        docker buildx create \
-                            --name system-tests-mirror \
-                            --config "${SCRIPT_DIR}/docker/buildkitd.toml"
-                    fi
-                    MIRROR_BUILDER_ARG="--builder system-tests-mirror"
+                    MIRROR_BUILDER=$(python3 utils/scripts/ensure-mirror-builder.py)
+                    MIRROR_BUILDER_ARG="--builder ${MIRROR_BUILDER}"
                 fi
 
                 GITHUB_TOKEN_SECRET_ARG=""

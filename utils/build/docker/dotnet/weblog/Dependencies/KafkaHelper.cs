@@ -4,28 +4,22 @@ using Confluent.Kafka.Admin;
 using System.Collections.Generic;
 
 public class KafkaHelper {
-    private static IProducer<Null, string>? producer;
-
     public static IProducer<Null, string> GetProducer(string bootstrapServers)
     {
-        if (producer == null) {
-            var config = new ProducerConfig
-                {
-                    BootstrapServers = bootstrapServers,
-                    EnableDeliveryReports = true,
-                    ClientId = Dns.GetHostName(),
-                    Debug = "msg",
-                    Acks = Acks.All,
-                    MessageSendMaxRetries = 3,
-                    RetryBackoffMs = 1000
-                };
+        var config = new ProducerConfig
+            {
+                BootstrapServers = bootstrapServers,
+                EnableDeliveryReports = true,
+                ClientId = Dns.GetHostName(),
+                Debug = "msg",
+                Acks = Acks.All,
+                MessageSendMaxRetries = 3,
+                RetryBackoffMs = 1000
+            };
 
-            producer = new ProducerBuilder<Null, string>(config).
-                SetValueSerializer(Serializers.Utf8).
-                Build();
-        }
-
-        return producer;
+        return new ProducerBuilder<Null, string>(config).
+            SetValueSerializer(Serializers.Utf8).
+            Build();
     }
 
     public static IConsumer<Ignore, string> GetConsumer(string bootstrapServers, string group = "default")

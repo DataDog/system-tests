@@ -16,6 +16,12 @@ litellm-py:
   build_mode: none
   framework_versions: ["1.78.5"]
   categories: [dd_trace_frameworks]
+openai_agents-py:
+  build_mode: none
+  # manifests/python.yml enables tests/integration_frameworks/llm/openai_agents for openai_agents-py@0.24.0 only:
+  # change that pin with this version, or the tests are skipped as irrelevant.
+  framework_versions: ["0.24.0"]
+  categories: [dd_trace_frameworks]
 tornado:
   categories: [dd_trace]
 aiohttp:
@@ -31,9 +37,6 @@ python3.12:
 uwsgi-poc:
   categories: [dd_trace]
   request_timeout: 10
-uds-flask:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]
 flask-poc:
   categories: [dd_trace]
 fastapi:

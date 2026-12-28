@@ -5,6 +5,9 @@ FROM system_tests_base_nodejs_express4
 COPY utils/build/docker/nodejs/express/app.js app.js
 COPY utils/build/docker/nodejs/express/fork_child.js fork_child.js
 COPY utils/build/docker/nodejs/express/debugger debugger
+COPY utils/build/docker/nodejs/express/integrations/messaging integrations/messaging
+COPY utils/build/docker/nodejs/express/integrations/grpc integrations/grpc
+COPY utils/grpc/weblog.proto integrations/grpc/weblog.proto
 
 # Refresh the dependencies baked into the base image.
 COPY utils/build/docker/nodejs/express4/package.json utils/build/docker/nodejs/express4/bun.lock ./
@@ -23,8 +26,8 @@ ENV DD_DATA_STREAMS_ENABLED=true
 # docker startup
 COPY utils/build/docker/nodejs/app.sh app.sh
 RUN chmod +x app.sh
-RUN printf 'node app.js' >> app.sh
-CMD ./app.sh
+RUN printf 'exec node app.js\n' >> app.sh
+CMD ["./app.sh"]
 
 COPY utils/build/docker/nodejs/install_ddtrace.sh binaries* /binaries/
 RUN /binaries/install_ddtrace.sh && rm -rf /root/.bun

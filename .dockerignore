@@ -1,10 +1,13 @@
 venv/
+# eslint packages of format.sh (utils/format/nodejs), never used by an image
+utils/format/nodejs/node_modules/
 .git/
 **/.idea/
 **/.vs/
 **/.vscode/
 vendor
 logs*
+.sockets
 shell.nix
 __pycache__
 scenario_groups.yml
