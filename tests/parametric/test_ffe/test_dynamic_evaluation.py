@@ -173,6 +173,7 @@ def _ffe_evaluate_with_rc_retry(
     targeting_key: Optional[str],
     attributes: Optional[dict[str, Any]] = None,
     retry_if_waiting: bool = True,
+    integer_bits: Optional[int] = None,
 ) -> dict[str, Any]:
     result = test_library.ffe_evaluate(
         flag=flag,
@@ -180,6 +181,7 @@ def _ffe_evaluate_with_rc_retry(
         default_value=default_value,
         targeting_key=targeting_key,
         attributes=attributes,
+        integer_bits=integer_bits,
     )
     retry_attempts = FFE_READY_RETRY_ATTEMPTS - 1 if retry_if_waiting else 0
     for _ in range(retry_attempts):
@@ -192,6 +194,7 @@ def _ffe_evaluate_with_rc_retry(
             default_value=default_value,
             targeting_key=targeting_key,
             attributes=attributes,
+            integer_bits=integer_bits,
         )
 
     return result
@@ -545,6 +548,92 @@ class Test_Feature_Flag_Dynamic_Evaluation:
             raise FileNotFoundError(f"No canonical evaluation cases found in {DEPENDENT_FLAGS_CASES_DIR}")
         test_agent.assert_rc_capabilities({Capabilities.FFE_FLAG_DEPENDENT_FLAG_VARIANT_KEY_V1})
         _assert_evaluation_cases(test_case_file, DEPENDENT_FLAGS_UFC_PATH, test_agent, test_library)
+
+
+@scenarios.parametric
+@features.feature_flags_dynamic_evaluation
+class Test_Feature_Flag_Java_Long:
+    """Exercise Java's distinct Integer and Long getters through the public OpenFeature client."""
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_long_evaluation(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """Keep signed 64-bit values exact and preserve defaults and type mismatches."""
+        values = [2**31, 16_384_000_000, 2**53 + 1, -(2**53 + 1), -(2**63), 2**63 - 1]
+        flag_values: dict[str, tuple[str, int | float | str]] = {
+            f"long-{index}": ("INTEGER", value) for index, value in enumerate(values)
+        }
+        flag_values.update(
+            {"integer-control": ("INTEGER", 42), "numeric": ("NUMERIC", 42.0), "string": ("STRING", "42")}
+        )
+        flags = {
+            key: {
+                "key": key,
+                "enabled": True,
+                "variationType": variation_type,
+                "variations": {"treatment": {"key": "treatment", "value": value}},
+                "allocations": [{"key": "all", "splits": [{"variationKey": "treatment", "shards": []}], "doLog": True}],
+            }
+            for key, (variation_type, value) in flag_values.items()
+        }
+        flags["disabled"] = {**flags["integer-control"], "key": "disabled", "enabled": False}
+        config = {
+            "createdAt": "2024-04-17T19:40:53.716Z",
+            "format": "SERVER",
+            "environment": {"name": "Test"},
+            "flags": flags,
+        }
+        _set_and_wait_ffe_rc(test_agent, config)
+        assert test_library.ffe_start(), "Failed to start FFE provider"
+
+        for index, expected in enumerate(values):
+            result = _ffe_evaluate_with_rc_retry(
+                test_library,
+                flag=f"long-{index}",
+                variation_type="INTEGER",
+                default_value=17,
+                targeting_key="java-long",
+                integer_bits=64,
+            )
+            assert type(result["value"]) is int, result
+            assert result["value"] == expected, result
+            assert result["variant"] == "treatment", result
+            assert result["reason"] == "STATIC", result
+            assert result["errorCode"] is None, result
+
+        # Omit the selector to retain coverage of the existing Integer getter.
+        control = _ffe_evaluate_with_rc_retry(
+            test_library,
+            flag="integer-control",
+            variation_type="INTEGER",
+            default_value=0,
+            targeting_key="java-integer",
+        )
+        assert type(control["value"]) is int, control
+        assert control["value"] == 42, control
+        assert control["variant"] == "treatment", control
+        assert control["reason"] == "STATIC", control
+        assert control["errorCode"] is None, control
+
+        for flag, reason, error_code in (
+            ("missing", "ERROR", "FLAG_NOT_FOUND"),
+            ("disabled", "DISABLED", None),
+            ("numeric", "ERROR", "TYPE_MISMATCH"),
+            ("string", "ERROR", "TYPE_MISMATCH"),
+        ):
+            for default_value in (2**53 + 1, -(2**63), 2**63 - 1):
+                result = _ffe_evaluate_with_rc_retry(
+                    test_library,
+                    flag=flag,
+                    variation_type="INTEGER",
+                    default_value=default_value,
+                    targeting_key="java-long-default",
+                    integer_bits=64,
+                )
+                assert type(result["value"]) is int, result
+                assert result["value"] == default_value, result
+                assert result["variant"] is None, result
+                assert result["reason"] == reason, result
+                assert result["errorCode"] == error_code, result
 
 
 @scenarios.parametric
