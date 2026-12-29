@@ -411,8 +411,13 @@ class Test_DsmContext_Injection_Base64:
 
         if context.library == "nodejs":
             producer_hash = 11949115791662959359
+            parent_hash = 0
+        elif context.library == "python" and DsmHelper.is_http_recorded():
+            producer_hash = 7747504849246651162
+            parent_hash = 3883033147046472598
         else:
             producer_hash = 6031446427375485596
+            parent_hash = 0
 
         edge_tags = ("direction:out", "topic:dsm-injection-topic", "type:kafka")
 
@@ -436,7 +441,7 @@ class Test_DsmContext_Injection_Base64:
 
         # assert producer_hash == decoded_pathway
 
-        DsmHelper.assert_checkpoint_presence(hash_=producer_hash, parent_hash=0, tags=edge_tags)
+        DsmHelper.assert_checkpoint_presence(hash_=producer_hash, parent_hash=parent_hash, tags=edge_tags)
 
 
 @features.datastreams_monitoring_support_for_base64_encoding
@@ -510,6 +515,10 @@ class Test_Dsm_Manual_Checkpoint_Intra_Process:
             # Parent HTTP Checkpoint: 3883033147046472598, 0, ('direction:in', 'type:http')
             producer_hash = 1538441441403845096
             consumer_hash = 17074055019471758954
+            parent_producer_hash = 3883033147046472598
+        elif context.library == "python" and DsmHelper.is_http_recorded():
+            producer_hash = 10254125390850224285
+            consumer_hash = 3267206350121823544
             parent_producer_hash = 3883033147046472598
         else:
             producer_hash = 2925617884093644655
@@ -614,6 +623,15 @@ class DsmHelper:
         assert isinstance(expected_tags, tuple)
 
         return all(expected_tag in actual_tags for expected_tag in expected_tags)
+
+    @staticmethod
+    def is_http_recorded() -> bool:
+        return any(
+            set(stats_point["EdgeTags"]) == {"direction:in", "type:http"}
+            for data in interfaces.mocked_backend.get_dsm_data()
+            for stats_bucket in data["request"]["content"].get("Stats", {})
+            for stats_point in stats_bucket.get("Stats", {})
+        )
 
     @staticmethod
     def assert_checkpoint_presence(hash_: int, parent_hash: int, tags: tuple) -> None:
