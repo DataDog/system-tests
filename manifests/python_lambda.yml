@@ -194,6 +194,7 @@ manifest:
     - weblog_declaration:
         "*": v8.113.0
         alb-multi: v8.114.0.dev
+  tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies_non_standard: missing_feature (strict cookie parsing)
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers:
     - weblog_declaration:
         "*": v8.113.0

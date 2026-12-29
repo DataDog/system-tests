@@ -28,6 +28,7 @@ manifest:
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_body_multipart: missing_feature
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies: v3.29.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies::test_blocking_before: v3.30.0
+  tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies_non_standard: v3.31.0  # A lower version might be supported
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers: v3.29.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers::test_blocking_before: v3.30.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_method: v3.29.0
