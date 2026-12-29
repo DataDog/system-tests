@@ -17,9 +17,6 @@ case $(echo "${DD_TRACE_DEBUG:-false}" | tr '[:upper:]' '[:lower:]') in
   *);;
 esac
 
-# Enable OTel Tracing API support for /trace/otel endpoint
-ENABLE_OTEL_TRACING_API=-Ddd.trace.otel.enabled=true
-
 # Enable crash tracking for /trace/crash related tests
 # Keep hs_err reports for the uploader without waiting for native core dumps.
 ENABLE_CRASH_TRACKING=(-XX:OnError="/tmp/datadog/java/dd_crash_uploader.sh %p" \
@@ -46,7 +43,6 @@ OPTIMIZATION_OPTIONS=(-XX:TieredStopAtLevel=1)
 # Start client application
 # shellcheck disable=SC2086
 java -Xmx128M -javaagent:"${DD_JAVA_AGENT}" \
-  $ENABLE_OTEL_TRACING_API \
   "${ENABLE_CRASH_TRACKING[@]}" \
   "${DISABLED_FEATURES[@]}" \
   "${DISABLE_INTEGRATIONS[@]}" \
