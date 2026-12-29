@@ -204,6 +204,7 @@ manifest:
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_evaluation_telemetry_opt_out.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_flag_eval_evp.py: irrelevant (server-side FFE EVP weblog scenario is not applicable to lambda)
+  tests/parametric/test_ffe/test_evp_rejection.py: irrelevant (Tests the .NET EVP diagnostic contract)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/test_resource_renaming.py: missing_feature
   tests/test_rum_injection.py: irrelevant

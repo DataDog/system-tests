@@ -2756,6 +2756,7 @@ manifest:
     - declaration: missing_feature (FFL-1694)
       component_version: <2.50.0
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
+  tests/parametric/test_ffe/test_evp_rejection.py: irrelevant (Tests the .NET EVP diagnostic contract)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (The flag selection provider option is not implemented)
