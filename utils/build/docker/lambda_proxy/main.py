@@ -27,6 +27,17 @@ app = Flask(__name__)
 app.config["PROVIDE_AUTOMATIC_OPTIONS"] = False
 
 
+def build_v2_event(**kwargs: str) -> dict:
+    """Build a payload format 2.0 event, used by HTTP APIs and function URLs.
+
+    AWS only sends request cookies in the "cookies" list, but SAM also leaves them in the headers.
+    doc: https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
+    """
+    event = construct_v2_event_http(request, PORT, binary_types=BINARY_TYPES, **kwargs)
+    event["headers"] = {k: v for k, v in event["headers"].items() if k.lower() != "cookie"}
+    return event
+
+
 def invoke_lambda_function_api_gateway_rest():
     """
     This function is used to invoke the Lambda function with the provided request.
@@ -65,7 +76,7 @@ def invoke_lambda_function_api_gateway_http():
 
     path = PathConverter.convert_path_to_api_gateway(request.path)
     route_key = LocalApigwService._v2_route_key(request.method, path, is_default_route=False)
-    converted_event = construct_v2_event_http(request, PORT, binary_types=BINARY_TYPES, route_key=route_key)
+    converted_event = build_v2_event(route_key=route_key)
     converted_event["requestContext"]["http"]["userAgent"] = request.user_agent.string
 
     response = post(
@@ -87,13 +98,7 @@ def invoke_lambda_function_function_url_service():
     It constructs from the Flask request a v2 event http as if it was serialized
     by the lambda function url service and sends it to the RIE endpoint.
     """
-    converted_event = construct_v2_event_http(
-        request,
-        PORT,
-        binary_types=BINARY_TYPES,
-        stage_name="$default",
-        route_key="$default",
-    )
+    converted_event = build_v2_event(stage_name="$default", route_key="$default")
 
     rc: dict[str, str] = converted_event["requestContext"]
     rc["domainName"] = "abcde"

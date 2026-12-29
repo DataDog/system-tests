@@ -7,13 +7,15 @@ manifest:
         "*": v8.113.0
         alb: v8.121.0  # Modified by easy win activation script
         alb-multi: v8.121.0  # Modified by easy win activation script
-        function-url: v8.121.0  # Modified by easy win activation script
+        apigw-http: v8.133.0
+        function-url: v8.133.0
   tests/appsec/api_security/test_schemas.py::Test_Schema_Request_Cookies:
     - weblog_declaration:
         "*": v8.113.0
         alb: v8.121.0  # Modified by easy win activation script
         alb-multi: v8.121.0  # Modified by easy win activation script
-        function-url: v8.121.0  # Modified by easy win activation script
+        apigw-http: v8.133.0
+        function-url: v8.133.0
   tests/appsec/api_security/test_schemas.py::Test_Schema_Request_FormUrlEncoded_Body:
     - weblog_declaration:
         "*": v8.113.0
@@ -194,6 +196,8 @@ manifest:
     - weblog_declaration:
         "*": v8.113.0
         alb-multi: v8.114.0.dev
+        apigw-http: v8.133.0
+        function-url: v8.133.0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers:
     - weblog_declaration:
         "*": v8.113.0
@@ -232,6 +236,8 @@ manifest:
     - weblog_declaration:
         "*": v8.113.0
         alb-multi: v8.114.0.dev
+        apigw-http: v8.133.0
+        function-url: v8.133.0
   tests/appsec/test_blocking_addresses.py::Test_Suspicious_Request_Blocking::test_blocking:
     - weblog_declaration:
         alb: irrelevant (function-url event type does not support path params)
@@ -272,6 +278,10 @@ manifest:
     - weblog_declaration:
         "*": v8.113.0
         alb-multi: v8.114.0.dev
+  tests/appsec/test_fingerprinting.py::Test_Fingerprinting_Session_Preprocessor::test_session_blocking:
+    - weblog_declaration:
+        apigw-http: v8.133.0
+        function-url: v8.133.0
   tests/appsec/test_inferred_spans.py::Test_Lambda_Inferred_Span_Tags:
     - weblog_declaration:
         "*": irrelevant (only api gateway inferred spans are specified for now)
