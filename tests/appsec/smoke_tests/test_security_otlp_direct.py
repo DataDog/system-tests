@@ -6,6 +6,7 @@
 
 from tests.appsec.smoke_tests.utils import (
     BaseApiSecuritySmokeTests,
+    BaseIastSmokeTests,
     BaseRaspSmokeTests,
     BaseThreatsSmokeTests,
     BaseUserEventsSmokeTests,
@@ -40,6 +41,13 @@ class Test_SecuritySmokeOtlpDirect_Rasp(BaseRaspSmokeTests):
 @features.api_security_schemas
 @scenarios.security_smoke_otlp_direct
 class Test_SecuritySmokeOtlpDirect_ApiSecurity(BaseApiSecuritySmokeTests):
+    pass
+
+
+@features.iast_sink_path_traversal
+@features.iast_stack_trace
+@scenarios.security_smoke_otlp_direct
+class Test_SecuritySmokeOtlpDirect_Iast(BaseIastSmokeTests):
     pass
 
 

@@ -638,8 +638,8 @@ def _assert_report(report: dict[str, Any]) -> set[str]:
     return stack_ids
 
 
-def _assert_stacks(span: DataDogAgentSpan, expected: set[str]) -> None:
-    stacks = span.get_structured_payloads("_dd.stack")
+def _assert_stacks(span: _SmokeSpan, expected: set[str]) -> None:
+    stacks = _structured_payloads(span, "_dd.stack")
     assert stacks, "Backend did not receive the IAST stack carrier"
     for payload in stacks:
         seen = set()
@@ -688,20 +688,24 @@ class BaseIastSmokeTests:
         assert self.r.status_code == 200
         report_spans = [
             (span, reports)
-            for _, span in interfaces.mocked_backend.get_spans(self.r)
-            if (reports := span.get_structured_payloads("iast", "_dd.iast.json"))
+            for span in _get_spans(self.r)
+            if (reports := _structured_payloads(span, "iast", "_dd.iast.json"))
         ]
         assert report_spans, "Backend did not receive an IAST report for this request"
         for span, reports in report_spans:
-            assert span.get_sampling_priority() == SamplingPriority.USER_KEEP
-            enabled = span.metrics.get("_dd.iast.enabled", span.meta.get("_dd.iast.enabled"))
+            assert _sampling_priority(span) == SamplingPriority.USER_KEEP
+            if isinstance(span, dict):
+                enabled = _otlp_attrs(span).get("_dd.iast.enabled")
+            else:
+                enabled = span.metrics.get("_dd.iast.enabled", span.meta.get("_dd.iast.enabled"))
             assert not isinstance(enabled, bool)
-            assert enabled in (1, "1"), f"Unexpected _dd.iast.enabled: {enabled!r}"
+            assert enabled in (1, 1.0, "1"), f"Unexpected _dd.iast.enabled: {enabled!r}"
             for report in reports:
                 _assert_stacks(span, _assert_report(report))
-        assert _has_executed_sink_metric(), (
-            "Backend did not receive positive IAST executed.sink telemetry for path traversal"
-        )
+        if not _is_direct_otlp():
+            assert _has_executed_sink_metric(), (
+                "Backend did not receive positive IAST executed.sink telemetry for path traversal"
+            )
 
 
 # ---------------------------------------------------------------------------
