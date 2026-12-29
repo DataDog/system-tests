@@ -4740,6 +4740,7 @@ manifest:
     - declaration: bug (APMLP-302)
       component_version: <1.58.2+06122213c8
   tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: v1.71.0-SNAPSHOT
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: irrelevant (Java configuration telemetry reports values only)
   tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_traces_exporter_takes_precedence: missing_feature (OTEL_TRACES_EXPORTER=none disables tracing, and the OpenTelemetry logs and metrics exporters are started by the tracer, so they stop too)
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: v1.34.0
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigTracingEnabled: v1.32.0
