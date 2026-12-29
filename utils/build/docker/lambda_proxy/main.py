@@ -31,7 +31,9 @@ def build_v2_event(**kwargs: str) -> dict:
     """Build a payload format 2.0 event, used by HTTP APIs and function URLs.
 
     SAM only approximates the events AWS sends. The differences fixed here were found by comparing it
-    with AWS Emulator: https://github.com/aws/aws-emulator
+    with AWS Lambda sample events:
+    - https://github.com/awsdocs/aws-lambda-developer-guide/blob/main/sample-apps/java-events/event.json
+    - https://github.com/aws/aws-lambda-go/tree/main/lambdaurl/testdata
     """
     event = construct_v2_event_http(request, PORT, binary_types=BINARY_TYPES, **kwargs)
     event["requestContext"]["http"]["userAgent"] = request.user_agent.string
