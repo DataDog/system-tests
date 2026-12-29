@@ -9,6 +9,7 @@ from tests.appsec.smoke_tests.utils import (
     BaseIastSmokeTests,
     BaseRaspSmokeTests,
     BaseThreatsSmokeTests,
+    BaseUserEventsSmokeTests,
     assert_direct_otlp_export,
 )
 from utils import features, pytest, scenarios
@@ -47,4 +48,10 @@ class Test_SecuritySmokeOtlpDirect_ApiSecurity(BaseApiSecuritySmokeTests):
 @features.iast_stack_trace
 @scenarios.security_smoke_otlp_direct
 class Test_SecuritySmokeOtlpDirect_Iast(BaseIastSmokeTests):
+    pass
+
+
+@features.user_monitoring
+@scenarios.security_smoke_otlp_direct
+class Test_SecuritySmokeOtlpDirect_UserEvents(BaseUserEventsSmokeTests):
     pass

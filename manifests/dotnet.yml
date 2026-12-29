@@ -1379,7 +1379,7 @@ manifest:
   tests/parametric/test_ffe/test_flag_selection.py::Test_FFE_Flag_Selection: missing_feature (The flag selection provider option is not implemented)
   tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
-  tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
+  tests/parametric/test_ffe/test_serial_id_metadata.py: v3.54.0
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
   tests/parametric/test_ffe/test_span_enrichment.py: '>=3.54.0'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Child_Span_Propagation: missing_feature
@@ -1826,8 +1826,8 @@ manifest:
   tests/test_library_conf.py::Test_HeaderTags: v2.27.0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Leading: v2.1.0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Trailing: v3.0.0-prerelease
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig: missing_feature
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags: missing_feature
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: v3.57.0
   tests/test_library_conf.py::Test_HeaderTags_Long: v2.1.0
   tests/test_library_conf.py::Test_HeaderTags_Short: v2.1.0
   tests/test_library_conf.py::Test_HeaderTags_Whitespace_Header: v2.1.0

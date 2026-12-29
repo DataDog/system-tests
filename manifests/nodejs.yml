@@ -1210,6 +1210,9 @@ manifest:
         "*": *ref_6_28_0
         nextjs: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: *ref_6_28_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_UserEvents:
+    - weblog_declaration:
+        fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: *ref_6_5_0
   tests/appsec/test_alpha.py::Test_Basic: v2.0.0
   tests/appsec/test_asm_standalone.py::BaseSCAStandaloneTelemetry::test_app_dependencies_loaded:
@@ -1894,6 +1897,8 @@ manifest:
     - weblog_declaration:
         "*": *ref_5_83_0
         nextjs: irrelevant
+  ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_dynamic_instrumentation_apm_multiconfig
+  : *ref_5_83_0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay: missing_feature
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Multiconfig_Partial_Update:
     - weblog_declaration:
@@ -3426,8 +3431,8 @@ manifest:
   tests/test_library_conf.py::Test_HeaderTags: *ref_4_11_0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Leading: *ref_4_11_0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Trailing: *ref_4_11_0
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig: missing_feature
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags: missing_feature
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: *ref_5_83_0
   tests/test_library_conf.py::Test_HeaderTags_Long: *ref_4_11_0
   tests/test_library_conf.py::Test_HeaderTags_Short: *ref_4_11_0
   tests/test_library_conf.py::Test_HeaderTags_Whitespace_Header: *ref_5_25_0
