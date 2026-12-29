@@ -12,12 +12,12 @@ from collections.abc import Callable
 
 from tests.ffe.utils.fixtures import make_ufc_fixture
 from tests.parametric.conftest import APMLibrary
-from tests.parametric.test_ffe.evp_rejection import (
+from tests.parametric.test_ffe.utils import (
     INTAKE_PATHS,
     assert_credential_diagnostics,
     evp_error_telemetry,
+    ffe_events_from_requests,
 )
-from tests.parametric.test_ffe.utils import ffe_events_from_requests
 from utils import TestAgentAPI, features, pytest, scenarios
 
 LOG_DIRECTORY = "/parametric-tracer-logs"

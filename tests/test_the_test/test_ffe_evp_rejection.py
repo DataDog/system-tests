@@ -9,7 +9,7 @@ from typing import Any
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from tests.parametric.test_ffe.evp_rejection import (
+from tests.parametric.test_ffe.utils import (
     assert_credential_diagnostics,
     evp_error_telemetry,
     telemetry_messages,
