@@ -1460,6 +1460,12 @@ manifest:
         php-fpm-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
         php-fpm-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
         apache-mod-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Exposures::test_unchanged:
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
   tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Trace_Annotations::test_annotations:
     - weblog_declaration:
         apache-mod-7.2-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
@@ -1485,6 +1491,9 @@ manifest:
         php-fpm-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
         php-fpm-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
         apache-mod-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": v1.21.0-dev
