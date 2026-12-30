@@ -189,12 +189,39 @@ def _span_meta(span: _SmokeSpan) -> dict[str, Any]:
     return _otlp_attrs(span) if isinstance(span, dict) else span.meta
 
 
+def _is_otlp_meta_true(span: dict[str, Any], name: str) -> bool:
+    """Check that logs-backend would store the attribute as the string "true" in meta.
+
+    Its OTLP parsers stringify boolValue and keep stringValue as is, but route intValue and doubleValue
+    to metrics. Compare by identity because 1 == True in Python.
+    """
+    value = _otlp_attrs(span).get(name)
+    return value is True or value == "true"
+
+
 def _is_appsec_event(span: _SmokeSpan) -> bool:
     if isinstance(span, dict):
-        # logs-backend routes OTLP intValue to metrics; only boolValue(true) / stringValue("true") land in meta.
-        value = _otlp_attrs(span).get("appsec.event")
-        return value is True or value == "true"
+        return _is_otlp_meta_true(span, "appsec.event")
     return is_same_boolean(actual=span.meta.get("appsec.event"), expected="true")
+
+
+def _is_root_span(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_root_span(span)
+    return span.get("parentID") in (None, 0, "0")
+
+
+def _span_tag(span: _SmokeSpan, name: str) -> object:
+    if isinstance(span, dict):
+        return _otlp_attrs(span).get(name)
+    return span.get_tag(name)
+
+
+def _span_resource(span: _SmokeSpan) -> str | None:
+    if isinstance(span, dict):
+        resource = _otlp_attrs(span).get("resource.name") or span.get("name")
+        return resource if isinstance(resource, str) else None
+    return span.get_span_resource()
 
 
 def _sampling_priority(span: _SmokeSpan) -> int | None:
@@ -717,17 +744,26 @@ class BaseIastSmokeTests:
 _AI_GUARD_SMOKE_MESSAGES = [{"role": "user", "content": "What is the weather like today?"}]
 
 
-def _attributed_to_ai_guard(span: DataDogAgentSpan, *, allow_trace_source: bool = False) -> bool:
+def _is_ai_guard_event(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_meta_true(span, "ai_guard.event")
+    return span.get_tag("ai_guard.event") in (True, "true")
+
+
+def _attributed_to_ai_guard(span: _SmokeSpan, *, allow_trace_source: bool = False) -> bool:
     # With APM on (or AppSec off), AI Guard is the decision maker. With APM off and AppSec on
     # (APPSEC_STANDALONE_APM_STANDALONE), an SDK such as Java may keep the request span as AppSec
     # (-5) before AI Guard evaluates and record AI Guard in the _dd.p.ts trace source bitmask.
+    expected_dm = f"-{SamplingMechanism.AI_GUARD}"
+    if isinstance(span, dict):
+        return _otlp_attrs(span).get("_dd.p.dm") == expected_dm
     if span.trace.format == AgentTraceFormat.efficient_trace_payload_format:
         if (
             isinstance(span.trace.raw_trace, dict)
             and span.trace.raw_trace.get("samplingMechanism") == SamplingMechanism.AI_GUARD
         ):
             return True
-    elif span.get_tag("_dd.p.dm") == f"-{SamplingMechanism.AI_GUARD}":
+    elif span.get_tag("_dd.p.dm") == expected_dm:
         return True
     if not allow_trace_source:
         return False
@@ -747,34 +783,41 @@ class BaseAiGuardSmokeTests:
 
     def test_ai_guard_smoke(self) -> None:
         assert self.r.status_code == 200
-        # Only the server span carries the request ID; the evaluation span can arrive in another chunk.
-        request_spans = [
-            span for span in interfaces.mocked_backend.get_spans_list(self.r) if span.get("parentID") in (None, 0, "0")
-        ]
+        # Only the server span carries the request ID; on native traces the evaluation span can arrive in another chunk.
+        all_spans = _get_spans(self.r)
+        request_spans = [span for span in all_spans if _is_root_span(span)]
         assert request_spans, "No root span for the evaluation request reached backend intake"
-        kept = [span for span in request_spans if span.get_sampling_priority() == SamplingPriority.USER_KEEP]
+        kept = [span for span in request_spans if _sampling_priority(span) == SamplingPriority.USER_KEEP]
         assert kept, "AI Guard request lost its USER_KEEP priority at intake"
         allow_trace_source = context.scenario is scenarios.appsec_standalone_apm_standalone
         attributed = [span for span in kept if _attributed_to_ai_guard(span, allow_trace_source=allow_trace_source)]
         assert attributed, "AI Guard request lost its AI Guard attribution"
-        event_spans = [span for span in attributed if span.get_tag("ai_guard.event") in (True, "true")]
+        event_spans = [span for span in attributed if _is_ai_guard_event(span)]
         assert event_spans, "AI Guard request lost its ai_guard.event tag at intake"
 
-        trace_ids = {span.trace.trace_id for span in event_spans}
-        evaluation_spans = [
-            span
-            for _, trace in interfaces.mocked_backend.get_traces()
-            if trace.trace_id in trace_ids
-            for span in trace.spans
-            if span.get_span_resource() == "ai_guard"
-        ]
+        evaluation_spans: list[_SmokeSpan]
+        if _is_direct_otlp():
+            evaluation_spans = [span for span in all_spans if _span_resource(span) == "ai_guard"]
+        else:
+            trace_ids = {span.trace.trace_id for span in event_spans if not isinstance(span, dict)}
+            evaluation_spans = [
+                span
+                for _, trace in interfaces.mocked_backend.get_traces()
+                if trace.trace_id in trace_ids
+                for span in trace.spans
+                if span.get_span_resource() == "ai_guard"
+            ]
         assert evaluation_spans, "Request trace reached intake without its AI Guard evaluation"
         for span in evaluation_spans:
-            assert span.get_sampling_priority() == SamplingPriority.USER_KEEP, (
-                "AI Guard evaluation chunk lost its USER_KEEP priority at intake"
-            )
-            assert span.get_tag("ai_guard.action") == "ALLOW"
-            payloads = span.get_structured_payloads("ai_guard")
+            priority = _sampling_priority(span)
+            # In OTLP, child spans (such as Java's ai_guard span) may omit _sampling_priority_v1;
+            # the trace's root span priority is already verified above.
+            if not isinstance(span, dict) or priority is not None:
+                assert priority == SamplingPriority.USER_KEEP, (
+                    "AI Guard evaluation chunk lost its USER_KEEP priority at intake"
+                )
+            assert _span_tag(span, "ai_guard.action") == "ALLOW"
+            payloads = _structured_payloads(span, "ai_guard")
             assert payloads, "AI Guard evaluation lost its structured payload at intake"
             for payload in payloads:
                 assert payload.get("messages") == _AI_GUARD_SMOKE_MESSAGES, "AI Guard messages changed in transit"

@@ -1205,6 +1205,10 @@ manifest:
     - weblog_declaration:
         fastify, nextjs: incomplete_test_app (The weblog does not implement the /login endpoint)
   tests/appsec/smoke_tests/test_security_otlp_direct.py: *ref_5_98_0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_AiGuard:
+    - weblog_declaration:
+        "*": *ref_6_28_0
+        fastify, nextjs: incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
   tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Iast:
     - weblog_declaration:
         "*": *ref_6_28_0
