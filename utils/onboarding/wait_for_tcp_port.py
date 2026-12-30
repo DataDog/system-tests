@@ -28,10 +28,10 @@ def wait_for_port(port: int, host: str = "localhost", timeout: float = 5.0) -> b
     Args:
         port: Port number.
         host: Host address on which the port should exist.
-        timeout: In seconds. How long to wait before raising errors.
+        timeout: In seconds. How long to wait for the port to accept a connection.
 
-    Raises:
-        TimeoutError: The port isn't accepting connection after time specified in `timeout`.
+    Returns:
+        True when the port accepts a connection, False when `timeout` elapses first.
 
     """
     deadline = time.perf_counter() + timeout
