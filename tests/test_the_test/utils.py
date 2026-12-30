@@ -3,6 +3,7 @@ import json
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import MagicMock
 
 from utils import logger, pytest
@@ -134,3 +135,24 @@ def extra_hosts_at_start(monkeypatch: pytest.MonkeyPatch, container: _TestedCont
     monkeypatch.setattr(_TestedContainer, "start", fake_start)
     container.start(MagicMock())
     return started_with[0]
+
+
+class FakeClock:
+    """A virtual clock that stands in for the ``time`` module of the code under test.
+
+    Sleeping advances the clock instantly, so polling loops complete without waiting
+    and the tests can observe when each poll happens.
+    """
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def install_fake_clock(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> FakeClock:
+    """Replace the ``time`` module used by ``module`` with a new FakeClock, and return the clock."""
+    clock = FakeClock()
+    monkeypatch.setattr(module, "time", clock)
+    return clock

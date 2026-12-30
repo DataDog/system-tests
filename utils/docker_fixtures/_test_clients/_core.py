@@ -19,6 +19,7 @@ from utils._context._mirror_builder import ensure_mirror_builder
 from utils._logger import logger
 from utils.base_images.base_image import base_image_contexts
 from utils.docker_fixtures._core import get_docker_client
+from utils.docker_fixtures._polling import POLL_INTERVAL_SECONDS, poll_attempts
 
 
 def _fail(message: str):
@@ -210,9 +211,8 @@ class TestClientApi:
         self._wait(self.timeout)
 
     def _wait(self, timeout: float):
-        delay = 0.5
         logger.debug(f"Waiting for {self.container.name} being ready")
-        for _ in range(int(timeout / delay)):
+        for _ in poll_attempts(int(timeout / POLL_INTERVAL_SECONDS)):
             try:
                 if self._is_alive():
                     logger.debug(f"{self.container.name} is ready")
@@ -230,8 +230,6 @@ class TestClientApi:
                 self._print_logs()
                 message = f"Container {self.container.name} status is {self.container.status}. Please check logs."
                 _fail(message)
-
-            time.sleep(delay)
         else:
             self._print_logs()
             message = f"Timeout of {timeout} seconds exceeded waiting for HTTP server to start. Please check logs."
