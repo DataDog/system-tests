@@ -2395,6 +2395,9 @@ manifest:
         spring-boot-wildfly: v1.35.0  # earlier, but real version not known
         vertx3: v1.7.0
         vertx4: v1.7.0
+  tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies_non_standard:
+    - weblog_declaration:
+        spring-boot-3-native: irrelevant (GraalVM. Tracing support only)
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers:
     - weblog_declaration:
         "*": missing_feature
