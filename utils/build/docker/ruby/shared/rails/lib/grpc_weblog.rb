@@ -2,6 +2,7 @@ require 'grpc'
 require 'google/protobuf/struct_pb'
 require 'json'
 require 'net/http'
+require 'socket'
 
 module GrpcWeblog
   PORT = 7778
@@ -68,6 +69,16 @@ module GrpcWeblog
       thread.join(5)
     end
     @server = server
+  end
+
+  # Checks whether a process on this host accepts TCP connections on the gRPC
+  # weblog port.
+  # @return [Boolean]
+  def self.server_listening?
+    TCPSocket.new('127.0.0.1', PORT).close
+    true
+  rescue Errno::ECONNREFUSED
+    false
   end
 
   def self.call(target:, downstream_url: nil)

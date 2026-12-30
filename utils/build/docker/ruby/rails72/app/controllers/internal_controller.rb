@@ -1,7 +1,22 @@
+require_relative "../../lib/grpc_weblog"
+
 class InternalController < ApplicationController
   skip_before_action :verify_authenticity_token
 
+  # Responds with the tracer library name and version once the gRPC weblog
+  # server accepts connections, and with status 503 until then.
+  #
+  # Under preload, the first Puma worker starts the gRPC server from an
+  # on_worker_boot hook, while the other workers already serve HTTP. Puma logs
+  # and discards an exception raised by the hook, so a failed gRPC start leaves
+  # the weblog serving HTTP.
   def healthcheck
+    unless GrpcWeblog.server_listening?
+      render plain: "Cannot connect to the gRPC weblog server on port #{GrpcWeblog::PORT}",
+        status: :service_unavailable
+      return
+    end
+
     gemspec = Gem.loaded_specs['datadog'] || Gem.loaded_specs['ddtrace']
     version = gemspec.version.to_s
 
