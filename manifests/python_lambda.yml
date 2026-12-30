@@ -91,7 +91,11 @@ manifest:
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Mandatory_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Optional_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Rules_Version: v8.117.0.dev
-  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace: v8.117.0.dev
+  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
@@ -101,7 +105,11 @@ manifest:
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_Variant_Tag:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
-  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_UrlQuery: v8.117.0.dev
+  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_UrlQuery:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Waf_Version: v8.117.0.dev
   tests/appsec/rasp/test_lfi.py::Test_Lfi_BodyJson: v8.117.0.dev
   tests/appsec/rasp/test_lfi.py::Test_Lfi_BodyUrlEncoded: v8.117.0.dev
@@ -111,7 +119,11 @@ manifest:
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Optional_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_lfi.py::Test_Lfi_RC_CustomAction: v8.117.0.dev
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Rules_Version: v8.117.0.dev
-  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace: v8.117.0.dev
+  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
@@ -119,7 +131,11 @@ manifest:
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_V2:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
-  tests/appsec/rasp/test_lfi.py::Test_Lfi_UrlQuery: v8.117.0.dev
+  tests/appsec/rasp/test_lfi.py::Test_Lfi_UrlQuery:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Waf_Version: v8.117.0.dev
   tests/appsec/rasp/test_shi.py::Test_Shi_BodyJson: v8.117.0.dev
   tests/appsec/rasp/test_shi.py::Test_Shi_BodyUrlEncoded: v8.117.0.dev
@@ -128,7 +144,11 @@ manifest:
   tests/appsec/rasp/test_shi.py::Test_Shi_Mandatory_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_shi.py::Test_Shi_Optional_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_shi.py::Test_Shi_Rules_Version: v8.117.0.dev
-  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace: v8.117.0.dev
+  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
@@ -138,7 +158,11 @@ manifest:
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_Variant_Tag:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
-  tests/appsec/rasp/test_shi.py::Test_Shi_UrlQuery: v8.117.0.dev
+  tests/appsec/rasp/test_shi.py::Test_Shi_UrlQuery:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_shi.py::Test_Shi_Waf_Version: v8.117.0.dev
   tests/appsec/rasp/test_sqli.py::Test_Sqli_BodyJson: v8.117.0.dev
   tests/appsec/rasp/test_sqli.py::Test_Sqli_BodyUrlEncoded: v8.117.0.dev
@@ -147,14 +171,22 @@ manifest:
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Mandatory_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Optional_SpanTags: v8.117.0.dev
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Rules_Version: v8.117.0.dev
-  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace: v8.117.0.dev
+  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry_V2:  # TODO: a lower version might be supported
     - declaration: missing_feature (telemetry is not available in Lambda yet)
       component_version: <8.128.0
-  tests/appsec/rasp/test_sqli.py::Test_Sqli_UrlQuery: v8.117.0.dev
+  tests/appsec/rasp/test_sqli.py::Test_Sqli_UrlQuery:
+    - weblog_declaration:
+        "*": v8.117.0.dev
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Waf_Version: v8.117.0.dev
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_BodyJson: v8.117.0.dev
   tests/appsec/rasp/test_ssrf.py::Test_Ssrf_BodyUrlEncoded: v8.117.0.dev
@@ -298,6 +330,10 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags: v7.112.0
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: bug (APPSEC-58202)
   tests/appsec/test_traces.py::Test_AppSecObfuscator: v7.112.0
+  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key:
+    - weblog_declaration:
+        alb: bug (APPSEC-72774)
+        alb-multi: bug (APPSEC-72774)
   tests/appsec/test_traces.py::Test_CollectDefaultRequestHeader: v7.112.0
   tests/appsec/test_traces.py::Test_CollectRespondHeaders: v7.112.0
   tests/appsec/test_traces.py::Test_CollectRespondHeaders::test_header_collection: bug (APPSEC-58202)

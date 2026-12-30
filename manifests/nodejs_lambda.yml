@@ -181,6 +181,10 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags: '>=12.142.0'  # TODO: a lower version might be supported
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: missing_feature
   tests/appsec/test_traces.py::Test_AppSecObfuscator: '>=12.142.0'  # TODO: a lower version might be supported
+  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key:
+    - weblog_declaration:
+        nodejs-alb: bug (APPSEC-72775)
+        nodejs-alb-multi: bug (APPSEC-72775)
   tests/appsec/test_traces.py::Test_CollectDefaultRequestHeader:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
