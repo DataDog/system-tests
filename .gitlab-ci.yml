@@ -543,7 +543,10 @@ mirror_images:
     - CRANE_VERSION=v0.20.2
     # Download to a file so retries discard partial responses before extraction.
     - curl --fail --retry 3 --retry-delay 5 --retry-connrefused --retry-all-errors -sSL --output /tmp/crane.tar.gz "https://github.com/google/go-containerregistry/releases/download/${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
-    - tar -xzf /tmp/crane.tar.gz -C /usr/local/bin crane
+    - mkdir -p /opt/crane
+    - tar -xzf /tmp/crane.tar.gz -C /opt/crane crane
+    # Docker Hub intermittently blocks some pulls: this `crane` retries `crane copy` with exponential backoff.
+    - install -m 0755 utils/ci/gitlab/crane_with_copy_retries.sh /usr/local/bin/crane
     # This is the only job that pulls from Docker Hub (the mirror sources), so it
     # is the only one that needs Docker Hub auth (avoids unauthenticated rate limits).
     - export DOCKER_LOGIN=$(vault kv get -field=username "kv/k8s/gitlab-runner/${CI_PROJECT_NAME}/system-tests/docker-login-write")
@@ -572,6 +575,11 @@ mirror_images:
     # Push any locked image missing from the mirror (already-present images are skipped),
     # then sign the images copied during this run with ddsign.
     - uv run --no-config --no-project --script "$MIRROR_IMAGES_URL" mirror --sign
+  after_script:
+    # Copies that succeeded after a retry are not visible in the mirror_images.py output.
+    - cat "$CRANE_COPY_RETRY_LOG" 2>/dev/null || true
+  variables:
+    CRANE_COPY_RETRY_LOG: /tmp/crane-copy-retries.log
   rules:
     - if: '$SCHEDULED_JOB == "" || $SCHEDULED_JOB == null'
 
