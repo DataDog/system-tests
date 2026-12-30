@@ -150,6 +150,9 @@ class FakeClock:
     def sleep(self, seconds: float) -> None:
         self.now += seconds
 
+    def perf_counter(self) -> float:
+        return self.now
+
 
 def install_fake_clock(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> FakeClock:
     """Replace the ``time`` module used by ``module`` with a new FakeClock, and return the clock."""
