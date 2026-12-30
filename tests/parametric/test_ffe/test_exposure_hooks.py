@@ -133,7 +133,7 @@ class Test_FFE_ExposureHooks:
     def test_multiprovider_exposure_guard(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
         install(test_agent, make_ufc_fixture("hook-flag", serial_id=42), wait=False)
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=500
+            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=10
         )
         assert test_library.ffe_start()
         for rejected in (True, False, False):
@@ -165,7 +165,7 @@ class Test_FFE_ExposureHooks:
         ]
         install(test_agent, fixture, wait=False)
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=500
+            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=10
         )
         assert test_library.ffe_start()
         for group in ("a", "b"):
@@ -221,7 +221,7 @@ class Test_FFE_ExposureHooks:
         ]
         install(test_agent, fixture, wait=False)
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=500
+            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=10
         )
         assert test_library.ffe_start()
         for hit in (False, True):
@@ -279,7 +279,7 @@ class Test_FFE_ExposureHooks:
     ) -> None:
         install(test_agent, make_ufc_fixture("hook-flag", serial_id=0), wait=False)
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=500
+            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=10
         )
         assert test_library.ffe_start()
         rejected = evaluate(test_library, "athlete", fail_after=True)
@@ -329,7 +329,7 @@ class Test_FFE_ExposureHooks:
         fixture = make_ufc_fixture("hook-flag", serial_id=0)
         install(test_agent, fixture, wait=False)
         test_agent.wait_for_rc_apply_state(
-            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=500
+            "FFE_FLAGS", state=RemoteConfigApplyState.ACKNOWLEDGED, config_id="exposure-hooks", wait_loops=10
         )
         assert test_library.ffe_start()
         split = fixture["flags"]["hook-flag"]["allocations"][0]["splits"][0]
