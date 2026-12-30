@@ -2,10 +2,6 @@
 # Do not edit manually.
 version: 1
 images:
-  alpine:3.22:
-    digest: sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
-    target: registry.ddbuild.io/system-tests/mirror/alpine:3.22
-    tag: '3.22'
   apache/kafka:3.7.1:
     digest: sha256:ed74d7d115968d5e8b00ba6822ac6a384cbaaf54ca38991828647000d7089b68
     target: registry.ddbuild.io/system-tests/mirror/apache/kafka:3.7.1
@@ -94,10 +90,6 @@ images:
     digest: sha256:4739546bda4addb0a8a7d2236e598310457a45cd315d508094bee72a00ef3e19
     target: registry.ddbuild.io/system-tests/mirror/ghcr.io/datadog/images-rb/engines/ruby:3.4-gnu-gcc
     tag: 3.4-gnu-gcc
-  ghcr.io/oras-project/oras:v1.2.3:
-    digest: sha256:63266a046d1cf5ebebb1461733ed7548148f122e0d422096e177cfa70b521cb1
-    target: registry.ddbuild.io/system-tests/mirror/ghcr.io/oras-project/oras:v1.2.3
-    tag: v1.2.3
   golang:1.26:
     digest: sha256:65d5c09dbab15c96ac2601955ba8041a92bebc1ccba60a5a4ddb92565566ce45
     target: registry.ddbuild.io/system-tests/mirror/golang:1.26

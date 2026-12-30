@@ -42,6 +42,14 @@ function versionInfo () {
   }
 }
 
+// ALB does not decode query strings, the function has to do it
+function decodeQueryParams (params) {
+  const decode = (value) => decodeURIComponent(value.replace(/\+/g, ' '))
+  return Object.fromEntries(Object.entries(params || {}).map(
+    ([k, v]) => [decode(k), Array.isArray(v) ? v.map(decode) : decode(v)]
+  ))
+}
+
 function parseEvent (event) {
   if (LAMBDA_EVENT_TYPE === 'apigateway-rest') {
     return {
@@ -72,8 +80,8 @@ function parseEvent (event) {
       path: event.path || '/',
       method: event.httpMethod || 'GET',
       headers: event.headers || {},
-      queryStringParameters: event.queryStringParameters || {},
-      multiValueQueryStringParameters: event.multiValueQueryStringParameters || {},
+      queryStringParameters: decodeQueryParams(event.queryStringParameters),
+      multiValueQueryStringParameters: decodeQueryParams(event.multiValueQueryStringParameters),
       body: event.body || null
     }
   }

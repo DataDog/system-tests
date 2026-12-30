@@ -1239,6 +1239,14 @@ manifest:
     - weblog_declaration:
         "*": v4.11.0
         aiohttp: v4.17.0-rc1
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_AiGuard:
+    - weblog_declaration:
+        "*": incomplete_test_app (The weblog does not implement /ai_guard/evaluate)
+        *flask : v4.11.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Iast:
+    - weblog_declaration:
+        aiohttp: v4.18.0-rc1
+        tornado: incomplete_test_app (The weblog does not implement the IAST path endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v4.13.0rc1
   tests/appsec/test_alpha.py:
     - weblog_declaration:
@@ -2168,6 +2176,8 @@ manifest:
     - weblog_declaration:
         "*": missing_feature
         *flask : v3.5.0
+  ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_dynamic_instrumentation_apm_multiconfig
+  : v3.15.0
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay:
     - weblog_declaration:
         "*": missing_feature
@@ -3966,10 +3976,10 @@ manifest:
   tests/test_library_conf.py::Test_HeaderTags_Colon_Leading: v1.2.1  # actual version unknown
   tests/test_library_conf.py::Test_HeaderTags_Colon_Trailing: v2.8.0
   tests/test_library_conf.py::Test_HeaderTags_DynamicConfig:
-    - declaration: flaky (APMAPI-734)
     - weblog_declaration:
         aiohttp: missing_feature (new weblog, tests are enabled with easy wins)
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags: flaky (APMAPI-734)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: "missing_feature (tracing_header_tags multiconfig: env-var DD_TRACE_HEADER_TAGS is not replaced by the wildcard RC config)"
   tests/test_library_conf.py::Test_HeaderTags_Long: v1.2.1
   tests/test_library_conf.py::Test_HeaderTags_Short: v3.15.0+dev36.gb57f15308
   tests/test_library_conf.py::Test_HeaderTags_Whitespace_Header: v3.15.0+dev36.gb57f15308

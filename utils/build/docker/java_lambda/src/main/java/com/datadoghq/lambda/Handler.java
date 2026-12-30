@@ -168,11 +168,18 @@ public class Handler implements RequestHandler<Object, Object> {
                 }
             }
         }
+        // ALB does not decode query strings, the function has to do it
+        Map<String, String> decodedQueryParams = new HashMap<>();
+        if (queryParams != null) {
+            queryParams.forEach((name, value) -> decodedQueryParams.put(
+                    URLDecoder.decode(name, StandardCharsets.UTF_8),
+                    URLDecoder.decode(value, StandardCharsets.UTF_8)));
+        }
         RequestContext ctx = new RequestContext(
                 multiValue ? ResponseType.ALB_MULTI : ResponseType.ALB,
                 event.getPath(),
                 event.getHttpMethod(),
-                queryParams,
+                decodedQueryParams,
                 headers,
                 decodeBody(event.getBody(), event.getIsBase64Encoded()),
                 null
