@@ -189,11 +189,19 @@ def _span_meta(span: _SmokeSpan) -> dict[str, Any]:
     return _otlp_attrs(span) if isinstance(span, dict) else span.meta
 
 
+def _is_otlp_meta_true(span: dict[str, Any], name: str) -> bool:
+    """Check that logs-backend would store the attribute as the string "true" in meta.
+
+    Its OTLP parsers stringify boolValue and keep stringValue as is, but route intValue and doubleValue
+    to metrics. Compare by identity because 1 == True in Python.
+    """
+    value = _otlp_attrs(span).get(name)
+    return value is True or value == "true"
+
+
 def _is_appsec_event(span: _SmokeSpan) -> bool:
     if isinstance(span, dict):
-        # logs-backend routes OTLP intValue to metrics; only boolValue(true) / stringValue("true") land in meta.
-        value = _otlp_attrs(span).get("appsec.event")
-        return value is True or value == "true"
+        return _is_otlp_meta_true(span, "appsec.event")
     return is_same_boolean(actual=span.meta.get("appsec.event"), expected="true")
 
 
@@ -736,6 +744,12 @@ class BaseIastSmokeTests:
 _AI_GUARD_SMOKE_MESSAGES = [{"role": "user", "content": "What is the weather like today?"}]
 
 
+def _is_ai_guard_event(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_meta_true(span, "ai_guard.event")
+    return span.get_tag("ai_guard.event") in (True, "true")
+
+
 def _attributed_to_ai_guard(span: _SmokeSpan, *, allow_trace_source: bool = False) -> bool:
     # With APM on (or AppSec off), AI Guard is the decision maker. With APM off and AppSec on
     # (APPSEC_STANDALONE_APM_STANDALONE), an SDK such as Java may keep the request span as AppSec
@@ -778,7 +792,7 @@ class BaseAiGuardSmokeTests:
         allow_trace_source = context.scenario is scenarios.appsec_standalone_apm_standalone
         attributed = [span for span in kept if _attributed_to_ai_guard(span, allow_trace_source=allow_trace_source)]
         assert attributed, "AI Guard request lost its AI Guard attribution"
-        event_spans = [span for span in attributed if _span_tag(span, "ai_guard.event") in (True, "true")]
+        event_spans = [span for span in attributed if _is_ai_guard_event(span)]
         assert event_spans, "AI Guard request lost its ai_guard.event tag at intake"
 
         evaluation_spans: list[_SmokeSpan]
