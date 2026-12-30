@@ -99,6 +99,12 @@ library is not added directly to `LD_PRELOAD`. The workload also enables
 128-bit trace ID generation. Unsupported product capabilities and workload-only
 gaps are recorded in `manifests/c.yml`.
 
+Perl, Mojolicious, and the tools that fetch both packages (`oras`, `jq`,
+`zstd`) come from the `perl-mojolicious-packages` and `perl-mojolicious-runtime`
+base images, declared in `utils/build/docker/c/docker-bake.hcl` (see
+[Update Docker images](../edit/update-docker-images.md)). The weblog build only
+fetches the dd-trace-c and injector packages under test.
+
 
 ## Real life examples
 

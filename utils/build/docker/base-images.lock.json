@@ -1,6 +1,8 @@
 {
   "version": 1,
   "images": {
+    "system_tests_base_c_perl_mojolicious_packages": "datadog/system-tests:perl-mojolicious-packages.base-5065f490d030",
+    "system_tests_base_c_perl_mojolicious_runtime": "datadog/system-tests:perl-mojolicious-runtime.base-cb3cb89ce5f6",
     "system_tests_base_cpp_cpp_parametric": "datadog/system-tests:cpp-parametric.base-bee62f856c7c",
     "system_tests_base_cpp_kong_kong_build": "datadog/system-tests:kong-build.base-698006651256",
     "system_tests_base_cpp_kong_kong_runtime": "datadog/system-tests:kong-runtime.base-09b8b7120e77",
