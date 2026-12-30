@@ -24,8 +24,8 @@ jobs:
           days-before-issue-stale: -1
           days-before-issue-close: -1
 
-          # Mark a PR stale after 1 year of no activity
-          days-before-pr-stale: 365
+          # Mark a PR stale after 90 days of no activity
+          days-before-pr-stale: 90
           # Close it 2 weeks after the stale warning, if still no activity
           days-before-pr-close: 14
 
