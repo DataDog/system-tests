@@ -7,6 +7,10 @@ require 'socket'
 module GrpcWeblog
   PORT = 7778
 
+  # Time in seconds that start_server waits for the server to run.
+  # @return [Integer]
+  START_TIMEOUT_SECONDS = 10
+
   class Service
     include GRPC::GenericService
 
@@ -63,7 +67,9 @@ module GrpcWeblog
     server.add_http2_port("0.0.0.0:#{PORT}", :this_port_is_insecure)
     server.handle(Handler)
     thread = Thread.new { server.run }
-    server.wait_till_running(10)
+    unless server.wait_till_running(START_TIMEOUT_SECONDS)
+      raise "gRPC weblog server did not start within #{START_TIMEOUT_SECONDS} seconds"
+    end
     at_exit do
       server.stop
       thread.join(5)
