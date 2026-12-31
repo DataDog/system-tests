@@ -1380,6 +1380,9 @@ Returns a JSON dict, with those values :
 }
 ```
 
+A weblog that starts its gRPC server (port `7778`) after its HTTP server must
+respond with status `503` until the gRPC server accepts connections.
+
 ### \[GET,POST\] /rasp/shi
 
 This endpoint is used to test for shell injection attacks, consequently it must call a shell command by using a function or method which results in an actual shell being launched (e.g. /bin/sh). The chosen operation must be injected with the `GET` or `POST` parameter.
