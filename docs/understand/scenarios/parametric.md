@@ -247,6 +247,8 @@ Success returns `{ "results": [{ "wire": "...", "errors": [{ "flagKey": "...", "
 
 Counts observe Node's Undici/HTTP request diagnostics and the `ffe:exposure:submit` channel, from before import until child-process exit. They do not directly observe queued evaluation telemetry, which has no corresponding diagnostic channel.
 
+Each precomputation test group also makes a separate positive-control call with `exposureControl: { "flagKey": "checkout", "context": { "targetingKey": "subject-us", "country": "US" } }` and the same rules fixture. Only this mode registers a `DatadogCoreProvider` with exposure tracking enabled and evaluates the specified boolean flag. It returns `controlEvaluation` and must observe one SDK-produced exposure through the same child-process subscription, with no HTTP requests or uploader. Normal precomputation calls still initialize no provider, and their counts exclude the separate control process.
+
 #### Effective OpenTelemetry configuration
 
 Use `test_library.otel_effective_config()` to inspect resolved OTLP exporter timeouts.

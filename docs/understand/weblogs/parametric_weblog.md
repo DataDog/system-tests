@@ -1107,6 +1107,8 @@ Called by `ParametricTestClientApi.ffe_precompute_configuration()`. Precompute p
 
 **Not implemented by the Python reference server**. See [Standalone Precomputation](../scenarios/parametric.md#standalone-precomputation) for the request payload, typed errors, and observed request/exposure counts. Input validation failures expect zero requests; HTTP fetch failures expect one request and include `error.status`.
 
+The optional `exposureControl` object selects a separate enabled-provider evaluation instead of precomputation. It returns `controlEvaluation` with the same request/exposure counters, proving that the adapter observes SDK-produced exposures. It does not initialize the tracer or an uploader; ordinary precomputation requests do not initialize a provider either.
+
 #### `POST /ffe/start`
 
 Called by `ParametricTestClientApi.ffe_start()`. Initialize the FFE (Feature Flagging & Experimentation) provider.

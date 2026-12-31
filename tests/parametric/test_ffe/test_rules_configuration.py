@@ -25,6 +25,21 @@ def library_env(mocked_backend: MockedBackendServer) -> dict[str, str]:
     return {"SYSTEM_TESTS_FFE_RULES_BASE_URL": mocked_backend.ffe_library_base_url}
 
 
+def _assert_precompute_exposure_control(test_library: APMLibrary) -> None:
+    result = test_library.ffe_precompute_configuration(
+        {
+            "wire": PRECOMPUTE_WIRE,
+            "exposureControl": {"flagKey": "checkout", "context": {"targetingKey": "subject-us", "country": "US"}},
+        }
+    )
+    assert "error" not in result, result
+    assert result["controlEvaluation"]["value"] is True, result
+    assert result["controlEvaluation"]["reason"] == "TARGETING_MATCH", result
+    assert result["controlEvaluation"]["variant"] == "enabled", result
+    assert result["httpRequests"] == 0, result
+    assert result["exposureEvents"] == 1, result
+
+
 @scenarios.parametric
 @features.feature_flags_portable_configuration
 @slow
@@ -418,6 +433,7 @@ class Test_FFE_Rules_Configuration_Precompute:
             {"targetingKey": "subject-ca", "country": "CA"},
         ]
         with test_library:
+            _assert_precompute_exposure_control(test_library)
             result = test_library.ffe_precompute_configuration({"wire": PRECOMPUTE_WIRE, "contexts": contexts})
             opted_out_context = {**contexts[0], "dd_experimentation_opt_out_at": "2026-10-01T00:00:00Z"}
             opted_out = test_library.ffe_precompute_configuration(
@@ -508,6 +524,7 @@ class Test_FFE_Rules_Configuration_Precompute:
     ) -> None:
         contexts = [{"targetingKey": "subject", "country": country} for country in ("US", "CA")]
         with test_library:
+            _assert_precompute_exposure_control(test_library)
             result = test_library.ffe_precompute_configuration({"fetchOptions": CLIENT_OPTIONS, "contexts": contexts})
 
         assert "error" not in result, result
@@ -540,6 +557,7 @@ class Test_FFE_Rules_Configuration_Precompute:
     ) -> None:
         mocked_backend.client.ffe_set_response("forbidden", response_format="protobuf")
         with test_library:
+            _assert_precompute_exposure_control(test_library)
             result = test_library.ffe_precompute_configuration(
                 {"fetchOptions": CLIENT_OPTIONS, "contexts": [{"targetingKey": "subject", "country": "US"}]}
             )
@@ -579,6 +597,7 @@ class Test_FFE_Rules_Configuration_Precompute:
             ),
         ]
         with test_library:
+            _assert_precompute_exposure_control(test_library)
             for case, overrides, code in cases:
                 result = test_library.ffe_precompute_configuration(
                     {"wire": PRECOMPUTE_WIRE, "contexts": [{"targetingKey": "subject"}], **overrides}
