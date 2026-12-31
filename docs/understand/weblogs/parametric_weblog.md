@@ -1015,6 +1015,7 @@ Request body (not declared by the reference server, which reads the raw request;
 | `flag` | string | yes |
 | `variationType` | string: `BOOLEAN`, `STRING`, `INTEGER`, `NUMERIC` or `JSON` | yes |
 | `defaultValue` | boolean \| string \| number \| object | yes |
+| `integerBits` | integer: Java-only `INTEGER` getter width, `32` (default) or `64` | no |
 | `targetingKey` | string \| null | yes |
 | `attributes` | object | yes |
 | `span_id` | string: id of a span to activate during the evaluation | no |
@@ -1025,6 +1026,11 @@ Response: not declared by the reference server. It contains `value`, `reason`, `
 (see [Feature Flag evaluation provider status](../scenarios/parametric.md#feature-flag-evaluation-provider-status)),
 and `exposureHooks` when requested. Evaluation details expose `flagMetadata` as an object
 or `null`; adapters preserve the SDK metadata values and their types.
+The Java adapter also returns the SDK's `variant` (string or `null`). For
+`variationType: "INTEGER"`, it calls `getIntegerDetails` unless `integerBits: 64`
+selects `getLongDetails`. Both use the existing `INTEGER` flag wire type. Java
+rejects unsupported widths with HTTP 400. Integer request and response values
+remain JSON integer tokens, including signed 64-bit defaults and results.
 
 #### `POST /ffe/core-provider`
 

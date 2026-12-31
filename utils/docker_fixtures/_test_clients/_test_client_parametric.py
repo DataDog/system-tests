@@ -1,9 +1,11 @@
+# ruff: noqa: UP045 - Repository guidance requires explicit Optional annotations.
+
 import contextlib
 from collections.abc import Generator, Iterable
 from dataclasses import asdict
 from http import HTTPStatus
 from types import TracebackType
-from typing import Any, TypedDict, cast
+from typing import Any, Optional, TypedDict, cast
 
 import pytest
 from docker.models.containers import Container
@@ -873,6 +875,7 @@ class ParametricTestClientApi(TestClientApi):
         span_id: int | str | None = None,
         exposure_hooks: bool = False,
         fail_after_hook: bool = False,
+        integer_bits: Optional[int] = None,
     ) -> dict:
         """Evaluate a feature flag.
 
@@ -880,6 +883,7 @@ class ParametricTestClientApi(TestClientApi):
             flag: The flag key to evaluate
             variation_type: The type of variation (BOOLEAN, STRING, INTEGER, NUMERIC, JSON)
             default_value: The default value to return if evaluation fails
+            integer_bits: Java INTEGER getter width (32 by default, or 64 for Long details)
             targeting_key: The targeting key (usually user ID) for evaluation context
             attributes: Optional additional attributes for evaluation context
             span_id: Optional span ID to activate during evaluation (for span enrichment)
@@ -908,6 +912,8 @@ class ParametricTestClientApi(TestClientApi):
             "targetingKey": targeting_key,
             "attributes": attributes or {},
         }
+        if integer_bits is not None:
+            payload["integerBits"] = integer_bits
         if span_id is not None:
             payload["span_id"] = str(span_id)
         if exposure_hooks:
@@ -1386,6 +1392,7 @@ class APMLibrary:
         span_id: int | str | None = None,
         exposure_hooks: bool = False,
         fail_after_hook: bool = False,
+        integer_bits: Optional[int] = None,
     ) -> dict:
         """Evaluate a feature flag."""
         return self._client.ffe_evaluate(
@@ -1397,6 +1404,7 @@ class APMLibrary:
             span_id=span_id,
             exposure_hooks=exposure_hooks,
             fail_after_hook=fail_after_hook,
+            integer_bits=integer_bits,
         )
 
     def llmobs_trace(

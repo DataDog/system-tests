@@ -153,8 +153,12 @@ public class FeatureFlagEvaluatorController {
     @PostMapping(value = "/evaluate", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> evaluate(@RequestBody final EvaluateRequest request) {
         HOOK_FEATURES.remove();
+        if (request.getIntegerBits() != 32 && request.getIntegerBits() != 64) {
+            return ResponseEntity.badRequest().body(Map.of("error", "integerBits must be 32 or 64"));
+        }
         Object value;
         String reason;
+        String variant = null;
         String errorCode = null;
         Map<String, Object> flagMetadata = null;
         final EvaluationContext context = context(request);
@@ -169,6 +173,9 @@ public class FeatureFlagEvaluatorController {
                 case "STRING" -> client.getStringDetails(request.getFlag(), (String) request.getDefaultValue(), context, options);
                 case "INTEGER" -> {
                     final Number integerEval = (Number) request.getDefaultValue();
+                    if (request.getIntegerBits() == 64) {
+                        yield client.getLongDetails(request.getFlag(), integerEval.longValue(), context, options);
+                    }
                     yield client.getIntegerDetails(request.getFlag(), integerEval.intValue(), context, options);
                 }
                 case "NUMERIC" -> {
@@ -183,6 +190,7 @@ public class FeatureFlagEvaluatorController {
                 value = context.convertValue((Value) value);
             }
             reason = details == null ? "DEFAULT" : details.getReason();
+            variant = details == null ? null : details.getVariant();
             if (details != null && details.getErrorCode() != null) {
                 errorCode = details.getErrorCode().name();
             }
@@ -198,6 +206,7 @@ public class FeatureFlagEvaluatorController {
         result.put("reason", reason);
         result.put("errorCode", errorCode);
         result.put("value", value);
+        result.put("variant", variant);
         result.put("flagMetadata", flagMetadata);
         result.put("providerStatus", client.getProviderState().name());
         if (request.isExposureHooks()) {
@@ -242,8 +251,17 @@ public class FeatureFlagEvaluatorController {
         @JsonAlias("targeting_key")
         private String targetingKey;
         private Map<String, Object> attributes;
+        private int integerBits = 32;
         private boolean exposureHooks;
         private boolean failAfterHook;
+
+        public int getIntegerBits() {
+            return integerBits;
+        }
+
+        public void setIntegerBits(int integerBits) {
+            this.integerBits = integerBits;
+        }
 
         public boolean isExposureHooks() {
             return exposureHooks;
