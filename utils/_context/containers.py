@@ -1024,6 +1024,7 @@ class AgentContainer(TestedContainer):
                 "DD_SITE": MOCKED_BACKEND_DOMAIN if mocked_backend else os.environ.get("DD_SITE", "datad0g.com"),
                 "DD_APM_RECEIVER_PORT": str(self.apm_receiver_port),
                 "DD_DOGSTATSD_PORT": str(self.dogstatsd_port),
+                "DD_APM_TARGET_TPS": "10000",
                 "DD_API_KEY": dd_api_key,
             }
         )
