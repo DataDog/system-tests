@@ -197,6 +197,7 @@ class BaseDebuggerTest:
                 "golang": [117],
                 "nodejs": [165],
                 "php": [269],
+                "ruby": [267],
             },
             "LogProbe": {"nodejs": [20], "php": [118]},
             "Pii": {"java": [66], "dotnet": [66], "python": [66], "ruby": [66], "nodejs": [64], "php": [144]},
@@ -261,8 +262,8 @@ class BaseDebuggerTest:
             "Correlation": {"nodejs": [178]},
             "CorrelationMiddle": {"nodejs": [184]},
             "CorrelationLeaf": {"nodejs": [188]},
-            "CorrelationLoopBody": {"golang": [144], "nodejs": [194]},
-            "CorrelationLoopSibling": {"golang": [147], "nodejs": [197]},
+            "CorrelationLoopBody": {"golang": [144], "nodejs": [194], "ruby": [256]},
+            "CorrelationLoopSibling": {"golang": [147], "nodejs": [197], "ruby": [259]},
         }
 
         return definitions.get(method, {}).get(language, [])
@@ -368,9 +369,7 @@ class BaseDebuggerTest:
                             source_file = "debugger/index.js"
                     elif language == "golang":
                         variant = context.weblog_variant or "net-http"
-                        # Some variants share a build directory (e.g. uds-echo builds from echo/)
-                        go_build_dir = {"uds-echo": "echo"}.get(variant, variant)
-                        source_file = f"{go_build_dir}/debugger.go"
+                        source_file = f"{variant}/debugger.go"
                     elif language == "php":
                         # The weblog is served from /var/www/html. PHP matches sourceFile as a path suffix,
                         # so a leading directory the runtime path lacks does not match.
@@ -512,6 +511,49 @@ class BaseDebuggerTest:
                 service_name=service_name,
                 env=env,
                 wait_for_acknowledged_status=wait_for_acknowledged_status,
+            )
+        )
+
+        self.resolve_php_probes()
+
+    def send_rc_apm_tracing_and_probes_multiconfig(
+        self,
+        *,
+        dynamic_instrumentation_enabled: bool | None = None,
+        exception_replay_enabled: bool | None = None,
+        live_debugging_enabled: bool | None = None,
+        code_origin_enabled: bool | None = None,
+        dynamic_sampling_enabled: bool | None = None,
+        service_name: str | None = "weblog",
+        env: str | None = "system-tests",
+        reset: bool = True,
+    ) -> None:
+        """Send a combined RC command accumulating multiple APM_TRACING configs with LIVE_DEBUGGING probes.
+
+        With reset=False, every previously-sent APM_TRACING config is re-sent alongside the
+        new one, so several service_target scopes are active at the same time and the tracer
+        merges them (most-specific wins per lib_config field). With reset=True, the
+        previously-sent configs are dropped from the re-send list; the recorded RC apply
+        results are kept in rc_states, so an apply error on an earlier send still fails
+        assert_rc_state_not_error().
+        """
+        BaseDebuggerTest._rc_version += 1
+
+        if reset:
+            self.prev_payloads = []
+
+        self.rc_states.append(
+            remote_config.send_combined_apm_tracing_and_debugger_command_multiconfig(
+                prev_payloads=self.prev_payloads,
+                probes=self.probe_definitions,
+                dynamic_instrumentation_enabled=dynamic_instrumentation_enabled,
+                exception_replay_enabled=exception_replay_enabled,
+                live_debugging_enabled=live_debugging_enabled,
+                code_origin_enabled=code_origin_enabled,
+                dynamic_sampling_enabled=dynamic_sampling_enabled,
+                version=BaseDebuggerTest._rc_version,
+                service_name=service_name,
+                env=env,
             )
         )
 

@@ -47,6 +47,28 @@ else:
 _TRACK_CUSTOM_APPSEC_EVENT_NAME = "system_tests_appsec_event"
 
 
+@app.get("/sca/vulnerable-call")
+def sca_requests_vulnerable_call() -> str:
+    """Exercise the synthetic advisory's Session.send target."""
+    with requests.Session() as session:
+        try:
+            session.send(requests.Request("GET", "http://127.0.0.1:1").prepare(), timeout=1)
+        except requests.exceptions.ConnectionError:
+            pass
+    return "OK"
+
+
+@app.get("/sca/vulnerable-call-alt")
+def sca_requests_vulnerable_call_alt() -> str:
+    """Use a distinct caller for the same target to check first-hit deduplication."""
+    with requests.Session() as session:
+        try:
+            session.send(requests.Request("GET", "http://127.0.0.1:1").prepare(), timeout=1)
+        except requests.exceptions.ConnectionError:
+            pass
+    return "OK"
+
+
 def version_info():
     return {
         "status": "ok",
@@ -430,6 +452,17 @@ def users():
     )
 
 
+def decode_alb_query_parameters(event: dict[str, Any]) -> dict[str, Any]:
+    """ALB does not decode query strings, the function has to do it"""
+    decode = urllib.parse.unquote_plus
+    single = event.get("queryStringParameters") or {}
+    multi = event.get("multiValueQueryStringParameters") or {}
+    return event | {
+        "queryStringParameters": {decode(k): decode(v) for k, v in single.items()},
+        "multiValueQueryStringParameters": {decode(k): [decode(v) for v in values] for k, values in multi.items()},
+    }
+
+
 def lambda_handler(event: dict[str, Any], context: LambdaContext):
     """
     Lambda function handler for AWS Lambda Powertools API Gateway integration.
@@ -443,4 +476,6 @@ def lambda_handler(event: dict[str, Any], context: LambdaContext):
     """
     if event.get("healthcheck"):
         return version_info()
+    if isinstance(app, ALBResolver):
+        event = decode_alb_query_parameters(event)
     return app.resolve(event, context)

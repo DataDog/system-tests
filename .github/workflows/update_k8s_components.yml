@@ -106,9 +106,23 @@ jobs:
           else
             gh pr create \
               --title "Auto-update k8s components" \
-              --body "Automated update of k8s components" \
+              --body "Automated update of k8s components. The PR will merge automatically once it is approved and all required checks pass." \
               --head "$BRANCH_NAME" \
               --base main
           fi
         env:
+          GITHUB_TOKEN: ${{ steps.octo-sts.outputs.token }}
+
+      - name: Enable auto-merge
+        if: steps.update_script.outputs.changes_made == 'true'
+        run: |
+          # An open PR may already have auto-merge enabled by a previous run
+          AUTO_MERGE_ENABLED=$(gh pr view "$BRANCH_NAME" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$AUTO_MERGE_ENABLED" = "true" ]; then
+            echo "Auto-merge is already enabled"
+          else
+            gh pr merge "$BRANCH_NAME" --auto --squash
+          fi
+        env:
+          BRANCH_NAME: ${{ steps.vars.outputs.branch_name }}
           GITHUB_TOKEN: ${{ steps.octo-sts.outputs.token }}

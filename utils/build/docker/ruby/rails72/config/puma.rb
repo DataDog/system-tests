@@ -1,3 +1,5 @@
+require_relative "system_tests_puma"
+
 # Puma can serve each request in a thread from an internal thread pool.
 # The `threads` method setting takes two numbers: a minimum and maximum.
 # Any libraries that use thread pools should be configured to match
@@ -31,6 +33,7 @@ pidfile ENV.fetch("PIDFILE") { "tmp/pids/server.pid" }
 # processes).
 #
 # workers ENV.fetch("WEB_CONCURRENCY") { 2 }
+workers SystemTestsPuma::WORKERS
 
 # Use the `preload_app!` method when specifying a `workers` number.
 # This directive tells Puma to first boot the application and load code
@@ -38,6 +41,14 @@ pidfile ENV.fetch("PIDFILE") { "tmp/pids/server.pid" }
 # process behavior so workers use less memory.
 #
 # preload_app!
+if SystemTestsPuma::PRELOAD
+  preload_app!
+  # gRPC core initialized in the master is unusable in the forked workers, and
+  # the inherited server crashes them with SIGSEGV when it is stopped or
+  # finalized at exit. The first worker starts the gRPC weblog server after the
+  # fork instead, so the master creates no gRPC object.
+  on_worker_boot { |worker_index| GrpcWeblog.start_server if worker_index.zero? }
+end
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart

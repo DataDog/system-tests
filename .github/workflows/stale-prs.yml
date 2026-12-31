@@ -1,9 +1,14 @@
-name: Close stale PRs
+name: Close stale PRs and delete stale branches
 
 on:
   schedule:
     - cron: '0 9 * * 1'  # Every Monday at 09:00 UTC
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List the branches to delete, without deleting them
+        type: boolean
+        default: true
 
 jobs:
   stale:
@@ -19,17 +24,45 @@ jobs:
           days-before-issue-stale: -1
           days-before-issue-close: -1
 
-          # Mark a PR stale after 1 year of no activity
-          days-before-pr-stale: 365
+          # Mark a PR stale after 90 days of no activity
+          days-before-pr-stale: 90
           # Close it 2 weeks after the stale warning, if still no activity
           days-before-pr-close: 14
 
           stale-pr-label: stale
           stale-pr-message: >
-            This PR has had no activity for over a year. It will be closed in 2 weeks
+            This PR has had no activity for over 90 days. It will be closed in 2 weeks
             unless there is new activity or the `stale` label is removed.
           close-pr-message: >
             Closing this PR due to inactivity. Feel free to reopen if the work is still relevant.
 
           # Exempt PRs whose authors are members or collaborators
           exempt-pr-labels: 'do-not-close,pinned'
+
+  delete-closed-pr-branches:
+    name: Delete branches of closed PRs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: true  # the script deletes branches with git push
+      - run: ./utils/scripts/delete_stale_branches.sh closed-pr ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  delete-stale-branches-without-pr:
+    name: Delete branches without PR and inactive for a year
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: true  # the script deletes branches with git push
+      - run: ./utils/scripts/delete_stale_branches.sh no-pr ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}

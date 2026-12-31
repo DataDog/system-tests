@@ -62,6 +62,17 @@ def is_default_machine(raw_data_virtual_machines: list[dict], vm: str) -> bool:
     return any(vm_data["name"] == vm and vm_data["default_vm"] for vm_data in raw_data_virtual_machines)
 
 
+def get_forced_vms() -> set[str]:
+    """VMs explicitly forced to run automatically (e.g. added or modified in the current PR)."""
+    return {vm.strip() for vm in os.getenv("SYSTEM_TESTS_FORCE_VMS", "").split(",") if vm.strip()}
+
+
+def get_modified_vms(base_vms: list[dict], head_vms: list[dict]) -> list[str]:
+    """Return names of VMs added or modified compared to base_vms."""
+    base_by_name = {vm["name"]: vm for vm in base_vms}
+    return [vm["name"] for vm in head_vms if base_by_name.get(vm["name"]) != vm]
+
+
 def print_gitlab_pipeline(language: str, matrix_data: dict[str, dict], ci_environment: str) -> None:
     # Print all supported pipelines
     print_ssi_gitlab_pipeline(language, matrix_data, ci_environment)
@@ -340,7 +351,16 @@ def print_docker_ssi_gitlab_pipeline(
 
                 result_pipeline[vm_job]["script"] = [
                     "aws ecr get-login-password | docker login --username ${PRIVATE_DOCKER_REGISTRY_USER} --password-stdin ${PRIVATE_DOCKER_REGISTRY}",  # noqa: E501
-                    "bash utils/scripts/use_prebuilt_runner_venv.sh",
+                    (
+                        # Collapsed GitLab section for the runner build output.
+                        "BUILD_SECTION_TS=$(date +%s)\n"
+                        "printf '\\e[0Ksection_start:%s:build_runner[collapsed=true]"
+                        "\\r\\e[0KPrepare runner virtualenv\\n' "
+                        '"${BUILD_SECTION_TS}"\n'
+                        "bash utils/scripts/use_prebuilt_runner_venv.sh; BUILD_STATUS=$?\n"
+                        "printf '\\e[0Ksection_end:%s:build_runner\\r\\e[0K\\n' \"${BUILD_SECTION_TS}\"\n"
+                        '[ "${BUILD_STATUS}" -eq 0 ] || exit "${BUILD_STATUS}"'
+                    ),
                     "echo 'Running SSI tests'",
                     (
                         # Capture stdout+stderr so the after_script can re-print the
@@ -369,6 +389,7 @@ def print_aws_gitlab_pipeline(language: str, aws_matrix: dict, ci_environment: s
         raw_data_virtual_machines = json.load(file)["virtual_machines"]
 
     only_defaults = should_run_only_defaults_vm()
+    forced_vms = get_forced_vms()
 
     # Special filters from env variables
     dd_install_script_version = os.getenv("DD_INSTALL_SCRIPT_VERSION")
@@ -395,7 +416,7 @@ def print_aws_gitlab_pipeline(language: str, aws_matrix: dict, ci_environment: s
             result_pipeline[vm_job]["extends"] = ".base_job_onboarding_system_tests"
 
             # If only_defaults is True, we will set the job to manual if it's not a default VM
-            if only_defaults and not is_default_machine(raw_data_virtual_machines, vm):
+            if only_defaults and vm not in forced_vms and not is_default_machine(raw_data_virtual_machines, vm):
                 result_pipeline[vm_job]["when"] = "manual"
                 # Avoid the pipeline marked as blocked
                 result_pipeline[vm_job]["allow_failure"] = True
@@ -417,3 +438,14 @@ def print_aws_gitlab_pipeline(language: str, aws_matrix: dict, ci_environment: s
             for weblog in weblogs.keys():  # noqa: SIM118
                 if vm in weblogs[weblog]:
                     result_pipeline[vm_job]["parallel"]["matrix"].append({"WEBLOG": weblog})
+
+
+if __name__ == "__main__":
+    import subprocess
+    import sys
+
+    base_ref = sys.argv[1]
+    base_raw = subprocess.check_output(["git", "show", f"{base_ref}:utils/virtual_machine/virtual_machines.json"])
+    with open("utils/virtual_machine/virtual_machines.json", encoding="utf-8") as f:
+        head = json.load(f)["virtual_machines"]
+    print(",".join(get_modified_vms(json.loads(base_raw)["virtual_machines"], head)))

@@ -116,7 +116,7 @@ on:
         required: false
         type: string
       dd_sts_policy:
-        description: "dd-sts policy to use to get a Datadog API key for Test Optimization"
+        description: "Deprecated and unused, kept for backward compatibility"
         default: ""
         required: false
         type: string
@@ -125,18 +125,6 @@ on:
       DOCKERHUB_USERNAME:
         required: false
       DOCKERHUB_TOKEN:
-        required: false
-      DD_API_KEY:
-        required: false
-      DD_APPLICATION_KEY:
-        required: false
-      DD_API_KEY_2:
-        required: false
-      DD_APP_KEY_2:
-        required: false
-      DD_API_KEY_3:
-        required: false
-      DD_APP_KEY_3:
         required: false
 
 jobs:
@@ -303,7 +291,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write  # needed by dd-sts to tag the job
+      id-token: write  # needed by Datadog Workload Identity Federation to tag the job
     steps:
       - name: Checkout
         id: checkout

@@ -2,12 +2,26 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2021 Datadog, Inc.
 
-"""Shared AAP smoke tests verifying payload carriers at backend intake."""
+"""Shared security smoke tests verifying payload carriers at backend intake."""
 
-from utils import context, interfaces, remote_config as rc, weblog
+import base64
+import binascii
+import gzip
+import json
+import re
+from typing import Any
+
+import jsonschema
+import msgpack
+
+from tests.appsec.utils import IAST_VULNERABILITY_SCHEMA_PATH
+from utils import context, interfaces, remote_config as rc, scenarios, weblog
 from utils._weblog import HttpResponse
-from utils.dd_constants import SamplingPriority
-from utils.dd_types import DataDogAgentSpan, is_same_boolean
+from utils.dd_constants import TRACE_SOURCE_PROPAGATION_KEY, SamplingMechanism, SamplingPriority, SpanKind, TraceSource
+from utils.dd_types import AgentTraceFormat, DataDogAgentSpan, is_same_boolean
+
+type _SmokeSpan = DataDogAgentSpan | dict[str, Any]
+_OTLP_SPAN_ID_BYTES = 8
 
 SMOKE_RC_RULE_ID = "smoke-rc-0001"
 SMOKE_RC_RASP_RULE_ID = "rasp-930-100"
@@ -91,28 +105,188 @@ SMOKE_RC_RULE_FILE: tuple[str, dict[str, object]] = (
 )
 
 
-def _assert_numeric_metric(span: DataDogAgentSpan, name: str) -> float:
-    value = span.metrics.get(name)
+def assert_ddot_export(request: HttpResponse) -> None:
+    accepted_ids = {
+        f"0x{hex_id}"
+        for tid in interfaces.open_telemetry.get_otel_trace_id(request, accepted_by="agent")
+        if (hex_id := interfaces.otlp_trace_id_to_hex(tid))
+    }
+    assert accepted_ids, "DDOT must accept an OTLP trace for this request"
+    # Match by trace ID even if a native chunk lacks the root span, and by
+    # request ID in case a fallback produced a new trace. Ignore non-trace traffic.
+    rid = request.get_rid()
+    for _, trace in interfaces.library.get_traces():
+        message = f"Request {rid} was also exported via native trace intake ({trace.log_filename})"
+        assert not any(trace.trace_id_equals(tid) for tid in accepted_ids), message
+        assert not any(span.get_rid() == rid for span in trace), message
+
+
+def _is_direct_otlp() -> bool:
+    return context.scenario is scenarios.security_smoke_otlp_direct
+
+
+def _otlp_attrs(span: dict[str, Any]) -> dict[str, Any]:
+    attrs = span.get("attributes", {})
+    return attrs if isinstance(attrs, dict) else {}
+
+
+def _is_otlp_root_span(span: dict[str, Any]) -> bool:
+    parent_id = span.get("parentSpanId") or span.get("parent_span_id")
+    if not parent_id:
+        return True
+    if not isinstance(parent_id, str):
+        return False
+    if re.fullmatch(r"0{16}", parent_id):
+        return True
+    try:
+        decoded = base64.b64decode(parent_id, validate=True)
+    except (ValueError, binascii.Error):
+        return False
+    return len(decoded) == _OTLP_SPAN_ID_BYTES and all(byte == 0 for byte in decoded)
+
+
+def _is_top_level_web_otlp_span(span: dict[str, Any]) -> bool:
+    """Mirror logs-backend's OTLP top-level + web/serverless span gate (AppSecApiProcessor)."""
+    kind = span.get("kind")
+    is_top_level = _is_otlp_root_span(span) or kind in (SpanKind.SERVER.value, SpanKind.CONSUMER.value)
+    raw_type = _otlp_attrs(span).get("span.type")
+    if isinstance(raw_type, str) and raw_type:
+        span_type = raw_type
+    elif kind == SpanKind.SERVER.value:
+        span_type = "web"
+    else:
+        span_type = ""
+    return is_top_level and span_type in ("web", "serverless")
+
+
+def _is_bytes_value_carrier(value: object) -> bool:
+    return isinstance(value, dict) and set(value) == {"bytesValue"} and isinstance(value["bytesValue"], str)
+
+
+def assert_direct_otlp_export(request: HttpResponse) -> None:
+    """Verify the request was accepted directly by the mocked OTLP intake over HTTPS."""
+    api_key = getattr(context.scenario, "weblog_api_key", None)
+    dd_site = getattr(context.scenario, "dd_site", None)
+    assert isinstance(dd_site, str), f"Scenario must expose dd_site, got: {dd_site!r}"
+    assert dd_site, "Scenario dd_site must be non-empty"
+    expected_host = f"otlp.{dd_site}"
+    accepted_ids = {
+        hex_id
+        for tid in interfaces.mocked_backend.get_otel_trace_id(request, accepted_by=expected_host, with_api_key=api_key)
+        if (hex_id := interfaces.otlp_trace_id_to_hex(tid))
+    }
+    assert accepted_ids, f"Direct OTLP intake ({expected_host}) must accept an OTLP trace for this request"
+
+
+def _get_spans(request: HttpResponse) -> list[_SmokeSpan]:
+    if _is_direct_otlp():
+        api_key = getattr(context.scenario, "weblog_api_key", None)
+        return [span for _, _, span in interfaces.mocked_backend.get_otel_spans(request, with_api_key=api_key)]
+    return list(interfaces.mocked_backend.get_spans_list(request))
+
+
+def _span_meta(span: _SmokeSpan) -> dict[str, Any]:
+    return _otlp_attrs(span) if isinstance(span, dict) else span.meta
+
+
+def _is_otlp_meta_true(span: dict[str, Any], name: str) -> bool:
+    """Check that logs-backend would store the attribute as the string "true" in meta.
+
+    Its OTLP parsers stringify boolValue and keep stringValue as is, but route intValue and doubleValue
+    to metrics. Compare by identity because 1 == True in Python.
+    """
+    value = _otlp_attrs(span).get(name)
+    return value is True or value == "true"
+
+
+def _is_appsec_event(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_meta_true(span, "appsec.event")
+    return is_same_boolean(actual=span.meta.get("appsec.event"), expected="true")
+
+
+def _is_root_span(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_root_span(span)
+    return span.get("parentID") in (None, 0, "0")
+
+
+def _span_tag(span: _SmokeSpan, name: str) -> object:
+    if isinstance(span, dict):
+        return _otlp_attrs(span).get(name)
+    return span.get_tag(name)
+
+
+def _span_resource(span: _SmokeSpan) -> str | None:
+    if isinstance(span, dict):
+        resource = _otlp_attrs(span).get("resource.name") or span.get("name")
+        return resource if isinstance(resource, str) else None
+    return span.get_span_resource()
+
+
+def _sampling_priority(span: _SmokeSpan) -> int | None:
+    if isinstance(span, dict):
+        value = _otlp_attrs(span).get("_sampling_priority_v1")
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return None
+    return span.get_sampling_priority()
+
+
+def _structured_payloads(span: _SmokeSpan, key: str, json_tag: str | None = None) -> list[dict[str, Any]]:
+    if not isinstance(span, dict):
+        return span.get_structured_payloads(key, json_tag)
+    # Match logs-backend's computeIfAbsent precedence: bytesValue under key takes precedence over legacy json_tag.
+    attrs = _otlp_attrs(span)
+    if key in attrs:
+        raw = attrs[key]
+        assert _is_bytes_value_carrier(raw), f"Expected OTLP bytesValue carrier for {key!r}, got {type(raw).__name__}"
+        unpacked = msgpack.unpackb(
+            base64.b64decode(raw["bytesValue"], validate=True),
+            unicode_errors="replace",
+            strict_map_key=False,
+        )
+        assert isinstance(unpacked, dict), f"Expected decoded dict for {key!r}, got {type(unpacked).__name__}"
+        return [unpacked]
+    if json_tag is not None and json_tag in attrs:
+        raw_json = attrs[json_tag]
+        assert isinstance(raw_json, str), f"Expected JSON string for {json_tag!r}, got {type(raw_json).__name__}"
+        parsed = json.loads(raw_json)
+        assert isinstance(parsed, dict), f"Expected decoded dict for {json_tag!r}, got {type(parsed).__name__}"
+        return [parsed]
+    return []
+
+
+def _decode_otlp_schema(value: object, address: str) -> Any:  # noqa: ANN401
+    assert isinstance(value, str), f"Expected encoded schema string for {address}, got {type(value).__name__}"
+    if value.strip().startswith("["):
+        return json.loads(value)
+    return json.loads(gzip.decompress(base64.b64decode(value, validate=True)))
+
+
+def _assert_numeric_metric(span: _SmokeSpan, name: str) -> float:
+    source = _otlp_attrs(span) if isinstance(span, dict) else span.metrics
+    value = source.get(name)
     assert isinstance(value, (int, float)), f"Backend should receive numeric {name}"
     assert not isinstance(value, bool), f"Backend should receive numeric {name}"
     assert value >= 0, name
     return float(value)
 
 
-def _attack_spans(request: HttpResponse) -> list[DataDogAgentSpan]:
-    spans = [
-        span
-        for _, span in interfaces.mocked_backend.get_spans(request)
-        if is_same_boolean(actual=span.meta.get("appsec.event"), expected="true")
-    ]
+def _attack_spans(request: HttpResponse) -> list[_SmokeSpan]:
+    spans = [span for span in _get_spans(request) if _is_appsec_event(span)]
     assert spans, "Backend should receive the detected attack"
     for span in spans:
-        assert span.get_sampling_priority() == SamplingPriority.USER_KEEP
+        assert _sampling_priority(span) == SamplingPriority.USER_KEEP
     return spans
 
 
-def _has_rule_in_all_reports(span: DataDogAgentSpan, rule_id: str) -> bool:
-    reports = span.get_structured_payloads("appsec", "_dd.appsec.json")
+def _has_rule_in_all_reports(span: _SmokeSpan, rule_id: str) -> bool:
+    reports = _structured_payloads(span, "appsec", "_dd.appsec.json")
     return bool(reports) and all(
         any(trigger.get("rule", {}).get("id") == rule_id for trigger in report.get("triggers", []))
         for report in reports
@@ -129,7 +303,7 @@ def _assert_rasp_attack(
     """Verify RASP trigger, numeric timing metric, and linked exploit stack carriers at intake."""
     matched_span = False
     for span in _attack_spans(response):
-        reports = span.get_structured_payloads("appsec", "_dd.appsec.json")
+        reports = _structured_payloads(span, "appsec", "_dd.appsec.json")
         assert reports, "Backend should receive an AppSec report"
         stack_ids: set[str] = set()
         for report in reports:
@@ -154,7 +328,7 @@ def _assert_rasp_attack(
             _assert_numeric_metric(span, "_dd.appsec.rasp.duration")
             if expect_stack:
                 assert stack_ids, "RASP trigger should link to an exploit stack"
-                stack_payloads = span.get_structured_payloads("_dd.stack")
+                stack_payloads = _structured_payloads(span, "_dd.stack")
                 assert stack_payloads, "Backend should receive the _dd.stack carrier"
                 for stack_payload in stack_payloads:
                     exploits = [s for s in stack_payload.get("exploit", []) if s.get("id") in stack_ids]
@@ -193,13 +367,18 @@ class BaseThreatsSmokeTests:
 
     def test_attack_detection_smoke(self) -> None:
         for span in _attack_spans(self.r):
-            assert span.meta.get("http.client_ip") == "42.42.42.42"
-            assert span.meta.get("http.request.headers.x-forwarded-for") == "42.42.42.42"
-            assert span.meta.get("http.request.headers.user-agent", "").startswith("Arachni/v1")
-            assert span.meta.get("_dd.runtime_family")
+            meta = _span_meta(span)
+            assert meta.get("http.client_ip") == "42.42.42.42"
+            assert meta.get("http.request.headers.x-forwarded-for") == "42.42.42.42"
+            user_agent = meta.get("http.request.headers.user-agent")
+            assert isinstance(user_agent, str)
+            assert user_agent.startswith("Arachni/v1")
+            runtime_family = meta.get("_dd.runtime_family")
+            assert isinstance(runtime_family, str)
+            assert runtime_family
             assert _assert_numeric_metric(span, "_dd.appsec.enabled") == 1
 
-            reports = span.get_structured_payloads("appsec", "_dd.appsec.json")
+            reports = _structured_payloads(span, "appsec", "_dd.appsec.json")
             assert reports, "Backend should receive an AppSec report"
             for report in reports:
                 triggers = [trigger for trigger in report.get("triggers", []) if trigger["rule"]["id"] == "ua0-600-12x"]
@@ -223,7 +402,9 @@ class BaseThreatsSmokeTests:
 
     def test_waf_monitoring_smoke(self) -> None:
         for span in _attack_spans(self.r):
-            assert span.meta.get("_dd.appsec.event_rules.version")
+            rules_version = _span_meta(span).get("_dd.appsec.event_rules.version")
+            assert isinstance(rules_version, str)
+            assert rules_version
             _assert_numeric_metric(span, "_dd.appsec.waf.duration")
 
 
@@ -402,11 +583,17 @@ class BaseApiSecuritySmokeTests:
             ("req.query", "smoke_query"),
             ("req.cookies", "smoke_cookie"),
         )
-        for _, span in interfaces.mocked_backend.get_spans(self.r):
-            if not all(f"_dd.appsec.s.{address}" in span.meta for address, _ in expected_fields):
+        for span in _get_spans(self.r):
+            meta = _span_meta(span)
+            if not all(f"_dd.appsec.s.{address}" in meta for address, _ in expected_fields):
                 continue
+            if isinstance(span, dict):
+                assert _is_top_level_web_otlp_span(span), (
+                    "API Security schemas must be on a top-level web/server OTLP span for AppSecApiProcessor"
+                )
             for address, field in expected_fields:
-                schema = span.meta[f"_dd.appsec.s.{address}"]
+                raw_schema = meta[f"_dd.appsec.s.{address}"]
+                schema = _decode_otlp_schema(raw_schema, address) if isinstance(span, dict) else raw_schema
                 assert isinstance(schema, list), f"Expected decoded schema list for {address}"
                 assert schema, f"Expected decoded schema list for {address}"
                 assert isinstance(schema[0], dict), f"Expected schema dict for {address}"
@@ -430,9 +617,207 @@ class BaseUserEventsSmokeTests:
         self.r = weblog.post("/login?auth=local", data={username_key: "test", password_key: "1234"})
 
     def test_login_success_smoke(self) -> None:
-        for _, span in interfaces.mocked_backend.get_spans(self.r):
-            meta = span.meta
+        for span in _get_spans(self.r):
+            meta = _span_meta(span)
             if meta.get("_dd.appsec.usr.login") or meta.get("appsec.events.users.login.success.usr.login"):
                 return
 
-        raise AssertionError("Agent spans should include user login event tags")
+        raise AssertionError("Backend spans should include user login event tags")
+
+
+# ---------------------------------------------------------------------------
+# IAST
+# ---------------------------------------------------------------------------
+
+# The harness mounts this directory in every weblog. No traversal or application file is needed.
+_SMOKE_PATH = "/var/log/system-tests"
+_SCHEMA = json.loads(IAST_VULNERABILITY_SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def _assert_report(report: dict[str, Any]) -> set[str]:
+    """Check the source/evidence link in this carrier and return the referenced stack IDs."""
+    jsonschema.validate(report, _SCHEMA)
+    source_indices = {
+        i
+        for i, source in enumerate(report.get("sources", []))
+        if source.get("name") == "path" and source.get("value") == _SMOKE_PATH
+    }
+    assert source_indices, "IAST report lost the submitted path source"
+
+    path_findings = [finding for finding in report["vulnerabilities"] if finding["type"] == "PATH_TRAVERSAL"]
+    assert path_findings, "IAST report lost the path finding"
+    # Other path findings on the request may come from other sources; only the one for the submitted path is checked.
+    findings = [
+        finding
+        for finding in path_findings
+        if any(
+            part.get("source") in source_indices and _SMOKE_PATH in part.get("value", "")
+            for part in finding["evidence"].get("valueParts", [])
+        )
+    ]
+    assert findings, "IAST evidence does not point to the submitted path"
+    stack_ids = set()
+    for finding in findings:
+        stack_id = finding["location"].get("stackId")
+        assert isinstance(stack_id, str), "IAST finding lost its stackId"
+        assert stack_id, "IAST finding has an empty stackId"
+        stack_ids.add(stack_id)
+    return stack_ids
+
+
+def _assert_stacks(span: _SmokeSpan, expected: set[str]) -> None:
+    stacks = _structured_payloads(span, "_dd.stack")
+    assert stacks, "Backend did not receive the IAST stack carrier"
+    for payload in stacks:
+        seen = set()
+        for stack in payload.get("vulnerability", []):
+            if stack.get("id") in expected:
+                assert isinstance(stack.get("language"), str)
+                assert stack["language"], "IAST stack lost its language"
+                frames = stack.get("frames")
+                assert isinstance(frames, list)
+                assert frames, "IAST stack lost its frames"
+                assert all(isinstance(frame, dict) and frame for frame in frames), "IAST stack has empty frames"
+                seen.add(stack["id"])
+        assert expected <= seen, f"IAST stacks missing for findings: {expected - seen}"
+
+
+def _has_executed_sink_metric() -> bool:
+    # Telemetry metrics carry no request or span ID, so this cannot be tied to the smoke request: other requests in
+    # the scenario that reach a path traversal sink (e.g. /rasp/lfi) emit the same series. It checks that sink
+    # telemetry reaches the intake with the expected namespace, metric and tag, not which request produced it.
+    for data in interfaces.mocked_backend.get_telemetry_data(flatten_message_batches=False):
+        content = data["request"]["content"]
+        if content.get("request_type") != "generate-metrics":
+            continue
+        payload = content["payload"]
+        for series in payload.get("series", []):
+            if (
+                (series.get("namespace") or payload.get("namespace")) == "iast"
+                and series.get("metric") == "executed.sink"
+                and series.get("type", "count") == "count"
+                and "vulnerability_type:path_traversal" in map(str.lower, series.get("tags", []))
+                and any(value > 0 for _, value in series.get("points", []))
+            ):
+                return True
+    return False
+
+
+class BaseIastSmokeTests:
+    """Verify the IAST report, stack and retention carriers of a native smoke request, and that path traversal
+    sink telemetry reaches the intake (scenario-wide, not correlated to the request).
+    """
+
+    def setup_iast_smoke(self) -> None:
+        self.r = weblog.post("/iast/path_traversal/test_insecure", data={"path": _SMOKE_PATH})
+
+    def test_iast_smoke(self) -> None:
+        assert self.r.status_code == 200
+        report_spans = [
+            (span, reports)
+            for span in _get_spans(self.r)
+            if (reports := _structured_payloads(span, "iast", "_dd.iast.json"))
+        ]
+        assert report_spans, "Backend did not receive an IAST report for this request"
+        for span, reports in report_spans:
+            assert _sampling_priority(span) == SamplingPriority.USER_KEEP
+            if isinstance(span, dict):
+                enabled = _otlp_attrs(span).get("_dd.iast.enabled")
+            else:
+                enabled = span.metrics.get("_dd.iast.enabled", span.meta.get("_dd.iast.enabled"))
+            assert not isinstance(enabled, bool)
+            assert enabled in (1, 1.0, "1"), f"Unexpected _dd.iast.enabled: {enabled!r}"
+            for report in reports:
+                _assert_stacks(span, _assert_report(report))
+        if not _is_direct_otlp():
+            assert _has_executed_sink_metric(), (
+                "Backend did not receive positive IAST executed.sink telemetry for path traversal"
+            )
+
+
+# ---------------------------------------------------------------------------
+# AI Guard
+# ---------------------------------------------------------------------------
+
+# Replays the ALLOW cassette (aiguard_evaluate_post_8919fde6.json). Benign on purpose: AppSec is on
+# in smoke scenarios, and an attack-like body could let AppSec keep the trace instead of AI Guard.
+_AI_GUARD_SMOKE_MESSAGES = [{"role": "user", "content": "What is the weather like today?"}]
+
+
+def _is_ai_guard_event(span: _SmokeSpan) -> bool:
+    if isinstance(span, dict):
+        return _is_otlp_meta_true(span, "ai_guard.event")
+    return span.get_tag("ai_guard.event") in (True, "true")
+
+
+def _attributed_to_ai_guard(span: _SmokeSpan, *, allow_trace_source: bool = False) -> bool:
+    # With APM on (or AppSec off), AI Guard is the decision maker. With APM off and AppSec on
+    # (APPSEC_STANDALONE_APM_STANDALONE), an SDK such as Java may keep the request span as AppSec
+    # (-5) before AI Guard evaluates and record AI Guard in the _dd.p.ts trace source bitmask.
+    expected_dm = f"-{SamplingMechanism.AI_GUARD}"
+    if isinstance(span, dict):
+        return _otlp_attrs(span).get("_dd.p.dm") == expected_dm
+    if span.trace.format == AgentTraceFormat.efficient_trace_payload_format:
+        if (
+            isinstance(span.trace.raw_trace, dict)
+            and span.trace.raw_trace.get("samplingMechanism") == SamplingMechanism.AI_GUARD
+        ):
+            return True
+    elif span.get_tag("_dd.p.dm") == expected_dm:
+        return True
+    if not allow_trace_source:
+        return False
+    trace_source = span.meta.get(TRACE_SOURCE_PROPAGATION_KEY)
+    return (
+        isinstance(trace_source, str)
+        and bool(re.fullmatch(r"[0-9a-fA-F]{2}", trace_source))
+        and bool(int(trace_source, 16) & TraceSource.AI_GUARD)
+    )
+
+
+class BaseAiGuardSmokeTests:
+    """Verify that an AI Guard evaluation reaches intake, kept and attributed to AI Guard, with its decision and messages."""
+
+    def setup_ai_guard_smoke(self) -> None:
+        self.r = weblog.post("/ai_guard/evaluate", json=_AI_GUARD_SMOKE_MESSAGES)
+
+    def test_ai_guard_smoke(self) -> None:
+        assert self.r.status_code == 200
+        # Only the server span carries the request ID; on native traces the evaluation span can arrive in another chunk.
+        all_spans = _get_spans(self.r)
+        request_spans = [span for span in all_spans if _is_root_span(span)]
+        assert request_spans, "No root span for the evaluation request reached backend intake"
+        kept = [span for span in request_spans if _sampling_priority(span) == SamplingPriority.USER_KEEP]
+        assert kept, "AI Guard request lost its USER_KEEP priority at intake"
+        allow_trace_source = context.scenario is scenarios.appsec_standalone_apm_standalone
+        attributed = [span for span in kept if _attributed_to_ai_guard(span, allow_trace_source=allow_trace_source)]
+        assert attributed, "AI Guard request lost its AI Guard attribution"
+        event_spans = [span for span in attributed if _is_ai_guard_event(span)]
+        assert event_spans, "AI Guard request lost its ai_guard.event tag at intake"
+
+        evaluation_spans: list[_SmokeSpan]
+        if _is_direct_otlp():
+            evaluation_spans = [span for span in all_spans if _span_resource(span) == "ai_guard"]
+        else:
+            trace_ids = {span.trace.trace_id for span in event_spans if not isinstance(span, dict)}
+            evaluation_spans = [
+                span
+                for _, trace in interfaces.mocked_backend.get_traces()
+                if trace.trace_id in trace_ids
+                for span in trace.spans
+                if span.get_span_resource() == "ai_guard"
+            ]
+        assert evaluation_spans, "Request trace reached intake without its AI Guard evaluation"
+        for span in evaluation_spans:
+            priority = _sampling_priority(span)
+            # In OTLP, child spans (such as Java's ai_guard span) may omit _sampling_priority_v1;
+            # the trace's root span priority is already verified above.
+            if not isinstance(span, dict) or priority is not None:
+                assert priority == SamplingPriority.USER_KEEP, (
+                    "AI Guard evaluation chunk lost its USER_KEEP priority at intake"
+                )
+            assert _span_tag(span, "ai_guard.action") == "ALLOW"
+            payloads = _structured_payloads(span, "ai_guard")
+            assert payloads, "AI Guard evaluation lost its structured payload at intake"
+            for payload in payloads:
+                assert payload.get("messages") == _AI_GUARD_SMOKE_MESSAGES, "AI Guard messages changed in transit"

@@ -2,7 +2,12 @@
 # Logs in to Docker Hub (if credentials are provided) and pulls the images
 # listed in compose.yaml, retrying on failure.
 #
-# When a command fails, unless the error is known to not be retryable, the command will be retried
+# A failed command is retried with backoff unless its output matches one of
+# NON_RETRYABLE_PATTERNS. Registry auth errors on the pull ("unauthorized",
+# "authentication required", "denied", ...) are retried: Docker Hub and ghcr.io
+# return them transiently, even right after a successful login. When the pull
+# fails with an auth error and Docker Hub credentials are set, the login is
+# re-run before the next attempt.
 #
 # Expects DOCKERHUB_USERNAME / DOCKERHUB_TOKEN in the environment (may be empty).
 
@@ -13,16 +18,28 @@ set -euo pipefail
 BACKOFF_SECONDS=(10 20 40 80 160 320 320 320 320 320 320 320 320 320 320 320)
 MAX_ATTEMPTS="${#BACKOFF_SECONDS[@]}"
 
-# Error patterns that should never be retried (auth/permission/not-found errors
-# won't fix themselves on a retry).
+# Error patterns that should never be retried, because a retry can't fix them.
 NON_RETRYABLE_PATTERNS=(
+  # Docker Hub's answer to `docker login` with a wrong username/token. Kept
+  # non-retryable: unlike the generic "unauthorized" seen on pulls, this message
+  # is specific to rejected credentials, and retrying would only burn ~1h of
+  # backoff before failing anyway. A wrong secret has to be fixed by a human.
   "incorrect username or password"
-  "unauthorized"
+  # Configuration errors (missing docker compose plugin, bad compose.yaml)
   "unknown command: docker compose"
   "no configuration file provided: not found"
   "empty compose file"
   "yaml: construct errors"
 )
+
+# Error patterns (extended regex, case-insensitive) identifying a registry auth
+# error. They are retried like any other error; this is only used to decide
+# whether to re-run the login before the next attempt.
+AUTH_ERROR_REGEX="unauthorized|authentication required|denied"
+
+# Name of a function run (best effort) before retrying an attempt that failed
+# with an auth error. Empty means nothing is run.
+ON_AUTH_ERROR=""
 
 retry_with_timeout() {
   local description="$1"
@@ -32,6 +49,7 @@ retry_with_timeout() {
   local attempt=1
   local retry_wait_seconds
   local output_file
+  local auth_error
   output_file="$(mktemp)"
   trap 'rm -f "${output_file}"' RETURN
 
@@ -51,6 +69,11 @@ retry_with_timeout() {
       fi
     done
 
+    auth_error=false
+    if grep -qiE "${AUTH_ERROR_REGEX}" "${output_file}"; then
+      auth_error=true
+    fi
+
     echo "${description} failed (attempt ${attempt}/${MAX_ATTEMPTS})"
     if [ "${attempt}" -ge "${MAX_ATTEMPTS}" ]; then
       echo "${description} failed after ${attempt} attempts"
@@ -62,6 +85,11 @@ retry_with_timeout() {
 
     echo "retrying in ${retry_wait_seconds}s..."
     sleep "${retry_wait_seconds}"
+
+    if [ "${auth_error}" = true ] && [ -n "${ON_AUTH_ERROR:-}" ]; then
+      # Best effort: if it fails, the next attempt will tell us whether it mattered.
+      "${ON_AUTH_ERROR}" || echo "${ON_AUTH_ERROR} failed, retrying anyway"
+    fi
   done
 }
 
@@ -69,9 +97,15 @@ docker_login() {
   echo "${DOCKERHUB_TOKEN}" | docker login --username "${DOCKERHUB_USERNAME}" --password-stdin
 }
 
+relogin_to_docker_hub() {
+  echo "Pull failed with an auth error, logging in to Docker Hub again..."
+  timeout 60 bash -c docker_login
+}
+
 if [ -n "${DOCKERHUB_USERNAME:-}" ] && [ -n "${DOCKERHUB_TOKEN:-}" ]; then
   export -f docker_login  # makes the function docker_login available in any child process spawned from it
   retry_with_timeout "Logging in to Docker Hub" 60 bash -c docker_login
+  ON_AUTH_ERROR=relogin_to_docker_hub
 fi
 
 retry_with_timeout "Running docker compose pull" 900 docker compose --progress plain pull

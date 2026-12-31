@@ -12,7 +12,7 @@ variables:
   PRIVATE_DOCKER_REGISTRY_USER: AWS
 
 ssi_tests:
-  image: registry.ddbuild.io/ci/libdatadog-build/ci_docker_base:100425777
+  image: registry.ddbuild.io/ci/libdatadog-build/packaging:156603395
   tags: ["arch:amd64"]
   stage: SSI_TESTS
   script:
@@ -109,6 +109,7 @@ ssi_tests:
     FF_USE_NEW_BASH_EVAL_STRATEGY: true
     # gitlab_exporter.py points it to the system-tests checkout when another repository runs the job.
     SYSTEM_TESTS_DIR: $CI_PROJECT_DIR
+    USE_IMAGE_MIRROR: "1"
   script:
     - |
       # Wrap the build steps (runner image, venv, ECR login, weblog image) in a

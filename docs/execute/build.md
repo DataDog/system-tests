@@ -41,10 +41,10 @@ Build images used for system tests.
 ## Weblog variants
 
 * For `c`: `perl-mojolicious` (default)
-* For `dotnet`: `poc` (default), `uds`
+* For `dotnet`: `poc` (default)
 * For `golang`: `net-http` (default), `gin`, `echo`, `chi`, `net-http-orchestrion`, `fiber-v2-orchestrion`
   + Specific to the `GRAPHQL_APPSEC` scenario: `gqlgen`, `graph-gophers`, `graphql-go`
-* For `java`: `spring-boot` (default),`akka-http`,`jersey-grizzly2`,`play`,`ratpack`,`resteasy-netty3`,`spring-boot-3-native`,`spring-boot-jetty`,`spring-boot-openliberty`,`spring-boot-payara`,`spring-boot-undertow`,`spring-boot-wildfly`,`uds-spring-boot`,`vertx3`,`vertx4`
+* For `java`: `spring-boot` (default),`akka-http`,`jersey-grizzly2`,`play`,`ratpack`,`resteasy-netty3`,`spring-boot-3-native`,`spring-boot-jetty`,`spring-boot-openliberty`,`spring-boot-payara`,`spring-boot-undertow`,`spring-boot-wildfly`,`vertx3`,`vertx4`
 * For `nodejs`: `express4` (default), `express4-typescript`, `express5`, `nextjs`, `fastify`
 * For `php`: `apache-mod-8.0` (default), `apache-mod-8.1`, `apache-mod-8.2`, `apache-mod-7.4`, `apache-mod-7.3`, `apache-mod-7.2`, `apache-mod-7.1`, `apache-mod-7.0`, `apache-mod-8.2-zts`, `apache-mod-8.1-zts`, `apache-mod-8.0-zts`, `apache-mod-7.4-zts`, `apache-mod-7.3-zts`, `apache-mod-7.2-zts`, `apache-mod-7.1-zts`, `apache-mod-7.0-zts`, `php-fpm-8.6`, `php-fpm-8.5`, `php-fpm-8.2`, `php-fpm-8.1`, `php-fpm-8.0`, `php-fpm-7.4`, `php-fpm-7.3`, `php-fpm-7.2`, `php-fpm-7.1`, `php-fpm-7.0`, `laravel11x`, `symfony7x`
 * For `python`: `flask-poc` (default), `fastapi`, `uwsgi-poc`, `django-poc`, `python3.12`, `aiohttp`
@@ -98,6 +98,12 @@ dd-trace-c's native socket instrumentation. Auto-inject loads that native librar
 library is not added directly to `LD_PRELOAD`. The workload also enables
 128-bit trace ID generation. Unsupported product capabilities and workload-only
 gaps are recorded in `manifests/c.yml`.
+
+Perl, Mojolicious, and the tools that fetch both packages (`oras`, `jq`,
+`zstd`) come from the `perl-mojolicious-packages` and `perl-mojolicious-runtime`
+base images, declared in `utils/build/docker/c/docker-bake.hcl` (see
+[Update Docker images](../edit/update-docker-images.md)). The weblog build only
+fetches the dd-trace-c and injector packages under test.
 
 
 ## Real life examples

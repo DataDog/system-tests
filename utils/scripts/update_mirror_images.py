@@ -5,9 +5,11 @@ Run from a system-tests checkout, with the runner venv active:
     python utils/scripts/update_mirror_images.py
 
 It unions every Docker image required by the CI-run ``DockerScenario`` instances
-(across the full library x weblog matrix), records them in ``mirror_images.yaml``
-via the dd-repo-tools ``mirror_images.py add`` command, then resolves digests
-into ``mirror_images.lock.yaml`` via ``lock``.
+(across the full library x weblog matrix) and by the ``format.sh`` Node.js linters
+(declared in ``utils/format/steps.py``), plus the buildkit image of the mirror buildx builder
+(``utils/_context/_mirror_builder.py``), records them in ``mirror_images.yaml`` via the
+dd-repo-tools ``mirror_images.py add`` command, then resolves digests into
+``mirror_images.lock.yaml`` via ``lock``.
 
 ``mirror_images.yaml`` is rebuilt from scratch on every run: images no longer
 required by any scenario (e.g. an image whose tag was replaced) are
@@ -24,6 +26,7 @@ docker-free for the enumeration step and covers *all* CI scenarios at once.
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -37,7 +40,9 @@ sys.path.insert(0, str(REPO_ROOT))
 from utils._context._scenarios import get_all_scenarios, DockerScenario  # noqa: E402
 from utils._context._scenarios.parametric import ParametricScenario  # noqa: E402
 from utils._context.containers import dockerfile_image_list  # noqa: E402
+from utils._context._mirror_builder import BUILDKIT_IMAGE  # noqa: E402
 from utils._context.weblog_metadata import WeblogMetaData  # noqa: E402
+from utils.k8s_lib_injection.k8s_cluster_provider import KINDEST_NODE_IMAGE  # noqa: E402
 
 # Pinned dd-repo-tools mirror_images.py (override with $MIRROR_IMAGES_URL).
 MIRROR_IMAGES_URL = os.environ.get(
@@ -51,6 +56,7 @@ DEFAULT_DEST_REGISTRY = "registry.ddbuild.io/system-tests/mirror"
 MIRROR_YAML = REPO_ROOT / "mirror_images.yaml"
 LOCK_YAML = REPO_ROOT / "mirror_images.lock.yaml"
 BUILDKITD_TOML = REPO_ROOT / "utils" / "build" / "docker" / "buildkitd.toml"
+FORMAT_SCRIPT = REPO_ROOT / "utils" / "format" / "steps.py"
 
 # Canonical header for mirror_images.yaml. The mirror_images.py `add` command
 # rewrites the file through a YAML parser and drops comments, so the script
@@ -119,9 +125,28 @@ def _parametric_images() -> set[str]:
     return images
 
 
+def _format_images() -> set[str]:
+    """Image the format.sh Node.js linters run in.
+
+    No scenario requires it, but format.sh pulls it through mirror_image, like the
+    scenarios: it must stay mirrored even once no weblog builds FROM it anymore.
+    """
+    match = re.search(r'^NODEJS_LINT_IMAGE = "([^"]+)"$', FORMAT_SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
+    if match is None:
+        sys.exit(f"error: no literal NODEJS_LINT_IMAGE assignment found in {FORMAT_SCRIPT}")
+    return {match.group(1)}
+
+
+def _kind_node_images() -> set[str]:
+    """Node image kind pulls when creating the lib-injection cluster."""
+    return {KINDEST_NODE_IMAGE}
+
+
 def collect_images(excluded: set[str]) -> list[str]:
     pairs = _library_weblog_pairs()
-    images: set[str] = set()
+    # BUILDKIT_IMAGE: the buildkitd daemon of the builder that builds the weblogs and parametric
+    # test clients through the mirror. No scenario lists it, but buildx pulls it to start the builder.
+    images: set[str] = _format_images() | _kind_node_images() | {BUILDKIT_IMAGE}
     for scenario in get_all_scenarios():
         if scenario.name in excluded:
             continue

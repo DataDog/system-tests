@@ -27,7 +27,11 @@ manifest:
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Mandatory_SpanTags::test_cmdi_span_tags: v1.67.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Optional_SpanTags::test_cmdi_span_tags: v1.67.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace: v1.68.0
+  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry: v1.68.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_Variant_Tag: v1.68.0
@@ -41,7 +45,11 @@ manifest:
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Optional_SpanTags::test_lfi_span_tags: v1.67.0
   tests/appsec/rasp/test_lfi.py::Test_Lfi_RC_CustomAction: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace::test_lfi_stack_trace: v1.68.0
+  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace::test_lfi_stack_trace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry::test_lfi_telemetry: v1.68.0
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_Multiple_Exploits: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
@@ -54,7 +62,11 @@ manifest:
   tests/appsec/rasp/test_shi.py::Test_Shi_Mandatory_SpanTags::test_shi_span_tags: v1.67.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Optional_SpanTags::test_shi_span_tags: v1.67.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace::test_shi_stack_trace: v1.68.0
+  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace::test_shi_stack_trace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry::test_shi_telemetry: v1.68.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_Variant_Tag::test_shi_telemetry: v1.68.0
@@ -67,7 +79,11 @@ manifest:
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Mandatory_SpanTags: v1.67.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Optional_SpanTags: v1.67.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Rules_Version: missing_feature
-  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace: v1.68.0
+  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry: v1.68.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_UrlQuery: missing_feature (blocking not supported in Java Lambda)
@@ -158,11 +174,11 @@ manifest:
   tests/appsec/test_reports.py::Test_TagsFromRule: v1.67.0
   tests/appsec/test_reports.py::Test_TagsFromRule::test_category: v1.68.0
   tests/appsec/test_reports.py::Test_TagsFromRule::test_type: v1.68.0
-  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_After_Vulnerable_Call: v1.68.0
-  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_Registered_At_Load_Time: v1.68.0
-  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Deduplication: v1.68.0
-  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Dependencies_Have_Metadata: v1.68.0
-  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_First_Hit_Wins: v1.68.0
+  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_After_Vulnerable_Call: v1.69.0-SNAPSHOT
+  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_CVE_Registered_At_Load_Time: v1.69.0-SNAPSHOT
+  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Deduplication: v1.69.0-SNAPSHOT
+  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_Dependencies_Have_Metadata: v1.69.0-SNAPSHOT
+  tests/appsec/test_sca_reachability.py::Test_SCA_Reachability_First_Hit_Wins: v1.69.0-SNAPSHOT
   tests/appsec/test_trace_tagging.py::Test_TraceTaggingRules: v1.67.0
   tests/appsec/test_trace_tagging.py::Test_TraceTaggingRules::test_rule_with_attributes_keep_event: v1.68.0
   tests/appsec/test_trace_tagging.py::Test_TraceTaggingRules::test_rule_with_attributes_keep_no_event: v1.68.0
@@ -171,7 +187,11 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags: v1.67.0
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: v1.68.0
   tests/appsec/test_traces.py::Test_AppSecObfuscator: v1.67.0
-  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key: v1.68.0
+  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_value: v1.68.0
   tests/appsec/test_traces.py::Test_CollectDefaultRequestHeader: v1.67.0
   tests/appsec/test_traces.py::Test_CollectRespondHeaders: v1.67.0
@@ -182,6 +202,12 @@ manifest:
   tests/appsec/waf/test_blocking.py::Test_Blocking: missing_feature (blocking not supported in Java Lambda)
   tests/appsec/waf/test_blocking.py::Test_Blocking_strip_response_headers: missing_feature (blocking not supported in Java Lambda)
   tests/appsec/waf/test_blocking.py::Test_CustomBlockingResponse: missing_feature (blocking not supported in Java Lambda)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
+  tests/ffe/test_delivery_lifecycle.py: irrelevant (This server weblog scenario does not apply to Lambda)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_evaluation_telemetry_opt_out.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_flag_eval_evp.py: irrelevant (server-side FFE EVP weblog scenario is not applicable to lambda)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)

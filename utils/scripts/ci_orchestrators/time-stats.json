@@ -8,8 +8,7 @@
     "dotnet": {
       "*": 171.66666666666666,
       "parametric": 7,
-      "poc": 223,
-      "uds": 285
+      "poc": 223
     },
     "golang": {
       "*": 201.8181818181818,
@@ -22,8 +21,7 @@
       "graphql-go": 102,
       "net-http": 283,
       "net-http-orchestrion": 269,
-      "parametric": 11,
-      "uds-echo": 348
+      "parametric": 11
     },
     "java": {
       "*": 234.875,
@@ -40,7 +38,6 @@
       "spring-boot-payara": 217,
       "spring-boot-undertow": 255,
       "spring-boot-wildfly": 220,
-      "uds-spring-boot": 210,
       "vertx3": 206,
       "vertx4": 273
     },
@@ -50,8 +47,7 @@
       "express4-typescript": 227,
       "express5": 280,
       "nextjs": 315,
-      "parametric": 4,
-      "uds-express4": 300
+      "parametric": 4
     },
     "php": {
       "*": 298.56,
@@ -91,7 +87,6 @@
       "flask-poc": 326,
       "parametric": 11,
       "python3.12": 192,
-      "uds-flask": 335,
       "uwsgi-poc": 350
     },
     "ruby": {
@@ -116,9 +111,7 @@
       "sinatra30": 294,
       "sinatra31": 310,
       "sinatra32": 303,
-      "sinatra40": 283,
-      "uds-rails": 312,
-      "uds-sinatra": 291
+      "sinatra40": 283
     }
   },
   "run": {
@@ -127,8 +120,7 @@
       "*": 41.36632653061224,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -136,8 +128,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55,
@@ -153,7 +144,6 @@
         "spring-boot-payara": 80,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 46
       },
@@ -162,8 +152,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 36,
@@ -200,7 +189,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 47,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -214,17 +202,14 @@
         "sinatra14": 40,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 38,
-        "uds-rails": 44,
-        "uds-sinatra": 42
+        "sinatra41": 38
       }
     },
     "AGENT_SUPPORTING_SPAN_EVENTS": {
       "*": 44.39302721088435,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.166666666666668,
@@ -232,8 +217,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.4,
@@ -249,7 +233,6 @@
         "spring-boot-payara": 80,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 68,
         "vertx3": 46,
         "vertx4": 48
       },
@@ -258,8 +241,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 36
+        "nextjs": 27
       },
       "php": {
         "*": 36.125,
@@ -296,7 +278,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -310,17 +291,14 @@
         "sinatra14": 60,
         "sinatra22": 61,
         "sinatra32": 57,
-        "sinatra41": 57,
-        "uds-rails": 65,
-        "uds-sinatra": 63
+        "sinatra41": 57
       }
     },
     "APM_TRACING_E2E_OTEL": {
       "*": 45.964455782312925,
       "dotnet": {
         "*": 73,
-        "poc": 72,
-        "uds": 74
+        "poc": 72
       },
       "golang": {
         "*": 30.833333333333332,
@@ -328,8 +306,7 @@
         "echo": 30,
         "gin": 31,
         "net-http": 31,
-        "net-http-orchestrion": 31,
-        "uds-echo": 31
+        "net-http-orchestrion": 31
       },
       "java": {
         "*": 61.2,
@@ -345,7 +322,6 @@
         "spring-boot-payara": 90,
         "spring-boot-undertow": 62,
         "spring-boot-wildfly": 76,
-        "uds-spring-boot": 73,
         "vertx3": 52,
         "vertx4": 52
       },
@@ -354,8 +330,7 @@
         "express4": 34,
         "express4-typescript": 33,
         "express5": 32,
-        "nextjs": 31,
-        "uds-express4": 41
+        "nextjs": 31
       },
       "php": {
         "*": 41.291666666666664,
@@ -392,7 +367,6 @@
         "fastapi": 37,
         "flask-poc": 49,
         "python3.12": 38,
-        "uds-flask": 51,
         "uwsgi-poc": 45
       },
       "ruby": {
@@ -406,17 +380,14 @@
         "sinatra14": 40,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 37,
-        "uds-rails": 43,
-        "uds-sinatra": 42
+        "sinatra41": 37
       }
     },
     "APM_TRACING_E2E_SINGLE_SPAN": {
       "*": 45.75374149659864,
       "dotnet": {
         "*": 73,
-        "poc": 72,
-        "uds": 74
+        "poc": 72
       },
       "golang": {
         "*": 30.666666666666668,
@@ -424,8 +395,7 @@
         "echo": 31,
         "gin": 30,
         "net-http": 30,
-        "net-http-orchestrion": 31,
-        "uds-echo": 31
+        "net-http-orchestrion": 31
       },
       "java": {
         "*": 60.666666666666664,
@@ -441,7 +411,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 60,
         "spring-boot-wildfly": 75,
-        "uds-spring-boot": 73,
         "vertx3": 52,
         "vertx4": 52
       },
@@ -450,8 +419,7 @@
         "express4": 33,
         "express4-typescript": 33,
         "express5": 32,
-        "nextjs": 31,
-        "uds-express4": 40
+        "nextjs": 31
       },
       "php": {
         "*": 41.083333333333336,
@@ -488,7 +456,6 @@
         "fastapi": 37,
         "flask-poc": 49,
         "python3.12": 38,
-        "uds-flask": 51,
         "uwsgi-poc": 45
       },
       "ruby": {
@@ -502,17 +469,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 35,
-        "sinatra41": 36,
-        "uds-rails": 43,
-        "uds-sinatra": 41
+        "sinatra41": 36
       }
     },
     "APPSEC_API_SECURITY": {
       "*": 41.573469387755104,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -520,8 +484,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.666666666666664,
@@ -537,7 +500,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 69,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -546,8 +508,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 35
+        "nextjs": 27
       },
       "php": {
         "*": 36.083333333333336,
@@ -584,7 +545,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 33,
-        "uds-flask": 47,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -598,17 +558,14 @@
         "sinatra14": 42,
         "sinatra22": 41,
         "sinatra32": 38,
-        "sinatra41": 38,
-        "uds-rails": 45,
-        "uds-sinatra": 41
+        "sinatra41": 38
       }
     },
     "APPSEC_API_SECURITY_NO_RESPONSE_BODY": {
       "*": 41.53044217687075,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -616,8 +573,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.333333333333336,
@@ -633,7 +589,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 66,
         "vertx3": 45,
         "vertx4": 46
       },
@@ -642,8 +597,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 38
+        "nextjs": 26
       },
       "php": {
         "*": 36.125,
@@ -680,7 +634,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -694,17 +647,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 45,
-        "uds-sinatra": 41
+        "sinatra41": 37
       }
     },
     "APPSEC_API_SECURITY_RC": {
       "*": 123.75340136054422,
       "dotnet": {
         "*": 76.5,
-        "poc": 75,
-        "uds": 78
+        "poc": 75
       },
       "golang": {
         "*": 57.333333333333336,
@@ -712,8 +662,7 @@
         "echo": 57,
         "gin": 57,
         "net-http": 58,
-        "net-http-orchestrion": 57,
-        "uds-echo": 58
+        "net-http-orchestrion": 57
       },
       "java": {
         "*": 67.46666666666667,
@@ -729,7 +678,6 @@
         "spring-boot-payara": 92,
         "spring-boot-undertow": 66,
         "spring-boot-wildfly": 78,
-        "uds-spring-boot": 77,
         "vertx3": 57,
         "vertx4": 57
       },
@@ -738,8 +686,7 @@
         "express4": 37,
         "express4-typescript": 37,
         "express5": 37,
-        "nextjs": 35,
-        "uds-express4": 45
+        "nextjs": 35
       },
       "php": {
         "*": 45.833333333333336,
@@ -776,7 +723,6 @@
         "fastapi": 35,
         "flask-poc": 48,
         "python3.12": 37,
-        "uds-flask": 51,
         "uwsgi-poc": 43
       },
       "ruby": {
@@ -790,17 +736,14 @@
         "sinatra14": 542,
         "sinatra22": 540,
         "sinatra32": 536,
-        "sinatra41": 536,
-        "uds-rails": 545,
-        "uds-sinatra": 544
+        "sinatra41": 536
       }
     },
     "APPSEC_API_SECURITY_WITH_SAMPLING": {
       "*": 70.71938775510203,
       "dotnet": {
         "*": 97,
-        "poc": 96,
-        "uds": 98
+        "poc": 96
       },
       "golang": {
         "*": 54.666666666666664,
@@ -808,8 +751,7 @@
         "echo": 54,
         "gin": 55,
         "net-http": 54,
-        "net-http-orchestrion": 55,
-        "uds-echo": 55
+        "net-http-orchestrion": 55
       },
       "java": {
         "*": 85.26666666666667,
@@ -825,7 +767,6 @@
         "spring-boot-payara": 116,
         "spring-boot-undertow": 85,
         "spring-boot-wildfly": 101,
-        "uds-spring-boot": 98,
         "vertx3": 75,
         "vertx4": 76
       },
@@ -834,8 +775,7 @@
         "express4": 57,
         "express4-typescript": 58,
         "express5": 57,
-        "nextjs": 55,
-        "uds-express4": 65
+        "nextjs": 55
       },
       "php": {
         "*": 65.58333333333333,
@@ -872,7 +812,6 @@
         "fastapi": 61,
         "flask-poc": 73,
         "python3.12": 63,
-        "uds-flask": 75,
         "uwsgi-poc": 68
       },
       "ruby": {
@@ -886,17 +825,14 @@
         "sinatra14": 70,
         "sinatra22": 68,
         "sinatra32": 65,
-        "sinatra41": 67,
-        "uds-rails": 74,
-        "uds-sinatra": 70
+        "sinatra41": 67
       }
     },
     "APPSEC_ATO_SDK": {
       "*": 41.55578231292517,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.833333333333332,
@@ -904,8 +840,7 @@
         "echo": 26,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 27,
-        "uds-echo": 27
+        "net-http-orchestrion": 27
       },
       "java": {
         "*": 55.4,
@@ -921,7 +856,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 68,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -930,8 +864,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 36
+        "nextjs": 27
       },
       "php": {
         "*": 36.5,
@@ -968,7 +901,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -982,17 +914,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 38,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 41
+        "sinatra41": 36
       }
     },
     "APPSEC_AUTO_EVENTS_EXTENDED": {
       "*": 42.85068027210884,
       "dotnet": {
         "*": 70,
-        "poc": 69,
-        "uds": 71
+        "poc": 69
       },
       "golang": {
         "*": 26.666666666666668,
@@ -1000,8 +929,7 @@
         "echo": 26,
         "gin": 26,
         "net-http": 26,
-        "net-http-orchestrion": 26,
-        "uds-echo": 29
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.733333333333334,
@@ -1017,7 +945,6 @@
         "spring-boot-payara": 82,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 71,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 48
       },
@@ -1026,8 +953,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 32,
-        "uds-express4": 36
+        "nextjs": 32
       },
       "php": {
         "*": 36.5,
@@ -1064,7 +990,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 38,
-        "uds-flask": 46,
         "uwsgi-poc": 41
       },
       "ruby": {
@@ -1078,17 +1003,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 38,
-        "sinatra41": 37,
-        "uds-rails": 46,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "APPSEC_AUTO_EVENTS_RC": {
       "*": 77.92159863945578,
       "dotnet": {
         "*": 85.5,
-        "poc": 85,
-        "uds": 86
+        "poc": 85
       },
       "golang": {
         "*": 218.33333333333334,
@@ -1096,8 +1018,7 @@
         "echo": 219,
         "gin": 217,
         "net-http": 218,
-        "net-http-orchestrion": 219,
-        "uds-echo": 219
+        "net-http-orchestrion": 219
       },
       "java": {
         "*": 64.46666666666667,
@@ -1113,7 +1034,6 @@
         "spring-boot-payara": 93,
         "spring-boot-undertow": 66,
         "spring-boot-wildfly": 81,
-        "uds-spring-boot": 77,
         "vertx3": 55,
         "vertx4": 57
       },
@@ -1122,8 +1042,7 @@
         "express4": 36,
         "express4-typescript": 37,
         "express5": 36,
-        "nextjs": 35,
-        "uds-express4": 45
+        "nextjs": 35
       },
       "php": {
         "*": 45.791666666666664,
@@ -1160,7 +1079,6 @@
         "fastapi": 41,
         "flask-poc": 53,
         "python3.12": 42,
-        "uds-flask": 55,
         "uwsgi-poc": 49
       },
       "ruby": {
@@ -1174,17 +1092,14 @@
         "sinatra14": 48,
         "sinatra22": 47,
         "sinatra32": 44,
-        "sinatra41": 44,
-        "uds-rails": 51,
-        "uds-sinatra": 50
+        "sinatra41": 44
       }
     },
     "APPSEC_BLOCKING": {
       "*": 42.346598639455785,
       "dotnet": {
         "*": 68.5,
-        "poc": 67,
-        "uds": 70
+        "poc": 67
       },
       "golang": {
         "*": 26,
@@ -1192,8 +1107,7 @@
         "echo": 26,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 56.666666666666664,
@@ -1209,7 +1123,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 68,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -1218,8 +1131,7 @@
         "express4": 29,
         "express4-typescript": 29,
         "express5": 28,
-        "nextjs": 28,
-        "uds-express4": 37
+        "nextjs": 28
       },
       "php": {
         "*": 37,
@@ -1256,7 +1168,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -1270,17 +1181,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 46,
-        "uds-sinatra": 42
+        "sinatra41": 37
       }
     },
     "APPSEC_BLOCKING_FULL_DENYLIST": {
       "*": 52.122789115646256,
       "dotnet": {
         "*": 76.5,
-        "poc": 76,
-        "uds": 77
+        "poc": 76
       },
       "golang": {
         "*": 34.666666666666664,
@@ -1288,8 +1196,7 @@
         "echo": 34,
         "gin": 34,
         "net-http": 34,
-        "net-http-orchestrion": 35,
-        "uds-echo": 36
+        "net-http-orchestrion": 35
       },
       "java": {
         "*": 67.46666666666667,
@@ -1305,7 +1212,6 @@
         "spring-boot-payara": 94,
         "spring-boot-undertow": 67,
         "spring-boot-wildfly": 78,
-        "uds-spring-boot": 79,
         "vertx3": 57,
         "vertx4": 58
       },
@@ -1314,8 +1220,7 @@
         "express4": 39,
         "express4-typescript": 38,
         "express5": 37,
-        "nextjs": 36,
-        "uds-express4": 45
+        "nextjs": 36
       },
       "php": {
         "*": 46.25,
@@ -1352,7 +1257,6 @@
         "fastapi": 36,
         "flask-poc": 47,
         "python3.12": 36,
-        "uds-flask": 50,
         "uwsgi-poc": 44
       },
       "ruby": {
@@ -1366,17 +1270,14 @@
         "sinatra14": 60,
         "sinatra22": 61,
         "sinatra32": 58,
-        "sinatra41": 56,
-        "uds-rails": 64,
-        "uds-sinatra": 64
+        "sinatra41": 56
       }
     },
     "APPSEC_CORRUPTED_RULES": {
       "*": 41.46955782312925,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.333333333333332,
@@ -1384,8 +1285,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.46666666666667,
@@ -1401,7 +1301,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 71,
-        "uds-spring-boot": 66,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -1410,8 +1309,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 36.541666666666664,
@@ -1448,7 +1346,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -1462,17 +1359,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 37,
-        "uds-rails": 48,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "APPSEC_CUSTOM_OBFUSCATION": {
       "*": 41.29948979591836,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.333333333333332,
@@ -1480,8 +1374,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.13333333333333,
@@ -1497,7 +1390,6 @@
         "spring-boot-payara": 82,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -1506,8 +1398,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 35.791666666666664,
@@ -1544,7 +1435,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -1558,17 +1448,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 37,
-        "sinatra41": 38,
-        "uds-rails": 48,
-        "uds-sinatra": 42
+        "sinatra41": 38
       }
     },
     "APPSEC_CUSTOM_RULES": {
       "*": 41.839285714285715,
       "dotnet": {
         "*": 68.5,
-        "poc": 67,
-        "uds": 70
+        "poc": 67
       },
       "golang": {
         "*": 25.666666666666668,
@@ -1576,8 +1463,7 @@
         "echo": 25,
         "gin": 27,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 56.06666666666667,
@@ -1593,7 +1479,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 71,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 48
       },
@@ -1602,8 +1487,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.458333333333336,
@@ -1640,7 +1524,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -1654,17 +1537,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 38,
-        "uds-rails": 45,
-        "uds-sinatra": 45
+        "sinatra41": 38
       }
     },
     "APPSEC_LOW_WAF_TIMEOUT": {
       "*": 41.43316326530612,
       "dotnet": {
         "*": 67.5,
-        "poc": 67,
-        "uds": 68
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -1672,8 +1552,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.46666666666667,
@@ -1689,7 +1568,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 66,
         "vertx3": 45,
         "vertx4": 48
       },
@@ -1698,8 +1576,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.041666666666664,
@@ -1736,7 +1613,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -1750,17 +1626,14 @@
         "sinatra14": 40,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 38,
-        "uds-rails": 44,
-        "uds-sinatra": 42
+        "sinatra41": 38
       }
     },
     "APPSEC_META_STRUCT_DISABLED": {
       "*": 41.52312925170069,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -1768,8 +1641,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.86666666666667,
@@ -1785,7 +1657,6 @@
         "spring-boot-payara": 87,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 71,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 46
       },
@@ -1794,8 +1665,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 36
+        "nextjs": 27
       },
       "php": {
         "*": 36.083333333333336,
@@ -1832,7 +1702,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -1846,17 +1715,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 44,
-        "uds-sinatra": 42
+        "sinatra41": 37
       }
     },
     "APPSEC_MISSING_RULES": {
       "*": 41.42704081632653,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 24.833333333333332,
@@ -1864,8 +1730,7 @@
         "echo": 24,
         "gin": 24,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 27
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.733333333333334,
@@ -1881,7 +1746,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 68,
         "vertx3": 46,
         "vertx4": 47
       },
@@ -1890,8 +1754,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.041666666666664,
@@ -1928,7 +1791,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -1942,17 +1804,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 36,
-        "sinatra41": 37,
-        "uds-rails": 44,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "APPSEC_RASP": {
       "*": 42.90799319727891,
       "dotnet": {
         "*": 69,
-        "poc": 68,
-        "uds": 70
+        "poc": 68
       },
       "golang": {
         "*": 25.833333333333332,
@@ -1960,8 +1819,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 56.86666666666667,
@@ -1977,7 +1835,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 71,
-        "uds-spring-boot": 69,
         "vertx3": 47,
         "vertx4": 48
       },
@@ -1986,8 +1843,7 @@
         "express4": 33,
         "express4-typescript": 33,
         "express5": 33,
-        "nextjs": 27,
-        "uds-express4": 41
+        "nextjs": 27
       },
       "php": {
         "*": 36.875,
@@ -2024,7 +1880,6 @@
         "fastapi": 32,
         "flask-poc": 45,
         "python3.12": 34,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -2038,17 +1893,14 @@
         "sinatra14": 42,
         "sinatra22": 42,
         "sinatra32": 38,
-        "sinatra41": 38,
-        "uds-rails": 46,
-        "uds-sinatra": 42
+        "sinatra41": 38
       }
     },
     "APPSEC_RASP_NON_BLOCKING": {
       "*": 41.37670068027211,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.166666666666668,
@@ -2056,8 +1908,7 @@
         "echo": 26,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 25
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.4,
@@ -2073,7 +1924,6 @@
         "spring-boot-payara": 85,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 68,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -2082,8 +1932,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 36.041666666666664,
@@ -2120,7 +1969,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -2134,17 +1982,14 @@
         "sinatra14": 42,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 37
       }
     },
     "APPSEC_RATE_LIMITER": {
       "*": 51.267857142857146,
       "dotnet": {
         "*": 77.5,
-        "poc": 76,
-        "uds": 79
+        "poc": 76
       },
       "golang": {
         "*": 35.333333333333336,
@@ -2152,8 +1997,7 @@
         "echo": 35,
         "gin": 35,
         "net-http": 36,
-        "net-http-orchestrion": 35,
-        "uds-echo": 36
+        "net-http-orchestrion": 35
       },
       "java": {
         "*": 65.2,
@@ -2169,7 +2013,6 @@
         "spring-boot-payara": 90,
         "spring-boot-undertow": 65,
         "spring-boot-wildfly": 80,
-        "uds-spring-boot": 76,
         "vertx3": 56,
         "vertx4": 57
       },
@@ -2178,8 +2021,7 @@
         "express4": 37,
         "express4-typescript": 37,
         "express5": 37,
-        "nextjs": 37,
-        "uds-express4": 46
+        "nextjs": 37
       },
       "php": {
         "*": 46.125,
@@ -2216,7 +2058,6 @@
         "fastapi": 41,
         "flask-poc": 54,
         "python3.12": 43,
-        "uds-flask": 57,
         "uwsgi-poc": 49
       },
       "ruby": {
@@ -2230,17 +2071,14 @@
         "sinatra14": 49,
         "sinatra22": 49,
         "sinatra32": 47,
-        "sinatra41": 46,
-        "uds-rails": 55,
-        "uds-sinatra": 52
+        "sinatra41": 46
       }
     },
     "APPSEC_RULES_MONITORING_WITH_ERRORS": {
       "*": 41.51547619047619,
       "dotnet": {
         "*": 68.5,
-        "poc": 67,
-        "uds": 70
+        "poc": 67
       },
       "golang": {
         "*": 25.333333333333332,
@@ -2248,8 +2086,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.6,
@@ -2265,7 +2102,6 @@
         "spring-boot-payara": 85,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 67,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -2274,8 +2110,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 35.958333333333336,
@@ -2312,7 +2147,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -2326,17 +2160,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 45,
-        "uds-sinatra": 42
+        "sinatra41": 37
       }
     },
     "APPSEC_RUNTIME_ACTIVATION": {
       "*": 309.3486394557823,
       "dotnet": {
         "*": 407.5,
-        "poc": 407,
-        "uds": 408
+        "poc": 407
       },
       "golang": {
         "*": 365.8333333333333,
@@ -2344,8 +2175,7 @@
         "echo": 366,
         "gin": 366,
         "net-http": 365,
-        "net-http-orchestrion": 366,
-        "uds-echo": 366
+        "net-http-orchestrion": 366
       },
       "java": {
         "*": 445.06666666666666,
@@ -2361,7 +2191,6 @@
         "spring-boot-payara": 424,
         "spring-boot-undertow": 397,
         "spring-boot-wildfly": 409,
-        "uds-spring-boot": 408,
         "vertx3": 387,
         "vertx4": 388
       },
@@ -2370,8 +2199,7 @@
         "express4": 369,
         "express4-typescript": 368,
         "express5": 368,
-        "nextjs": 367,
-        "uds-express4": 376
+        "nextjs": 367
       },
       "php": {
         "*": 378.1666666666667,
@@ -2408,7 +2236,6 @@
         "fastapi": 167,
         "flask-poc": 168,
         "python3.12": 168,
-        "uds-flask": 169,
         "uwsgi-poc": 167
       },
       "ruby": {
@@ -2422,17 +2249,14 @@
         "sinatra14": 30,
         "sinatra22": 32,
         "sinatra32": 30,
-        "sinatra41": 31,
-        "uds-rails": 34,
-        "uds-sinatra": 36
+        "sinatra41": 31
       }
     },
     "APPSEC_STANDALONE": {
       "*": 47.17057823129252,
       "dotnet": {
         "*": 74,
-        "poc": 73,
-        "uds": 75
+        "poc": 73
       },
       "golang": {
         "*": 30.5,
@@ -2440,8 +2264,7 @@
         "echo": 30,
         "gin": 30,
         "net-http": 30,
-        "net-http-orchestrion": 31,
-        "uds-echo": 31
+        "net-http-orchestrion": 31
       },
       "java": {
         "*": 60.86666666666667,
@@ -2457,7 +2280,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 62,
         "spring-boot-wildfly": 74,
-        "uds-spring-boot": 73,
         "vertx3": 51,
         "vertx4": 52
       },
@@ -2466,8 +2288,7 @@
         "express4": 32,
         "express4-typescript": 33,
         "express5": 34,
-        "nextjs": 46,
-        "uds-express4": 40
+        "nextjs": 46
       },
       "php": {
         "*": 41.875,
@@ -2504,7 +2325,6 @@
         "fastapi": 36,
         "flask-poc": 36,
         "python3.12": 39,
-        "uds-flask": 38,
         "uwsgi-poc": 36
       },
       "ruby": {
@@ -2518,17 +2338,14 @@
         "sinatra14": 50,
         "sinatra22": 50,
         "sinatra32": 45,
-        "sinatra41": 46,
-        "uds-rails": 54,
-        "uds-sinatra": 47
+        "sinatra41": 46
       }
     },
     "APPSEC_STANDALONE_API_SECURITY": {
       "*": 50.97772108843537,
       "dotnet": {
         "*": 80,
-        "poc": 79,
-        "uds": 81
+        "poc": 79
       },
       "golang": {
         "*": 37.5,
@@ -2536,8 +2353,7 @@
         "echo": 37,
         "gin": 38,
         "net-http": 37,
-        "net-http-orchestrion": 37,
-        "uds-echo": 38
+        "net-http-orchestrion": 37
       },
       "java": {
         "*": 55.13333333333333,
@@ -2553,7 +2369,6 @@
         "spring-boot-payara": 80,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -2562,8 +2377,7 @@
         "express4": 39,
         "express4-typescript": 38,
         "express5": 38,
-        "nextjs": 37,
-        "uds-express4": 47
+        "nextjs": 37
       },
       "php": {
         "*": 48.875,
@@ -2600,7 +2414,6 @@
         "fastapi": 44,
         "flask-poc": 44,
         "python3.12": 45,
-        "uds-flask": 45,
         "uwsgi-poc": 44
       },
       "ruby": {
@@ -2614,17 +2427,14 @@
         "sinatra14": 51,
         "sinatra22": 53,
         "sinatra32": 48,
-        "sinatra41": 48,
-        "uds-rails": 57,
-        "uds-sinatra": 54
+        "sinatra41": 48
       }
     },
     "APPSEC_WAF_TELEMETRY": {
       "*": 41.583673469387755,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -2632,8 +2442,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 25,
-        "uds-echo": 27
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.333333333333336,
@@ -2649,7 +2458,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -2658,8 +2466,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.416666666666664,
@@ -2696,7 +2503,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -2710,17 +2516,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 37,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 36
       }
     },
     "CROSSED_TRACING_LIBRARIES": {
       "*": 185.28367346938776,
       "dotnet": {
         "*": 275,
-        "poc": 274,
-        "uds": 276
+        "poc": 274
       },
       "golang": {
         "*": 165,
@@ -2728,8 +2531,7 @@
         "echo": 102,
         "gin": 102,
         "net-http": 291,
-        "net-http-orchestrion": 287,
-        "uds-echo": 103
+        "net-http-orchestrion": 287
       },
       "java": {
         "*": 134.28571428571428,
@@ -2744,7 +2546,6 @@
         "spring-boot-openliberty": 160,
         "spring-boot-undertow": 135,
         "spring-boot-wildfly": 160,
-        "uds-spring-boot": 144,
         "vertx3": 124,
         "vertx4": 125
       },
@@ -2753,8 +2554,7 @@
         "express4": 132,
         "express4-typescript": 108,
         "express5": 117,
-        "nextjs": 102,
-        "uds-express4": 104
+        "nextjs": 102
       },
       "php": {
         "*": 360.5833333333333,
@@ -2789,7 +2589,6 @@
         "django-poc": 109,
         "fastapi": 108,
         "flask-poc": 136,
-        "uds-flask": 119,
         "uwsgi-poc": 116
       },
       "ruby": {
@@ -2803,17 +2602,14 @@
         "sinatra14": 116,
         "sinatra22": 117,
         "sinatra32": 118,
-        "sinatra41": 111,
-        "uds-rails": 119,
-        "uds-sinatra": 104
+        "sinatra41": 111
       }
     },
     "DEBUGGER_EXCEPTION_REPLAY": {
       "*": 124.83826530612245,
       "dotnet": {
         "*": 157.5,
-        "poc": 158,
-        "uds": 157
+        "poc": 158
       },
       "golang": {
         "*": 20.5,
@@ -2821,8 +2617,7 @@
         "echo": 20,
         "gin": 21,
         "net-http": 20,
-        "net-http-orchestrion": 20,
-        "uds-echo": 22
+        "net-http-orchestrion": 20
       },
       "java": {
         "*": 301.73333333333335,
@@ -2838,7 +2633,6 @@
         "spring-boot-payara": 175,
         "spring-boot-undertow": 148,
         "spring-boot-wildfly": 161,
-        "uds-spring-boot": 159,
         "vertx3": 427,
         "vertx4": 428
       },
@@ -2847,8 +2641,7 @@
         "express4": 33,
         "express4-typescript": 33,
         "express5": 33,
-        "nextjs": 31,
-        "uds-express4": 41
+        "nextjs": 31
       },
       "php": {
         "*": 31.208333333333332,
@@ -2885,7 +2678,6 @@
         "fastapi": 438,
         "flask-poc": 78,
         "python3.12": 440,
-        "uds-flask": 87,
         "uwsgi-poc": 66
       },
       "ruby": {
@@ -2899,17 +2691,14 @@
         "sinatra14": 46,
         "sinatra22": 46,
         "sinatra32": 42,
-        "sinatra41": 41,
-        "uds-rails": 49,
-        "uds-sinatra": 45
+        "sinatra41": 41
       }
     },
     "DEBUGGER_EXPRESSION_LANGUAGE": {
       "*": 332.5222789115646,
       "dotnet": {
         "*": 100,
-        "poc": 99,
-        "uds": 101
+        "poc": 99
       },
       "golang": {
         "*": 1034.5,
@@ -2917,8 +2706,7 @@
         "echo": 1034,
         "gin": 1034,
         "net-http": 1034,
-        "net-http-orchestrion": 1035,
-        "uds-echo": 1035
+        "net-http-orchestrion": 1035
       },
       "java": {
         "*": 468.53333333333336,
@@ -2934,7 +2722,6 @@
         "spring-boot-payara": 118,
         "spring-boot-undertow": 153,
         "spring-boot-wildfly": 132,
-        "uds-spring-boot": 133,
         "vertx3": 732,
         "vertx4": 735
       },
@@ -2943,8 +2730,7 @@
         "express4": 145,
         "express4-typescript": 152,
         "express5": 32,
-        "nextjs": 30,
-        "uds-express4": 162
+        "nextjs": 30
       },
       "php": {
         "*": 112.04166666666667,
@@ -2981,7 +2767,6 @@
         "fastapi": 675,
         "flask-poc": 95,
         "python3.12": 674,
-        "uds-flask": 98,
         "uwsgi-poc": 90
       },
       "ruby": {
@@ -2995,17 +2780,14 @@
         "sinatra14": 46,
         "sinatra22": 46,
         "sinatra32": 41,
-        "sinatra41": 42,
-        "uds-rails": 196,
-        "uds-sinatra": 47
+        "sinatra41": 42
       }
     },
     "DEBUGGER_INPRODUCT_ENABLEMENT": {
       "*": 217.21564625850343,
       "dotnet": {
         "*": 329.5,
-        "poc": 331,
-        "uds": 328
+        "poc": 331
       },
       "golang": {
         "*": 320,
@@ -3013,8 +2795,7 @@
         "echo": 319,
         "gin": 320,
         "net-http": 320,
-        "net-http-orchestrion": 320,
-        "uds-echo": 321
+        "net-http-orchestrion": 320
       },
       "java": {
         "*": 251.93333333333334,
@@ -3030,7 +2811,6 @@
         "spring-boot-payara": 253,
         "spring-boot-undertow": 227,
         "spring-boot-wildfly": 247,
-        "uds-spring-boot": 239,
         "vertx3": 237,
         "vertx4": 243
       },
@@ -3039,8 +2819,7 @@
         "express4": 233,
         "express4-typescript": 234,
         "express5": 233,
-        "nextjs": 251,
-        "uds-express4": 242
+        "nextjs": 251
       },
       "php": {
         "*": 232.25,
@@ -3077,7 +2856,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -3091,17 +2869,14 @@
         "sinatra14": 107,
         "sinatra22": 108,
         "sinatra32": 102,
-        "sinatra41": 104,
-        "uds-rails": 109,
-        "uds-sinatra": 106
+        "sinatra41": 104
       }
     },
     "DEBUGGER_PII_REDACTION": {
       "*": 85.31411564625851,
       "dotnet": {
         "*": 45,
-        "poc": 44,
-        "uds": 46
+        "poc": 44
       },
       "golang": {
         "*": 204.33333333333334,
@@ -3109,8 +2884,7 @@
         "echo": 204,
         "gin": 204,
         "net-http": 204,
-        "net-http-orchestrion": 204,
-        "uds-echo": 205
+        "net-http-orchestrion": 204
       },
       "java": {
         "*": 112.4,
@@ -3126,7 +2900,6 @@
         "spring-boot-payara": 74,
         "spring-boot-undertow": 46,
         "spring-boot-wildfly": 60,
-        "uds-spring-boot": 57,
         "vertx3": 156,
         "vertx4": 155
       },
@@ -3135,8 +2908,7 @@
         "express4": 39,
         "express4-typescript": 38,
         "express5": 32,
-        "nextjs": 32,
-        "uds-express4": 46
+        "nextjs": 32
       },
       "php": {
         "*": 71.79166666666667,
@@ -3173,7 +2945,6 @@
         "fastapi": 99,
         "flask-poc": 53,
         "python3.12": 100,
-        "uds-flask": 56,
         "uwsgi-poc": 49
       },
       "ruby": {
@@ -3187,17 +2958,14 @@
         "sinatra14": 46,
         "sinatra22": 45,
         "sinatra32": 42,
-        "sinatra41": 42,
-        "uds-rails": 56,
-        "uds-sinatra": 45
+        "sinatra41": 42
       }
     },
     "DEBUGGER_PROBES_SNAPSHOT": {
       "*": 210.13962585034014,
       "dotnet": {
         "*": 104.5,
-        "poc": 104,
-        "uds": 105
+        "poc": 104
       },
       "golang": {
         "*": 666,
@@ -3205,8 +2973,7 @@
         "echo": 666,
         "gin": 666,
         "net-http": 665,
-        "net-http-orchestrion": 666,
-        "uds-echo": 667
+        "net-http-orchestrion": 666
       },
       "java": {
         "*": 304.93333333333334,
@@ -3222,7 +2989,6 @@
         "spring-boot-payara": 100,
         "spring-boot-undertow": 69,
         "spring-boot-wildfly": 85,
-        "uds-spring-boot": 84,
         "vertx3": 474,
         "vertx4": 477
       },
@@ -3231,8 +2997,7 @@
         "express4": 40,
         "express4-typescript": 38,
         "express5": 32,
-        "nextjs": 31,
-        "uds-express4": 48
+        "nextjs": 31
       },
       "php": {
         "*": 65.04166666666667,
@@ -3269,7 +3034,6 @@
         "fastapi": 302,
         "flask-poc": 80,
         "python3.12": 304,
-        "uds-flask": 82,
         "uwsgi-poc": 75
       },
       "ruby": {
@@ -3283,17 +3047,14 @@
         "sinatra14": 45,
         "sinatra22": 45,
         "sinatra32": 44,
-        "sinatra41": 42,
-        "uds-rails": 213,
-        "uds-sinatra": 45
+        "sinatra41": 42
       }
     },
     "DEBUGGER_SYMDB": {
       "*": 46.000510204081635,
       "dotnet": {
         "*": 37,
-        "poc": 35,
-        "uds": 39
+        "poc": 35
       },
       "golang": {
         "*": 53,
@@ -3301,8 +3062,7 @@
         "echo": 53,
         "gin": 54,
         "net-http": 52,
-        "net-http-orchestrion": 53,
-        "uds-echo": 53
+        "net-http-orchestrion": 53
       },
       "java": {
         "*": 42.733333333333334,
@@ -3318,7 +3078,6 @@
         "spring-boot-payara": 70,
         "spring-boot-undertow": 41,
         "spring-boot-wildfly": 54,
-        "uds-spring-boot": 51,
         "vertx3": 30,
         "vertx4": 33
       },
@@ -3327,8 +3086,7 @@
         "express4": 39,
         "express4-typescript": 36,
         "express5": 36,
-        "nextjs": 34,
-        "uds-express4": 44
+        "nextjs": 34
       },
       "php": {
         "*": 63.041666666666664,
@@ -3365,7 +3123,6 @@
         "fastapi": 36,
         "flask-poc": 48,
         "python3.12": 36,
-        "uds-flask": 53,
         "uwsgi-poc": 43
       },
       "ruby": {
@@ -3379,17 +3136,14 @@
         "sinatra14": 46,
         "sinatra22": 46,
         "sinatra32": 42,
-        "sinatra41": 43,
-        "uds-rails": 58,
-        "uds-sinatra": 47
+        "sinatra41": 43
       }
     },
     "DEBUGGER_TELEMETRY": {
       "*": 34.08571428571428,
       "dotnet": {
         "*": 33,
-        "poc": 32,
-        "uds": 34
+        "poc": 32
       },
       "golang": {
         "*": 20.833333333333332,
@@ -3397,8 +3151,7 @@
         "echo": 21,
         "gin": 20,
         "net-http": 20,
-        "net-http-orchestrion": 21,
-        "uds-echo": 22
+        "net-http-orchestrion": 21
       },
       "java": {
         "*": 38,
@@ -3414,7 +3167,6 @@
         "spring-boot-payara": 64,
         "spring-boot-undertow": 38,
         "spring-boot-wildfly": 52,
-        "uds-spring-boot": 49,
         "vertx3": 28,
         "vertx4": 27
       },
@@ -3423,8 +3175,7 @@
         "express4": 32,
         "express4-typescript": 32,
         "express5": 32,
-        "nextjs": 32,
-        "uds-express4": 40
+        "nextjs": 32
       },
       "php": {
         "*": 31,
@@ -3461,7 +3212,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 35,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -3475,17 +3225,14 @@
         "sinatra14": 45,
         "sinatra22": 45,
         "sinatra32": 41,
-        "sinatra41": 41,
-        "uds-rails": 49,
-        "uds-sinatra": 45
+        "sinatra41": 41
       }
     },
     "DEFAULT": {
       "*": 65.03163265306122,
       "dotnet": {
         "*": 90.5,
-        "poc": 89,
-        "uds": 92
+        "poc": 89
       },
       "golang": {
         "*": 45.166666666666664,
@@ -3493,8 +3240,7 @@
         "echo": 45,
         "gin": 44,
         "net-http": 45,
-        "net-http-orchestrion": 45,
-        "uds-echo": 46
+        "net-http-orchestrion": 45
       },
       "java": {
         "*": 78.4,
@@ -3510,7 +3256,6 @@
         "spring-boot-payara": 105,
         "spring-boot-undertow": 79,
         "spring-boot-wildfly": 95,
-        "uds-spring-boot": 90,
         "vertx3": 68,
         "vertx4": 69
       },
@@ -3519,8 +3264,7 @@
         "express4": 62,
         "express4-typescript": 62,
         "express5": 53,
-        "nextjs": 53,
-        "uds-express4": 70
+        "nextjs": 53
       },
       "php": {
         "*": 58.833333333333336,
@@ -3557,7 +3301,6 @@
         "fastapi": 50,
         "flask-poc": 70,
         "python3.12": 72,
-        "uds-flask": 71,
         "uwsgi-poc": 63
       },
       "ruby": {
@@ -3571,17 +3314,14 @@
         "sinatra14": 54,
         "sinatra22": 53,
         "sinatra32": 53,
-        "sinatra41": 50,
-        "uds-rails": 68,
-        "uds-sinatra": 54
+        "sinatra41": 50
       }
     },
     "EVERYTHING_DISABLED": {
       "*": 43.07261904761905,
       "dotnet": {
         "*": 70.5,
-        "poc": 69,
-        "uds": 72
+        "poc": 69
       },
       "golang": {
         "*": 27.333333333333332,
@@ -3589,8 +3329,7 @@
         "echo": 28,
         "gin": 27,
         "net-http": 27,
-        "net-http-orchestrion": 27,
-        "uds-echo": 28
+        "net-http-orchestrion": 27
       },
       "java": {
         "*": 56.6,
@@ -3606,7 +3345,6 @@
         "spring-boot-payara": 82,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 69,
         "vertx3": 48,
         "vertx4": 48
       },
@@ -3615,8 +3353,7 @@
         "express4": 29,
         "express4-typescript": 28,
         "express5": 29,
-        "nextjs": 27,
-        "uds-express4": 38
+        "nextjs": 27
       },
       "php": {
         "*": 38.125,
@@ -3653,7 +3390,6 @@
         "fastapi": 32,
         "flask-poc": 45,
         "python3.12": 34,
-        "uds-flask": 46,
         "uwsgi-poc": 41
       },
       "ruby": {
@@ -3667,9 +3403,7 @@
         "sinatra14": 42,
         "sinatra22": 42,
         "sinatra32": 38,
-        "sinatra41": 40,
-        "uds-rails": 46,
-        "uds-sinatra": 43
+        "sinatra41": 40
       }
     },
     "EXTERNAL_PROCESSING": {
@@ -3698,8 +3432,7 @@
         "*": 29.25,
         "express4": 27,
         "express4-typescript": 27,
-        "express5": 27,
-        "uds-express4": 36
+        "express5": 27
       },
       "ruby": {
         "*": 48.0,
@@ -3710,8 +3443,7 @@
       "*": 41.709693877551025,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.666666666666668,
@@ -3719,8 +3451,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.86666666666667,
@@ -3736,7 +3467,6 @@
         "spring-boot-payara": 84,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 67,
         "vertx3": 46,
         "vertx4": 46
       },
@@ -3745,8 +3475,7 @@
         "express4": 29,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 35
+        "nextjs": 27
       },
       "php": {
         "*": 36.458333333333336,
@@ -3783,7 +3512,6 @@
         "fastapi": 32,
         "flask-poc": 43,
         "python3.12": 33,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -3797,17 +3525,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 36
       }
     },
     "IAST_STANDALONE": {
       "*": 42.01615646258504,
       "dotnet": {
         "*": 67.5,
-        "poc": 66,
-        "uds": 69
+        "poc": 66
       },
       "golang": {
         "*": 25.166666666666668,
@@ -3815,8 +3540,7 @@
         "echo": 26,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 24,
-        "uds-echo": 26
+        "net-http-orchestrion": 24
       },
       "java": {
         "*": 55.53333333333333,
@@ -3832,7 +3556,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 68,
         "vertx3": 46,
         "vertx4": 45
       },
@@ -3841,8 +3564,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 35
+        "nextjs": 26
       },
       "php": {
         "*": 36.708333333333336,
@@ -3879,7 +3601,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 34,
-        "uds-flask": 51,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -3893,17 +3614,14 @@
         "sinatra14": 41,
         "sinatra22": 42,
         "sinatra32": 41,
-        "sinatra41": 41,
-        "uds-rails": 45,
-        "uds-sinatra": 42
+        "sinatra41": 41
       }
     },
     "INTEGRATIONS": {
       "*": 96.75357142857142,
       "dotnet": {
         "*": 123.5,
-        "poc": 124,
-        "uds": 123
+        "poc": 124
       },
       "golang": {
         "*": 77.33333333333333,
@@ -3911,8 +3629,7 @@
         "echo": 75,
         "gin": 76,
         "net-http": 78,
-        "net-http-orchestrion": 78,
-        "uds-echo": 78
+        "net-http-orchestrion": 78
       },
       "java": {
         "*": 118.06666666666666,
@@ -3928,7 +3645,6 @@
         "spring-boot-payara": 159,
         "spring-boot-undertow": 124,
         "spring-boot-wildfly": 144,
-        "uds-spring-boot": 134,
         "vertx3": 98,
         "vertx4": 102
       },
@@ -3937,8 +3653,7 @@
         "express4": 83,
         "express4-typescript": 113,
         "express5": 86,
-        "nextjs": 77,
-        "uds-express4": 91
+        "nextjs": 77
       },
       "php": {
         "*": 88.29166666666667,
@@ -3975,7 +3690,6 @@
         "fastapi": 85,
         "flask-poc": 98,
         "python3.12": 89,
-        "uds-flask": 100,
         "uwsgi-poc": 97
       },
       "ruby": {
@@ -3989,17 +3703,14 @@
         "sinatra14": 88,
         "sinatra22": 87,
         "sinatra32": 88,
-        "sinatra41": 82,
-        "uds-rails": 99,
-        "uds-sinatra": 79
+        "sinatra41": 82
       }
     },
     "INTEGRATIONS_AWS": {
       "*": 45.81700680272109,
       "dotnet": {
         "*": 72.5,
-        "poc": 72,
-        "uds": 73
+        "poc": 72
       },
       "golang": {
         "*": 27.833333333333332,
@@ -4007,8 +3718,7 @@
         "echo": 27,
         "gin": 27,
         "net-http": 29,
-        "net-http-orchestrion": 27,
-        "uds-echo": 29
+        "net-http-orchestrion": 27
       },
       "java": {
         "*": 61.4,
@@ -4024,7 +3734,6 @@
         "spring-boot-payara": 88,
         "spring-boot-undertow": 62,
         "spring-boot-wildfly": 77,
-        "uds-spring-boot": 72,
         "vertx3": 51,
         "vertx4": 51
       },
@@ -4033,8 +3742,7 @@
         "express4": 36,
         "express4-typescript": 31,
         "express5": 36,
-        "nextjs": 29,
-        "uds-express4": 39
+        "nextjs": 29
       },
       "php": {
         "*": 38.416666666666664,
@@ -4071,7 +3779,6 @@
         "fastapi": 35,
         "flask-poc": 58,
         "python3.12": 37,
-        "uds-flask": 50,
         "uwsgi-poc": 43
       },
       "ruby": {
@@ -4085,17 +3792,14 @@
         "sinatra14": 42,
         "sinatra22": 43,
         "sinatra32": 41,
-        "sinatra41": 44,
-        "uds-rails": 48,
-        "uds-sinatra": 46
+        "sinatra41": 44
       }
     },
     "IPV6": {
       "*": 43.240476190476194,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 29.666666666666668,
@@ -4103,8 +3807,7 @@
         "echo": 29,
         "gin": 31,
         "net-http": 29,
-        "net-http-orchestrion": 29,
-        "uds-echo": 31
+        "net-http-orchestrion": 29
       },
       "java": {
         "*": 55.666666666666664,
@@ -4120,7 +3823,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -4129,8 +3831,7 @@
         "express4": 29,
         "express4-typescript": 29,
         "express5": 29,
-        "nextjs": 29,
-        "uds-express4": 38
+        "nextjs": 29
       },
       "php": {
         "*": 38.166666666666664,
@@ -4167,7 +3868,6 @@
         "fastapi": 32,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 41
       }
     },
@@ -4175,8 +3875,7 @@
       "*": 61.56955782312925,
       "dotnet": {
         "*": 86.5,
-        "poc": 85,
-        "uds": 88
+        "poc": 85
       },
       "golang": {
         "*": 44.5,
@@ -4184,8 +3883,7 @@
         "echo": 44,
         "gin": 44,
         "net-http": 45,
-        "net-http-orchestrion": 44,
-        "uds-echo": 46
+        "net-http-orchestrion": 44
       },
       "java": {
         "*": 78.6,
@@ -4201,7 +3899,6 @@
         "spring-boot-payara": 98,
         "spring-boot-undertow": 77,
         "spring-boot-wildfly": 88,
-        "uds-spring-boot": 88,
         "vertx3": 67,
         "vertx4": 68
       },
@@ -4210,8 +3907,7 @@
         "express4": 47,
         "express4-typescript": 47,
         "express5": 48,
-        "nextjs": 47,
-        "uds-express4": 56
+        "nextjs": 47
       },
       "php": {
         "*": 56.291666666666664,
@@ -4248,7 +3944,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -4262,17 +3957,14 @@
         "sinatra14": 81,
         "sinatra22": 80,
         "sinatra32": 77,
-        "sinatra41": 76,
-        "uds-rails": 85,
-        "uds-sinatra": 83
+        "sinatra41": 76
       }
     },
     "LIBRARY_CONF_CUSTOM_HEADER_TAGS_INVALID": {
       "*": 41.5391156462585,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -4280,8 +3972,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.2,
@@ -4297,7 +3988,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 68,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -4306,8 +3996,7 @@
         "express4": 29,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 25,
-        "uds-express4": 35
+        "nextjs": 25
       },
       "php": {
         "*": 36.333333333333336,
@@ -4344,7 +4033,6 @@
         "fastapi": 31,
         "flask-poc": 44,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -4358,9 +4046,7 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 38,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 38
       }
     },
     "PARAMETRIC": {
@@ -4402,8 +4088,7 @@
       "*": 192.175,
       "dotnet": {
         "*": 190,
-        "poc": 190,
-        "uds": 190
+        "poc": 190
       },
       "golang": {
         "*": 176,
@@ -4411,8 +4096,7 @@
         "echo": 175,
         "gin": 179,
         "net-http": 175,
-        "net-http-orchestrion": 176,
-        "uds-echo": 176
+        "net-http-orchestrion": 176
       },
       "java": {
         "*": 194.4,
@@ -4428,7 +4112,6 @@
         "spring-boot-payara": 227,
         "spring-boot-undertow": 195,
         "spring-boot-wildfly": 210,
-        "uds-spring-boot": 205,
         "vertx3": 183,
         "vertx4": 183
       },
@@ -4437,8 +4120,7 @@
         "express4": 189,
         "express4-typescript": 189,
         "express5": 192,
-        "nextjs": 189,
-        "uds-express4": 197
+        "nextjs": 189
       },
       "php": {
         "*": 191.70833333333334,
@@ -4475,7 +4157,6 @@
         "fastapi": 191,
         "flask-poc": 203,
         "python3.12": 202,
-        "uds-flask": 204,
         "uwsgi-poc": 199
       },
       "ruby": {
@@ -4489,17 +4170,14 @@
         "sinatra14": 202,
         "sinatra22": 202,
         "sinatra32": 197,
-        "sinatra41": 199,
-        "uds-rails": 207,
-        "uds-sinatra": 203
+        "sinatra41": 199
       }
     },
     "REMOTE_CONFIG_MOCKED_BACKEND_ASM_DD": {
       "*": 111.14404761904761,
       "dotnet": {
         "*": 145.5,
-        "poc": 145,
-        "uds": 146
+        "poc": 145
       },
       "golang": {
         "*": 103,
@@ -4507,8 +4185,7 @@
         "echo": 103,
         "gin": 102,
         "net-http": 102,
-        "net-http-orchestrion": 103,
-        "uds-echo": 105
+        "net-http-orchestrion": 103
       },
       "java": {
         "*": 134.8,
@@ -4524,7 +4201,6 @@
         "spring-boot-payara": 160,
         "spring-boot-undertow": 136,
         "spring-boot-wildfly": 152,
-        "uds-spring-boot": 146,
         "vertx3": 124,
         "vertx4": 126
       },
@@ -4533,8 +4209,7 @@
         "express4": 106,
         "express4-typescript": 106,
         "express5": 105,
-        "nextjs": 104,
-        "uds-express4": 114
+        "nextjs": 104
       },
       "php": {
         "*": 114.875,
@@ -4571,7 +4246,6 @@
         "fastapi": 49,
         "flask-poc": 62,
         "python3.12": 50,
-        "uds-flask": 65,
         "uwsgi-poc": 57
       },
       "ruby": {
@@ -4585,17 +4259,14 @@
         "sinatra14": 119,
         "sinatra22": 118,
         "sinatra32": 114,
-        "sinatra41": 113,
-        "uds-rails": 122,
-        "uds-sinatra": 122
+        "sinatra41": 113
       }
     },
     "REMOTE_CONFIG_MOCKED_BACKEND_ASM_FEATURES": {
       "*": 126.01887755102041,
       "dotnet": {
         "*": 149,
-        "poc": 148,
-        "uds": 150
+        "poc": 148
       },
       "golang": {
         "*": 132.66666666666666,
@@ -4603,8 +4274,7 @@
         "echo": 133,
         "gin": 133,
         "net-http": 132,
-        "net-http-orchestrion": 132,
-        "uds-echo": 134
+        "net-http-orchestrion": 132
       },
       "java": {
         "*": 141.06666666666666,
@@ -4620,7 +4290,6 @@
         "spring-boot-payara": 165,
         "spring-boot-undertow": 140,
         "spring-boot-wildfly": 151,
-        "uds-spring-boot": 151,
         "vertx3": 130,
         "vertx4": 130
       },
@@ -4629,8 +4298,7 @@
         "express4": 110,
         "express4-typescript": 111,
         "express5": 111,
-        "nextjs": 109,
-        "uds-express4": 119
+        "nextjs": 109
       },
       "php": {
         "*": 144.54166666666666,
@@ -4667,7 +4335,6 @@
         "fastapi": 50,
         "flask-poc": 63,
         "python3.12": 51,
-        "uds-flask": 66,
         "uwsgi-poc": 59
       },
       "ruby": {
@@ -4681,17 +4348,14 @@
         "sinatra14": 148,
         "sinatra22": 148,
         "sinatra32": 144,
-        "sinatra41": 144,
-        "uds-rails": 152,
-        "uds-sinatra": 151
+        "sinatra41": 144
       }
     },
     "REMOTE_CONFIG_MOCKED_BACKEND_ASM_FEATURES_NOCACHE": {
       "*": 52.33299319727892,
       "dotnet": {
         "*": 67.5,
-        "poc": 67,
-        "uds": 68
+        "poc": 67
       },
       "golang": {
         "*": 25.166666666666668,
@@ -4699,8 +4363,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 24,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 54.86666666666667,
@@ -4716,7 +4379,6 @@
         "spring-boot-payara": 81,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 68,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -4725,8 +4387,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 35.916666666666664,
@@ -4763,7 +4424,6 @@
         "fastapi": 31,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -4777,17 +4437,14 @@
         "sinatra14": 118,
         "sinatra22": 118,
         "sinatra32": 113,
-        "sinatra41": 113,
-        "uds-rails": 122,
-        "uds-sinatra": 122
+        "sinatra41": 113
       }
     },
     "REMOTE_CONFIG_MOCKED_BACKEND_LIVE_DEBUGGING": {
       "*": 78.37908163265307,
       "dotnet": {
         "*": 115,
-        "poc": 114,
-        "uds": 116
+        "poc": 114
       },
       "golang": {
         "*": 72.66666666666667,
@@ -4795,8 +4452,7 @@
         "echo": 72,
         "gin": 72,
         "net-http": 73,
-        "net-http-orchestrion": 72,
-        "uds-echo": 74
+        "net-http-orchestrion": 72
       },
       "java": {
         "*": 104.73333333333333,
@@ -4812,7 +4468,6 @@
         "spring-boot-payara": 130,
         "spring-boot-undertow": 105,
         "spring-boot-wildfly": 120,
-        "uds-spring-boot": 117,
         "vertx3": 96,
         "vertx4": 94
       },
@@ -4821,8 +4476,7 @@
         "express4": 77,
         "express4-typescript": 75,
         "express5": 75,
-        "nextjs": 74,
-        "uds-express4": 85
+        "nextjs": 74
       },
       "php": {
         "*": 84.375,
@@ -4859,7 +4513,6 @@
         "fastapi": 41,
         "flask-poc": 53,
         "python3.12": 42,
-        "uds-flask": 56,
         "uwsgi-poc": 49
       },
       "ruby": {
@@ -4873,17 +4526,14 @@
         "sinatra14": 49,
         "sinatra22": 50,
         "sinatra32": 47,
-        "sinatra41": 45,
-        "uds-rails": 54,
-        "uds-sinatra": 52
+        "sinatra41": 45
       }
     },
     "RUNTIME_METRICS_ENABLED": {
       "*": 61.68656462585034,
       "dotnet": {
         "*": 87.5,
-        "poc": 87,
-        "uds": 88
+        "poc": 87
       },
       "golang": {
         "*": 45,
@@ -4891,8 +4541,7 @@
         "echo": 45,
         "gin": 45,
         "net-http": 44,
-        "net-http-orchestrion": 45,
-        "uds-echo": 46
+        "net-http-orchestrion": 45
       },
       "java": {
         "*": 75,
@@ -4908,7 +4557,6 @@
         "spring-boot-payara": 100,
         "spring-boot-undertow": 75,
         "spring-boot-wildfly": 88,
-        "uds-spring-boot": 87,
         "vertx3": 67,
         "vertx4": 67
       },
@@ -4917,8 +4565,7 @@
         "express4": 47,
         "express4-typescript": 47,
         "express5": 48,
-        "nextjs": 46,
-        "uds-express4": 56
+        "nextjs": 46
       },
       "php": {
         "*": 55.708333333333336,
@@ -4955,7 +4602,6 @@
         "fastapi": 52,
         "flask-poc": 63,
         "python3.12": 53,
-        "uds-flask": 66,
         "uwsgi-poc": 59
       },
       "ruby": {
@@ -4969,17 +4615,14 @@
         "sinatra14": 61,
         "sinatra22": 61,
         "sinatra32": 75,
-        "sinatra41": 59,
-        "uds-rails": 75,
-        "uds-sinatra": 68
+        "sinatra41": 59
       }
     },
     "SAMPLING": {
       "*": 52.31207482993197,
       "dotnet": {
         "*": 77,
-        "poc": 76,
-        "uds": 78
+        "poc": 76
       },
       "golang": {
         "*": 30.5,
@@ -4987,8 +4630,7 @@
         "echo": 30,
         "gin": 30,
         "net-http": 30,
-        "net-http-orchestrion": 31,
-        "uds-echo": 31
+        "net-http-orchestrion": 31
       },
       "java": {
         "*": 66.46666666666667,
@@ -5004,7 +4646,6 @@
         "spring-boot-payara": 100,
         "spring-boot-undertow": 66,
         "spring-boot-wildfly": 81,
-        "uds-spring-boot": 79,
         "vertx3": 56,
         "vertx4": 57
       },
@@ -5013,8 +4654,7 @@
         "express4": 28,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 50.375,
@@ -5051,7 +4691,6 @@
         "fastapi": 41,
         "flask-poc": 62,
         "python3.12": 65,
-        "uds-flask": 64,
         "uwsgi-poc": 52
       },
       "ruby": {
@@ -5065,17 +4704,14 @@
         "sinatra14": 55,
         "sinatra22": 52,
         "sinatra32": 52,
-        "sinatra41": 48,
-        "uds-rails": 60,
-        "uds-sinatra": 51
+        "sinatra41": 48
       }
     },
     "SCA_STANDALONE": {
       "*": 40.564965986394554,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 24.5,
@@ -5083,8 +4719,7 @@
         "echo": 24,
         "gin": 24,
         "net-http": 24,
-        "net-http-orchestrion": 24,
-        "uds-echo": 26
+        "net-http-orchestrion": 24
       },
       "java": {
         "*": 54.53333333333333,
@@ -5100,7 +4735,6 @@
         "spring-boot-payara": 79,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 68,
         "vertx3": 45,
         "vertx4": 46
       },
@@ -5109,8 +4743,7 @@
         "express4": 26,
         "express4-typescript": 27,
         "express5": 26,
-        "nextjs": 25,
-        "uds-express4": 34
+        "nextjs": 25
       },
       "php": {
         "*": 36.166666666666664,
@@ -5147,7 +4780,6 @@
         "fastapi": 31,
         "flask-poc": 32,
         "python3.12": 31,
-        "uds-flask": 33,
         "uwsgi-poc": 31
       },
       "ruby": {
@@ -5161,17 +4793,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 41,
-        "sinatra41": 41,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 41
       }
     },
     "TELEMETRY_APP_STARTED_PRODUCTS_DISABLED": {
       "*": 41.261224489795914,
       "dotnet": {
         "*": 67.5,
-        "poc": 67,
-        "uds": 68
+        "poc": 67
       },
       "golang": {
         "*": 24.833333333333332,
@@ -5179,8 +4808,7 @@
         "echo": 25,
         "gin": 24,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.2,
@@ -5196,7 +4824,6 @@
         "spring-boot-payara": 85,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -5205,8 +4832,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 26,
-        "uds-express4": 37
+        "nextjs": 26
       },
       "php": {
         "*": 36.166666666666664,
@@ -5243,7 +4869,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -5257,17 +4882,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 38,
-        "sinatra41": 37,
-        "uds-rails": 44,
-        "uds-sinatra": 41
+        "sinatra41": 37
       }
     },
     "TELEMETRY_DEPENDENCY_LOADED_TEST_FOR_DEPENDENCY_COLLECTION_DISABLED": {
       "*": 41.51598639455783,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -5275,8 +4897,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.6,
@@ -5292,7 +4913,6 @@
         "spring-boot-payara": 88,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 66,
         "vertx3": 47,
         "vertx4": 47
       },
@@ -5301,8 +4921,7 @@
         "express4": 27,
         "express4-typescript": 27,
         "express5": 29,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.083333333333336,
@@ -5339,7 +4958,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -5353,17 +4971,14 @@
         "sinatra14": 40,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 45,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "TELEMETRY_ENHANCED_CONFIG_REPORTING": {
       "*": 41.608163265306125,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.833333333333332,
@@ -5371,8 +4986,7 @@
         "echo": 25,
         "gin": 26,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.93333333333333,
@@ -5388,7 +5002,6 @@
         "spring-boot-payara": 86,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 68,
         "vertx3": 46,
         "vertx4": 48
       },
@@ -5397,8 +5010,7 @@
         "express4": 28,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36,
@@ -5435,7 +5047,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -5449,17 +5060,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 37,
-        "uds-rails": 45,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "TELEMETRY_LOG_GENERATION_DISABLED": {
       "*": 41.35867346938776,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.5,
@@ -5467,8 +5075,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 26,
-        "uds-echo": 26
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.266666666666666,
@@ -5484,7 +5091,6 @@
         "spring-boot-payara": 84,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 68,
         "vertx3": 45,
         "vertx4": 46
       },
@@ -5493,8 +5099,7 @@
         "express4": 29,
         "express4-typescript": 27,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 35.958333333333336,
@@ -5531,7 +5136,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 32,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -5545,17 +5149,14 @@
         "sinatra14": 41,
         "sinatra22": 40,
         "sinatra32": 36,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 42
+        "sinatra41": 36
       }
     },
     "TELEMETRY_METRIC_GENERATION_DISABLED": {
       "*": 41.34676870748299,
       "dotnet": {
         "*": 67,
-        "poc": 66,
-        "uds": 68
+        "poc": 66
       },
       "golang": {
         "*": 25.166666666666668,
@@ -5563,8 +5164,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 25,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.46666666666667,
@@ -5580,7 +5180,6 @@
         "spring-boot-payara": 84,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 68,
-        "uds-spring-boot": 68,
         "vertx3": 47,
         "vertx4": 46
       },
@@ -5589,8 +5188,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 25,
-        "uds-express4": 36
+        "nextjs": 25
       },
       "php": {
         "*": 36.041666666666664,
@@ -5627,7 +5225,6 @@
         "fastapi": 31,
         "flask-poc": 44,
         "python3.12": 34,
-        "uds-flask": 46,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -5641,17 +5238,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 37,
-        "uds-rails": 44,
-        "uds-sinatra": 43
+        "sinatra41": 37
       }
     },
     "TRACE_PROPAGATION_STYLE_W3C": {
       "*": 41.68911564625851,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.833333333333332,
@@ -5659,8 +5253,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 25,
-        "uds-echo": 27
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 56.666666666666664,
@@ -5676,7 +5269,6 @@
         "spring-boot-payara": 82,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 72,
-        "uds-spring-boot": 67,
         "vertx3": 46,
         "vertx4": 47
       },
@@ -5685,8 +5277,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 36
+        "nextjs": 26
       },
       "php": {
         "*": 36.25,
@@ -5723,7 +5314,6 @@
         "fastapi": 32,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 45,
         "uwsgi-poc": 39
       },
       "ruby": {
@@ -5737,17 +5327,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 36,
-        "uds-rails": 44,
-        "uds-sinatra": 41
+        "sinatra41": 36
       }
     },
     "TRACE_STATS_COMPUTATION": {
       "*": 54.509523809523806,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.333333333333332,
@@ -5755,8 +5342,7 @@
         "echo": 24,
         "gin": 25,
         "net-http": 24,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.46666666666667,
@@ -5772,7 +5358,6 @@
         "spring-boot-payara": 80,
         "spring-boot-undertow": 55,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 68,
         "vertx3": 46,
         "vertx4": 47
       },
@@ -5781,8 +5366,7 @@
         "express4": 28,
         "express4-typescript": 29,
         "express5": 28,
-        "nextjs": 27,
-        "uds-express4": 36
+        "nextjs": 27
       },
       "php": {
         "*": 36.333333333333336,
@@ -5819,7 +5403,6 @@
         "fastapi": 31,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 46,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -5833,17 +5416,14 @@
         "sinatra14": 130,
         "sinatra22": 130,
         "sinatra32": 126,
-        "sinatra41": 129,
-        "uds-rails": 135,
-        "uds-sinatra": 133
+        "sinatra41": 129
       }
     },
     "TRACING_CONFIG_EMPTY": {
       "*": 41.61054421768707,
       "dotnet": {
         "*": 68,
-        "poc": 67,
-        "uds": 69
+        "poc": 67
       },
       "golang": {
         "*": 25.833333333333332,
@@ -5851,8 +5431,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 26,
-        "uds-echo": 27
+        "net-http-orchestrion": 26
       },
       "java": {
         "*": 55.53333333333333,
@@ -5868,7 +5447,6 @@
         "spring-boot-payara": 80,
         "spring-boot-undertow": 57,
         "spring-boot-wildfly": 70,
-        "uds-spring-boot": 67,
         "vertx3": 45,
         "vertx4": 47
       },
@@ -5877,8 +5455,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 27,
-        "nextjs": 27,
-        "uds-express4": 35
+        "nextjs": 27
       },
       "php": {
         "*": 36.083333333333336,
@@ -5915,7 +5492,6 @@
         "fastapi": 31,
         "flask-poc": 44,
         "python3.12": 33,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -5929,17 +5505,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 37,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 36
       }
     },
     "TRACING_CONFIG_NONDEFAULT": {
       "*": 55.23367346938776,
       "dotnet": {
         "*": 83,
-        "poc": 82,
-        "uds": 84
+        "poc": 82
       },
       "golang": {
         "*": 39.333333333333336,
@@ -5947,8 +5520,7 @@
         "echo": 40,
         "gin": 39,
         "net-http": 38,
-        "net-http-orchestrion": 39,
-        "uds-echo": 41
+        "net-http-orchestrion": 39
       },
       "java": {
         "*": 68.73333333333333,
@@ -5964,7 +5536,6 @@
         "spring-boot-payara": 97,
         "spring-boot-undertow": 68,
         "spring-boot-wildfly": 84,
-        "uds-spring-boot": 82,
         "vertx3": 59,
         "vertx4": 59
       },
@@ -5973,8 +5544,7 @@
         "express4": 52,
         "express4-typescript": 50,
         "express5": 40,
-        "nextjs": 39,
-        "uds-express4": 60
+        "nextjs": 39
       },
       "php": {
         "*": 51.25,
@@ -6011,7 +5581,6 @@
         "fastapi": 45,
         "flask-poc": 46,
         "python3.12": 45,
-        "uds-flask": 46,
         "uwsgi-poc": 45
       },
       "ruby": {
@@ -6025,17 +5594,14 @@
         "sinatra14": 50,
         "sinatra22": 51,
         "sinatra32": 49,
-        "sinatra41": 47,
-        "uds-rails": 60,
-        "uds-sinatra": 50
+        "sinatra41": 47
       }
     },
     "TRACING_CONFIG_NONDEFAULT_2": {
       "*": 55.56139455782313,
       "dotnet": {
         "*": 84,
-        "poc": 83,
-        "uds": 85
+        "poc": 83
       },
       "golang": {
         "*": 40,
@@ -6043,8 +5609,7 @@
         "echo": 39,
         "gin": 39,
         "net-http": 40,
-        "net-http-orchestrion": 39,
-        "uds-echo": 42
+        "net-http-orchestrion": 39
       },
       "java": {
         "*": 70.13333333333334,
@@ -6060,7 +5625,6 @@
         "spring-boot-payara": 102,
         "spring-boot-undertow": 70,
         "spring-boot-wildfly": 83,
-        "uds-spring-boot": 83,
         "vertx3": 60,
         "vertx4": 61
       },
@@ -6069,8 +5633,7 @@
         "express4": 42,
         "express4-typescript": 41,
         "express5": 41,
-        "nextjs": 39,
-        "uds-express4": 50
+        "nextjs": 39
       },
       "php": {
         "*": 50.875,
@@ -6107,7 +5670,6 @@
         "fastapi": 44,
         "flask-poc": 58,
         "python3.12": 45,
-        "uds-flask": 61,
         "uwsgi-poc": 53
       },
       "ruby": {
@@ -6121,17 +5683,14 @@
         "sinatra14": 51,
         "sinatra22": 50,
         "sinatra32": 49,
-        "sinatra41": 46,
-        "uds-rails": 59,
-        "uds-sinatra": 50
+        "sinatra41": 46
       }
     },
     "TRACING_CONFIG_NONDEFAULT_3": {
       "*": 41.65663265306123,
       "dotnet": {
         "*": 68.5,
-        "poc": 67,
-        "uds": 70
+        "poc": 67
       },
       "golang": {
         "*": 25.333333333333332,
@@ -6139,8 +5698,7 @@
         "echo": 25,
         "gin": 25,
         "net-http": 26,
-        "net-http-orchestrion": 25,
-        "uds-echo": 26
+        "net-http-orchestrion": 25
       },
       "java": {
         "*": 55.86666666666667,
@@ -6156,7 +5714,6 @@
         "spring-boot-payara": 83,
         "spring-boot-undertow": 56,
         "spring-boot-wildfly": 69,
-        "uds-spring-boot": 69,
         "vertx3": 46,
         "vertx4": 47
       },
@@ -6165,8 +5722,7 @@
         "express4": 27,
         "express4-typescript": 28,
         "express5": 28,
-        "nextjs": 27,
-        "uds-express4": 36
+        "nextjs": 27
       },
       "php": {
         "*": 36.458333333333336,
@@ -6203,7 +5759,6 @@
         "fastapi": 31,
         "flask-poc": 43,
         "python3.12": 33,
-        "uds-flask": 45,
         "uwsgi-poc": 40
       },
       "ruby": {
@@ -6217,17 +5772,14 @@
         "sinatra14": 41,
         "sinatra22": 41,
         "sinatra32": 36,
-        "sinatra41": 36,
-        "uds-rails": 45,
-        "uds-sinatra": 44
+        "sinatra41": 36
       }
     },
     "TRACING_CONFIG_NONDEFAULT_4": {
       "*": 87.65051020408164,
       "dotnet": {
         "*": 79,
-        "poc": 78,
-        "uds": 80
+        "poc": 78
       },
       "golang": {
         "*": 117.66666666666667,
@@ -6235,8 +5787,7 @@
         "echo": 117,
         "gin": 117,
         "net-http": 117,
-        "net-http-orchestrion": 118,
-        "uds-echo": 119
+        "net-http-orchestrion": 118
       },
       "java": {
         "*": 100.2,
@@ -6252,7 +5803,6 @@
         "spring-boot-payara": 97,
         "spring-boot-undertow": 69,
         "spring-boot-wildfly": 80,
-        "uds-spring-boot": 80,
         "vertx3": 116,
         "vertx4": 118
       },
@@ -6261,8 +5811,7 @@
         "express4": 40,
         "express4-typescript": 39,
         "express5": 27,
-        "nextjs": 26,
-        "uds-express4": 47
+        "nextjs": 26
       },
       "php": {
         "*": 76.29166666666667,
@@ -6299,7 +5848,6 @@
         "fastapi": 36,
         "flask-poc": 48,
         "python3.12": 37,
-        "uds-flask": 51,
         "uwsgi-poc": 44
       },
       "ruby": {
@@ -6313,9 +5861,96 @@
         "sinatra14": 203,
         "sinatra22": 204,
         "sinatra32": 203,
-        "sinatra41": 203,
-        "uds-rails": 56,
-        "uds-sinatra": 209
+        "sinatra41": 203
+      }
+    },
+    "UDS": {
+      "*": 61.68656462585034,
+      "dotnet": {
+        "*": 87.5,
+        "poc": 87
+      },
+      "golang": {
+        "*": 45,
+        "chi": 45,
+        "echo": 45,
+        "gin": 45,
+        "net-http": 44,
+        "net-http-orchestrion": 45
+      },
+      "java": {
+        "*": 75,
+        "akka-http": 67,
+        "jersey-grizzly2": 68,
+        "play": 70,
+        "ratpack": 66,
+        "resteasy-netty3": 65,
+        "spring-boot": 76,
+        "spring-boot-3-native": 60,
+        "spring-boot-jetty": 76,
+        "spring-boot-openliberty": 93,
+        "spring-boot-payara": 100,
+        "spring-boot-undertow": 75,
+        "spring-boot-wildfly": 88,
+        "vertx3": 67,
+        "vertx4": 67
+      },
+      "nodejs": {
+        "*": 48.8,
+        "express4": 47,
+        "express4-typescript": 47,
+        "express5": 48,
+        "nextjs": 46
+      },
+      "php": {
+        "*": 55.708333333333336,
+        "apache-mod-7.0": 55,
+        "apache-mod-7.0-zts": 55,
+        "apache-mod-7.1": 56,
+        "apache-mod-7.1-zts": 55,
+        "apache-mod-7.2": 56,
+        "apache-mod-7.2-zts": 55,
+        "apache-mod-7.3": 55,
+        "apache-mod-7.3-zts": 56,
+        "apache-mod-7.4": 55,
+        "apache-mod-7.4-zts": 55,
+        "apache-mod-8.0": 55,
+        "apache-mod-8.0-zts": 55,
+        "apache-mod-8.1": 55,
+        "apache-mod-8.1-zts": 56,
+        "apache-mod-8.2": 56,
+        "apache-mod-8.2-zts": 55,
+        "php-fpm-7.0": 57,
+        "php-fpm-7.1": 56,
+        "php-fpm-7.2": 57,
+        "php-fpm-7.3": 56,
+        "php-fpm-7.4": 57,
+        "php-fpm-8.0": 56,
+        "php-fpm-8.1": 57,
+        "php-fpm-8.2": 56,
+        "php-fpm-8.5": 56
+      },
+      "python": {
+        "*": 56.714285714285715,
+        "django-poc": 52,
+        "django-py3.13": 52,
+        "fastapi": 52,
+        "flask-poc": 63,
+        "python3.12": 53,
+        "uwsgi-poc": 59
+      },
+      "ruby": {
+        "*": 63.083333333333336,
+        "rack": 60,
+        "rails42": 59,
+        "rails52": 59,
+        "rails61": 59,
+        "rails72": 61,
+        "rails80": 60,
+        "sinatra14": 61,
+        "sinatra22": 61,
+        "sinatra32": 75,
+        "sinatra41": 59
       }
     }
   }

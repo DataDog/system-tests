@@ -154,7 +154,12 @@ These can be used to debug the test case.
 The output also contains the commands used to build and run the containers which can be run manually to debug the issue
 further.
 
-The logs are contained in this folder:  `./logs_parametric`
+The logs are contained in this folder:  `./logs_parametric`. For each test, `outputs/<TestClass>/<test_name>/` holds:
+
+- `server_log.log`: the output of the library server container
+- `tracer_logs/`: the tracer log files, copied from the container once it is stopped (the folder set by
+  `DD_TRACE_LOG_DIRECTORY`, or `/var/log/datadog` if it is not set). Only present if the tracer wrote log files,
+  e.g. the .NET tracer.
 
 ## Troubleshooting
 
@@ -230,7 +235,7 @@ Options use the Node helper's names (`distributionChannel`, `apiKey`, `clientTok
 
 The shared `mocked_backend` fixture serves these protobuf responses. Import shared FFE constants and fixture helpers from `utils.mocked_backend.ffe`. On the server distribution endpoint, explicitly accepting `application/protobuf` selects protobuf, including in comma-separated `Accept` lists with a positive quality value. Wildcard-only requests and existing agentless provider tests continue to receive JSON.
 
-Use `mocked_backend.client.ffe_set_response` or `mocked_backend.client.ffe_set_responses` with `response_format="protobuf"` to configure these responses; the default format is JSON. Each format has an independent response timeline, and controls reject response IDs unsupported by the selected format. `mocked_backend.client.ffe_reset` resets both timelines and the shared request history, serves the root UFC again instead of an `ffe_use_suite` suite, and clears `ffe_set_flag_selection_ignored_reason`. Use `mocked_backend.ffe_get_requests` to inspect paths, queries, and headers without including fixture control traffic.
+Use `mocked_backend.client.ffe_set_response` or `mocked_backend.client.ffe_set_responses` with `response_format="protobuf"` to configure these responses; the default format is JSON. The standalone precomputed-fetch tests use `response_format="precomputed"` for the separate POST response timeline. Each format has an independent response timeline, and controls reject response IDs unsupported by the selected format. `mocked_backend.client.ffe_reset` resets all timelines and the shared request history, serves the root UFC again instead of an `ffe_use_suite` suite, and clears `ffe_set_flag_selection_ignored_reason`. Use `mocked_backend.ffe_get_requests` to inspect paths, queries, headers, and precomputed POST bodies without including fixture control traffic.
 
 The protobuf response IDs `selection_ignored_empty`, `selection_ignored_tag_load_failed`, and `selection_ignored_unknown` return the full rules fixture with a `DD-Flag-Selection-Ignored` header set to an empty string, `tag_load_failed`, or `future_reason`, respectively. Use these shared responses to test selection diagnostics without replacing the rules endpoint handler. The `valid` response omits the header.
 

@@ -108,13 +108,18 @@ def test_execution_time_does_not_log_exact_match() -> None:
 
 
 @scenarios.test_the_test
-def test_ipv6_is_not_supported_for_uds_weblogs():
+def test_uds_scenario_is_supported_for_dd_trace_weblogs():
     def _is_supported(weblog: WeblogMetaData, scenario: Scenario) -> bool:
         return weblog.support_scenario(scenario.name, scenario.weblog_categories)
 
-    assert not _is_supported(get_weblog("dotnet", "uds"), scenarios.ipv6)
-    assert not _is_supported(get_weblog("python", "uds-flask"), scenarios.ipv6)
+    assert _is_supported(get_weblog("dotnet", "poc"), scenarios.uds)
+    assert _is_supported(get_weblog("python", "flask-poc"), scenarios.uds)
+    assert not _is_supported(get_weblog("cpp_kong", "kong"), scenarios.uds)
     assert _is_supported(get_weblog("python", "flask-poc"), scenarios.ipv6)
+    assert scenarios.uds.use_uds is True
+    assert scenarios.uds.uds_mode is True
+    assert scenarios.default.use_uds is False
+    assert scenarios.default.uds_mode is False
 
 
 @scenarios.test_the_test
@@ -132,6 +137,18 @@ def test_fiber_v2_orchestrion_weblog() -> None:
     assert jobs[0]["weblog"] == weblog.name
     assert jobs[0]["weblog_build_required"]
     assert jobs[0]["scenarios"] == ["DEFAULT"]
+
+
+@scenarios.test_the_test
+def test_get_endtoend_definitions_filters_scenarios_by_library():
+    # OTEL_INTEGRATIONS.get_libraries() is {"python_otel", "java_otel"}
+    scenario_map = {"endtoend": [scenarios.otel_integrations]}
+
+    defs = get_endtoend_definitions("python_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert len(defs["endtoend_defs"]["parallel_jobs"]) > 0
+
+    defs = get_endtoend_definitions("nodejs_otel", scenario_map, [], "dev", 200000, 256, "123", "")
+    assert defs["endtoend_defs"]["parallel_jobs"] == []
 
 
 @scenarios.test_the_test

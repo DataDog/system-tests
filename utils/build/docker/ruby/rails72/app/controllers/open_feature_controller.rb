@@ -10,7 +10,12 @@ class OpenFeatureController < ApplicationController
     render json: {error: e.message}, status: :internal_server_error
   end
 
+  def provider_events
+    render json: {events: OpenFeatureProviderEvents.all}
+  end
+
   def evaluate
+    response.set_header('X-System-Tests-Runtime-Id', Datadog::Core::Environment::Identity.id)
     client = OpenFeature::SDK.build_client
 
     payload = JSON.parse(request.body.string)

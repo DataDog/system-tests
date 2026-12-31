@@ -51,6 +51,16 @@ app.post('/stream', async (req, res) => {
   res.json({ response });
 });
 
-app.listen(process.env.FRAMEWORK_TEST_CLIENT_SERVER_PORT || 80, () => {
+const server = app.listen(process.env.FRAMEWORK_TEST_CLIENT_SERVER_PORT || 80, () => {
   console.log('Server is running on port 3000');
+});
+
+process.once('SIGTERM', () => {
+  server.close((error) => {
+    if (error) {
+      console.error('Failed to close server during SIGTERM:', error);
+      process.exitCode = 1;
+    }
+  });
+  server.closeIdleConnections?.();
 });

@@ -7,12 +7,16 @@ receivers:
 
 exporters:
   datadog:
+    # Nothing from the machine running the tests may reach the output: with a fixed hostname, the exporter doesn't
+    # detect it (from the cloud metadata services, among others), and the host metadata, describing that machine,
+    # is not sent
+    hostname: ${COLLECTOR_HOSTNAME}
+    host_metadata:
+      enabled: false
     api:
       key: ${DD_API_KEY}
       site: ${DD_SITE}
       fail_on_invalid_key: true
-    tls:
-      insecure_skip_verify: true #else it fails the handshake
     metrics:
       instrumentation_scope_metadata_as_tags: true
 
