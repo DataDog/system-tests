@@ -995,8 +995,17 @@ def _add_environment_extra_hosts(container: TestedContainer) -> None:
     } or None
 
 
+ADP_IMAGE = "datadog/agent-data-plane-dev:v162656583-6c557460"
+"""Agent Data Plane (ADP) from DataDog/saluki main at 6c557460357, on the Saluki pipeline 162656583"""
+
+ADP_AGENT_IMAGE = "system-tests/agent-adp:local"
+"""The classic agent image with ADP_IMAGE in it, built from utils/build/docker/agent/adp"""
+
+
 class AgentContainer(TestedContainer):
     apm_receiver_port: int = 8127
+    trace_agent_receiver_port: int = 8128
+    """With ADP, ADP serves apm_receiver_port, and the trace-agent listens on this port behind it"""
     dogstatsd_port: int = 8125
     agent_version: Version
 
@@ -1059,7 +1068,26 @@ class AgentContainer(TestedContainer):
                 '--header "Content-Type: application/json" --data "{}" http://localhost:4318/v1/traces && '
                 f"{healthcheck_test}'"
             )
-        elif agent_image_variant != "classic":
+        elif agent_image_variant == "classic":
+            # ADP serves the trace intake endpoints and processes the traces itself. It proxies every other endpoint
+            # to the trace-agent behind it. Only the trace pipeline of ADP runs.
+            environment.update(
+                {
+                    "DD_DATA_PLANE_ENABLED": "true",
+                    "DD_DATA_PLANE_DOGSTATSD_ENABLED": "false",
+                    "DD_DATA_PLANE_OTLP_ENABLED": "false",
+                    "DD_DATA_PLANE_EXPERIMENTAL_APM_ENABLED": "true",
+                    "DD_DATA_PLANE_EXPERIMENTAL_APM_NATIVE_TRACE_INTAKE": "true",
+                    "DD_DATA_PLANE_EXPERIMENTAL_APM_PROXY_DESTINATION": f"http://127.0.0.1:{self.trace_agent_receiver_port}",
+                    # ADP takes over the receiver that the core agent configures (DD_APM_RECEIVER_*). Only the
+                    # trace-agent reads TRACE_AGENT_DD_APM_RECEIVER_*, as DD_APM_RECEIVER_*, and listens behind ADP
+                    # (see utils/build/docker/agent/adp/trace-run).
+                    "DD_APM_RECEIVER_SOCKET": "/var/run/datadog/adp-apm.socket",
+                    "TRACE_AGENT_DD_APM_RECEIVER_PORT": str(self.trace_agent_receiver_port),
+                    "TRACE_AGENT_DD_APM_RECEIVER_SOCKET": "/var/run/datadog/apm.socket",
+                }
+            )
+        else:
             raise ValueError(f"Unsupported agent_image_variant: {agent_image_variant!r}")
 
         super().__init__(
@@ -1082,7 +1110,35 @@ class AgentContainer(TestedContainer):
             },
         )
 
+        self.adp_base_image: str | None = None
+        """The agent image that ADP_AGENT_IMAGE adds ADP to: the image the classic variant would run without ADP"""
+        if agent_image_variant == "classic":
+            self.adp_base_image = self.image.name
+            self.image = ImageInfo(ADP_AGENT_IMAGE, local_image_only=True)
+
+    def get_image_list(self, library: str, weblog: str) -> list[str]:
+        if self.adp_base_image is None:
+            return super().get_image_list(library, weblog)
+
+        # the images that ADP_AGENT_IMAGE is built from
+        return [self.adp_base_image, mirror_image(ADP_IMAGE)]
+
+    def _build_adp_agent_image(self) -> None:
+        assert self.adp_base_image is not None
+        # like the base image, ADP comes from the image mirror when it is enabled (USE_IMAGE_MIRROR)
+        adp_image = mirror_image(ADP_IMAGE)
+        logger.stdout(f"Build {ADP_AGENT_IMAGE} from {self.adp_base_image} and {adp_image}")
+        get_docker_client().images.build(
+            path="utils/build/docker/agent/adp",
+            tag=ADP_AGENT_IMAGE,
+            buildargs={"AGENT_IMAGE": self.adp_base_image, "ADP_IMAGE": adp_image},
+            rm=True,
+        )
+
     def configure(self, *, host_log_folder: str, replay: bool):
+        if self.adp_base_image is not None and not replay:
+            self._build_adp_agent_image()
+
         super().configure(host_log_folder=host_log_folder, replay=replay)
 
         # read from the image, so that the version is known before the agent starts
