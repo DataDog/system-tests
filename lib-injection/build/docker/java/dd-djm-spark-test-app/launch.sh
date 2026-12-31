@@ -18,7 +18,7 @@ fi
 $SPARK_HOME/bin/spark-submit   \
 --class org.apache.spark.examples.SparkPi  \
  --master k8s://https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT   \
- --conf spark.kubernetes.container.image=apache/spark:3.4.4  \
+ --conf spark.kubernetes.container.image=235494822917.dkr.ecr.us-east-1.amazonaws.com/system-tests/third-party/docker.io/apache/spark:3.4.4@sha256:1a506cfa2b24428d635194dacc97fb043092b61fa9f4543ffc2a67f864c308cf  \
  --deploy-mode cluster  \
  --conf spark.kubernetes.namespace=default   \
  --conf spark.kubernetes.executor.deleteOnTermination=false   \

@@ -634,5 +634,4 @@ def get_nodejs_iast_file_paths() -> dict[str, str]:
         "express4-typescript": "iast.ts",
         "express5": "iast/index.js",
         "fastify": "iast/index.js",
-        "uds-express4": "iast/index.js",
     }

@@ -10,7 +10,6 @@ import sys
 import typing
 from pathlib import Path
 
-import fastapi
 from fastapi import Cookie
 from fastapi import FastAPI
 from fastapi import Form
@@ -43,20 +42,16 @@ import ddtrace
 from ddtrace.appsec import trace_utils as appsec_trace_utils
 from ddtrace.constants import MANUAL_DROP_KEY
 from ddtrace.constants import MANUAL_KEEP_KEY
+from ddtrace.internal import telemetry
 from openfeature import api
 from ddtrace.openfeature import DataDogProvider
 from openfeature.evaluation_context import EvaluationContext
 
 try:
-    from ddtrace._trace.pin import Pin
     from ddtrace.trace import tracer
 except ImportError:
-    try:
-        from ddtrace.trace import Pin
-        from ddtrace.trace import tracer
-    except ImportError:
-        from ddtrace import Pin
-        from ddtrace import tracer
+    from ddtrace import tracer
+
 
 ddtrace.patch_all(urllib3=True)
 
@@ -1323,7 +1318,7 @@ async def view_iast_xss_secure(param: typing.Annotated[str, Form()]):
 @app.get("/createextraservice", response_class=PlainTextResponse)
 def create_extra_service(serviceName: str = ""):
     if serviceName:
-        Pin.override(fastapi, service=serviceName)
+        tracer.trace("extra.service", service=serviceName).finish()
     return "OK"
 
 
@@ -1473,3 +1468,18 @@ async def stripe_webhook(request: Request):
         return JSONResponse(event.data.object)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=403)
+
+
+@app.get("/flush", response_class=PlainTextResponse)
+def flush():
+    # NOTE: If anything needs to be flushed here before the test suite ends,
+    #       this is the place to do it.
+    #       See https://github.com/DataDog/system-tests/blob/main/docs/edit/flushing.md
+    # shutdown() flushes all finished traces/processors and stops the writer so the
+    # in-flight /flush span itself is not emitted after app_shutdown() disables telemetry.
+    tracer.shutdown()
+    # app_shutdown() sends a force flush with an app-closing event so the agent
+    # finalises the telemetry batch, then disables the writer (safe: /flush is
+    # called only once, at the end of the test suite).
+    telemetry.telemetry_writer.app_shutdown()
+    return "OK"

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using RabbitMQ.Client;
@@ -83,12 +84,22 @@ public class RabbitMQHelper : IDisposable
         Console.WriteLine($"[rabbitmq] Exchange publish {exchange}:{routingKey} -> {message}");
     }
 
-    public void DirectPublish(string routingKey, string message)
+    public void DirectPublish(string routingKey, string message, Dictionary<string, string>? headers = null)
     {
+        IBasicProperties? props = null;
+        if (headers != null && headers.Count > 0)
+        {
+            props = _channel.CreateBasicProperties();
+            props.Headers = new Dictionary<string, object>();
+            foreach (var kv in headers)
+            {
+                props.Headers[kv.Key] = kv.Value;
+            }
+        }
         _channel.BasicPublish(
             $"",
             routingKey,
-            null,
+            props,
             Encoding.UTF8.GetBytes(message)
         );
 
@@ -97,10 +108,15 @@ public class RabbitMQHelper : IDisposable
 
     public void AddListener(string queue, Action<string> proc)
     {
+        AddListenerWithHeaders(queue, (body, _) => proc(body));
+    }
+
+    public void AddListenerWithHeaders(string queue, Action<string, IDictionary<string, object>?> proc)
+    {
         var consumer = new EventingBasicConsumer(_channel);
         consumer.Received += (channel, ea) =>
         {
-            proc(Encoding.UTF8.GetString(ea.Body.ToArray()));
+            proc(Encoding.UTF8.GetString(ea.Body.ToArray()), ea.BasicProperties?.Headers);
         };
 
         _channel.BasicConsume(queue, true, consumer);

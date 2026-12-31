@@ -8,6 +8,7 @@ gem 'puma', '~> 6.0'
 gem 'bootsnap', require: false
 # Tracer related dependencies
 gem 'rdkafka', '~> 0.21.0'
+gem 'bunny', '~> 2.24'
 # AppSec related dependencies
 gem 'devise', '~> 4.9'
 gem 'faraday', '~> 2.13.0'
@@ -18,4 +19,5 @@ group :development do
 end
 
 gem 'dogstatsd-ruby'
+gem 'grpc', '~> 1.76'
 gem 'datadog', '~> 2.0', require: 'datadog/auto_instrument'

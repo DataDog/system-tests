@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://app.datadoghq.com/api/v2/ai-guard/evaluate",
+    "headers": {
+      "Content-Type": "application/json",
+      "dd-ai-guard-version": "4.18.0rc1",
+      "dd-ai-guard-source": "SDK",
+      "dd-ai-guard-language": "python",
+      "datadog-entity-id": "in-57881",
+      "Content-Length": "2651"
+    },
+    "body": "{\"data\": {\"attributes\": {\"messages\": [{\"role\": \"user\", \"content\": \"Use the ask_wiki_question tool of the deepwiki MCP server to ask, about the repository modelcontextprotocol/modelcontextprotocol, what the Model Context Protocol is. Answer in one sentence.\"}, {\"role\": \"assistant\", \"tool_calls\": [{\"id\": \"mcp_0c50f2b77ebb46ae016b118c7564c087d2826ab3ad993575d0\", \"function\": {\"name\": \"ask_wiki_question\", \"arguments\": \"{\\\"repoName\\\":\\\"modelcontextprotocol/modelcontextprotocol\\\",\\\"question\\\":\\\"What is the Model Context Protocol?\\\"}\"}, \"mcp\": {\"server_id\": \"mcp_1\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"mcp_0c50f2b77ebb46ae016b118c7564c087d2826ab3ad993575d0\", \"content\": \"You\\u2019re asking what the `Model Context Protocol (MCP)` defined in the `modelcontextprotocol/modelcontextprotocol` repository is. MCP is an open standard that gives AI applications a consistent way to connect to external data, tools, and workflows. \\n\\n## How it works\\n\\nAn AI application acts as an MCP **host**, managing clients that connect to MCP **servers**. Servers can provide **resources** (contextual data), **tools** (functions the AI can use), and **prompts** (reusable templates). \\n\\nMCP standardizes the messages and their meaning using JSON-RPC 2.0, while supporting different ways to communicate, including local standard input/output and Streamable HTTP. It standardizes context exchange; it does not prescribe how an AI application uses an LLM or manages context. \\n\\n## Notes\\n\\nMCP is a protocol, not a particular AI assistant or server; the repository contains its specification, schema, and documentation. \\n\\nWiki pages you might want to explore:\\n- [Overview (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#1)\\n- [Architecture and Core Concepts (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.1)\\n- [Connection Lifecycle and Capabilities (modelcontextprotocol/modelcontextprotocol)](/wiki/modelcontextprotocol/modelcontextprotocol#2.4)\\n\\nView this search on DeepWiki: https://deepwiki.com/search/4f7f49d4-7272-4970-ac1c-563288781bb5\\n\"}, {\"role\": \"assistant\", \"content\": \"The Model Context Protocol (MCP) is an open standard that enables AI applications to consistently connect to external data, tools, and workflows by standardizing communication between AI hosts and resource/tool providers using JSON-RPC 2.0.\"}], \"meta\": {\"service\": \"openai\", \"env\": null}, \"mcp_servers\": [{\"id\": \"mcp_1\", \"managed_by\": \"provider\", \"transport\": \"unknown\", \"tools\": {\"ask_wiki_question\": \"ask_wiki_question\"}, \"name\": \"deepwiki\", \"url\": \"https://mcp.deepwiki.com/mcp\"}]}}}"
+  },
+  "response": {
+    "status": {
+      "code": 200,
+      "message": "OK"
+    },
+    "headers": {
+      "content-security-policy": "frame-ancestors 'self'; report-uri https://logs.browser-intake-datadoghq.com/api/v2/logs?dd-api-key=pube4f163c23bbf91c16b8f57f56af9fc58&dd-evp-origin=content-security-policy&ddsource=csp-report&ddtags=site%3Adatadoghq.com",
+      "content-type": "application/vnd.api+json",
+      "vary": "Accept-Encoding",
+      "x-frame-options": "SAMEORIGIN",
+      "content-length": "315",
+      "date": "Thu, 03 Dec 2026 15:36:31 GMT",
+      "x-ratelimit-limit": "700",
+      "x-ratelimit-period": "60",
+      "x-ratelimit-remaining": "698",
+      "x-ratelimit-reset": "29",
+      "x-ratelimit-name": "ai_guard_evaluate_per_org",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+    },
+    "body": "{\"data\":{\"id\":\"c622a069-42bf-415f-89f6-6744ba1a7d7e\",\"type\":\"evaluations\",\"attributes\":{\"action\":\"ALLOW\",\"extra_tags\":[{\"key\":\"ai_guard.evaluate_id\",\"value\":\"c622a069-42bf-415f-89f6-6744ba1a7d7e\"}],\"global_prob\":0.00051116943359375,\"is_blocking_enabled\":false,\"reason\":\"No rule match.\",\"tag_probs\":null,\"tags\":[]}}}"
+  }
+}

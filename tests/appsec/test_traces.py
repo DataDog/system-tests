@@ -66,13 +66,15 @@ class Test_AppSecEventSpanTags:
     """AppSec correctly fill span tags."""
 
     def setup_custom_span_tags(self):
-        weblog.get("/waf", params={"key": "\n :"})  # rules.http_protocol_violation.crs_921_160
-        weblog.get("/waf", headers={"random-key": "acunetix-user-agreement"})  # rules.security_scanner.crs_913_110
+        self.requests = [
+            weblog.get("/waf", params={"key": "\n :"}),  # rules.http_protocol_violation.crs_921_160
+            weblog.get("/waf", headers={"random-key": "acunetix-user-agreement"}),  # rules.security_scanner.crs_913_110
+        ]
 
     def test_custom_span_tags(self):
         """AppSec should store in all APM spans some tags when enabled."""
 
-        spans = [span for _, span in interfaces.library.get_root_spans()]
+        spans = [span for request in self.requests for _, span in interfaces.library.get_root_spans(request=request)]
         assert spans, "No root spans to validate"
         spans = [s for s in spans if s.get("type") in ("web", "serverless")]
         assert spans, "No spans of type web or serverless to validate"
@@ -137,7 +139,8 @@ class Test_AppSecObfuscator:
 
     SECRET_VALUE_WITH_SENSITIVE_KEY = "this-is-a-very-secret-value-having-the-attack"
     SECRET_VALUE_WITH_NON_SENSITIVE_KEY = "not-a-sensitive-cookie-value-having-an-select-pg_sleep-attack"
-    VALUE_WITH_SECRET = "BEARER lwqjedqwdoqwidmoqwndun32i"
+    SECRET_TOKEN = "lwqjedqwdoqwidmoqwndun32i"
+    VALUE_WITH_SECRET = f"BEARER {SECRET_TOKEN}"
 
     SECRET_VALUE_WITH_SENSITIVE_KEY_CUSTOM = "this-is-a-very-sensitive-cookie-value-having-the-aaaa-attack"
     SECRET_VALUE_WITH_NON_SENSITIVE_KEY_CUSTOM = "not-a-sensitive-cookie-value-having-an-bbbb-attack"
@@ -204,7 +207,8 @@ class Test_AppSecObfuscator:
         # and matches an XSS attack. It contains an access token secret we shouldn't have in the event.
 
         def validate_appsec_span_tags(span: DataDogLibrarySpan, appsec_data: dict):  # noqa: ARG001
-            assert not nested_lookup(self.VALUE_WITH_SECRET, appsec_data, look_in_keys=True), (
+            # The space before the token can be URL-encoded
+            assert not nested_lookup(self.SECRET_TOKEN, appsec_data, look_in_keys=True), (
                 "The security events contain the secret value that should be obfuscated"
             )
 

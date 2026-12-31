@@ -59,9 +59,11 @@ import io.opentracing.util.GlobalTracer;
 import ognl.Ognl;
 import ognl.OgnlException;
 import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.event.EventListener;
@@ -148,6 +150,9 @@ import static java.util.Collections.emptyMap;
 public class App {
 
     private final CryptoExamples cryptoExamples = new CryptoExamples();
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     CassandraConnector cassandra;
     MongoClient mongoClient;
@@ -568,10 +573,17 @@ public class App {
     }
 
     @RequestMapping("/kafka/produce")
-    ResponseEntity<String> kafkaProduce(@RequestParam(required = true) String topic) {
+    ResponseEntity<String> kafkaProduce(
+        @RequestParam(required = true) String topic,
+        @RequestParam(required = false) String headers
+    ) {
         KafkaConnector kafka = new KafkaConnector(topic);
         try {
-            kafka.produceMessageWithoutNewThread("DistributedTracing from Java");
+            Map<String, String> customHeaders = null;
+            if (headers != null && !headers.isEmpty()) {
+                customHeaders = new ObjectMapper().readValue(headers, new TypeReference<Map<String, String>>() {});
+            }
+            kafka.produceMessageWithoutNewThread("DistributedTracing from Java", customHeaders);
         } catch (Exception e) {
             System.out.println("[kafka] Failed to start producing message...");
             e.printStackTrace();
@@ -581,7 +593,11 @@ public class App {
     }
 
     @RequestMapping("/kafka/consume")
-    ResponseEntity<String> kafkaConsume(@RequestParam(required = true) String topic, @RequestParam(required = false) Integer timeout) {
+    ResponseEntity<?> kafkaConsume(
+        @RequestParam(required = true) String topic,
+        @RequestParam(required = false) Integer timeout,
+        @RequestParam(required = false, name = "downstream_url") String downstreamUrl
+    ) {
         KafkaConnector kafka = new KafkaConnector(topic);
         if (timeout == null) {
             timeout = Integer.MAX_VALUE;
@@ -589,10 +605,12 @@ public class App {
             // convert from seconds to ms
             timeout *= 1000;
         }
-        boolean consumed = false;
         try {
-            consumed = kafka.consumeMessageWithoutNewThread(timeout);
-            return consumed ? new ResponseEntity<>("consume ok", HttpStatus.OK) : new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
+            Map<String, Object> result = kafka.consumeMessageWithDetails(timeout, downstreamUrl);
+            if (result != null) {
+                return ResponseEntity.ok(result);
+            }
+            return new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
             System.out.println("[kafka] Failed to start consuming message...");
             e.printStackTrace();
@@ -716,11 +734,18 @@ public class App {
     }
 
     @RequestMapping("/rabbitmq/produce")
-    ResponseEntity<String> rabbitmqProduce(@RequestParam(required = true) String queue, @RequestParam(required = true) String exchange) {
+    ResponseEntity<String> rabbitmqProduce(
+        @RequestParam(required = true) String queue,
+        @RequestParam(required = true) String exchange,
+        @RequestParam(required = false) String headers
+    ) {
         RabbitmqConnector rabbitmq = new RabbitmqConnector();
         try {
-            Thread produceThread = rabbitmq.startProducingMessageWithQueue("RabbitMQ Context Propagation Test from Java", queue, exchange);
-            produceThread.join(this.PRODUCE_CONSUME_THREAD_TIMEOUT);
+            Map<String, String> customHeaders = null;
+            if (headers != null && !headers.isEmpty()) {
+                customHeaders = new ObjectMapper().readValue(headers, new TypeReference<Map<String, String>>() {});
+            }
+            rabbitmq.produceMessageWithQueue("RabbitMQ Context Propagation Test from Java", queue, exchange, customHeaders);
         } catch (Exception e) {
             System.out.println("[RabbitMQ] Failed to start producing message...");
             e.printStackTrace();
@@ -730,17 +755,17 @@ public class App {
     }
 
     @RequestMapping("/rabbitmq/consume")
-    ResponseEntity<String> rabbitmqConsume(
+    ResponseEntity<?> rabbitmqConsume(
         @RequestParam(required = true) String queue,
         @RequestParam(required = true) String exchange,
-        @RequestParam(required = false) Integer timeout
+        @RequestParam(required = false) Integer timeout,
+        @RequestParam(required = false, name = "downstream_url") String downstreamUrl
     ) {
         RabbitmqConnector rabbitmq = new RabbitmqConnector();
         if (timeout == null) timeout = 60;
-        boolean consumed = false;
         try {
-            consumed = rabbitmq.startConsumingMessagesWithQueue(queue, exchange, timeout).get();
-            return consumed ? new ResponseEntity<>("consume ok", HttpStatus.OK) : new ResponseEntity<>("consume timed out", HttpStatus.BAD_REQUEST);
+            Map<String, Object> result = rabbitmq.consumeMessageWithDetails(queue, exchange, timeout, downstreamUrl);
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             System.out.println("[RabbitMQ] Failed to start consuming message...");
             e.printStackTrace();
@@ -1591,6 +1616,25 @@ public class App {
     @GetMapping(value = "/returnheaders", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> returnheaders(@RequestHeader Map<String, String> headers) {
         return ResponseEntity.ok(headers);
+    }
+
+    @GetMapping(value = "/grpc/call", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> grpcCall(
+        @RequestParam(value = "target", required = false) String target,
+        @RequestParam(value = "downstream_url", required = false) String downstreamUrl
+    ) throws IOException {
+        SynchronousWebLogGrpc grpcClient = applicationContext.getBeanProvider(SynchronousWebLogGrpc.class).getIfAvailable();
+        if (grpcClient == null) {
+            return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body("{\"error\":\"gRPC client bean not available\"}");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", "context_propagation");
+        if (downstreamUrl != null && !downstreamUrl.isEmpty()) {
+            payload.put("downstream_url", downstreamUrl);
+        }
+        ObjectMapper mapper = new ObjectMapper();
+        String response = grpcClient.unary(target, mapper.writeValueAsString(payload));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     @GetMapping(value = "/set_cookie")

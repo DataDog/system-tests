@@ -181,6 +181,10 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags: '>=12.142.0'  # TODO: a lower version might be supported
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: missing_feature
   tests/appsec/test_traces.py::Test_AppSecObfuscator: '>=12.142.0'  # TODO: a lower version might be supported
+  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key:
+    - weblog_declaration:
+        nodejs-alb: bug (APPSEC-72775)
+        nodejs-alb-multi: bug (APPSEC-72775)
   tests/appsec/test_traces.py::Test_CollectDefaultRequestHeader:  # TODO: a lower version might be supported
     - weblog_declaration:
         '*': missing_feature
@@ -196,6 +200,12 @@ manifest:
   tests/appsec/waf/test_blocking.py::Test_Blocking: missing_feature
   tests/appsec/waf/test_blocking.py::Test_Blocking_strip_response_headers: missing_feature
   tests/appsec/waf/test_blocking.py::Test_CustomBlockingResponse: missing_feature
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
+  tests/ffe/test_delivery_lifecycle.py: irrelevant (This server weblog scenario does not apply to Lambda)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_evaluation_telemetry_opt_out.py: irrelevant (This server weblog scenario does not apply to Lambda)
   tests/ffe/test_flag_eval_evp.py: irrelevant (server-side FFE EVP weblog scenario is not applicable to lambda)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)

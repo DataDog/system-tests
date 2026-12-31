@@ -108,8 +108,9 @@ if [ "$WITH_OPENFEATURE" = true ]; then
     else
         # release versions are printed as X.Y.Z~<sha>
         OPENFEATURE_VERSION=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/' /binaries/SYSTEM_TESTS_LIBRARY_VERSION)
-        OPENFEATURE_URL="https://repo1.maven.org/maven2/com/datadoghq/dd-openfeature/${OPENFEATURE_VERSION}/dd-openfeature-${OPENFEATURE_VERSION}.jar"
-        echo "install dd-openfeature from Maven Central: $OPENFEATURE_URL"
+        # Same source as the agent: Maven Central rate-limits CI runners (HTTP 429)
+        OPENFEATURE_URL="https://github.com/DataDog/dd-trace-java/releases/download/v${OPENFEATURE_VERSION}/dd-openfeature-${OPENFEATURE_VERSION}.jar"
+        echo "install dd-openfeature from Github release: $OPENFEATURE_URL"
         curl "${curl_retry[@]}" -Lf -o /dd-tracer/dd-openfeature.jar "$OPENFEATURE_URL"
         install_jar /dd-tracer/dd-openfeature.jar "dd-openfeature"
     fi

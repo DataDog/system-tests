@@ -14,6 +14,7 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTags: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_ExtraTagsFailSafe: missing_feature (APPSEC-70724)
   tests/ai_guard/test_ai_guard_sdk.py::Test_Full_Response_And_Tags: missing_feature
+  tests/ai_guard/test_ai_guard_sdk.py::Test_MCP_ToolCalls: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_NoRedaction: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_RedactedMessagesInSDKResponse: missing_feature
   tests/ai_guard/test_ai_guard_sdk.py::Test_Redaction: missing_feature
@@ -31,6 +32,7 @@ manifest:
   tests/ai_guard/test_ai_guard_sdk.py::Test_Tag_Probabilities: missing_feature
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span: missing_feature (_dd.top_level metric not set on spans; requires stats computation)
   tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace: irrelevant (Golang specific test with OTel Go contrib package)
+  tests/apm_tracing_e2e/test_otel.py::Test_Otel_Span::test_distributed_otel_trace_legacy: irrelevant (Golang specific test with OTel Go contrib package)
   tests/apm_tracing_e2e/test_process_tags.py::Test_Process_Tags: missing_feature (_dd.tags.process field not populated in PHP tracer agent payloads)
   tests/apm_tracing_e2e/test_single_span.py::Test_SingleSpan: missing_feature (_dd.top_level metric not set on spans; requires stats computation)
   tests/appsec/api_security/test_api_security_rc.py::Test_API_Security_RC_ASM_DD_processors: v1.6.2
@@ -126,18 +128,91 @@ manifest:
   tests/appsec/api_security/test_schemas.py::Test_Schema_Response_on_Block: v1.11.0-dev
   tests/appsec/api_security/test_schemas_auth.py: missing_feature
   tests/appsec/api_security_testing/test_headers_collection.py::Test_SecurityTestingHeaders: v1.21.0
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText: missing_feature
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRoute:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteCatchAll::test_empty_catch_all:
+    - weblog_declaration:
+        laravel11x: incomplete_test_app (Laravel route requirement '.+' cannot match an empty catch-all)
+        symfony7x: incomplete_test_app (Symfony route requirement '.+' cannot match an empty catch-all)
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultiParamsInSegment:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteMultipleOptionals:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalAfterStaticText:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalParams:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalSegment:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteOptionalStaticText:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
   tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteParamNames: incomplete_test_app (Laravel and Symfony route parsers reject non-word chars in parameter names)
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding: missing_feature
-  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment: missing_feature
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteRoot:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+        php-fpm-8.5: '>=2.0.0'
+        apache-mod-8.2: '>=2.0.0'
+        apache-mod-7.3-zts: '>=2.0.0'
+        apache-mod-7.4-zts: '>=2.0.0'
+        apache-mod-8.0: '>=2.0.0'
+        apache-mod-8.1-zts: '>=2.0.0'
+        apache-mod-7.0: '>=2.0.0'
+        php-fpm-7.1: '>=2.0.0'
+        php-fpm-7.2: '>=2.0.0'
+        apache-mod-7.1: '>=2.0.0'
+        php-fpm-7.4: '>=2.0.0'
+        apache-mod-7.2-zts: '>=2.0.0'
+        php-fpm-8.0: '>=2.0.0'
+        php-fpm-7.3: '>=2.0.0'
+        apache-mod-7.4: '>=2.0.0'
+        apache-mod-7.0-zts: '>=2.0.0'
+        php-fpm-8.1: '>=2.0.0'
+        apache-mod-7.3: '>=2.0.0'
+        php-fpm-8.2: '>=2.0.0'
+        php-fpm-7.0: '>=2.0.0'
+        apache-mod-8.0-zts: '>=2.0.0'
+        apache-mod-8.2-zts: '>=2.0.0'
+        apache-mod-7.1-zts: '>=2.0.0'
+        apache-mod-7.2: '>=2.0.0'
+        apache-mod-8.1: '>=2.0.0'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticEncoding:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
+  tests/appsec/api_security_testing/test_normalized_route.py::Test_NormalizedRouteStaticTextInSegment:
+    - weblog_declaration:
+        '*': missing_feature
+        laravel11x: '>=2.1.0-dev'
+        symfony7x: '>=2.1.0-dev'
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_ExtendedLocation: missing_feature
   tests/appsec/iast/sink/test_code_injection.py::TestCodeInjection_StackTrace: missing_feature
@@ -463,7 +538,11 @@ manifest:
       weblog: [apache-mod-8.1-zts, apache-mod-7.4-zts, apache-mod-7.2-zts, php-fpm-8.1, apache-mod-8.2-zts, apache-mod-8.2, php-fpm-7.0, apache-mod-7.0, php-fpm-8.0, apache-mod-7.2, apache-mod-7.1-zts, apache-mod-7.3-zts, apache-mod-7.1, php-fpm-7.3, apache-mod-8.1, symfony7x, apache-mod-7.4, apache-mod-7.3, php-fpm-7.1, apache-mod-8.0, php-fpm-8.5, php-fpm-8.6, php-fpm-8.2, apache-mod-8.0-zts, php-fpm-7.4, apache-mod-7.0-zts, laravel11x, php-fpm-7.2]
     - declaration: bug (APPSEC-69429)
       excluded_weblog: [apache-mod-8.1-zts, apache-mod-7.4-zts, apache-mod-7.2-zts, php-fpm-8.1, apache-mod-8.2-zts, apache-mod-8.2, php-fpm-7.0, apache-mod-7.0, php-fpm-8.0, apache-mod-7.2, apache-mod-7.1-zts, apache-mod-7.3-zts, apache-mod-7.1, php-fpm-7.3, apache-mod-8.1, symfony7x, apache-mod-7.4, apache-mod-7.3, php-fpm-7.1, apache-mod-8.0, php-fpm-8.5, php-fpm-8.6, php-fpm-8.2, apache-mod-8.0-zts, php-fpm-7.4, apache-mod-7.0-zts, laravel11x, php-fpm-7.2]
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_AiGuard: missing_feature (AI Guard SDK is not implemented)
+  tests/appsec/smoke_tests/test_apm_standalone.py::Test_Standalone_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py: v1.18.0
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_AiGuard: missing_feature (AI Guard SDK is not implemented)
+  tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp::test_shi_smoke: missing_feature
   tests/appsec/smoke_tests/test_security.py::Test_SecuritySmoke_Rasp::test_sqli_smoke:
     - weblog_declaration:
@@ -475,6 +554,8 @@ manifest:
       weblog: [apache-mod-8.1-zts, apache-mod-7.4-zts, apache-mod-7.2-zts, php-fpm-8.1, apache-mod-8.2-zts, apache-mod-8.2, php-fpm-7.0, apache-mod-7.0, php-fpm-8.0, apache-mod-7.2, apache-mod-7.1-zts, apache-mod-7.3-zts, apache-mod-7.1, php-fpm-7.3, apache-mod-8.1, symfony7x, apache-mod-7.4, apache-mod-7.3, php-fpm-7.1, apache-mod-8.0, php-fpm-8.5, php-fpm-8.6, php-fpm-8.2, apache-mod-8.0-zts, php-fpm-7.4, apache-mod-7.0-zts, laravel11x, php-fpm-7.2]
     - declaration: bug (APPSEC-69429)
       excluded_weblog: [apache-mod-8.1-zts, apache-mod-7.4-zts, apache-mod-7.2-zts, php-fpm-8.1, apache-mod-8.2-zts, apache-mod-8.2, php-fpm-7.0, apache-mod-7.0, php-fpm-8.0, apache-mod-7.2, apache-mod-7.1-zts, apache-mod-7.3-zts, apache-mod-7.1, php-fpm-7.3, apache-mod-8.1, symfony7x, apache-mod-7.4, apache-mod-7.3, php-fpm-7.1, apache-mod-8.0, php-fpm-8.5, php-fpm-8.6, php-fpm-8.2, apache-mod-8.0-zts, php-fpm-7.4, apache-mod-7.0-zts, laravel11x, php-fpm-7.2]
+  tests/appsec/smoke_tests/test_security_otlp.py: missing_feature (OTLP trace export is not supported)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py: missing_feature (OTLP trace export is not supported)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding: v1.24.0+dev
   tests/appsec/test_asm_standalone.py::Test_APISecurityStandalone: v1.11.0
   tests/appsec/test_asm_standalone.py::Test_AppSecStandalone_APMDisabledMarker:  # TODO: a lower version might be supported
@@ -1233,9 +1314,14 @@ manifest:
   tests/debugger/test_debugger_guardrails.py::Test_Debugger_Snapshot_Size_Guardrail: missing_feature (Debugger snapshot size guardrail not implemented yet)
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Code_Origin: missing_feature (code origin entry spans not captured in PHP-FPM; RC toggle works but no spans to verify)
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Code_Origin_Default_On: irrelevant (Scoped to dotnet rollout in this PR)
-  tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation:
-    - weblog_declaration:
+  ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_di
+  : - weblog_declaration:
         "*": v1.20.0
+        laravel11x: incomplete_test_app
+        symfony7x: incomplete_test_app
+  ? tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Dynamic_Instrumentation::test_inproduct_enablement_dynamic_instrumentation_apm_multiconfig
+  : - weblog_declaration:
+        "*": v1.18.0
         laravel11x: incomplete_test_app
         symfony7x: incomplete_test_app
   tests/debugger/test_debugger_inproduct_enablement.py::Test_Debugger_InProduct_Enablement_Exception_Replay: missing_feature (blocked by exception replay throwable gap)
@@ -1299,6 +1385,10 @@ manifest:
         "*": v1.27.0
         laravel11x: incomplete_test_app
         symfony7x: incomplete_test_app
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_different_casing
+  : irrelevant (Go-specific source-file matching)
+  ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_rejects_unknown_path_prefix
+  : irrelevant (Go-specific source-file matching)
   ? tests/debugger/test_debugger_probe_status.py::Test_Debugger_Line_Probe_Statuses::test_probe_status_log_line_with_unknown_path_prefix
   : irrelevant (PHP matches sourceFile as a path suffix of the runtime path, so an unknown leading directory never matches)
   tests/debugger/test_debugger_probe_status.py::Test_Debugger_Method_Probe_Statuses:
@@ -1310,6 +1400,7 @@ manifest:
   tests/debugger/test_debugger_rc_unsubscribe.py::Test_Debugger_RC_Unsubscribe: missing_feature (LIVE_DEBUGGING subscription is set at startup from DD_DYNAMIC_INSTRUMENTATION_ENABLED; RC cannot add it)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling: missing_feature (no per-trace coordinated sampling; probabilistic per-trace rate not implemented)
   tests/debugger/test_debugger_snapshot_correlation.py::Test_Debugger_Coordinated_Sampling_Line_Probe: irrelevant (Line-probe variant is only used by Node.js)
+  tests/debugger/test_debugger_snapshot_sampling.py::Test_Debugger_Sub_Second_Sampling: missing_feature (snapshot sampling below 1 per second, DEBUG-6454)
   tests/debugger/test_debugger_symdb.py::Test_Debugger_SymDb: missing_feature
   tests/debugger/test_debugger_telemetry.py::Test_Debugger_Telemetry:
     - weblog_declaration:
@@ -1327,12 +1418,88 @@ manifest:
   tests/docker_ssi/test_docker_ssi_appsec.py::TestDockerSSIAppsecFeatures::test_telemetry_source_ssi: v1.8.3
   tests/docker_ssi/test_docker_ssi_crash.py::TestDockerSSICrash::test_crash: missing_feature (No implemented the endpoint /crashme)
   tests/ffe/test_agentless_configuration.py: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks the system-tests contract)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_one_full_fetch: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks the system-tests contract)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_Agentless_Delivery_Lifecycle::test_provider_survives_boot: incomplete_test_app (Only the Ruby rails72 weblog implements /ffe/provider-events)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Client_Lifecycle: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Forked_Child: irrelevant (This SDK starts Remote Configuration at tracer start by design; the check is for the Ruby first-request start)
+  tests/ffe/test_delivery_lifecycle.py::Test_FFE_RC_Preforking_Server: irrelevant (Uses the Puma preload of the Ruby rails72 weblog)
   tests/ffe/test_dynamic_evaluation.py:
     - weblog_declaration:
         "*": v1.21.0-dev
         laravel11x: incomplete_test_app
         symfony7x: incomplete_test_app
-  tests/ffe/test_evaluation_telemetry_opt_out.py: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+  tests/ffe/test_evaluation_telemetry_and_exposures_switches.py: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+      component_version: <2.1.3
+      weblog: [php-fpm-7.2, apache-mod-8.1, php-fpm-7.0, apache-mod-7.1, apache-mod-8.2, apache-mod-8.2-zts, apache-mod-7.4, php-fpm-7.4, apache-mod-7.2, php-fpm-8.1, php-fpm-8.0, apache-mod-7.3, apache-mod-7.4-zts, apache-mod-8.0-zts, php-fpm-7.1, php-fpm-8.2, apache-mod-7.2-zts, php-fpm-7.3, apache-mod-7.3-zts, apache-mod-8.1-zts, php-fpm-8.5, apache-mod-7.0, apache-mod-8.0]
+    - declaration: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+      excluded_weblog: [php-fpm-7.2, apache-mod-8.1, php-fpm-7.0, apache-mod-7.1, apache-mod-8.2, apache-mod-8.2-zts, apache-mod-7.4, php-fpm-7.4, apache-mod-7.2, php-fpm-8.1, php-fpm-8.0, apache-mod-7.3, apache-mod-7.4-zts, apache-mod-8.0-zts, php-fpm-7.1, php-fpm-8.2, apache-mod-7.2-zts, php-fpm-7.3, apache-mod-7.3-zts, apache-mod-8.1-zts, php-fpm-8.5, apache-mod-7.0, apache-mod-8.0]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_EVP::test_counts:
+    - weblog_declaration:
+        apache-mod-7.2-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.4: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.4-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.4: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.5: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.3-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.2-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Exposures::test_unchanged:
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Trace_Annotations::test_annotations:
+    - weblog_declaration:
+        apache-mod-7.2-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.4: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.4-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.4: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.5: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.3-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-8.2: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.2-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.3: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        php-fpm-7.1: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-8.0: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.1-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
+    - weblog_declaration:
+        apache-mod-7.0-zts: incomplete_test_app (Deferred until the PHP OpenFeature test-app foundation is available)
   tests/ffe/test_exposure_egress.py:
     - weblog_declaration:
         "*": v1.21.0-dev
@@ -1349,7 +1516,7 @@ manifest:
   ? tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Allocation_Cycle::test_ffe_exposure_caching_allocation_cycle
   : - declaration: bug (FFL-3790)
       component_version: '>=2.1.0-dev'
-      weblog: [apache-mod-7.0-zts, apache-mod-7.1-zts, apache-mod-7.2-zts, apache-mod-7.3-zts, apache-mod-7.4-zts, apache-mod-8.0-zts, apache-mod-8.1-zts, apache-mod-8.2-zts, php-fpm-7.0, php-fpm-7.1, php-fpm-7.2, php-fpm-7.3, php-fpm-7.4, php-fpm-8.0, php-fpm-8.1, php-fpm-8.2, php-fpm-8.5, php-fpm-8.6]
+      weblog: php-fpm-8.6
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Appears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3425)
       component_version: <1.26.0
@@ -1365,7 +1532,7 @@ manifest:
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Cycle::test_ffe_exposure_caching_serial_id_cycle:
     - declaration: bug (FFL-3790)
       component_version: '>=2.1.0-dev'
-      weblog: [apache-mod-7.0-zts, apache-mod-7.1-zts, apache-mod-7.2-zts, apache-mod-7.3-zts, apache-mod-7.4-zts, apache-mod-8.0-zts, apache-mod-8.1-zts, apache-mod-8.2-zts, php-fpm-7.0, php-fpm-7.1, php-fpm-7.2, php-fpm-7.3, php-fpm-7.4, php-fpm-8.0, php-fpm-8.1, php-fpm-8.2, php-fpm-8.5, php-fpm-8.6]
+      weblog: php-fpm-8.6
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Serial_Id_Disappears:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3425)
       component_version: <1.26.0
@@ -1375,7 +1542,7 @@ manifest:
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Caching_Variant_Cycle::test_ffe_exposure_caching_variant_cycle:
     - declaration: bug (FFL-3790)
       component_version: '>=2.1.0-dev'
-      weblog: [apache-mod-7.0-zts, apache-mod-7.1-zts, apache-mod-7.2-zts, apache-mod-7.3-zts, apache-mod-7.4-zts, apache-mod-8.0-zts, apache-mod-8.1-zts, apache-mod-8.2-zts, php-fpm-7.0, php-fpm-7.1, php-fpm-7.2, php-fpm-7.3, php-fpm-7.4, php-fpm-8.0, php-fpm-8.1, php-fpm-8.2, php-fpm-8.5, php-fpm-8.6]
+      weblog: php-fpm-8.6
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Events::test_ffe_multiple_remote_config_files: flaky (FFL-2676)
   tests/ffe/test_exposures_datadog_agent.py::Test_FFE_Exposure_Serial_Id:  # TODO: a lower version might be supported
     - declaration: missing_feature (EX-3425)
@@ -1383,9 +1550,365 @@ manifest:
       weblog: [apache-mod-8.0-zts, apache-mod-7.1-zts, apache-mod-8.0, apache-mod-7.4, php-fpm-7.2, php-fpm-8.1, apache-mod-7.0, apache-mod-7.0-zts, php-fpm-7.0, php-fpm-8.0, php-fpm-8.2, apache-mod-7.2-zts, apache-mod-8.1-zts, apache-mod-7.1, php-fpm-8.5, php-fpm-8.6, apache-mod-8.2-zts, php-fpm-7.3, php-fpm-7.4, apache-mod-7.2, apache-mod-7.4-zts, apache-mod-8.2, apache-mod-7.3, apache-mod-8.1, php-fpm-7.1, apache-mod-7.3-zts]
     - declaration: missing_feature (EX-3425)
       excluded_weblog: [apache-mod-8.0-zts, apache-mod-7.1-zts, apache-mod-8.0, apache-mod-7.4, php-fpm-7.2, php-fpm-8.1, apache-mod-7.0, apache-mod-7.0-zts, php-fpm-7.0, php-fpm-8.0, php-fpm-8.2, apache-mod-7.2-zts, apache-mod-8.1-zts, apache-mod-7.1, php-fpm-8.5, php-fpm-8.6, apache-mod-8.2-zts, php-fpm-7.3, php-fpm-7.4, apache-mod-7.2, apache-mod-7.4-zts, apache-mod-8.2, apache-mod-7.3, apache-mod-8.1, php-fpm-7.1, apache-mod-7.3-zts]
-  tests/ffe/test_flag_eval_evp.py: missing_feature (FFL-2446)
-  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Burst_Aggregation: bug (FFL-2676)
-  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Aggregation: bug (FFL-2676)
+  tests/ffe/test_flag_eval_evp.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2446)
+      component_version: <2.1.3
+      weblog: [php-fpm-7.2, apache-mod-8.1, php-fpm-7.0, apache-mod-7.1, apache-mod-8.2, apache-mod-8.2-zts, apache-mod-7.4, php-fpm-7.4, apache-mod-7.2, php-fpm-8.1, php-fpm-8.0, apache-mod-7.3, apache-mod-7.4-zts, apache-mod-8.0-zts, php-fpm-7.1, php-fpm-8.2, apache-mod-7.2-zts, php-fpm-7.3, apache-mod-7.3-zts, apache-mod-8.1-zts, php-fpm-8.5, apache-mod-7.1-zts, apache-mod-7.0-zts, apache-mod-7.0, apache-mod-8.0]
+    - declaration: missing_feature (FFL-2446)
+      excluded_weblog: [php-fpm-7.2, apache-mod-8.1, php-fpm-7.0, apache-mod-7.1, apache-mod-8.2, apache-mod-8.2-zts, apache-mod-7.4, php-fpm-7.4, apache-mod-7.2, php-fpm-8.1, php-fpm-8.0, apache-mod-7.3, apache-mod-7.4-zts, apache-mod-8.0-zts, php-fpm-7.1, php-fpm-8.2, apache-mod-7.2-zts, php-fpm-7.3, apache-mod-7.3-zts, apache-mod-8.1-zts, php-fpm-8.5, apache-mod-7.1-zts, apache-mod-7.0-zts, apache-mod-7.0, apache-mod-8.0]
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Basic:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Burst_Aggregation:
+    - declaration: bug (FFL-2676)
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Context_Bounds:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Count:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Direct:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Egress_Agentless_Sidecar:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Accounting:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_High_Cardinality_Aggregation:
+    - declaration: bug (FFL-2676)
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Load_Aggregation:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_Absent_Hashed:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_False_Hashed:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_ObserveFullData_True_Unhashed:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
+  tests/ffe/test_flag_eval_evp.py::Test_FFE_EVP_Flagevaluation_Runtime_Default:
+    - weblog_declaration:
+        apache-mod-7.4: missing_feature (FFL-2446)
+        apache-mod-7.2-zts: missing_feature (FFL-2446)
+        apache-mod-7.4-zts: missing_feature (FFL-2446)
+        php-fpm-7.0: missing_feature (FFL-2446)
+        php-fpm-8.1: missing_feature (FFL-2446)
+        apache-mod-7.2: missing_feature (FFL-2446)
+        apache-mod-8.1: missing_feature (FFL-2446)
+        apache-mod-8.1-zts: missing_feature (FFL-2446)
+        php-fpm-7.4: missing_feature (FFL-2446)
+        php-fpm-8.5: missing_feature (FFL-2446)
+        apache-mod-8.2: missing_feature (FFL-2446)
+        apache-mod-7.3-zts: missing_feature (FFL-2446)
+        apache-mod-8.0-zts: missing_feature (FFL-2446)
+        apache-mod-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0: missing_feature (FFL-2446)
+        apache-mod-7.3: missing_feature (FFL-2446)
+        php-fpm-8.0: missing_feature (FFL-2446)
+        php-fpm-7.2: missing_feature (FFL-2446)
+        apache-mod-7.1-zts: missing_feature (FFL-2446)
+        apache-mod-8.2-zts: missing_feature (FFL-2446)
+        php-fpm-8.2: missing_feature (FFL-2446)
+        php-fpm-7.3: missing_feature (FFL-2446)
+        php-fpm-7.1: missing_feature (FFL-2446)
+        apache-mod-7.0-zts: missing_feature (FFL-2446)
+        apache-mod-8.0: missing_feature (FFL-2446)
   tests/ffe/test_flag_eval_metrics.py:
     - weblog_declaration:
         "*": v1.21.0-dev
@@ -1393,8 +1916,82 @@ manifest:
         symfony7x: incomplete_test_app
   tests/integration_frameworks/llm/anthropic/test_anthropic_llmobs.py::TestAnthropicLlmObsMessages::test_create_error: bug (MLOB-1234)
   tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka: missing_feature
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation:
+    - weblog_declaration:
+        "*": v2.1.1
+        php-fpm-8.6: incomplete_test_app (php-rdkafka not available in the php-fpm-8.6 container)
+        laravel11x: incomplete_test_app (Endpoint not implemented)
+        symfony7x: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_baggage: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_canary_not_leaked: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_datadog_headers: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_traceparent: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_consume_tracestate: missing_feature (dd-trace-php closes the Kafka consume span when consume() returns, so the message context is not active while it is handled)
+  tests/integrations/crossed_integrations/test_kafka.py::Test_Kafka_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/integrations/crossed_integrations/test_kinesis.py::Test_Kinesis_PROPAGATION_VIA_MESSAGE_ATTRIBUTES: missing_feature
-  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation: missing_feature
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
+    - weblog_declaration:
+        "*": v2.1.1
+        laravel11x: incomplete_test_app (Endpoint not implemented)
+        symfony7x: incomplete_test_app (Endpoint not implemented)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_consume_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation::test_produce_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:  # TODO: a lower version might be supported
+    - weblog_declaration:
+        '*': missing_feature
+        apache-mod-7.2: '>=2.1.3'
+        apache-mod-8.1-zts: '>=2.1.3'
+        apache-mod-7.4-zts: '>=2.1.3'
+        php-fpm-8.1: '>=2.1.3'
+        php-fpm-7.1: '>=2.1.3'
+        php-fpm-7.2: '>=2.1.3'
+        php-fpm-8.5: '>=2.1.3'
+        php-fpm-7.0: '>=2.1.3'
+        php-fpm-7.3: '>=2.1.3'
+        apache-mod-7.3-zts: '>=2.1.3'
+        apache-mod-8.1: '>=2.1.3'
+        apache-mod-7.0: '>=2.1.3'
+        apache-mod-7.2-zts: '>=2.1.3'
+        php-fpm-7.4: '>=2.1.3'
+        apache-mod-7.0-zts: '>=2.1.3'
+        apache-mod-8.0: '>=2.1.3'
+        php-fpm-8.2: '>=2.1.3'
+        apache-mod-7.1: '>=2.1.3'
+        apache-mod-7.3: '>=2.1.3'
+        apache-mod-7.1-zts: '>=2.1.3'
+        apache-mod-7.4: '>=2.1.3'
+        apache-mod-8.2: '>=2.1.3'
+        apache-mod-8.0-zts: '>=2.1.3'
+        php-fpm-8.0: '>=2.1.3'
+        apache-mod-8.2-zts: '>=2.1.3'
+  tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality:
+    - weblog_declaration:
+        apache-mod-7.2: missing_feature
+        php-fpm-7.3: missing_feature
+        php-fpm-8.0: missing_feature
+        php-fpm-7.4: missing_feature
+        php-fpm-8.1: missing_feature
+        apache-mod-7.4-zts: missing_feature
+        apache-mod-7.4: missing_feature
+        apache-mod-7.3-zts: missing_feature
+        apache-mod-7.0: missing_feature
+        apache-mod-8.0: missing_feature
+        apache-mod-8.1: missing_feature
+        apache-mod-7.1-zts: missing_feature
+        php-fpm-8.2: missing_feature
+        php-fpm-7.0: missing_feature
+        php-fpm-7.2: missing_feature
+        apache-mod-8.0-zts: missing_feature
+        apache-mod-8.1-zts: missing_feature
+        php-fpm-7.1: missing_feature
+        apache-mod-7.2-zts: missing_feature
+        php-fpm-8.5: missing_feature
+        apache-mod-8.2: missing_feature
+        apache-mod-8.2-zts: missing_feature
+        apache-mod-7.0-zts: missing_feature
+        apache-mod-7.1: missing_feature
+        apache-mod-7.3: missing_feature
   tests/integrations/crossed_integrations/test_sns_to_sqs.py::Test_SNS_Propagation:
     - weblog_declaration:
         "*": missing_feature
@@ -1720,6 +2317,30 @@ manifest:
   tests/parametric/test_crashtracking.py::Test_Crashtracking: v1.3.0
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_disable_crashtracking_error_tracking: '>=1.26.0'  # TODO: a lower version might be supported
   tests/parametric/test_crashtracking.py::Test_Crashtracking::test_report_crash_error_tracking: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE: '>=2.1.1'  # TODO: a lower version might be supported
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_logs_misconfiguration_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_agent_protocol_version_reports_configuration_error: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_datadog_mode_keeps_datadog_protocol: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_logs_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_metrics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_semantics_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_settings_keep_their_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_traces_exporter_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_explicit_tracing_api_setting_takes_precedence: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_invalid_value_logs_warning: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_logs_api: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_semantics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_enables_otel_tracing_api: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_exports_traces_over_otlp: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_defaults_are_reported_with_default_origin: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_mode_takes_precedence_over_agent_protocol_version: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_otel_metrics: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_disables_tracing: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_metrics_and_logs: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_disables_otel_tracing_api: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_exports_otel_traces: missing_feature
+  tests/parametric/test_dd_sdk_mode.py::Test_DD_SDK_MODE::test_otel_sdk_disabled_with_trace_enabled_logs_misconfiguration_warning: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules: '>=1.16.0'
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_remote_sampling_rules_retention: missing_feature
   tests/parametric/test_dynamic_configuration.py::TestDynamicConfigSamplingRules::test_trace_sampling_rules_override_env: missing_feature
@@ -1743,44 +2364,66 @@ manifest:
   tests/parametric/test_ffe/test_configuration_sources.py:  # TODO: a lower version might be supported
     - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
       component_version: <1.23.3
-  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Cold_Failure_And_Recovery: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Cold_Failure_And_Recovery:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Missing_Api_Key::test_custom_endpoint_does_not_require_api_key
-  : missing_feature (dd-trace-php has no agentless configuration source yet)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (dd-trace-php has no agentless configuration source yet)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Missing_Api_Key::test_default_endpoint_fails_fast
   : missing_feature (dd-trace-php has no agentless configuration source yet)
-  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Poller_Concurrency: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Poller_Concurrency:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_default_agentless_positive
   : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_explicit_agentless_wins_over_legacy_true
   : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_explicit_remote_config_wins_over_legacy_false
-  : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_provider_kill_switch_overrides_legacy_true
-  : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_remote_config_positive_ignores_agentless_env
-  : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_remote_config_without_rc_does_not_fallback_to_agentless
-  : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  :  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   ? tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Selection::test_stable_true_preserves_default_agentless
   : missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
-  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Warm_State_Preservation: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+  tests/parametric/test_ffe/test_configuration_sources.py::Test_Feature_Flag_Configuration_Source_Warm_State_Preservation:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-2705 tracks PHP agentless configuration-source implementation; FFL-2731 tracks system-tests configuration-source contract)
+      component_version: <2.1.3
   tests/parametric/test_ffe/test_core_provider.py: incomplete_test_app (Standalone portable-provider endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Dependent_Flags_RC: missing_feature (Dependent flag support must be enabled with the SDK release)
   tests/parametric/test_ffe/test_dependent_flags_rc.py::Test_FFE_Without_Dependent_Flags_RC: irrelevant (Requires a known legacy build without dependent flag support)
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation: v1.21.0-dev
-  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags: missing_feature (FFL-1694)
+  tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Dynamic_Evaluation::test_ffe_dependent_flags:  # TODO: a lower version might be supported
+    - declaration: missing_feature (FFL-1694)
+      component_version: <2.1.3
   tests/parametric/test_ffe/test_dynamic_evaluation.py::Test_Feature_Flag_Split_Features: incomplete_test_app (Split-feature hook capture is currently implemented only in the Java parametric client)
   tests/parametric/test_ffe/test_exposure_hooks.py: incomplete_test_app (Exposure hook observations are not implemented)
   tests/parametric/test_ffe/test_flag_selection.py: missing_feature (The flag selection provider option is not implemented)
+  tests/parametric/test_ffe/test_precomputed_configuration.py: incomplete_test_app (Standalone precomputed-fetch endpoint is only implemented in Node.js)
   tests/parametric/test_ffe/test_rules_configuration.py: missing_feature (Standalone rules configuration helpers are currently tested only in Node.js)
-  tests/parametric/test_ffe/test_serial_id_metadata.py: missing_feature
+  tests/parametric/test_ffe/test_serial_id_metadata.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Pending PHP SDK serial ID flag metadata support and release)
+      component_version: <2.1.3
+  tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata::test_serial_id_without_exposure_logging: missing_feature (Pending PHP SDK serial ID flag metadata support and release)
   tests/parametric/test_ffe/test_serial_id_metadata.py::Test_FFE_Serial_Id_Metadata_Go: irrelevant (Legacy Go metadata key)
   tests/parametric/test_ffe/test_span_enrichment.py: '>=1.23.3'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Child_Span_Propagation: missing_feature
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Default_Fallback: missing_feature
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Experiments_Per_Subject: missing_feature
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Serial_IDs: missing_feature
-  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Subjects: missing_feature
+  tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Max_Subjects: '>=2.1.3'  # TODO: a lower version might be supported
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Serial_IDs: missing_feature
   tests/parametric/test_ffe/test_span_enrichment.py::Test_Span_Enrichment_Subjects: missing_feature
   tests/parametric/test_headers_b3.py::Test_Headers_B3::test_headers_b3_migrated_extract_invalid:
@@ -1794,6 +2437,7 @@ manifest:
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage: '>=1.16.0'
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_disable_settings_D003: irrelevant (The current default behaviour matches the future baggage disabled behaviour)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_header_D005: missing_feature
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_extract_percent_literal_D018: incomplete_test_app (parametric app does not implement /trace/span/get_baggage)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_D008: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_get_all_D009: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_inject_header_D004: missing_feature
@@ -1801,6 +2445,7 @@ manifest:
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D013: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D014: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_malformed_headers_D015: missing_feature
+  tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_propagate_percent_literal_D019: bug (APMAPI-3089)
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_D010: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_remove_all_D011: missing_feature
   tests/parametric/test_headers_baggage.py::Test_Headers_Baggage::test_baggage_set_D006: missing_feature
@@ -1851,6 +2496,8 @@ manifest:
   : bug (APMAPI-916)
   ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_known_elements_not_duplicated
   : bug (APMAPI-2295)
+  ? tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_member_max_length_with_long_origin
+  : bug (APMAPI-3089)
   tests/parametric/test_headers_tracestate_dd.py::Test_Headers_Tracestate_DD::test_headers_tracestate_dd_propagate_propagatedtags:
     - declaration: bug (APMAPI-1539)
       component_version: '>=1.11.0'
@@ -1913,12 +2560,16 @@ manifest:
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_Instrument: missing_feature
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_Meter: missing_feature
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Api_MeterProvider: v1.17.0
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Asynchronous_Stale_Series: v1.17.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_Enabled: v1.17.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_Enabled::test_otlp_metrics_disabled: bug (APMAPI-2494)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Configuration_OTLP_Exporter_Metrics_Endpoint: missing_feature
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Host_Name: missing_feature
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Lifecycle: v1.17.0
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Resource_Attributes: missing_feature
+  tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Synchronous_Cumulative_Carry_Forward: v1.23.0
+  ? tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Synchronous_Cumulative_Carry_Forward::test_updowncounter_default_temporality
+  : bug (APMAPI-2567)
   tests/parametric/test_otel_metrics.py::Test_Otel_Metrics_Telemetry: missing_feature
   tests/parametric/test_otel_span_methods.py::Test_Otel_Span_Methods: v0.94.0
   tests/parametric/test_otel_span_methods.py::Test_Otel_Span_Methods::test_otel_add_event_meta_serialization:
@@ -2000,6 +2651,7 @@ manifest:
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_propagation_tags: missing_feature
   tests/parametric/test_partial_flushing.py::Test_Partial_Flushing::test_partial_flushing_under_limit_one_payload: '>=1.16.0'
   tests/parametric/test_process_discovery.py: missing_feature
+  tests/parametric/test_profiling_remote_config.py: missing_feature (APM_PROFILING is not supported)
   tests/parametric/test_sampling_delegation.py::Test_Decisionless_Extraction: v1.13.0+4663b2fa7c20c6920f347d059b57dc2a419cb7f7
   tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate: '>=1.18.0'
   ? tests/parametric/test_sampling_span_tags.py::Test_Knuth_Sample_Rate::test_sampling_extract_knuth_sample_rate_distributed_tracing_datadog
@@ -2196,6 +2848,29 @@ manifest:
       weblog: [php-fpm-8.5, php-fpm-8.6]
     - declaration: missing_feature (not implemented yet)
       excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1: v1.28.0
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_entity_id:  # Easy win for apache-mod-7.0, apache-mod-7.0-zts, apache-mod-7.1, apache-mod-7.1-zts, apache-mod-7.2, apache-mod-7.2-zts, apache-mod-7.3, apache-mod-7.3-zts, apache-mod-7.4, apache-mod-7.4-zts, apache-mod-8.0, apache-mod-8.0-zts, apache-mod-8.1, apache-mod-8.1-zts, apache-mod-8.2, apache-mod-8.2-zts, laravel11x, php-fpm-7.0, php-fpm-7.1, php-fpm-7.2, php-fpm-7.3, php-fpm-7.4, php-fpm-8.0, php-fpm-8.1, php-fpm-8.2, symfony7x and version 2.1.3
+    - declaration: missing_feature (not implemented yet)
+      component_version: '<1.17.0'
+      weblog: [php-fpm-8.5, php-fpm-8.6]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
+  tests/test_data_integrity.py::Test_LibraryHeaders_V1::test_datadog_external_env:  # Easy win for apache-mod-7.0, apache-mod-7.0-zts, apache-mod-7.1, apache-mod-7.1-zts, apache-mod-7.2, apache-mod-7.2-zts, apache-mod-7.3, apache-mod-7.3-zts, apache-mod-7.4, apache-mod-7.4-zts, apache-mod-8.0, apache-mod-8.0-zts, apache-mod-8.1, apache-mod-8.1-zts, apache-mod-8.2, apache-mod-8.2-zts, laravel11x, php-fpm-7.0, php-fpm-7.1, php-fpm-7.2, php-fpm-7.3, php-fpm-7.4, php-fpm-8.0, php-fpm-8.1, php-fpm-8.2, symfony7x and version 2.1.3
+    - declaration: missing_feature (not implemented yet)
+      component_version: '<1.17.0'
+      weblog: [php-fpm-8.5, php-fpm-8.6]
+    - declaration: missing_feature (not implemented yet)
+      excluded_weblog: [php-fpm-8.5, php-fpm-8.6]
+  tests/test_distributed.py::Test_ContextPropagation_Grpc: incomplete_test_app (PHP weblogs have no /grpc/call; dd-trace-php also has no gRPC integration)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_canary_not_leaked: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_datadog_inbound_headers: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_ot_baggage: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_traceparent: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Grpc::test_grpc_to_http_tracestate: irrelevant (PHP has no native gRPC server)
+  tests/test_distributed.py::Test_ContextPropagation_Http: v2.0.0
+  tests/test_distributed.py::Test_ContextPropagation_Http::test_ot_baggage: missing_feature (dd-trace-php does not support legacy ot-baggage-* headers)
   tests/test_distributed.py::Test_DistributedHttp: v1.17.0
   tests/test_distributed.py::Test_Span_Links_Flags_From_Conflicting_Contexts: missing_feature (implementation specs have not been determined)
   tests/test_distributed.py::Test_Span_Links_From_Conflicting_Contexts: missing_feature
@@ -2228,8 +2903,8 @@ manifest:
   tests/test_library_conf.py::Test_HeaderTags: v0.68.2
   tests/test_library_conf.py::Test_HeaderTags_Colon_Leading: v0.74.0
   tests/test_library_conf.py::Test_HeaderTags_Colon_Trailing: v0.74.0
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig: missing_feature
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags: missing_feature
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: "missing_feature (tracing_header_tags multiconfig: wildcard RC config is not applied)"
   tests/test_library_conf.py::Test_HeaderTags_Long: v1.5.0
   tests/test_library_conf.py::Test_HeaderTags_Short: v0.74.0
   tests/test_library_conf.py::Test_HeaderTags_Whitespace_Header: v0.74.0
@@ -2839,5 +3514,6 @@ manifest:
   tests/test_telemetry.py::Test_TelemetrySCAEnvVar: v0.99.1
   tests/test_telemetry.py::Test_TelemetryV2: v0.90
   tests/test_telemetry.py::Test_TelemetryV2::test_app_started_product_info: missing_feature (Product started missing (both in libdatadog and php))
+  tests/test_uds.py::Test_UDS_Metrics: missing_feature
   tests/test_v1_payloads.py: v1.28.0
   tests/test_v1_payloads.py::Test_V1SpanLinks: missing_feature (no span link is created from conflicting datadog and tracecontext contexts, see Test_Span_Links_From_Conflicting_Contexts)

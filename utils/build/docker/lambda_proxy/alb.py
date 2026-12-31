@@ -29,6 +29,15 @@ def _should_base64_encode(content_type: str, body: bytes) -> bool:
     return not text_like
 
 
+def _raw_query_parameters(request: Request) -> dict[str, list[str]]:
+    """Split the query string without decoding it: ALB leaves this to the function"""
+    parameters = defaultdict(list)
+    for parameter in filter(None, request.query_string.decode().split("&")):
+        name, _, value = parameter.partition("=")
+        parameters[name].append(value)
+    return dict(parameters)
+
+
 def build_alb_event(request: Request, multi: bool) -> dict:
     """
     Transform a Flask request into the ALB invocation event format.
@@ -50,11 +59,13 @@ def build_alb_event(request: Request, multi: bool) -> dict:
     for k, v in request.headers.to_wsgi_list():
         multi_value_headers[k.lower()].append(v)
 
+    query_parameters = _raw_query_parameters(request)
+
     if multi:
-        event["multiValueQueryStringParameters"] = request.args.to_dict(flat=False)
+        event["multiValueQueryStringParameters"] = query_parameters
         event["multiValueHeaders"] = dict(multi_value_headers)
     else:
-        event["queryStringParameters"] = request.args.to_dict(flat=True)
+        event["queryStringParameters"] = {k: v[-1] for k, v in query_parameters.items()}
         event["headers"] = {k: v[-1] for k, v in multi_value_headers.items()}
 
     return event

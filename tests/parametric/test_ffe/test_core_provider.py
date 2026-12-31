@@ -157,14 +157,16 @@ class Test_FFE_Core_Provider:
                 }
             )
         assert_offline(result, mocked_backend)
+        assert result["configurationChangedEvents"] == 0, result
         assert len(result["rejected"]) == len(cases)
         for rejected, (_, diagnostic) in zip(result["rejected"], cases, strict=True):
             assert rejected["errorName"] == "TypeError"
+            assert isinstance(rejected["errorMessage"], str)
             assert rejected["status"] == "READY"
             assert rejected["errorEvents"] == 0
             assert rejected["configurationChangedEvents"] == 0
             assert rejected["unchanged"] is True
-            assert rejected["diagnostics"] == {
+            assert {key: isinstance(value, str) for key, value in rejected["diagnostics"].items()} == {
                 key: key == diagnostic for key in ("configurationError", "rulesError", "precomputedError")
             }
             assert_evaluation(rejected["result"], value=True, variant="on", reason="TARGETING_MATCH")
@@ -271,6 +273,7 @@ class Test_FFE_Core_Provider:
             result = test_library.ffe_core_provider({"operation": "tracking", "wire": WIRE, "contexts": CONTEXTS})
 
         assert_offline(result, mocked_backend, exposure_events=8)
+        assert result["configurationChangedEvents"] == 2, result
         assert result["startup"]["hooks"] == 0
         assert result["beforeHook"] == 0
         assert result["deduplicated"] == 2

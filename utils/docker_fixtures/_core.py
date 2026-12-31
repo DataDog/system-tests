@@ -1,8 +1,10 @@
 import contextlib
+import io
 from collections.abc import Generator, Mapping
 from pathlib import Path
 import secrets
 import sys
+import tarfile
 from typing import TextIO
 from urllib.parse import urlparse
 import uuid
@@ -75,6 +77,7 @@ def docker_run(
     command: list[str] | None = None,
     extra_hosts: dict[str, str] | None = None,
     stop_timeout: int = 1,
+    folders_to_collect: dict[str, Path] | None = None,
 ) -> Generator[Container, None, None]:
     """Run a docker container in detached mode and stop it on teardown.
 
@@ -84,6 +87,10 @@ def docker_run(
     with gRPC/OTLP exporters) should pass a larger value so those threads can drain cleanly;
     SIGKILLing mid-shutdown can leave host ports in TIME_WAIT and cause rare startup flakes for
     the next test on the same xdist worker.
+
+    ``folders_to_collect`` maps folders of the container to host folders. They are copied once the
+    container is stopped, before it is removed, so files the container wrote (e.g. tracer log files)
+    can be inspected after the test. Folders missing in the container are ignored.
     """
     logger.info(f"Run container {name} from image {image} with ports {ports}")
 
@@ -133,6 +140,8 @@ def docker_run(
             container.stop(timeout=stop_timeout)
             log_file.write(container.logs().decode("utf-8"))
             log_file.flush()
+            for container_folder, host_folder in (folders_to_collect or {}).items():
+                _collect_folder(container, container_folder, host_folder)
         finally:
             active_error = sys.exception()
             try:
@@ -143,3 +152,17 @@ def docker_run(
                 if active_error is None:
                     raise
                 active_error.add_note(f"Container removal also failed: {remove_error}")
+
+
+def _collect_folder(container: Container, container_folder: str, host_folder: Path) -> None:
+    """Copy a folder of a (possibly stopped) container on the host. Best effort: never fails the test"""
+    try:
+        stream, _ = container.get_archive(container_folder)
+        archive = io.BytesIO(b"".join(stream))
+        host_folder.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(fileobj=archive) as tar:
+            tar.extractall(host_folder, filter="data")
+    except NotFound:
+        pass
+    except Exception as e:
+        logger.warning(f"Failed to collect {container_folder} from {container.name}: {e}")

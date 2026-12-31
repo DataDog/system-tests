@@ -96,18 +96,25 @@ def base_image_contexts(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> di
     return {alias: lock[alias] for alias in aliases}
 
 
-def base_image_ref(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> str | None:
-    """Return the first real system-tests base image used by a Dockerfile."""
+def base_image_refs(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> list[str]:
+    """Return every real system-tests base image used by a Dockerfile, in FROM order."""
     contexts = base_image_contexts(dockerfile_text, lock_path)
     if contexts:
-        return next(iter(contexts.values()))
+        return list(contexts.values())
 
     # Backwards-compatible detection makes migration failures visible without
     # forcing unrelated Dockerfiles to load the lock.
+    images: list[str] = []
     for image in _FROM_IMAGE.findall(dockerfile_text):
-        if image.startswith("datadog/system-tests:"):
-            return image
-    return None
+        if image.startswith("datadog/system-tests:") and image not in images:
+            images.append(image)
+    return images
+
+
+def base_image_ref(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> str | None:
+    """Return the first real system-tests base image used by a Dockerfile."""
+    images = base_image_refs(dockerfile_text, lock_path)
+    return images[0] if images else None
 
 
 def main() -> None:

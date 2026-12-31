@@ -695,6 +695,9 @@ Response:
 
 _not declared by the reference server_
 
+If [`create_counter`](#post-metricsotelcreate_counter) rejected the counter, the reference server returns a `400` and
+records nothing.
+
 #### `POST /metrics/otel/create_asynchronous_counter`
 
 Called by `ParametricTestClientApi.otel_create_asynchronous_counter()`.
@@ -768,6 +771,11 @@ Request body:
 Response:
 
 _not declared by the reference server_
+
+If the SDK rejects the counter because its name breaks the
+[instrument name syntax](https://opentelemetry.io/docs/specs/otel/metrics/api/#instrument-name-syntax), the reference
+server returns a `400` with an `error` message, instead of raising and dropping the connection. Other SDK errors are
+still raised. The client does not check the status.
 
 #### `POST /metrics/otel/create_gauge`
 
@@ -887,6 +895,28 @@ Response:
 
 _not declared by the reference server_
 
+#### `POST /metrics/otel/set_asynchronous_observations`
+
+Called by `ParametricTestClientApi.otel_set_asynchronous_observations()`.
+Replace the observations reported by the callback of an asynchronous instrument created by a `create_asynchronous_*`
+endpoint. `kind` is `counter`, `updowncounter` or `gauge`. Each observation has a `value` (integer \| number) and
+`attributes` (object).
+
+Request body:
+
+| Field | Type | Required |
+|--|--|--|
+| `meter_name` | string | yes |
+| `kind` | string | yes |
+| `name` | string | yes |
+| `unit` | string | yes |
+| `description` | string | yes |
+| `observations` | list[OtelAsynchronousObservation] | yes |
+
+Response:
+
+_not declared by the reference server_
+
 #### `POST /metrics/otel/shutdown`
 
 Called by `ParametricTestClientApi.otel_metrics_shutdown()`.
@@ -993,7 +1023,8 @@ Request body (not declared by the reference server, which reads the raw request;
 
 Response: not declared by the reference server. It contains `value`, `reason`, `errorCode`, `providerStatus`
 (see [Feature Flag evaluation provider status](../scenarios/parametric.md#feature-flag-evaluation-provider-status)),
-and `exposureHooks` when requested.
+and `exposureHooks` when requested. Evaluation details expose `flagMetadata` as an object
+or `null`; adapters preserve the SDK metadata values and their types.
 
 #### `POST /ffe/core-provider`
 
@@ -1011,16 +1042,18 @@ For `roundtrip`, `format: "rules"` retains the rules snapshot; any other value
 precomputes it for `contexts[0]`. Hashed (version 2) keys require a `clientFingerprint`
 advertising `assignment-encoding-flag-key-256-v1`; `format: "encoded"` alone does
 not select key encoding. The response includes serialized/restored snapshots and evaluations.
-`invalid-codec` accepts `invalidWires` and returns codec diagnostic categories,
-replacement errors, and evaluations from the retained configuration.
+`invalid-codec` accepts `invalidWires` and returns codec `diagnostics` values
+(strings or `null`), replacement `errorName` and `errorMessage`, and evaluations
+from the retained configuration.
 Each rejected input also reports the observed provider `status`, `errorEvents`,
 and `configurationChangedEvents`. Rejection must leave the provider ready without
 emitting either event. `refresh` reports `afterFetchStatus` and `afterInvalidStatus`
 before the final valid replacement, so later recovery cannot hide an error state.
 
 The response reports actual OpenFeature startup/final status, operation results,
-error/configuration-change event counts, configuration-change notifications or explicit sink records, tracer/runtime
-versions, and HTTP/exposure-channel counts observed until child-process exit.
+configuration-change notifications or explicit sink records, and tracer/runtime
+versions. Its top-level error/configuration-change, HTTP, and exposure-channel counts
+are read when the child process exits, so deferred activity is included.
 An unexpected failure, process timeout, or invalid child output returns HTTP 500.
 The parent strips `NODE_OPTIONS` and imposes a 10-second deadline.
 This does not test tracer hook attachment or delivery to an intake.
@@ -1065,12 +1098,56 @@ It reports actual status and default provider-hook count, without requiring
 Node-specific event counters, dependency sidecars or exception class names.
 Python activation remains `missing_feature` until a containing SDK is verified.
 
+#### `POST /ffe/fetch-precomputed-configuration`
+
+Called by `ParametricTestClientApi.ffe_fetch_precomputed_configuration()`. Node.js-only
+fresh-process probe of `fetchPrecomputedConfiguration()` from the Node SDK bundles
+vendored in the tracer package, not a standalone development dependency. The
+request has `options` using the SDK's public fields, optional
+`entryPoint` (`root` or `rules-based`), `abort`, `abortAfterMs`, `mutateContext`,
+`evaluate` (defaults to true), `trackExposures` (defaults to false), and optional evaluation `contexts`.
+
+The custom Fetch transport routes to `SYSTEM_TESTS_FFE_RULES_BASE_URL` without
+changing the generated path, query, headers, body, or request options. `requestUrl`
+records the SDK's original URL before this rewrite, and is absent when validation
+or cancellation prevents the Fetch call. The response contains a portable `wire`,
+codec `restored` wire, and `diagnostics`. When evaluation is enabled,
+`providerStatus`, `results`, and `nullable` contain the actual OpenFeature status,
+boolean evaluation details, and object evaluation details. `httpRequests` and
+`exposureEvents` count HTTP requests and exposure-channel events. A typed fetch
+failure instead returns `error` with
+`name`, `code`, `message`, and optional HTTP `status`. HTTP and exposure-channel
+counts are observed through process exit. Unexpected errors/timeouts are HTTP 500.
+`responseHeadersReceived` records whether the custom Fetch transport received the
+response headers before the SDK succeeded or failed. The deadline/cancellation
+tests use it to distinguish waiting for headers from reading the response body.
+`exposuresBeforeTracking` records the count after fetching/serialization and before
+provider registration. The explicit tracking control proves this adapter's capture
+path using the same channel; it does not create an uploader.
+No tracer or uploader is initialized. Future-only opt-out is checked with
+`evaluate: false` because the Node provider does not implement that policy.
+
+The shared mock accepts `POST /precompute-assignments`. Configure its independent
+timeline with `ffe_set_response(..., response_format="precomputed")`; `ffe_reset()`
+resets all three formats. `ffe_get_requests()` includes a detached parsed `body`
+for these POST requests, in addition to their path and headers. Encoding, selection,
+and opt-out results are scripted response cases, not an origin evaluator or rollout
+simulator. The encoded cases test response acceptance, not live negotiation.
+
 #### `POST /ffe/fetch-rules-configuration`
 
 Called by `ParametricTestClientApi.ffe_fetch_rules_configuration()`. Fetch and serialize portable rules in a process without tracer/provider initialization.
 
 **Not implemented by the Python reference server**. The request body is the `options` object of the test: see
 [Standalone Rules Configuration](../scenarios/parametric.md#standalone-rules-configuration).
+
+#### `POST /ffe/precompute-configuration`
+
+Called by `ParametricTestClientApi.ffe_precompute_configuration()`. Precompute portable rules for one or more contexts in a fresh process without tracer/provider initialization.
+
+**Not implemented by the Python reference server**. See [Standalone Precomputation](../scenarios/parametric.md#standalone-precomputation) for the request payload, typed errors, and observed request/exposure counts. Input validation failures expect zero requests; HTTP fetch failures expect one request and include `error.status`.
+
+The optional `exposureControl` object selects a separate enabled-provider evaluation instead of precomputation. It returns `controlEvaluation` with the same request/exposure counters, proving that the adapter observes SDK-produced exposures. It does not initialize the tracer or an uploader; ordinary precomputation requests do not initialize a provider either.
 
 #### `POST /ffe/start`
 

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -14,6 +15,7 @@ import requests
 from _pytest.outcomes import Failed
 
 from utils._context._image_mirror import mirror_enabled
+from utils._context._mirror_builder import ensure_mirror_builder
 from utils._logger import logger
 from utils.base_images.base_image import base_image_contexts
 from utils.docker_fixtures._core import get_docker_client
@@ -25,19 +27,18 @@ def _fail(message: str):
     raise Failed(message, pytrace=False) from None
 
 
-_MIRROR_BUILDER = "system-tests-mirror"
-_BUILDKITD_CONFIG = "utils/build/docker/buildkitd.toml"
+# Registry/network errors worth retrying, e.g. when resolving the docker-image:// base contexts
+_TRANSIENT_ERROR = re.compile(
+    r"TLS handshake timeout|i/o timeout|connection (reset|refused)|no such host|unexpected EOF|: EOF$"
+    r"|context deadline exceeded|request canceled|code = Unavailable|toomanyrequests|\b(429|50[0234]) [A-Z]",
+    re.IGNORECASE,
+)
 
 
-def _ensure_mirror_builder(docker_bin: str) -> str:
-    """Create (or reuse) the buildx builder configured to pull through the image mirror."""
-    inspect = subprocess.run([docker_bin, "buildx", "inspect", _MIRROR_BUILDER], capture_output=True, check=False)
-    if inspect.returncode != 0:
-        subprocess.run(
-            [docker_bin, "buildx", "create", "--name", _MIRROR_BUILDER, "--config", _BUILDKITD_CONFIG],
-            check=True,
-        )
-    return _MIRROR_BUILDER
+def _is_transient_build_failure(log: str) -> bool:
+    """Only look at buildx's final error and the failing step's one, never at the output of a step"""
+    errors = [line.rstrip() for line in log.splitlines() if re.match(r"(#\d+ )?ERROR: ", line)]
+    return not any("did not complete successfully" in e for e in errors) and any(map(_TRANSIENT_ERROR.search, errors))
 
 
 class TestClientFactory:
@@ -91,7 +92,7 @@ class TestClientFactory:
                     "buildx",
                     "build",
                     "--builder",
-                    _ensure_mirror_builder(docker_bin),
+                    ensure_mirror_builder(docker_bin),
                     "--output",
                     "type=docker,compression=uncompressed",
                 ]
@@ -121,17 +122,26 @@ class TestClientFactory:
             env = os.environ.copy()
             env["DOCKER_SCAN_SUGGEST"] = "false"
 
-            timeout = 600
+            timeout = 300  # per attempt
+            attempts = 3
 
-            p = subprocess.run(
-                cmd,
-                text=True,
-                stdout=log_file,
-                stderr=log_file,
-                env=env,
-                timeout=timeout,
-                check=False,
-            )
+            for attempt in range(1, attempts + 1):
+                log_file.write(f"===== docker build attempt {attempt}/{attempts} =====\n")
+                log_file.flush()
+                attempt_start = log_file.tell()
+                p = subprocess.run(
+                    cmd,
+                    text=True,
+                    stdout=log_file,
+                    stderr=log_file,
+                    env=env,
+                    timeout=timeout,
+                    check=False,
+                )
+                attempt_log = Path(log_path).read_bytes()[attempt_start:].decode(errors="replace")
+                if p.returncode == 0 or attempt == attempts or not _is_transient_build_failure(attempt_log):
+                    break
+                time.sleep(10 * attempt)
 
             if p.returncode != 0:
                 with Path(log_path).open() as f:
@@ -168,8 +178,11 @@ class TestClientFactory:
     def command(self) -> list[str]:
         return self.image.attrs["Config"]["Cmd"]
 
+    def get_test_output_folder(self, request: pytest.FixtureRequest) -> Path:
+        return Path(f"{self.host_log_folder}/outputs/{request.cls.__name__}/{request.node.name}")
+
     def get_client_log_file(self, request: pytest.FixtureRequest) -> TextIO:
-        log_path = Path(f"{self.host_log_folder}/outputs/{request.cls.__name__}/{request.node.name}/server_log.log")
+        log_path = self.get_test_output_folder(request) / "server_log.log"
         log_path.parent.mkdir(parents=True, exist_ok=True)
 
         return log_path.open("w+", encoding="utf-8")

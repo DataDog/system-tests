@@ -41,7 +41,7 @@ class K8sScenario(Scenario, K8sScenarioWithClusterProvider):
     ) -> None:
         if scenario_groups is None:
             scenario_groups = DEFAULT_K8S_SCENARIO_GROUPS
-        super().__init__(name, github_workflow="libinjection", scenario_groups=scenario_groups)
+        super().__init__(name, ci_workflow="libinjection", scenario_groups=scenario_groups)
         self.use_uds = use_uds
         self.with_datadog_operator = with_datadog_operator
         self.weblog_env = weblog_env or {}

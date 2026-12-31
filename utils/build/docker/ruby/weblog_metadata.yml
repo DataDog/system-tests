@@ -31,9 +31,3 @@ sinatra32:
 sinatra41:
   categories: [dd_trace]
   excluded_scenarios: [IPV6]
-uds-rails:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]
-uds-sinatra:
-  categories: [dd_trace]
-  excluded_scenarios: [IPV6]

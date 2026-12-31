@@ -68,7 +68,7 @@ class _Owner(Enum):
                                 "dd-trace-java":    "@DataDog/asm-java",
                                 "dd-trace-js":      "@DataDog/asm-js",
                                 "dd-trace-php":     "@DataDog/asm-php",
-                                "dd-trace-py":      "@DataDog/asm-python",
+                                "dd-trace-py":      "@DataDog/k9-appsec-python",
                                 "dd-trace-rb":      "@DataDog/asm-ruby",
                                 "httpd-datadog":    "@DataDog/asm-cpp",
                                 "nginx-datadog":    "@DataDog/asm-cpp",
@@ -2762,6 +2762,11 @@ class _Features:
         return _mark_test_object(test_object, feature_id=NOT_REPORTED_ID, owner=_Owner.ffe)
 
     @staticmethod
+    def feature_flags_evaluation_telemetry_and_exposures_switches(test_object):
+        """Feature Flags provider options that turn off evaluation telemetry and exposures"""
+        return _mark_test_object(test_object, feature_id=NOT_REPORTED_ID, owner=_Owner.ffe)
+
+    @staticmethod
     def appsec_extended_data_collection(test_object):
         """AppSec supports extended data collection including headers and body
 
@@ -3712,6 +3717,22 @@ class _Features:
         https://feature-parity.us1.prod.dog/#/?feature=651
         """
         return _mark_test_object(test_object, feature_id=651, owner=_Owner.ml_observability)
+
+    @staticmethod
+    def basic_http_tracing(test_object):
+        """Basic HTTP Tracing
+
+        https://feature-parity.us1.prod.dog/#/?feature=652
+        """
+        return _mark_test_object(test_object, feature_id=652, owner=_Owner.language_platform)
+
+    @staticmethod
+    def agent_site_routing(test_object):
+        """Agent Site Routing
+
+        https://feature-parity.us1.prod.dog/#/?feature=653
+        """
+        return _mark_test_object(test_object, feature_id=653, owner=_Owner.agent_apm)
 
 
 features = _Features()

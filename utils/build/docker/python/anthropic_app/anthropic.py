@@ -63,6 +63,17 @@ def create(request: CreateRequest):
     return {"response": response}
 
 
+@app.post("/beta/create")
+def beta_create(request: CreateRequest):
+    """messages.create of the beta Messages API, which has the MCP connector (the mcp_servers parameter)."""
+    response = client.beta.messages.create(
+        model=request.model,
+        messages=request.messages,
+        **request.parameters,
+    )
+    return {"response": response}
+
+
 @app.post("/stream")
 def stream(request: StreamRequest):
     with client.messages.stream(

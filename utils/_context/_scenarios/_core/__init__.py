@@ -2,12 +2,13 @@
 that file.
 """
 
-from .scenario import Scenario, ScenarioGroup, scenario_groups
+from .scenario import CiWorkflow, Scenario, ScenarioGroup, scenario_groups
 from .endtoend import DdTraceEndToEndScenario, DockerScenario, EndToEndScenario
 from .docker_fixtures import DockerFixturesScenario
 from .fake_datadog_keys import FakeDatadogKey
 
 __all__ = [
+    "CiWorkflow",
     "DdTraceEndToEndScenario",
     "DockerFixturesScenario",
     "DockerScenario",

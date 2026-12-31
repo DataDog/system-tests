@@ -96,6 +96,34 @@ class _EmitOtOnProbabilityDecisionBase:
                 )
                 break
 
+            agent_traces = [agent_trace for _, agent_trace in interfaces.mocked_backend.get_traces(request=req)]
+            if expected_sampled:
+                expected_low64 = trace_id & 0xFFFFFFFFFFFFFFFF
+                assert any(
+                    agent_trace.trace_id_as_int == expected_low64
+                    and any(
+                        (priority := s.get_sampling_priority()) is not None and _priority_should_be_kept(priority)
+                        for s in agent_trace.spans
+                    )
+                    for agent_trace in agent_traces
+                ), f"trace_id={trace_id}: expected trace-agent to forward kept trace to mocked_backend"
+            else:
+                for agent_trace in agent_traces:
+                    rescued = (
+                        isinstance(agent_trace.raw_trace, dict)
+                        and bool(
+                            agent_trace.raw_trace.get("droppedTrace") or agent_trace.raw_trace.get("dropped_trace")
+                        )
+                    ) or any(
+                        s.metrics.get(key) is not None
+                        for s in agent_trace.spans
+                        for key in ("_dd.rare", "_dd.errors_sr", "_dd.error_tracking_standalone.error")
+                    )
+                    assert rescued, (
+                        f"trace_id={trace_id}: expected trace-agent to drop P0 trace, "
+                        f"but forwarded {agent_trace.trace_id} in {agent_trace.log_filename}"
+                    )
+
 
 @scenarios.sampling
 @features.w3c_headers_injection_and_extraction

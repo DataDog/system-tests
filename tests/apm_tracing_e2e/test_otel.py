@@ -50,6 +50,16 @@ class Test_Otel_Span:
         )
 
     def test_distributed_otel_trace(self):
+        # otelhttp v0.69.0+ names server spans after the HTTP method, not after the operation passed to NewHandler
+        self._assert_distributed_otel_trace(expected_handler_resource="GET")
+
+    def setup_distributed_otel_trace_legacy(self):
+        self.setup_distributed_otel_trace()
+
+    def test_distributed_otel_trace_legacy(self):
+        self._assert_distributed_otel_trace(expected_handler_resource="testOperation")
+
+    def _assert_distributed_otel_trace(self, expected_handler_resource: str) -> None:
         spans = interfaces.mocked_backend.get_spans_list(self.req)
         assert len(spans) >= 3, "Agent did not submit the spans we want!"
 
@@ -68,7 +78,7 @@ class Test_Otel_Span:
 
         # Assert the Handler function child span sent by the agent.
         handler_span = _get_span_by_name(spans, "http.server.request")
-        assert handler_span.get_span_resource() == "testOperation"
+        assert handler_span.get_span_resource() == expected_handler_resource
         assert handler_span.get("parentID") == roundtrip_span.get("spanID")
 
 
