@@ -127,7 +127,7 @@ With Docker and the Python 3.12 runner installed:
 PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC tests/parametric/test_ffe/test_rules_configuration.py
 ```
 
-Until the helpers are released, use a master build as described in the [custom Node.js binary instructions](../../docs/execute/binaries.md#nodejs-library). The Node manifest currently targets master's `7.0.0-pre` development version; update that gate to the actual release version once published.
+For helpers not yet available in a released tracer, use a custom build containing the required exports as described in the [custom Node.js binary instructions](../../docs/execute/binaries.md#nodejs-library). The rules-helper file has a provisional `7.0.0-pre` restriction; replace it with the confirmed tracer release when activating the tests.
 
 The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `openfeature-js-client/packages/browser/test/data/rules-v1-wire.json`. Fetch-only tests check serialization without evaluation; the fetch-then-precompute case also resolves this fixture for two contexts. Neither path depends on a browser package.
 
