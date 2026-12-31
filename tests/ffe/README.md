@@ -72,6 +72,12 @@ Standalone rules-configuration helpers are covered in `tests/parametric/test_ffe
 
 These tests report to [Offline initialization and portable configuration helpers (#562)](https://feature-parity.us1.prod.dog/?feature=562).
 
+`Test_FFE_Rules_Configuration_Precompute` adds Node's local rules-to-precomputed conversion: context-specific assignments, metadata preservation, omitted failed/unassigned flags, sanitized input errors, and reuse of one fetch across multiple contexts. It observes Node HTTP diagnostics and the exposure channel through child-process exit to check that local precomputation adds no requests or exposure events. Queued evaluation telemetry is not directly observed. Provider offline initialization and browser handoff remain outside this coverage.
+
+The precomputation class uses the public `configurationFromString`, `precomputeConfiguration`, and `ConfigurationPrecomputeError` exports from `dd-trace/openfeature/rules-based`. Activation depends on a tracer release containing both these exports and the vendored implementation; a standalone Node SDK release is not sufficient. Other SDKs retain the existing file-level gate.
+
+To validate a custom tracer build, use the [custom Node tracer instructions](../../docs/execute/binaries.md#nodejs-library), select `tests/parametric/test_ffe/test_rules_configuration.py::Test_FFE_Rules_Configuration_Precompute`, and pass the same node ID to `-F`. When activating a released tracer, update the class gate and the existing file-level version restriction together.
+
 `tests/parametric/test_ffe/test_core_provider.py` separately exercises the built Node
 `DatadogCoreProvider` through the real OpenFeature SDK in fresh processes. It covers
 synchronous READY registration, zero-request local evaluation, overlapping contexts
@@ -96,9 +102,6 @@ PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC \
 
 Fixture provenance and deterministic expected behavior are documented in
 [`core-provider-rules-wire.md`](../parametric/test_ffe/core-provider-rules-wire.md).
-Local rules-to-precomputed conversion with `precomputeConfiguration()` is covered
-separately in [#8267](https://github.com/DataDog/system-tests/pull/8267); it is not
-part of the precomputed-fetch coverage below.
 
 `tests/parametric/test_ffe/test_precomputed_configuration.py` covers the standalone
 Node `fetchPrecomputedConfiguration()` helper: JSON:API request fields,
@@ -124,9 +127,11 @@ With Docker and the Python 3.12 runner installed:
 PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC tests/parametric/test_ffe/test_rules_configuration.py
 ```
 
-Until the helpers are released, use a master build as described in the [custom Node.js binary instructions](../../docs/execute/binaries.md#nodejs-library). The Node manifest currently targets master's `7.0.0-pre` development version; update that gate to the actual release version once published.
+For helpers not yet available in a released tracer, use a custom build containing the required exports as described in the [custom Node.js binary instructions](../../docs/execute/binaries.md#nodejs-library). The rules-helper file has a provisional `7.0.0-pre` restriction; replace it with the confirmed tracer release when activating the tests.
 
-The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `openfeature-js-client/packages/browser/test/data/rules-v1-wire.json`. The test checks serialization without evaluating flags or depending on a browser package.
+The protobuf fixture `tests/parametric/test_ffe/rules-wire.json` comes from `openfeature-js-client/packages/browser/test/data/rules-v1-wire.json`. Fetch-only tests check serialization without evaluation; the fetch-then-precompute case also resolves this fixture for two contexts. Neither path depends on a browser package.
+
+`precompute-rules.json` is the readable protobuf JSON source for `precompute-rules-wire.json`. It contains a US-targeted boolean, a false fallback with reason `DEFAULT`, a JSON-null assignment, an unassigned flag, and an unsupported-feature flag. The wire is encoded with `@bufbuild/protobuf`'s `fromJson`/`toBinary` and the `FlagsConfigurationSchema` from `flagging-core` at PR #448 commit `b2a42f26ce9ece08e5d317563b4246163d5d0acf`; it carries a deliberately distinct source ETag to check that precomputation does not forward it.
 
 ```bash
 ./run.sh FEATURE_FLAGGING_AND_EXPERIMENTATION --library <language>

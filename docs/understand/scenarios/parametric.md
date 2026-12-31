@@ -239,6 +239,16 @@ Use `mocked_backend.client.ffe_set_response` or `mocked_backend.client.ffe_set_r
 
 The protobuf response IDs `selection_ignored_empty`, `selection_ignored_tag_load_failed`, and `selection_ignored_unknown` return the full rules fixture with a `DD-Flag-Selection-Ignored` header set to an empty string, `tag_load_failed`, or `future_reason`, respectively. Use these shared responses to test selection diagnostics without replacing the rules endpoint handler. The `valid` response omits the header.
 
+#### Standalone Precomputation
+
+`test_library.ffe_precompute_configuration(payload)` calls `POST /ffe/precompute-configuration` (Node.js only). It starts a fresh process without tracer/provider initialization and calls the public `dd-trace/openfeature/rules-based` helpers. Supply either a serialized `wire` or `fetchOptions` (using the same custom transport as the rules-fetch endpoint), an array of `contexts`, and optional precomputation `options`. One configuration is reused for every context. No browser is initialized.
+
+Success returns `{ "results": [{ "wire": "...", "errors": [{ "flagKey": "...", "errorCode": "PARSE_ERROR" }] }], "httpRequests": 0, "exposureEvents": 0 }`. The error array contains omitted-flag diagnostics. Expected input/fetch failures return an `error` object with `name`, `code`, and `message`, plus the same counters; unexpected failures return HTTP 500. Input validation failures expect zero requests. HTTP fetch failures expect one request and include `error.status`; successful fetching followed by precomputation also expects one request. Local conversion expects zero requests.
+
+Counts observe Node's Undici/HTTP request diagnostics and the `ffe:exposure:submit` channel, from before import until child-process exit. They do not directly observe queued evaluation telemetry, which has no corresponding diagnostic channel.
+
+Each precomputation test group also makes a separate positive-control call with `exposureControl: { "flagKey": "checkout", "context": { "targetingKey": "subject-us", "country": "US" } }` and the same rules fixture. Only this mode registers a `DatadogCoreProvider` with exposure tracking enabled and evaluates the specified boolean flag. It returns `controlEvaluation` and must observe one SDK-produced exposure through the same child-process subscription, with no HTTP requests or uploader. Normal precomputation calls still initialize no provider, and their counts exclude the separate control process.
+
 #### Effective OpenTelemetry configuration
 
 Use `test_library.otel_effective_config()` to inspect resolved OTLP exporter timeouts.
