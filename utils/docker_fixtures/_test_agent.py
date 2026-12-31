@@ -39,6 +39,7 @@ DEFAULT_OTLP_GRPC_PORT = 4317
 # its supported app factory to register the remaining FFE intake routes with the
 # existing recording/200-response handler; no requests are sent to Datadog.
 _FFE_INTAKE_COMMAND = """
+import os
 from aiohttp import web
 from ddapm_test_agent.agent import main, make_app
 
@@ -46,6 +47,25 @@ from ddapm_test_agent.agent import main, make_app
 def make_ffe_app(**kwargs):
     kwargs["agent_url"] = ""
     app = make_app(**kwargs)
+    # Record the real SDK request before substituting an intentionally rejected
+    # response. All non-FFE routes, including RC and telemetry, remain unchanged.
+    status = int(os.environ.get("SYSTEM_TESTS_FFE_INTAKE_STATUS", "200"))
+    if status not in (200, 400, 401, 403, 407, 413):
+        raise ValueError("Unsupported FFE intake status")
+
+    @web.middleware
+    async def reject_ffe(request, handler):
+        response = await handler(request)
+        if request.path in intake_paths and status != 200:
+            return web.Response(status=status)
+        return response
+
+    intake_paths = {
+        f"/evp_proxy/{version}/api/v2/{signal}"
+        for version in ("v2", "v4")
+        for signal in ("exposures", "flagevaluation")
+    }
+    app.middlewares.append(reject_ffe)
     agent = app["agent"]
     paths = (
         "/evp_proxy/v2/api/v2/flagevaluation",
