@@ -24,14 +24,14 @@ jobs:
           days-before-issue-stale: -1
           days-before-issue-close: -1
 
-          # Mark a PR stale after 1 year of no activity
-          days-before-pr-stale: 365
+          # Mark a PR stale after 90 days of no activity
+          days-before-pr-stale: 90
           # Close it 2 weeks after the stale warning, if still no activity
           days-before-pr-close: 14
 
           stale-pr-label: stale
           stale-pr-message: >
-            This PR has had no activity for over a year. It will be closed in 2 weeks
+            This PR has had no activity for over 90 days. It will be closed in 2 weeks
             unless there is new activity or the `stale` label is removed.
           close-pr-message: >
             Closing this PR due to inactivity. Feel free to reopen if the work is still relevant.

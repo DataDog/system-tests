@@ -140,10 +140,33 @@ public abstract class FfeTestApi
         => Results.Ok(new
         {
             value = details.Value,
+            flagMetadata = ReadMetadata(details.FlagMetadata),
             reason = details.Reason ?? "DEFAULT",
             errorCode = ToErrorCode(details.ErrorType),
             providerStatus = ToProviderStatus(_client!.ProviderStatus),
         });
+
+    private static Dictionary<string, object> ReadMetadata(ImmutableMetadata? metadata)
+    {
+        var result = new Dictionary<string, object>();
+        if (metadata is null)
+        {
+            return result;
+        }
+
+        // OpenFeature .NET exposes typed accessors, but no metadata enumeration.
+        // Forward the provider's known keys without coercing values or reading UFC.
+        foreach (var key in new[] { "__dd_allocation_key", "__dd_do_log", "__dd_split_serial_id" })
+        {
+            object? value = metadata.GetString(key) ?? (object?)metadata.GetInt(key)
+                ?? metadata.GetDouble(key) ?? (object?)metadata.GetBool(key);
+            if (value is not null)
+            {
+                result[key] = value;
+            }
+        }
+        return result;
+    }
 
     // The OpenFeature spec name of a provider status.
     private static string ToProviderStatus(ProviderStatus status) => status switch

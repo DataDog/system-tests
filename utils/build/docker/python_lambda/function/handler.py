@@ -452,6 +452,17 @@ def users():
     )
 
 
+def decode_alb_query_parameters(event: dict[str, Any]) -> dict[str, Any]:
+    """ALB does not decode query strings, the function has to do it"""
+    decode = urllib.parse.unquote_plus
+    single = event.get("queryStringParameters") or {}
+    multi = event.get("multiValueQueryStringParameters") or {}
+    return event | {
+        "queryStringParameters": {decode(k): decode(v) for k, v in single.items()},
+        "multiValueQueryStringParameters": {decode(k): [decode(v) for v in values] for k, values in multi.items()},
+    }
+
+
 def lambda_handler(event: dict[str, Any], context: LambdaContext):
     """
     Lambda function handler for AWS Lambda Powertools API Gateway integration.
@@ -465,4 +476,6 @@ def lambda_handler(event: dict[str, Any], context: LambdaContext):
     """
     if event.get("healthcheck"):
         return version_info()
+    if isinstance(app, ALBResolver):
+        event = decode_alb_query_parameters(event)
     return app.resolve(event, context)

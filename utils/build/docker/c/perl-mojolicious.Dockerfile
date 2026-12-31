@@ -1,18 +1,14 @@
 ARG DD_TRACE_C_IMAGE=install.datadoghq.com/apm-library-c-package:latest
 ARG AUTO_INJECT_IMAGE=install.datadoghq.com/apm-inject-package:latest
 
-FROM ghcr.io/oras-project/oras:v1.2.3 AS oras
-
-FROM alpine:3.22 AS packages
+# The base image is alpine:3.22 with oras, jq and zstd installed (see perl-mojolicious-packages.base.Dockerfile)
+FROM system_tests_base_c_perl_mojolicious_packages AS packages
 
 ARG DD_TRACE_C_IMAGE
 ARG AUTO_INJECT_IMAGE
 ARG TARGETARCH
 
-COPY --from=oras /bin/oras /usr/local/bin/oras
-
-RUN apk add --no-cache jq zstd \
-    && pull_package() { \
+RUN pull_package() { \
         reference="$1"; \
         output="$2"; \
         manifest="$(oras manifest fetch --platform "linux/${TARGETARCH}" "$reference")"; \
@@ -29,11 +25,8 @@ RUN apk add --no-cache jq zstd \
     cp -a /packages/inject-content/. "/packages/inject/${injector_version}/"; \
     ln -s "$injector_version" /packages/inject/stable
 
-FROM debian:bookworm-slim
-
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends ca-certificates curl libio-socket-ip-perl libmojolicious-perl perl \
-    && rm -rf /var/lib/apt/lists/*
+# The base image is debian:bookworm-slim with Perl and Mojolicious installed (see perl-mojolicious-runtime.base.Dockerfile)
+FROM system_tests_base_c_perl_mojolicious_runtime
 
 COPY --from=packages /packages/c/ /opt/datadog/apm/library/c/
 COPY --from=packages /packages/inject/ /opt/datadog-packages/datadog-apm-inject/

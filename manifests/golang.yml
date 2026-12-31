@@ -815,6 +815,8 @@ manifest:
       component_version: '<2.13.0-dev.1'
   tests/appsec/smoke_tests/test_security_otlp.py::Test_SecuritySmokeOtlp_UserEvents: incomplete_test_app (The Go weblogs do not implement the /login endpoint)
   tests/appsec/smoke_tests/test_security_otlp_direct.py: v2.12.0
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_AiGuard: missing_feature (AI Guard SDK is not implemented)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Iast: missing_feature (IAST path reports and vulnerability stacks are not supported)
   tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp: 2.14.0-dev
   tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_lfi_smoke:
     - weblog_declaration:
@@ -822,6 +824,7 @@ manifest:
         fiber-v2-orchestrion: missing_feature (The Fiber weblog does not report the LFI rule match)
         net-http-orchestrion: 2.14.0-dev
   tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_Rasp::test_shi_smoke: irrelevant (there is no equivalent to system(3) in go)
+  tests/appsec/smoke_tests/test_security_otlp_direct.py::Test_SecuritySmokeOtlpDirect_UserEvents: incomplete_test_app (The Go weblogs do not implement the /login endpoint)
   tests/appsec/test_agentic_onboarding.py::Test_AppsecAgenticOnboarding:
     - weblog_declaration:
         "*": v2.11.0-dev
@@ -1977,7 +1980,20 @@ manifest:
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_EVP: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Exposures: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
   tests/ffe/test_evaluation_telemetry_and_exposures_switches.py::Test_FFE_Provider_Options_Metrics: incomplete_test_app (The weblog does not provide POST /ffe/provider-options)
-  tests/ffe/test_evaluation_telemetry_opt_out.py: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+  tests/ffe/test_evaluation_telemetry_opt_out.py:  # TODO: a lower version might be supported
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      component_version: <2.12.0
+      weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+    - declaration: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+      excluded_weblog: [net-http, fiber-v2-orchestrion, echo, net-http-orchestrion, chi, gin]
+  tests/ffe/test_evaluation_telemetry_opt_out.py::Test_FFE_Evaluation_Telemetry_Opt_Out_Metrics::test_counts:
+    - weblog_declaration:
+        gin: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        chi: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        fiber-v2-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        echo: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
+        net-http-orchestrion: missing_feature (Provisional per-subject evaluation telemetry opt-out coverage; enable after the SDK release)
   tests/ffe/test_exposure_egress.py: v2.6.0-dev  # Easy win for chi, echo, gin, net-http, net-http-orchestrion, uds-echo and version 2.5.0
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct: v2.12.0-dev
   tests/ffe/test_exposure_egress.py::Test_FFE_Exposure_Egress_Agentless_Direct_Shutdown:
@@ -2048,15 +2064,15 @@ manifest:
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Context_Propagation:
     - weblog_declaration:
         "*": incomplete_test_app (RabbitMQ propagation endpoints are not implemented)
-        net-http: incomplete_test_app (Endpoint not implemented)
-        net-http-orchestrion: incomplete_test_app (Endpoint not implemented)
-        net-http-span-pool: incomplete_test_app (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation:
     - weblog_declaration:
         "*": irrelevant
-        net-http: missing_feature (Endpoint not implemented)
-        net-http-orchestrion: missing_feature (Endpoint not implemented)
-        net-http-span-pool: missing_feature (Endpoint not implemented)
+        net-http: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-orchestrion: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
+        net-http-span-pool: missing_feature (dd-trace-go has no RabbitMQ/amqp integration)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::Test_RabbitMQ_Trace_Context_Propagation::test_produce_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
   tests/integrations/crossed_integrations/test_rabbitmq.py::_BaseRabbitMQ::test_consume_trace_equality: missing_feature (Expected to fail, Golang does not propagate context)
@@ -3002,7 +3018,7 @@ manifest:
     - weblog_declaration:
         '*': v1.70.0
         fiber-v2-orchestrion: missing_feature (Fiber v2 does not support header tags)
-  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: missing_feature (APM_TRACING_MULTICONFIG is not supported in any language yet)
+  tests/test_library_conf.py::Test_HeaderTags_DynamicConfig::test_tracing_client_http_header_tags_apm_multiconfig: "missing_feature (tracing_header_tags multiconfig: most-specific config does not replace the wildcard config's header tags)"
   tests/test_library_conf.py::Test_HeaderTags_Long:
     - weblog_declaration:
         '*': v1.53.0

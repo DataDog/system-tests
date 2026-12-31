@@ -5,9 +5,12 @@
 """Run the native AAP smoke contracts with OTLP exported directly to Datadog OTLP intake."""
 
 from tests.appsec.smoke_tests.utils import (
+    BaseAiGuardSmokeTests,
     BaseApiSecuritySmokeTests,
+    BaseIastSmokeTests,
     BaseRaspSmokeTests,
     BaseThreatsSmokeTests,
+    BaseUserEventsSmokeTests,
     assert_direct_otlp_export,
 )
 from utils import features, pytest, scenarios
@@ -39,4 +42,23 @@ class Test_SecuritySmokeOtlpDirect_Rasp(BaseRaspSmokeTests):
 @features.api_security_schemas
 @scenarios.security_smoke_otlp_direct
 class Test_SecuritySmokeOtlpDirect_ApiSecurity(BaseApiSecuritySmokeTests):
+    pass
+
+
+@features.iast_sink_path_traversal
+@features.iast_stack_trace
+@scenarios.security_smoke_otlp_direct
+class Test_SecuritySmokeOtlpDirect_Iast(BaseIastSmokeTests):
+    pass
+
+
+@features.user_monitoring
+@scenarios.security_smoke_otlp_direct
+class Test_SecuritySmokeOtlpDirect_UserEvents(BaseUserEventsSmokeTests):
+    pass
+
+
+@features.ai_guard
+@scenarios.security_smoke_otlp_direct
+class Test_SecuritySmokeOtlpDirect_AiGuard(BaseAiGuardSmokeTests):
     pass

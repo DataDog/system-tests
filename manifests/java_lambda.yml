@@ -27,7 +27,11 @@ manifest:
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Mandatory_SpanTags::test_cmdi_span_tags: v1.67.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Optional_SpanTags::test_cmdi_span_tags: v1.67.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace: v1.68.0
+  tests/appsec/rasp/test_cmdi.py::Test_Cmdi_StackTrace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry: v1.68.0
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_cmdi.py::Test_Cmdi_Telemetry_Variant_Tag: v1.68.0
@@ -41,7 +45,11 @@ manifest:
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Optional_SpanTags::test_lfi_span_tags: v1.67.0
   tests/appsec/rasp/test_lfi.py::Test_Lfi_RC_CustomAction: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace::test_lfi_stack_trace: v1.68.0
+  tests/appsec/rasp/test_lfi.py::Test_Lfi_StackTrace::test_lfi_stack_trace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry::test_lfi_telemetry: v1.68.0
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_Multiple_Exploits: missing_feature
   tests/appsec/rasp/test_lfi.py::Test_Lfi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
@@ -54,7 +62,11 @@ manifest:
   tests/appsec/rasp/test_shi.py::Test_Shi_Mandatory_SpanTags::test_shi_span_tags: v1.67.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Optional_SpanTags::test_shi_span_tags: v1.67.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Rules_Version: missing_feature
-  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace::test_shi_stack_trace: v1.68.0
+  tests/appsec/rasp/test_shi.py::Test_Shi_StackTrace::test_shi_stack_trace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry::test_shi_telemetry: v1.68.0
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_shi.py::Test_Shi_Telemetry_Variant_Tag::test_shi_telemetry: v1.68.0
@@ -67,7 +79,11 @@ manifest:
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Mandatory_SpanTags: v1.67.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Optional_SpanTags: v1.67.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Rules_Version: missing_feature
-  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace: v1.68.0
+  tests/appsec/rasp/test_sqli.py::Test_Sqli_StackTrace:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry: v1.68.0
   tests/appsec/rasp/test_sqli.py::Test_Sqli_Telemetry_V2: missing_feature (Java reports legacy RASP telemetry)
   tests/appsec/rasp/test_sqli.py::Test_Sqli_UrlQuery: missing_feature (blocking not supported in Java Lambda)
@@ -171,7 +187,11 @@ manifest:
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags: v1.67.0
   tests/appsec/test_traces.py::Test_AppSecEventSpanTags::test_header_collection: v1.68.0
   tests/appsec/test_traces.py::Test_AppSecObfuscator: v1.67.0
-  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key: v1.68.0
+  tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_key:
+    - weblog_declaration:
+        "*": v1.68.0
+        java-alb: bug (APPSEC-72776)
+        java-alb-multi: bug (APPSEC-72776)
   tests/appsec/test_traces.py::Test_AppSecObfuscator::test_appsec_obfuscator_value: v1.68.0
   tests/appsec/test_traces.py::Test_CollectDefaultRequestHeader: v1.67.0
   tests/appsec/test_traces.py::Test_CollectRespondHeaders: v1.67.0

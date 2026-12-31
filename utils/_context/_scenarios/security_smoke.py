@@ -84,9 +84,13 @@ class SecuritySmokeOtlpDirect(DdTraceEndToEndScenario):
             use_proxy_for_weblog=False,
             library_interface_timeout=0,
             agent_interface_timeout=5,
+            other_weblog_containers=(VCRCassettesContainer,),
             weblog_env={
                 "DD_SITE": MOCKED_BACKEND_DOMAIN,
                 "DD_API_KEY": FakeDatadogKey.DEFAULT,
+                "DD_APP_KEY": FakeDatadogKey.AI_GUARD_APP,
+                "DD_AI_GUARD_ENABLED": "true",
+                "DD_AI_GUARD_ENDPOINT": f"http://vcr_cassettes:{ContainerPorts.vcr_cassettes}/vcr/aiguard",
                 "DD_API_SECURITY_REQUEST_SAMPLE_RATE": "1.0",
                 "DD_API_SECURITY_SAMPLE_DELAY": "0.0",
                 "DD_REMOTE_CONFIGURATION_ENABLED": "false",
