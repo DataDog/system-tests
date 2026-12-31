@@ -107,3 +107,10 @@
 - Not when: Framework code under `utils/` uses the helper, or many test areas use it.
 - ✅ Add `assert_all_spans_have_apm_disabled_marker` to `tests/appsec/utils.py`, and import it in the tests with `from tests.appsec.utils import ...`.
 - ❌ Add `utils/_context_propagation.py` for helpers that only a few tests under `tests/integrations/` use.
+
+### INFRA-025: Write scripts for every system that runs them.
+- Severity: P1
+- Flag: A shell or awk script must use syntax that works on every system that runs it. Developer scripts also run on macOS with BSD tools. VM provision scripts run on old distributions, such as Debian 10 with mawk 1.3.3.
+- Detect: A developer script uses GNU-only flags, such as `sed -i` without a suffix. A VM script uses awk POSIX classes, such as `[[:space:]]`, that mawk 1.3.3 does not support.
+- ✅ Write `grep -v "^$var_name=" "$ENV_FILE" > "${ENV_FILE}.tmp"`, then `mv` it over the file. Use `[ \t]` in awk.
+- ❌ `sed -i "/^$var_name=/d" "$ENV_FILE"`
