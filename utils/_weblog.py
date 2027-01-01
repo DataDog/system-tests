@@ -12,7 +12,7 @@ import string
 import time
 import urllib
 import re
-from typing import Any
+from typing import Any, ClassVar
 from collections.abc import Generator
 
 import requests
@@ -22,6 +22,9 @@ import google.protobuf.struct_pb2 as pb
 
 from utils._logger import logger
 import utils.grpc.weblog_pb2_grpc as grpcapi
+
+# Request header with the nodeid of the setup method that sent the request
+SETUP_NAME_HEADER = "system-tests-setup-name"
 
 # monkey patching header validation in requests module, as we want to be able to send anything to weblog
 requests.utils._validate_header_part = lambda *args, **kwargs: None  # type: ignore[attr-defined]  # noqa: ARG005, SLF001
@@ -98,6 +101,10 @@ class HttpResponse:
 
 # TODO : this should be build by weblog container
 class _Weblog:
+    # nodeid of the setup method being run, sent in the SETUP_NAME_HEADER header of each request. Stored on the class
+    # so that the instances created by get_session send it too.
+    _setup_name: ClassVar[str | None] = None
+
     def __init__(self, session: requests.Session | None = None, default_timeout: int = 5):
         if "SYSTEM_TESTS_WEBLOG_PORT" in os.environ:
             self.port = int(os.environ["SYSTEM_TESTS_WEBLOG_PORT"])
@@ -130,6 +137,17 @@ class _Weblog:
         # Read timeout in seconds, applied when a request does not pass one explicitly.
         # Configurable per weblog, see set_default_timeout.
         self._default_timeout = default_timeout
+
+    @staticmethod
+    @contextmanager
+    def setup_name(nodeid: str) -> Generator[None, None, None]:
+        """Send the nodeid of the setup method being run in a header of every request, to find which test sent it"""
+        # header values must be latin-1, and a parametrized nodeid can hold any character
+        _Weblog._setup_name = nodeid.encode("ascii", "backslashreplace").decode()
+        try:
+            yield
+        finally:
+            _Weblog._setup_name = None
 
     def set_request_default_retry(self, value: int) -> None:
         self._retries = value
@@ -230,6 +248,9 @@ class _Weblog:
         # This behavior can be disabled with rid_in_user_agent=False, which should be rarely needed.
         if rid_in_user_agent:
             headers[user_agent_key] = f"{user_agent} rid/{rid}"
+
+        if self._setup_name is not None:
+            headers.setdefault(SETUP_NAME_HEADER, self._setup_name)
 
         if method == "GET" and params:
             url = self._get_url(path, domain, port, params)
@@ -332,6 +353,10 @@ class _Weblog:
             )
         )
 
+        call_metadata = grpc_metadata
+        if self._setup_name is not None:
+            call_metadata = [*(grpc_metadata or []), (SETUP_NAME_HEADER, self._setup_name)]
+
         logger.debug(f"Sending grpc request {rid}")
 
         request = pb.Value(string_value=string_value)
@@ -339,10 +364,10 @@ class _Weblog:
 
         try:
             if streaming:
-                for response in _grpc_client.ServerStream(request, metadata=grpc_metadata, timeout=timeout):
+                for response in _grpc_client.ServerStream(request, metadata=call_metadata, timeout=timeout):
                     response_data = response.string_value
             else:
-                response = _grpc_client.Unary(request, metadata=grpc_metadata, timeout=timeout)
+                response = _grpc_client.Unary(request, metadata=call_metadata, timeout=timeout)
                 response_data = response.string_value
 
         except Exception as e:

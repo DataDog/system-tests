@@ -18,7 +18,7 @@ import pytest
 from _pytest.junitxml import xml_key
 from pluggy._result import _Result as Result
 
-from utils import context
+from utils import context, weblog
 from utils._context.junit_parameters import fingerprint_parameters
 from utils._context._scenarios import Scenario, scenarios
 from utils._context._scenarios.test_the_test import _TestTheTestScenario
@@ -521,7 +521,8 @@ def pytest_collection_finish(session: pytest.Session) -> None:
                 setup_properties.restore_properties(item)
             else:
                 logger.debug(f"Call {setup_method} for {item}")
-                setup_method()
+                with weblog.setup_name(item.nodeid):
+                    setup_method()
                 setup_properties.store_properties(item)
         except KeyboardInterrupt:
             # e.g. Ctrl+C, or the deadline of a CI job (see interruptible() in utils/ci/gitlab/jobs/_common.py): stop
