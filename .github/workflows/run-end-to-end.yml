@@ -447,6 +447,9 @@ jobs:
     - name: Run REMOTE_CONFIG_MOCKED_BACKEND_LIVE_DEBUGGING scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"REMOTE_CONFIG_MOCKED_BACKEND_LIVE_DEBUGGING"')
       run: ./run.sh REMOTE_CONFIG_MOCKED_BACKEND_LIVE_DEBUGGING
+    - name: Run REMOTE_CONFIG_PRODUCT_ADDED_AFTER_POLL scenario
+      if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"REMOTE_CONFIG_PRODUCT_ADDED_AFTER_POLL"')
+      run: ./run.sh REMOTE_CONFIG_PRODUCT_ADDED_AFTER_POLL
     - name: Run RUNTIME_METRICS_ENABLED scenario
       if: steps.build.outcome == 'success' && !cancelled() && contains(inputs.scenarios, '"RUNTIME_METRICS_ENABLED"')
       run: ./run.sh RUNTIME_METRICS_ENABLED
