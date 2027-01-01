@@ -44,7 +44,6 @@ import stat
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -54,9 +53,23 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # this file is executed directly.
 try:
     from .base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from .image_publish import (
+        _run,
+        _run_streaming,
+        image_exists,
+        publish_multiarch,
+        publish_platform,
+    )
     from .wait_for_base_image import docker_login
 except ImportError:  # pragma: no cover - direct script execution
     from base_image import ALIAS_PREFIX, LOCK_PATH, LOCK_VERSION, load_base_image_lock, mirror_base_image
+    from image_publish import (
+        _run,
+        _run_streaming,
+        image_exists,
+        publish_multiarch,
+        publish_platform,
+    )
     from wait_for_base_image import docker_login
 
 BUILD_CONTEXT_ROOT = REPO_ROOT / ".base_images_build"
@@ -69,9 +82,6 @@ logger = _LOGGER
 
 _SOURCE_AND_DEST_TOKEN_COUNT = 2
 _CONTENT_HASH_LENGTH = 12
-_MANIFEST_INSPECT_ATTEMPTS = 3
-_MANIFEST_INSPECT_RETRY_DELAY_SECONDS = 5.0
-_MISSING_MANIFEST_ERRORS = ("manifest unknown", "no such manifest")
 _SUPPORTED_BAKE_FIELDS = {"args", "context", "dockerfile", "tags"}
 _BASE_TAG_PREFIX = "datadog/system-tests:"
 _REGULAR_FILE_MODE = 0o644
@@ -83,15 +93,10 @@ _EXECUTABLE_FILE_MODE = 0o755
 PLATFORMS = ("linux/amd64", "linux/arm64")
 
 
-def platform_tag(tag: str, platform: str) -> str:
-    """Return the intermediate single-platform tag merged into the multi-arch ``tag``."""
-    return f"{tag}-{platform.rsplit('/', 1)[-1]}"
-
-
 def published_tags(tag: str) -> list[str]:
     """Return every reference ``tag`` is published under: the system-tests mirror, then Docker Hub.
 
-    The mirror comes first: it is only written after Docker Hub (see ``_push_missing``), so when it has
+    The mirror comes first: it is only written after Docker Hub (see ``publish_multiarch``), so when it has
     the tag, Docker Hub has it too and is not called.
     """
     return [mirror_base_image(tag), tag]
@@ -103,28 +108,6 @@ def _bake_file(library: str) -> Path:
 
 def _base_image_libraries() -> list[str]:
     return sorted(path.parent.name for path in (REPO_ROOT / "utils" / "build" / "docker").glob("*/docker-bake.hcl"))
-
-
-def _run(cmd: list[str], *, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess:
-    """Run a command and print its output if it fails."""
-    result = subprocess.run(cmd, cwd=cwd, check=False, capture_output=True, text=True)
-    if result.returncode != 0:
-        logger.error("Error: command failed: %s", " ".join(cmd))
-        if result.stdout:
-            logger.error("%s", result.stdout)
-        if result.stderr:
-            logger.error("%s", result.stderr)
-        result.check_returncode()
-    return result
-
-
-def _run_streaming(cmd: list[str], *, cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess:
-    """Run a command while streaming its output to the parent process."""
-    result = subprocess.run(cmd, cwd=cwd, check=False)
-    if result.returncode != 0:
-        logger.error("Error: command failed: %s", " ".join(cmd))
-        result.check_returncode()
-    return result
 
 
 def _all_bake_configs(bake_file: Path) -> dict[str, dict]:
@@ -357,45 +340,6 @@ def materialize_build_context(
     return build_dir
 
 
-def image_exists(
-    tag: str,
-    *,
-    attempts: int = _MANIFEST_INSPECT_ATTEMPTS,
-    retry_delay_seconds: float = _MANIFEST_INSPECT_RETRY_DELAY_SECONDS,
-) -> bool:
-    """Return whether a tag exists, retrying inconclusive registry failures."""
-    if attempts < 1:
-        raise ValueError("attempts must be at least 1")
-
-    for attempt in range(1, attempts + 1):
-        result = subprocess.run(
-            ["docker", "manifest", "inspect", tag],
-            cwd=REPO_ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode == 0:
-            return True
-
-        error = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part.strip())
-        if any(missing_error in error.lower() for missing_error in _MISSING_MANIFEST_ERRORS):
-            if error:
-                logger.info("%s", error)
-            return False
-
-        if error:
-            logger.info("%s", error)
-        if attempt < attempts:
-            logger.warning("Warning: failed to inspect %s; retrying in %ss", tag, retry_delay_seconds)
-            time.sleep(retry_delay_seconds)
-            continue
-
-        raise RuntimeError(f"Could not determine whether {tag} exists after {attempts} attempts")
-
-    raise AssertionError("unreachable")
-
-
 def build_and_push(
     bake_file: Path, target: str, tag: str, build_dir: Path, dockerfile_name: str, platform: str
 ) -> None:
@@ -426,33 +370,6 @@ def build_and_push(
     )
 
 
-def create_manifest_list(tags: list[str], sources: list[str]) -> None:
-    """Push one manifest list, made of ``sources``, under every tag of ``tags`` (blobs are copied as needed)."""
-    logger.info("Creating multi-arch %s from %s", ", ".join(tags), ", ".join(sources))
-    tag_args = [arg for tag in tags for arg in ("--tag", tag)]
-    _run_streaming(["docker", "buildx", "imagetools", "create", *tag_args, *sources])
-
-
-def ensure_signed(tag: str) -> None:
-    """Sign a pushed image with ddsign (needs the image-integrity DDSIGN_ID_TOKEN), unless already signed.
-
-    Checked on every run, so a mirror copy left unsigned by a failed run (ddsign failure, or a push
-    failing after the mirror tag was pushed) gets signed by the next one.
-    """
-    manifest = _run(["docker", "buildx", "imagetools", "inspect", tag, "--format", "{{json .Manifest}}"])
-    repository = tag.rpartition(":")[0]
-    reference = f"{repository}@{json.loads(manifest.stdout)['digest']}"
-
-    # `ddsign resolve` prints where the signature of a digest is stored (whether it exists or not)
-    signature = _run(["ddsign", "resolve", reference]).stdout.strip()
-    if image_exists(signature):
-        logger.info("%s is already signed (%s)", reference, signature)
-        return
-
-    logger.info("Signing %s", reference)
-    _run_streaming(["ddsign", "sign", reference])
-
-
 def _image_state(tag: str) -> str:
     try:
         return "exists" if image_exists(tag) else "missing"
@@ -471,50 +388,24 @@ def build_platform(
     """Build and push the single-platform image that --merge later folds into ``tag``."""
     # Mirror first: when it has the tag, Docker Hub is not called. When only Docker Hub has it,
     # --merge copies it to the mirror.
-    for published in published_tags(tag):
-        if image_exists(published):
-            logger.info("%s already exists, skipping", published)
-            return
-
-    single_platform_tag = platform_tag(tag, platform)
-    if image_exists(single_platform_tag):
-        logger.info("%s already exists, skipping", single_platform_tag)
-        return
-
-    build_and_push(bake_file, target, single_platform_tag, build_dir, dockerfile, platform)
+    publish_platform(
+        tag,
+        published_tags(tag),
+        platform,
+        lambda single_platform_tag, single_platform: build_and_push(
+            bake_file, target, single_platform_tag, build_dir, dockerfile, single_platform
+        ),
+    )
 
 
 def merge_platforms(
     _library: str, _bake_file: Path, _target: str, tag: str, _build_dir: Path, _dockerfile: str
 ) -> None:
-    """Publish ``tag`` on Docker Hub and in the mirror, as a manifest list of its single-platform images."""
-    mirror_tag = mirror_base_image(tag)
-    if image_exists(mirror_tag):
-        # the mirror is written after Docker Hub: no need to check Docker Hub
-        logger.info("%s already exists, skipping the push", mirror_tag)
-    else:
-        _push_missing(tag)
-
-    ensure_signed(mirror_tag)
-
-
-def _push_missing(tag: str) -> None:
-    """Publish ``tag`` on Docker Hub if it is missing there, then copy it to the mirror.
+    """Publish ``tag`` on Docker Hub and in the mirror, as a manifest list of its single-platform images.
 
     Never the other way around: a tag in the mirror must be on Docker Hub too (see ``published_tags``).
     """
-    if not image_exists(tag):
-        sources = [platform_tag(tag, platform) for platform in PLATFORMS]
-        missing = [source for source in sources if not image_exists(source)]
-        if missing:
-            raise RuntimeError(
-                f"Cannot create {tag}, single-platform image(s) not published: {', '.join(missing)} "
-                "(did every build_base_images_<arch> job succeed?)"
-            )
-        create_manifest_list([tag], sources)
-
-    # copy the multi-arch image as is, so both registries serve the same digest
-    create_manifest_list([mirror_base_image(tag)], [tag])
+    publish_multiarch(tag, mirror_base_image(tag), PLATFORMS)
 
 
 def _run_for_targets(action: Callable[..., None], targets: list[tuple], **kwargs: str) -> list[str]:
@@ -585,7 +476,11 @@ def _changed_libraries() -> set[str] | None:
         return None
 
     changed_paths = set(diff.splitlines())
-    if changed_paths & {"utils/base_images/build_base_images.py", "utils/base_images/base_image.py"}:
+    if changed_paths & {
+        "utils/base_images/build_base_images.py",
+        "utils/base_images/base_image.py",
+        "utils/base_images/image_publish.py",
+    }:
         logger.info("--changed-only: base-image tooling changed; processing all libraries")
         return None
 
