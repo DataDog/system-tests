@@ -313,9 +313,12 @@ class BaseDebuggerTest:
 
             for probe in probes:
                 probe["language"] = language
+                probe["type"] = __get_probe_type(probe["id"])
 
                 # PHP validates that the segments field is present.
-                if "segments" not in probe:
+                # The backend sends segments on log probes only, and the Ruby tracer rejects a probe of another type
+                # that carries it.
+                if probe["type"] == "LOG_PROBE" and "segments" not in probe:
                     probe["segments"] = []
 
                 if probe["where"]["typeName"] == "ACTUAL_TYPE_NAME":
@@ -404,8 +407,6 @@ class BaseDebuggerTest:
                         line = str(probe["where"]["lines"][0])
                         if line in golang_line_to_method:
                             probe["where"]["methodName"] = golang_line_to_method[line]
-
-                probe["type"] = __get_probe_type(probe["id"])
 
             return probes
 

@@ -21,12 +21,12 @@ class DebuggerController < ActionController::Base
   end
 
   # Padding
-  # Padding
-  # Padding
-  # Padding
-  # Padding
-  # Padding
-  # Padding
+  def run_metric_probe
+    metric_probe(id: Integer(params[:id]))
+  end
+  def metric_probe(id:)
+    render inline: "Metric Probe #{id}" # must be line 28
+  end
   # Padding
   # Padding
   # Padding
