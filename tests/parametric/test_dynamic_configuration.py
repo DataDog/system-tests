@@ -230,8 +230,10 @@ def _set_rc(
     return resolved_id
 
 
-def _create_rc_config(config_overrides: dict[str, Any]) -> dict[str, Any]:
-    rc_config: dict[str, Any] = _default_config(TEST_SERVICE, TEST_ENV)
+def _create_rc_config(
+    config_overrides: dict[str, Any], service: str = TEST_SERVICE, env: str = TEST_ENV
+) -> dict[str, Any]:
+    rc_config: dict[str, Any] = _default_config(service, env)
     for k, v in config_overrides.items():
         rc_config["lib_config"][k] = v
     return rc_config
@@ -281,13 +283,16 @@ def set_and_wait_rc(
     test_library: APMLibrary,
     config_overrides: dict[str, Any],
     config_id: str | int | None = None,
+    service: str = TEST_SERVICE,
+    env: str = TEST_ENV,
 ) -> dict[str, Any]:
     """Set an RC config, wait for the agent ACK, then drain the tracer.
 
     The drain closes the race between the agent ACK and the tracer applying the
     config. config_id filtering matches only the ACK we just triggered.
+    service and env set the config's service_target.
     """
-    rc_config: dict[str, Any] = _create_rc_config(config_overrides)
+    rc_config: dict[str, Any] = _create_rc_config(config_overrides, service=service, env=env)
     # Resolve the payload shape before clearing, not in _set_rc below: it waits for the next RC
     # request, and one recorded between the clear and the update would be the stale ACK the clear
     # is there to discard, which wait_for_rc_apply_state would then take for the new one.
@@ -959,6 +964,97 @@ class TestDynamicConfigV1_ServiceTargets:
         _set_rc(test_agent, _default_config(TEST_SERVICE, TEST_ENV))
         cfg_state = test_agent.wait_for_rc_apply_state("APM_TRACING", state=RemoteConfigApplyState.ACKNOWLEDGED)
         assert cfg_state["apply_state"] == 2
+
+
+REMAPPED_SERVICE = f"{TEST_SERVICE}-remapped"
+
+
+def _assert_sampling_rate_routed(test_agent: TestAgentAPI, test_library: APMLibrary, service: str, env: str) -> None:
+    rc_sampling_rate = 0.5
+    assert rc_sampling_rate != DEFAULT_SAMPLE_RATE
+
+    trace = send_and_wait_trace(test_library, test_agent, name="test")
+    assert_sampling_rate(trace, DEFAULT_SAMPLE_RATE)
+
+    rc_state = set_and_wait_rc(
+        test_agent,
+        test_library,
+        config_overrides={"tracing_sampling_rate": rc_sampling_rate},
+        service=service,
+        env=env,
+    )
+    assert rc_state["apply_state"] == RemoteConfigApplyState.ACKNOWLEDGED.value
+    trace = send_and_wait_trace(test_library, test_agent, name="test")
+    assert_sampling_rate(trace, rc_sampling_rate)
+
+    set_and_wait_rc(
+        test_agent, test_library, config_overrides={"tracing_sampling_rate": None}, service=service, env=env
+    )
+    trace = send_and_wait_trace(test_library, test_agent, name="test")
+    assert_sampling_rate(trace, DEFAULT_SAMPLE_RATE)
+
+
+@scenarios.parametric
+@features.dynamic_configuration
+@features.adaptive_sampling
+class Test_DynamicConfigServiceTargetRouting:
+    """APM_TRACING configs delivered by Remote Config apply even when their service_target does not
+    name DD_SERVICE.
+
+    Remote Config routes configs to the tracer itself, and applies service remapping rules while doing
+    it: when a rule renames the tracer's service `X` to `Y`, the tracer receives configs targeted at
+    `Y`. Configs that are not specific to a service target the `*` service. The tracer must apply what
+    it receives and only use service_target to rank configs, otherwise the service silently loses
+    adaptive sampling and the other APM_TRACING settings.
+    """
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_remapped_service_sampling_rate(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """A sampling rate targeted at a remapped name of DD_SERVICE is applied."""
+        _assert_sampling_rate_routed(test_agent, test_library, service=REMAPPED_SERVICE, env=TEST_ENV)
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_wildcard_service_sampling_rate(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """A sampling rate targeted at the `*` service is applied."""
+        _assert_sampling_rate_routed(test_agent, test_library, service="*", env=TEST_ENV)
+
+    @parametrize("library_env", [{**DEFAULT_ENVVARS}])
+    def test_remapped_service_adaptive_sampling_rules(self, test_agent: TestAgentAPI, test_library: APMLibrary) -> None:
+        """Adaptive sampling rules targeted at a remapped name of DD_SERVICE are applied."""
+        rc_sampling_rule_rate_dynamic = 0.4
+        assert rc_sampling_rule_rate_dynamic != DEFAULT_SAMPLE_RATE
+
+        trace = send_and_wait_trace(test_library, test_agent, service=TEST_SERVICE, name="op_name")
+        assert_sampling_rate(trace, DEFAULT_SAMPLE_RATE)
+
+        rc_state = set_and_wait_rc(
+            test_agent,
+            test_library,
+            config_overrides={
+                "tracing_sampling_rules": [
+                    {
+                        "sample_rate": rc_sampling_rule_rate_dynamic,
+                        "service": "*",
+                        "resource": "*",
+                        "provenance": "dynamic",
+                    }
+                ]
+            },
+            service=REMAPPED_SERVICE,
+        )
+        assert rc_state["apply_state"] == RemoteConfigApplyState.ACKNOWLEDGED.value
+
+        trace = get_sampled_trace(test_library, test_agent, service=TEST_SERVICE, name="op_name")
+        assert_sampling_rate(trace, rc_sampling_rule_rate_dynamic)
+        # `_dd.p.dm` is "-12": the remote dynamic (adaptive sampling) rule made the decision
+        span = find_first_span_in_trace_payload(trace)
+        assert span["meta"].get("_dd.p.dm") == "-12"
+
+        set_and_wait_rc(
+            test_agent, test_library, config_overrides={"tracing_sampling_rules": None}, service=REMAPPED_SERVICE
+        )
+        trace = send_and_wait_trace(test_library, test_agent, service=TEST_SERVICE, name="op_name")
+        assert_sampling_rate(trace, DEFAULT_SAMPLE_RATE)
 
 
 @rfc("https://docs.google.com/document/d/1V4ZBsTsRPv8pAVG5WCmONvl33Hy3gWdsulkYsE4UZgU/edit")
