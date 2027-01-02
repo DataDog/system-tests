@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+### 2026-12 (162 PR merged)
+
+* 2026-12-04 [[APMSP-2703] Replace format.sh with a parallel Python step runner](https://github.com/DataDog/system-tests/pull/8765) by @nccatoni
+* 2026-12-02 [Add an opt-in dev mode to the GitLab end-to-end pipeline](https://github.com/DataDog/system-tests/pull/8624) by @nccatoni
+
+
 ### 2026-11 (240 PR merged)
 
 * 2026-11-25 [Forbid utils from importing tests with import-linter](https://github.com/DataDog/system-tests/pull/8678) by @nccatoni
