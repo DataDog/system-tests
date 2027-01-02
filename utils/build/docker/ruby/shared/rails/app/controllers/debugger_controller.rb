@@ -66,14 +66,14 @@ class DebuggerController < ActionController::Base
     render inline: "PII #{value}. CustomPII #{custom_value}. Data size #{password.length + user.length}" # must be line 66
   end
 
-  # Padding
-  # run_expression passes inputValue so a method probe can capture it as an argument
+  # run_expression passes inputValue as a keyword argument because method probes capture
+  # keyword arguments under their names in every dd-trace-rb version.
   def run_expression
-    expression(params[:inputValue])
+    expression(inputValue: params[:inputValue])
   end
   # Padding
 
-  def expression(inputValue)
+  def expression(inputValue:)
     testStruct = ExpressionTestStruct.new
     localValue = inputValue.length
 
