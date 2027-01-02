@@ -29,8 +29,8 @@ def _run_loader(
 ) -> subprocess.CompletedProcess[str]:
     bin_dir = tmp_path / "bin"
     binaries_dir = tmp_path / "binaries"
-    bin_dir.mkdir()
-    binaries_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
+    binaries_dir.mkdir(exist_ok=True)
 
     _write_executable(
         bin_dir / "curl",
@@ -50,8 +50,10 @@ previous=
 for argument in "$@"; do
     if [[ "$previous" == "--output" ]]; then
         # branch lookups are written to a file too (curl_get), downloads get their URL as content
-        if [[ "$url" == *"/branches/"* ]]; then
+        if [[ "$url" == *"api.github.com/repos/"*"/branches/"* ]]; then
             printf '%s\\n' "$response" > "$argument"
+        elif [[ "$url" == *"/datadog-setup.php" ]]; then
+            printf '%s\\n' "${{PHP_SETUP_CONTENT:-<?php define('RELEASE_VERSION', urlencode('{PHP_LATEST_VERSION}'));}}" > "$argument"
         else
             printf '%s\\n' "$url" > "$argument"
         fi
@@ -82,6 +84,8 @@ fi
     }
     env.pop("LIBRARY_TARGET_BRANCH", None)
     env.pop("AUTO_INJECT_TARGET_BRANCH", None)
+    env.pop("DOCKER_DEFAULT_PLATFORM", None)
+    env.pop("DOCKER_PLATFORM", None)
     env.update(extra_env or {})
     return subprocess.run(
         ["bash", str(SCRIPT), target, version],
@@ -315,3 +319,224 @@ class Test_LoadBinaryFromClone:
         assert {path.name: path.read_text() for path in (clone / "binaries").iterdir()} == expected
         # load-binary.sh calls ../utils/scripts from binaries/ (e.g. docker_base_image.sh for dotnet and php)
         assert (clone / "binaries" / ".." / "utils" / "scripts" / "docker_base_image.sh").is_file()
+
+
+PHP_LATEST_VERSION = "1.14.0+dev.abcdef1234"
+PHP_LATEST_VERSION_ENCODED = "1.14.0%2Bdev.abcdef1234"
+PHP_BRANCH_VERSION = "1.15.0+dev.9876543210"
+PHP_BRANCH_VERSION_ENCODED = "1.15.0%2Bdev.9876543210"
+
+
+def _run_php_loader(
+    tmp_path: Path,
+    version: str = "dev",
+    *,
+    branch: str | None = None,
+    arch: str = "x86_64",
+    missing_url_substring: str | None = None,
+    setup_content: str | None = None,
+    extra_env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    bin_dir = tmp_path / "bin"
+    scripts_dir = tmp_path / "utils" / "scripts"
+    bin_dir.mkdir(exist_ok=True)
+    scripts_dir.mkdir(parents=True, exist_ok=True)
+
+    _write_executable(
+        bin_dir / "uname",
+        f"""#!/usr/bin/env bash
+if [[ "${{1:-}}" == "-m" ]]; then
+    printf '%s\\n' "{arch}"
+    exit 0
+fi
+exec /usr/bin/uname "$@"
+""",
+    )
+    _write_executable(
+        scripts_dir / "docker_base_image.sh",
+        """#!/usr/bin/env bash
+set -eu
+printf '%s\\n' "$*" >> "$DOCKER_BASE_IMAGE_CALLS"
+image="$1"
+target_dir="$2"
+mkdir -p "$target_dir"
+printf '%s\\n' "$image" > "$target_dir/datadog-setup.php"
+printf '%s\\n' "$image" > "$target_dir/dd-library-php-prod-x86_64-linux-gnu.tar.gz"
+""",
+    )
+
+    php_env: dict[str, str] = {"DOCKER_BASE_IMAGE_CALLS": str(tmp_path / "docker-base-image-calls")}
+    if branch is not None:
+        php_env["LIBRARY_TARGET_BRANCH"] = branch
+    if missing_url_substring is not None:
+        php_env["MISSING_BRANCH"] = missing_url_substring
+    if setup_content is not None:
+        php_env["PHP_SETUP_CONTENT"] = setup_content
+    if extra_env:
+        php_env.update(extra_env)
+
+    return _run_loader(tmp_path, version, target="php", extra_env=php_env)
+
+
+@scenarios.test_the_test
+class Test_LoadBinaryPhp:
+    @pytest.mark.parametrize(
+        ("branch", "expected_slug"),
+        [
+            ("user.name/My_Feature--Branch", "user-name-my-feature-branch"),
+            ("---Leading/Trailing---", "leading-trailing"),
+            ("a" * 62 + "/b", "a" * 62),
+            ("feature/café", "feature-caf"),
+        ],
+    )
+    @pytest.mark.parametrize(("uname_arch", "expected_arch"), [("x86_64", "x86_64"), ("arm64", "aarch64")])
+    def test_development_branch_loads_versioned_bundle_from_s3(
+        self, tmp_path: Path, branch: str, expected_slug: str, uname_arch: str, expected_arch: str
+    ) -> None:
+        setup_content = f"<?php define('RELEASE_VERSION', urlencode('{PHP_BRANCH_VERSION}'));"
+        result = _run_php_loader(
+            tmp_path,
+            "dev",
+            branch=branch,
+            arch=uname_arch,
+            setup_content=setup_content,
+            extra_env={"LC_ALL": "en_US.UTF-8"},
+        )
+
+        assert result.returncode == 0, result.stderr
+        base_url = f"https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/branches/{expected_slug}"
+        expected_setup_url = f"{base_url}/datadog-setup.php"
+        expected_tarball_url = (
+            f"{base_url}/{PHP_BRANCH_VERSION_ENCODED}/"
+            f"dd-library-php-{PHP_BRANCH_VERSION_ENCODED}-{expected_arch}-linux-gnu.tar.gz"
+        )
+        assert (tmp_path / "curl-calls").read_text(encoding="utf-8").splitlines() == [
+            expected_setup_url,
+            expected_tarball_url,
+        ]
+        assert not (tmp_path / "docker-base-image-calls").exists()
+        assert not (tmp_path / "docker-calls").exists()
+        assert (tmp_path / "binaries" / "datadog-setup.php").read_text(encoding="utf-8").strip() == setup_content
+        tarball = tmp_path / "binaries" / f"dd-library-php-{PHP_BRANCH_VERSION}-{expected_arch}-linux-gnu.tar.gz"
+        assert tarball.read_text(encoding="utf-8").strip() == expected_tarball_url
+        assert not (tmp_path / "binaries" / "temp").exists()
+
+    def test_release_branch_const_version_loads_from_s3(self, tmp_path: Path) -> None:
+        setup_content = "<?php const RELEASE_VERSION = '1.14.0';"
+        result = _run_php_loader(tmp_path, "dev", branch="ddtrace-1.14", arch="x86_64", setup_content=setup_content)
+
+        assert result.returncode == 0, result.stderr
+        base_url = "https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/branches/ddtrace-1-14"
+        expected_tarball_url = f"{base_url}/1.14.0/dd-library-php-1.14.0-x86_64-linux-gnu.tar.gz"
+        assert (tmp_path / "curl-calls").read_text(encoding="utf-8").splitlines() == [
+            f"{base_url}/datadog-setup.php",
+            expected_tarball_url,
+        ]
+        tarball = tmp_path / "binaries" / "dd-library-php-1.14.0-x86_64-linux-gnu.tar.gz"
+        assert tarball.read_text(encoding="utf-8").strip() == expected_tarball_url
+
+    @pytest.mark.parametrize(
+        ("platform_env", "expected_arch"),
+        [
+            ({"DOCKER_DEFAULT_PLATFORM": "linux/amd64"}, "x86_64"),
+            ({"DOCKER_PLATFORM": "--platform linux/amd64"}, "x86_64"),
+            ({"DOCKER_DEFAULT_PLATFORM": "linux/arm64/v8"}, "aarch64"),
+        ],
+    )
+    def test_development_branch_honors_docker_platform_override(
+        self, tmp_path: Path, platform_env: dict[str, str], expected_arch: str
+    ) -> None:
+        host_arch = "arm64" if expected_arch == "x86_64" else "x86_64"
+        result = _run_php_loader(tmp_path, "dev", branch="feature/cross-arch", arch=host_arch, extra_env=platform_env)
+
+        assert result.returncode == 0, result.stderr
+        expected_tarball = (
+            tmp_path / "binaries" / f"dd-library-php-{PHP_LATEST_VERSION}-{expected_arch}-linux-gnu.tar.gz"
+        )
+        assert expected_tarball.is_file()
+
+    @pytest.mark.parametrize("branch", [None, "master"])
+    def test_development_default_or_master_loads_from_latest_s3(self, tmp_path: Path, branch: str | None) -> None:
+        result = _run_php_loader(tmp_path, "dev", branch=branch, arch="x86_64")
+
+        assert result.returncode == 0, result.stderr
+        expected_setup_url = "https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/latest/datadog-setup.php"
+        expected_tarball_url = (
+            f"https://s3.us-east-1.amazonaws.com/dd-trace-php-builds/{PHP_LATEST_VERSION_ENCODED}/"
+            f"dd-library-php-{PHP_LATEST_VERSION_ENCODED}-x86_64-linux-gnu.tar.gz"
+        )
+        assert (tmp_path / "curl-calls").read_text(encoding="utf-8").splitlines() == [
+            expected_setup_url,
+            expected_tarball_url,
+        ]
+        assert not (tmp_path / "docker-base-image-calls").exists()
+        assert not (tmp_path / "docker-calls").exists()
+        tarball = tmp_path / "binaries" / f"dd-library-php-{PHP_LATEST_VERSION}-x86_64-linux-gnu.tar.gz"
+        assert tarball.read_text(encoding="utf-8").strip() == expected_tarball_url
+
+    @pytest.mark.parametrize("missing_substring", ["missing-branch", ".tar.gz"])
+    def test_download_failure_removes_stale_binaries_and_temp(self, tmp_path: Path, missing_substring: str) -> None:
+        binaries_dir = tmp_path / "binaries"
+        binaries_dir.mkdir()
+        (binaries_dir / "datadog-setup.php").write_text("stale setup", encoding="utf-8")
+        (binaries_dir / "dd-library-php-stale-x86_64-linux-gnu.tar.gz").write_text("stale tarball", encoding="utf-8")
+
+        result = _run_php_loader(tmp_path, "dev", branch="missing-branch", missing_url_substring=missing_substring)
+
+        assert result.returncode != 0
+        assert not (binaries_dir / "datadog-setup.php").exists()
+        assert list(binaries_dir.glob("dd-library-php*.tar.gz")) == []
+        assert not (binaries_dir / "temp").exists()
+
+    @pytest.mark.parametrize("branch", ["---", "MASTER"])
+    def test_invalid_normalized_branch_fails_without_mutating_binaries(self, tmp_path: Path, branch: str) -> None:
+        binaries_dir = tmp_path / "binaries"
+        binaries_dir.mkdir()
+        existing_setup = binaries_dir / "datadog-setup.php"
+        existing_setup.write_text("existing setup", encoding="utf-8")
+
+        result = _run_php_loader(tmp_path, "dev", branch=branch)
+
+        assert result.returncode != 0
+        assert "Invalid PHP target branch" in result.stderr
+        assert not (tmp_path / "curl-calls").exists()
+        assert existing_setup.read_text(encoding="utf-8") == "existing setup"
+        assert not (binaries_dir / "temp").exists()
+
+    def test_production_uses_ghcr_image(self, tmp_path: Path) -> None:
+        result = _run_php_loader(tmp_path, "prod")
+
+        assert result.returncode == 0, result.stderr
+        assert not (tmp_path / "curl-calls").exists()
+        assert (tmp_path / "docker-base-image-calls").read_text(encoding="utf-8").strip() == (
+            "ghcr.io/datadog/dd-trace-php/dd-library-php:latest ./temp"
+        )
+        assert not (tmp_path / "binaries" / "temp").exists()
+
+    def test_production_rejects_target_branch_without_mutating_binaries(self, tmp_path: Path) -> None:
+        binaries_dir = tmp_path / "binaries"
+        binaries_dir.mkdir()
+        existing_setup = binaries_dir / "datadog-setup.php"
+        existing_setup.write_text("existing setup", encoding="utf-8")
+
+        result = _run_php_loader(tmp_path, "prod", branch="feature/php")
+
+        assert result.returncode != 0
+        assert "Target branches can only be used with the development php packages" in result.stderr
+        assert not (tmp_path / "docker-base-image-calls").exists()
+        assert existing_setup.read_text(encoding="utf-8") == "existing setup"
+        assert not (binaries_dir / "temp").exists()
+
+    def test_unknown_version_fails_without_mutating_binaries(self, tmp_path: Path) -> None:
+        binaries_dir = tmp_path / "binaries"
+        binaries_dir.mkdir()
+        existing_setup = binaries_dir / "datadog-setup.php"
+        existing_setup.write_text("existing setup", encoding="utf-8")
+
+        result = _run_php_loader(tmp_path, "staging", branch="feature/php")
+
+        assert result.returncode != 0
+        assert "Don't know how to load version staging for php" in result.stderr
+        assert not (tmp_path / "curl-calls").exists()
+        assert existing_setup.read_text(encoding="utf-8") == "existing setup"
+        assert not (binaries_dir / "temp").exists()
