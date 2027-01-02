@@ -19,6 +19,19 @@ lang_variant:
 
       - os_type: linux
         os_distro: rpm
+        os_branch: centos_7_arm64
+        remote-command: |
+          sudo  yum install -y python3 || sudo  yum install -y python3
+          sudo yum install -y python3-pip || sudo yum install -y python3-pip || true
+          #Remove the symlink to python2
+          sudo unlink /usr/bin/python
+          sudo ln -s /usr/bin/python3 /usr/bin/python
+          #Some fixes for the yum package manager (no compatible with python3)
+          sudo sed -i '1s|.*|#!/usr/bin/python2|' /usr/bin/yum
+          sudo sed -i '1s|.*|#!/usr/bin/python2|' /usr/libexec/urlgrabber-ext-down
+
+      - os_type: linux
+        os_distro: rpm
         os_branch: centos_8_amd64
         remote-command: |
           sudo dnf install -y python3 || sudo dnf install -y python3

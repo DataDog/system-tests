@@ -290,6 +290,34 @@
             "disabled": false
         },
         {
+            "name": "Debian_10_amd64",
+            "aws_config": {
+                "ami_id": "ami-0e7913f01f8168a86",
+                "ami_instance_type": "t3.medium",
+                "user": "admin"
+            },
+            "os_type": "linux",
+            "os_distro": "deb",
+            "os_branch": "debian_10",
+            "os_cpu": "amd64",
+            "default_vm": false,
+            "disabled": false
+        },
+        {
+            "name": "Debian_10_arm64",
+            "aws_config": {
+                "ami_id": "ami-00841a70c9a948269",
+                "ami_instance_type": "t4g.medium",
+                "user": "admin"
+            },
+            "os_type": "linux",
+            "os_distro": "deb",
+            "os_branch": "debian_10",
+            "os_cpu": "arm64",
+            "default_vm": false,
+            "disabled": false
+        },
+        {
             "name": "Amazon_Linux_2_amd64",
             "aws_config": {
                 "ami_id": "ami-0dfcb1ef8550277af",
@@ -395,6 +423,20 @@
             "os_distro": "rpm",
             "os_branch": "centos_7_amd64",
             "os_cpu": "amd64",
+            "default_vm": false,
+            "disabled": false
+        },
+        {
+            "name": "CentOS_7_arm64",
+            "aws_config": {
+                "ami_id": "ami-0fcef2c2c294b07ff",
+                "ami_instance_type": "t4g.medium",
+                "user": "centos"
+            },
+            "os_type": "linux",
+            "os_distro": "rpm",
+            "os_branch": "centos_7_arm64",
+            "os_cpu": "arm64",
             "default_vm": false,
             "disabled": false
         },
