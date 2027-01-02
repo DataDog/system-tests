@@ -550,6 +550,14 @@ class Test_Trace_Sampling_Tags_Feb2024_Revision:
         self.assert_matching_span(test_agent, span.trace_id, span.span_id, name="matching-span", service="test")
 
     @pytest.mark.parametrize("library_env", [tag_sampling_env("*"), tag_sampling_env("**"), tag_sampling_env("***")])
+    def test_meta_existence_absent_tag(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        """Tests that any patterns are an existence check: they don't match a span without the tag"""
+        with test_library, test_library.dd_start_span(name="mismatching-span", service="test") as span:
+            span.set_meta("other_tag", "foo")
+
+        self.assert_mismatching_span(test_agent, span.trace_id, span.span_id, name="mismatching-span", service="test")
+
+    @pytest.mark.parametrize("library_env", [tag_sampling_env("*"), tag_sampling_env("**"), tag_sampling_env("***")])
     @pytest.mark.parametrize("tag_value", [-100, -0.5, 0, 5, 1000])
     def test_metric_existence(self, test_agent: TestAgentAPI, test_library: APMLibrary, tag_value: float):
         """Tests that any patterns are equivalent to an existence check for metrics"""
