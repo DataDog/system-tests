@@ -225,6 +225,19 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    def test_ephyra_driver_does_not_select_scenarios(self) -> None:
+        inputs = build_inputs(["utils/formal_verification/ephyra/src/generators/dm.rs"])
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
     def test_gitignore_does_not_select_scenarios(self):
         inputs = build_inputs([".gitignore"])
 

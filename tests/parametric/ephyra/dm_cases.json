@@ -1,0 +1,32 @@
+[
+  {
+    "trace_id": 1234567890,
+    "parent_id": 987654321,
+    "priority": 1,
+    "dm": 4,
+    "tags": [
+      [
+        "usr",
+        "abc"
+      ]
+    ],
+    "origin": null
+  },
+  {
+    "trace_id": 1234567890,
+    "parent_id": 987654321,
+    "priority": 2,
+    "dm": 3,
+    "tags": [],
+    "origin": "rum"
+  },
+  {
+    "note": "a mechanism the tracer doesn't know, dd-trace-py#19337",
+    "trace_id": 1,
+    "parent_id": 1,
+    "priority": 1,
+    "dm": 14,
+    "tags": [],
+    "origin": null
+  }
+]
