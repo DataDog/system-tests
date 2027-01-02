@@ -79,6 +79,37 @@ def base_image_aliases(dockerfile_text: str) -> list[str]:
     return aliases
 
 
+def dockerfile_image_list(dockerfile: Path) -> list[str]:
+    """Return the images pulled by the FROM lines of a Dockerfile.
+
+    ARG defaults are substituted, unresolved placeholders are kept as-is. system-tests
+    base-image aliases are skipped: they are not pulled by the Dockerfile, build.sh supplies
+    them as named build contexts (see base_image_contexts).
+    """
+    result: list[str] = []
+    args: dict[str, str] = {}
+
+    pattern = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<image_name>\S+)", re.IGNORECASE)
+    arg_pattern = re.compile(r"^ARG\s+(?P<arg_name>[^\s]+)\s*=\s*(?P<arg_value>[^\s]+)")
+    dockerfile_text = dockerfile.read_text()
+    base_aliases = base_image_aliases(dockerfile_text)
+    for line in dockerfile_text.splitlines():
+        if match := arg_pattern.match(line):
+            args[match.group("arg_name")] = match.group("arg_value")
+
+        if match := pattern.match(line):
+            image_name = match.group("image_name")
+            if image_name in base_aliases:
+                continue
+
+            for name, value in args.items():
+                image_name = image_name.replace(f"${name}", value)
+
+            result.append(image_name)
+
+    return result
+
+
 def base_image_contexts(dockerfile_text: str, lock_path: Path = LOCK_PATH) -> dict[str, str]:
     """Return alias-to-locked-image mappings required to build a Dockerfile."""
     aliases = base_image_aliases(dockerfile_text)

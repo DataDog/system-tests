@@ -9,20 +9,21 @@ from utils._context import _mirror_builder
 from utils._context._image_mirror import _mapping
 from utils._context._mirror_builder import BUILDER, BUILDKIT_IMAGE, ensure_mirror_builder, mirrored_buildkit_image
 
-_MIRRORED = "registry.ddbuild.io/system-tests/mirror/moby/buildkit:buildx-stable-1"
+_DIGEST = "sha256:" + "b" * 64
+_MIRRORED = f"registry.ddbuild.io/system-tests/mirror/moby/buildkit@{_DIGEST}"
 _LOCK = f"""\
 version: 1
 images:
   mcr.microsoft.com/mssql/server:2022-latest:
-    digest: sha256:mssql
+    digest: sha256:{"a" * 64}
     target: registry.ddbuild.io/system-tests/mirror/mcr.microsoft.com/mssql/server:2022-latest
     tag: 2022-latest
   {BUILDKIT_IMAGE}:
-    digest: sha256:buildkit
-    target: {_MIRRORED}
+    digest: {_DIGEST}
+    target: registry.ddbuild.io/system-tests/mirror/moby/buildkit:buildx-stable-1
     tag: buildx-stable-1
   mongo:latest:
-    digest: sha256:mongo
+    digest: sha256:{"c" * 64}
     target: registry.ddbuild.io/system-tests/mirror/mongo:latest
     tag: '8.0'
 """
@@ -66,8 +67,10 @@ class Test_MirrorBuilder:
         assert mirrored_buildkit_image(lock) == _mapping()[BUILDKIT_IMAGE]
 
     def test_mirrored_buildkit_image(self):
+        """Pinned by the locked digest, never by the mirror tag that other branches can move"""
         assert mirrored_buildkit_image(_LOCK) == _MIRRORED
         assert mirrored_buildkit_image(_LOCK_WITHOUT_BUILDKIT) is None
+        assert mirrored_buildkit_image(_LOCK.replace(_DIGEST, "sha256:buildkit")) is None
 
     def test_creates_builder_with_mirrored_buildkit(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         docker = _setup(monkeypatch, tmp_path, _LOCK, inspect_output=None)

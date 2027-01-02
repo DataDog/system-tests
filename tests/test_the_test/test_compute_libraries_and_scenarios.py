@@ -225,6 +225,19 @@ class Test_ComputeLibrariesAndScenarios:
             "",
         )
 
+    def test_mirror_sync_script_does_not_select_scenarios(self) -> None:
+        inputs = build_inputs(["utils/scripts/sync_mirror_images.py"])
+
+        assert_github_processor(
+            inputs,
+            [],
+            [],
+            3600,
+            "false",
+            "DEFAULT",
+            "",
+        )
+
     def test_gitignore_does_not_select_scenarios(self):
         inputs = build_inputs([".gitignore"])
 
