@@ -2,8 +2,12 @@
 # This product includes software developed at Datadog (https://www.datadoghq.com/).
 # Copyright 2022 Datadog, Inc.
 
+import re
+
 from utils import context, interfaces, rfc, weblog, features, scenarios
 from utils._weblog import HttpResponse
+
+from .agent_forwarding.utils import assert_tags_forwarded
 
 
 @features.security_events_metadata
@@ -46,13 +50,28 @@ class Test_StandardTagsUrl:
         )
 
     def setup_url_with_query_string(self):
-        self.r_with_query_string = weblog.get("/waf?key1=val1&key2=val2&key3=val3")
+        # the upstream USER_KEEP priority guarantees that trace-agent forwards the trace
+        self.r_with_query_string = weblog.get(
+            "/waf?key1=val1&key2=val2&key3=val3",
+            headers={
+                "x-datadog-trace-id": "1313131313131313131",
+                "x-datadog-parent-id": "35353535",
+                "x-datadog-sampling-priority": "2",
+            },
+        )
 
     def test_url_with_query_string(self):
+        url_pattern = r"^.*/waf\?key1=val1&key2=val2&key3=val3$"
         interfaces.library.add_span_tag_validation(
-            self.r_with_query_string,
-            tags={"http.url": r"^.*/waf\?key1=val1&key2=val2&key3=val3$"},
-            value_as_regular_expression=True,
+            self.r_with_query_string, tags={"http.url": url_pattern}, value_as_regular_expression=True
+        )
+
+        # trace-agent parses and rewrites http.url: the query string must be preserved
+        agent_urls = [
+            span.get_tag("http.url") for span in interfaces.mocked_backend.get_spans_list(self.r_with_query_string)
+        ]
+        assert any(re.match(url_pattern, url) for url in agent_urls if url), (
+            f"Expected trace-agent to forward http.url with its query string, got {agent_urls}"
         )
 
     def setup_url_with_sensitive_query_string_legacy(self):
@@ -151,6 +170,7 @@ class Test_StandardTagsUserAgent:
         # system tests uses user-agent to ad a request id => allow anything at the end
         tags = {"http.useragent": r"Mistake Not \.\.\. .*"}
         interfaces.library.add_span_tag_validation(self.r, tags=tags, value_as_regular_expression=True)
+        assert_tags_forwarded("http.useragent")
 
 
 @features.security_events_metadata
@@ -331,6 +351,19 @@ class Test_StandardTagsClientIp:
             tag = f"http.request.headers.{header.lower()}"
             assert tag in meta
             assert meta[tag] == value
+
+        # AppSec sets a USER_KEEP priority on this trace, so trace-agent must forward it
+        agent_spans = interfaces.mocked_backend.get_spans_list(self.request_with_attack)
+        assert agent_spans, "Expected trace-agent to forward the trace holding an appsec event"
+        expected_tags = {
+            "appsec.event": meta["appsec.event"],
+            "http.client_ip": self.PUBLIC_IP,
+            "network.client.ip": meta["network.client.ip"],
+            **{f"http.request.headers.{header}": value for header, value in self.FORWARD_HEADERS.items()},
+        }
+        assert any({tag: span.get_tag(tag) for tag in expected_tags} == expected_tags for span in agent_spans), (
+            f"Expected trace-agent to forward {expected_tags}, got {[span.meta for span in agent_spans]}"
+        )
 
     def setup_client_ip_with_appsec_event_and_vendor_headers(self):
         self._setup_with_attack()
