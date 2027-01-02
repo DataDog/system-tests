@@ -325,6 +325,12 @@ class TestAgentAPI:
             resp = self._session.post(self._url("/test/session/responses/config"), data=response)
         assert resp.status_code == HTTPStatus.ACCEPTED
 
+    def remove_remote_configs(self, *, version: int) -> None:
+        """Serve an empty configuration set, so that the library removes every configuration it holds."""
+        response = self._build_config_path_response([], version=version)
+        resp = self._session.post(self._url("/test/session/responses/config"), data=response)
+        assert resp.status_code == HTTPStatus.ACCEPTED
+
     def get_remote_config(self):
         resp = self._session.get(self._url("/v0.7/config"))
         resp_json = resp.json()

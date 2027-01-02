@@ -1007,6 +1007,7 @@ _not declared by the reference server_
 
 Called by `ParametricTestClientApi.ffe_evaluate()`. Evaluate a feature flag.
 The client applies its configured connection/read timeout (60 seconds in the normal parametric fixture), including when an evaluation retry loop is in use.
+The result must reflect every Remote Config update the SDK has acknowledged. A tracer that only applies updates when a request starts must apply pending ones first.
 
 Request body (not declared by the reference server, which reads the raw request; fields sent by the client):
 
