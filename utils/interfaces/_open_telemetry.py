@@ -13,12 +13,27 @@ import threading
 from typing import Any
 
 from utils._logger import logger
-from utils.interfaces._core import ProxyBasedInterfaceValidator
 from utils._weblog import HttpResponse
+from utils.dd_constants import SpanKind
+from utils.interfaces._core import ProxyBasedInterfaceValidator
 
 
 _OTLP_TRACE_ID_BYTES = 16
 _OTLP_ACCEPTED_STATUSES = frozenset({HTTPStatus.OK, HTTPStatus.ACCEPTED})
+_OTLP_CLIENT_SPAN_KINDS = frozenset(
+    {SpanKind.CLIENT.value, f"SPAN_KIND_{SpanKind.CLIENT.name}", str(SpanKind.CLIENT.value)}
+)
+_OTLP_HTTP_CLIENT_ATTRIBUTE_KEYS = (
+    "http.request.method",
+    "http.method",
+    "url.full",
+    "http.url",
+    "http.response.status_code",
+    "http.status_code",
+    "http.host",
+    "http.target",
+    "http.scheme",
+)
 
 
 def otlp_trace_id_to_hex(tid: str | None) -> str:
@@ -55,6 +70,23 @@ def is_otel_span_for_request(span: dict[str, Any], request_id: str) -> bool:
     if not user_agents:
         user_agents = [attributes.get("system_tests.request.user_agent")]
     return bool(request_id) and any(isinstance(value, str) and request_id in value for value in user_agents)
+
+
+def is_otel_http_client_span(span: dict[str, Any]) -> bool:
+    """Return True if an OTLP span is an HTTP CLIENT span based on kind and HTTP attributes.
+
+    Selection intentionally avoids inspecting the protobuf ``Span.type`` field (``span.get("type")``)
+    so tests asserting ``Span.type`` do not filter on the field under test.
+    """
+    kind = span.get("kind")
+    if isinstance(kind, bool) or kind not in _OTLP_CLIENT_SPAN_KINDS:
+        return False
+    attributes = span.get("attributes")
+    if not isinstance(attributes, dict):
+        return False
+    return attributes.get("span.type") == "http" or any(
+        attributes.get(key) not in (None, "") for key in _OTLP_HTTP_CLIENT_ATTRIBUTE_KEYS
+    )
 
 
 def _is_accepted_otlp_export(data: dict[str, Any], accepted_by: str) -> bool:

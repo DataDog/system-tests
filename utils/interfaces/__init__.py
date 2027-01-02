@@ -15,7 +15,7 @@ from ._logs import (
     _StdoutLogsInterfaceValidator as StdoutLogsInterface,
     get_log_message,
 )
-from ._open_telemetry import OpenTelemetryInterfaceValidator, otlp_trace_id_to_hex
+from ._open_telemetry import OpenTelemetryInterfaceValidator, is_otel_http_client_span, otlp_trace_id_to_hex
 from ._test_agent import _TestAgentInterfaceValidator
 
 # singletons
@@ -42,6 +42,7 @@ __all__ = [
     "agent_stdout",
     "get_log_message",
     "golang_buddy",
+    "is_otel_http_client_span",
     "java_buddy",
     "library",
     "library_dotnet_managed",

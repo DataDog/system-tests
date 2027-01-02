@@ -32,7 +32,7 @@ from ._decoders.metrics_v3 import decode_metrics_v3, decode_sketches_v3
 from .trace_bytes_decoding import unpack_trace_bytes_msgpack
 from ._utf8_validation import check_lone_surrogates, collect_invalid_utf8, decode_utf8, unpackb
 from .traces.trace_v1 import deserialize_v1_trace, _uncompress_agent_v1_trace, decode_appsec_s_value
-from .traces.otlp_v1 import deserialize_otlp_v1_trace
+from .traces.otlp_v1 import deserialize_otlp_v1_trace, preserve_otlp_span_type
 from .utils import logger
 
 
@@ -228,10 +228,13 @@ def deserialize_http_message(
         otlp_signal = _get_otlp_signal(path, interface)
         if otlp_signal is not None:
             message_type = _OTLP_MESSAGE_TYPES[otlp_signal][0 if key == "request" else 1]
-            result = MessageToDict(
-                message_type.FromString(content), preserving_proto_field_name=False, use_integers_for_enums=True
-            )
-            return deserialize_otlp_v1_trace(result) if otlp_signal == "traces" and key == "request" else result
+            parsed_message = message_type.FromString(content)
+            result = MessageToDict(parsed_message, preserving_proto_field_name=False, use_integers_for_enums=True)
+            if otlp_signal == "traces" and key == "request":
+                assert isinstance(parsed_message, ExportTraceServiceRequest)
+                preserve_otlp_span_type(parsed_message, result)
+                return deserialize_otlp_v1_trace(result)
+            return result
         if path == "/api/v0.2/traces":
             result = MessageToDict(TracePayload.FromString(content))
             _deserialized_nested_json_from_trace_payloads(result, interface)
