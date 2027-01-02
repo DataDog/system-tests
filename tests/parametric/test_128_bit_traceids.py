@@ -489,6 +489,24 @@ class Test_128_Bit_Traceids:
 
         check_128_bit_trace_id(fields[1], span.get("trace_id"), span["meta"].get("_dd.p.tid"))
 
+    @pytest.mark.parametrize("library_env", [{"DD_TRACE_PROPAGATION_STYLE": "datadog,tracecontext"}])
+    def test_w3c_128_bit_propagation_tid_with_64_bit_traceparent(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ):
+        """A 64-bit traceparent (upper 64 bits zero) names a 64-bit trace: a tracestate t.tid from another
+        trace must not become the upper bits of the trace, in the span or in any outbound header.
+        """
+        check_64_bit_traceparent_ignores_tid(test_agent, test_library, "640cfd8d0000ffff")
+
+    @pytest.mark.parametrize("library_env", [{"DD_TRACE_PROPAGATION_STYLE": "datadog,tracecontext"}])
+    def test_w3c_128_bit_propagation_malformed_tid_with_64_bit_traceparent(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary
+    ):
+        """A malformed tracestate t.tid next to a 64-bit traceparent is discarded: it is neither stored on the
+        span nor re-emitted in any outbound header.
+        """
+        check_64_bit_traceparent_ignores_tid(test_agent, test_library, "XXXX")
+
 
 ZERO8 = "00000000"
 ZERO16 = ZERO8 + ZERO8
@@ -523,3 +541,21 @@ def validate_dd_p_tid(dd_p_tid: str | None) -> None:
     # check that dd_p_tid[0:8] is consistent with a  Unix timestamp from after
     # 17:15:40 March 11, 2023.
     assert int(dd_p_tid[0:8], 16) > 0x640CFD8C
+
+
+def check_64_bit_traceparent_ignores_tid(test_agent: TestAgentAPI, test_library: APMLibrary, tid: str) -> None:
+    """Continue a 64-bit traceparent carrying tracestate t.tid=`tid`: the trace stays 64-bit everywhere."""
+    with test_library:
+        headers = test_library.dd_make_child_span_and_get_headers(
+            [
+                ("traceparent", "00-0000000000000000abcdefab12345678-000000003ade68b1-01"),
+                ("tracestate", f"dd=s:1;t.tid:{tid}"),
+            ],
+        )
+    span = find_only_span(test_agent.wait_for_num_traces(1))
+
+    assert span.get("trace_id") == int("abcdefab12345678", 16)
+    assert span["meta"].get("_dd.p.tid") is None
+    assert headers["traceparent"].split("-")[1] == "0000000000000000abcdefab12345678"
+    assert int(headers["x-datadog-trace-id"], 10) == int("abcdefab12345678", 16)
+    assert "_dd.p.tid=" not in headers.get("x-datadog-tags", ""), headers
