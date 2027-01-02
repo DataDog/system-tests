@@ -26,6 +26,7 @@ from .spec.trace import decode_v06_stats
 from .spec.trace import Trace
 
 from ._core import HOST_GATEWAY_EXTRA_HOSTS, get_host_port, get_docker_client, docker_run
+from ._polling import poll_attempts
 
 # Default container-internal OTLP ports for the test-agent. The pooled parametric agent
 # (DockerFixturesScenario.get_agent_pool) is created with these, and the poolable check
@@ -814,9 +815,9 @@ class TestAgentAPI:
                 return matching
             time.sleep(0.1)
 
-    def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 200):
+    def wait_for_telemetry_event(self, event_name: str, *, clear: bool = False, wait_loops: int = 4):
         """Wait for and return the given telemetry event from the test agent."""
-        for _ in range(wait_loops):
+        for _ in poll_attempts(wait_loops):
             try:
                 events = self.telemetry(clear=False)
             except requests.exceptions.RequestException:
@@ -828,7 +829,6 @@ class TestAgentAPI:
                         if clear:
                             self.clear()
                         return e
-            time.sleep(0.01)
         raise AssertionError(f"Telemetry event {event_name} not found")
 
     def wait_for_telemetry_configurations(
@@ -932,11 +932,11 @@ class TestAgentAPI:
 
         return config.get("value") if return_value_only else config
 
-    def wait_for_telemetry_metrics(self, metric_name: str | None = None, *, clear: bool = False, wait_loops: int = 100):
+    def wait_for_telemetry_metrics(self, metric_name: str | None = None, *, clear: bool = False, wait_loops: int = 2):
         """Get the telemetry metrics from the test agent."""
         metrics = []
 
-        for _ in range(wait_loops):
+        for _ in poll_attempts(wait_loops):
             for event in self.telemetry(clear=False):
                 telemetry_event = self._get_telemetry_event(event, "generate-metrics")
                 logger.debug("Found telemetry event: %s", telemetry_event)
@@ -947,7 +947,6 @@ class TestAgentAPI:
                         metrics.append(series)
                         break
             metrics.sort(key=lambda x: (x["metric"], x["tags"]))
-            time.sleep(0.01)
 
         if clear:
             self.clear()
@@ -1002,7 +1001,7 @@ class TestAgentAPI:
         state: RemoteConfigApplyState,
         *,
         clear: bool = False,
-        wait_loops: int = 100,
+        wait_loops: int = 2,
         post_only: bool = False,
         config_id: str | int | None = None,
     ) -> dict[str, Any]:
@@ -1014,7 +1013,7 @@ class TestAgentAPI:
         logger.info(f"Wait for RemoteConfig apply state {state} for product {product}")
         rc_reqs: list[Any] = []
         last_known_state: int | None = None
-        for _ in range(wait_loops):
+        for _ in poll_attempts(wait_loops):
             try:
                 rc_reqs = self.rc_requests(post_only=post_only)
             except requests.exceptions.RequestException:
@@ -1043,10 +1042,9 @@ class TestAgentAPI:
                             if clear:
                                 self.clear()
                             return cfg_state
-            time.sleep(0.01)
         raise AssertionError(f"No RemoteConfig apply status found, got requests {rc_reqs}")
 
-    def wait_for_rc_capabilities(self, wait_loops: int = 100) -> set[Capabilities]:
+    def wait_for_rc_capabilities(self, wait_loops: int = 2) -> set[Capabilities]:
         """Wait for RC capabilities to be reported by the tracer and return the most recent set seen.
 
         The tracer's RC capabilities bitmask is monotonically increasing: capabilities are added
@@ -1054,7 +1052,7 @@ class TestAgentAPI:
         (e.g. only AppSec capabilities, before APM capabilities are registered). Using the most
         recent non-empty request gives the fullest picture of what the tracer actually supports.
         """
-        for _ in range(wait_loops):
+        for _ in poll_attempts(wait_loops):
             try:
                 rc_reqs = self.rc_requests()
             except requests.exceptions.RequestException:
@@ -1085,11 +1083,10 @@ class TestAgentAPI:
                     capabilities_seen = remoteconfig.human_readable_capabilities(int_capabilities)
                     if capabilities_seen:
                         return capabilities_seen
-            time.sleep(0.01)
         raise AssertionError("RemoteConfig capabilities were empty")
 
-    def assert_rc_capabilities(self, expected_capabilities: set[Capabilities], wait_loops: int = 100) -> None:
-        """Assert that the tracer reports all expected RC capabilities, polling up to wait_loops cycles."""
+    def assert_rc_capabilities(self, expected_capabilities: set[Capabilities], wait_loops: int = 2) -> None:
+        """Assert that the tracer reports all expected RC capabilities, polling for up to wait_loops poll intervals."""
         seen_capabilities = self.wait_for_rc_capabilities(wait_loops)
         missing_capabilities = expected_capabilities.difference(seen_capabilities)
         if missing_capabilities:
@@ -1097,9 +1094,9 @@ class TestAgentAPI:
                 f"RemoteConfig capabilities missing: {missing_capabilities}; seen: {seen_capabilities}"
             )
 
-    def wait_for_tracer_flare(self, case_id: str | None = None, *, clear: bool = False, wait_loops: int = 100):
+    def wait_for_tracer_flare(self, case_id: str | None = None, *, clear: bool = False, wait_loops: int = 2):
         """Wait for the tracer-flare to be received by the test agent."""
-        for _ in range(wait_loops):
+        for _ in poll_attempts(wait_loops):
             try:
                 tracer_flares = self.get_tracer_flares()
             except requests.exceptions.RequestException:
@@ -1111,7 +1108,6 @@ class TestAgentAPI:
                         if clear:
                             self.clear()
                         return tracer_flare
-            time.sleep(0.01)
         raise AssertionError("No tracer-flare received")
 
     def logs(self) -> list[Any]:

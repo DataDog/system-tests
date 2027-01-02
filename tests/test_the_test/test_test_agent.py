@@ -1,17 +1,22 @@
-from collections.abc import Generator
+import base64
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from io import BytesIO
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, Mock
 
 import requests
 
 from tests.parametric.conftest import APMLibrary, assert_nodejs_telemetry_config, restart_and_get_runtime_id
 from tests.parametric.otel_env_vars.conftest import _observe_default_protocol
+from tests.test_the_test.utils import FakeClock, install_fake_clock
 from utils import pytest, scenarios
-from utils.docker_fixtures import TestAgentAPI
+from utils.dd_constants import Capabilities, RemoteConfigApplyState
+from utils.docker_fixtures import TestAgentAPI, _polling
 from utils.docker_fixtures._test_agent import AgentRequest
 
 
@@ -307,3 +312,109 @@ def test_observe_default_protocol_grpc_fallback_waits_before_teardown(monkeypatc
         "wait:/v1/logs",
         "exit",
     ]
+
+
+_TELEMETRY_EVENT = {"request_type": "app-started", "application": {}}
+_METRIC_SERIES = {"metric": "test.metric", "tags": []}
+_METRICS_EVENT = {"request_type": "generate-metrics", "application": {}, "payload": {"series": [_METRIC_SERIES]}}
+_CONFIG_STATE = {"product": "APM_TRACING", "apply_state": RemoteConfigApplyState.ACKNOWLEDGED.value, "id": "test-id"}
+_RC_REQUEST_WITH_CONFIG_STATE = {"body": {"client": {"state": {"config_states": [_CONFIG_STATE]}}}}
+_RC_REQUEST_WITH_CAPABILITIES = {
+    "body": {"client": {"capabilities": base64.b64encode(bytes([1 << Capabilities.ASM_ACTIVATION])).decode()}}
+}
+_TRACER_FLARE = {"case_id": "test-case"}
+
+
+@dataclass(frozen=True)
+class _WaitHelperCase:
+    """A TestAgentAPI wait helper, the request reader it polls, the data it waits for, and its result."""
+
+    call: Callable[[TestAgentAPI], object]
+    polled_method: str
+    response: list[dict[str, Any]]
+    expected: object
+    budget_seconds: float
+
+
+_RAISING_WAIT_HELPERS = {
+    "wait_for_telemetry_event": _WaitHelperCase(
+        call=lambda agent: agent.wait_for_telemetry_event("app-started"),
+        polled_method="telemetry",
+        response=[_TELEMETRY_EVENT],
+        expected=_TELEMETRY_EVENT,
+        budget_seconds=2.0,
+    ),
+    "wait_for_rc_apply_state": _WaitHelperCase(
+        call=lambda agent: agent.wait_for_rc_apply_state("APM_TRACING", RemoteConfigApplyState.ACKNOWLEDGED),
+        polled_method="rc_requests",
+        response=[_RC_REQUEST_WITH_CONFIG_STATE],
+        expected=_CONFIG_STATE,
+        budget_seconds=1.0,
+    ),
+    "wait_for_rc_capabilities": _WaitHelperCase(
+        call=lambda agent: agent.wait_for_rc_capabilities(),
+        polled_method="rc_requests",
+        response=[_RC_REQUEST_WITH_CAPABILITIES],
+        expected={Capabilities.ASM_ACTIVATION},
+        budget_seconds=1.0,
+    ),
+    "wait_for_tracer_flare": _WaitHelperCase(
+        call=lambda agent: agent.wait_for_tracer_flare(),
+        polled_method="get_tracer_flares",
+        response=[_TRACER_FLARE],
+        expected=_TRACER_FLARE,
+        budget_seconds=1.0,
+    ),
+}
+
+_WAIT_HELPERS = {
+    **_RAISING_WAIT_HELPERS,
+    "wait_for_telemetry_metrics": _WaitHelperCase(
+        call=lambda agent: agent.wait_for_telemetry_metrics("test.metric"),
+        polled_method="telemetry",
+        response=[_METRICS_EVENT],
+        expected=[_METRIC_SERIES],
+        budget_seconds=1.0,
+    ),
+}
+
+
+def _test_agent_receiving_data_at(
+    monkeypatch: pytest.MonkeyPatch, case: _WaitHelperCase, arrival_seconds: float
+) -> tuple[TestAgentAPI, FakeClock]:
+    """Build a TestAgentAPI whose polled request reader returns the case's data from `arrival_seconds` on."""
+    clock = install_fake_clock(monkeypatch, _polling)
+    test_agent = object.__new__(TestAgentAPI)
+
+    def read_requests(**_kwargs: object) -> list[dict[str, Any]]:
+        return case.response if clock.now >= arrival_seconds else []
+
+    monkeypatch.setattr(test_agent, case.polled_method, read_requests)
+    return test_agent, clock
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("helper_name", list(_WAIT_HELPERS))
+def test_wait_helper_returns_data_that_arrives_during_the_last_poll_interval_of_its_default_budget(
+    monkeypatch: pytest.MonkeyPatch, helper_name: str
+) -> None:
+    case = _WAIT_HELPERS[helper_name]
+    arrival_seconds = case.budget_seconds - _polling.POLL_INTERVAL_SECONDS / 2
+    test_agent, clock = _test_agent_receiving_data_at(monkeypatch, case, arrival_seconds)
+
+    assert case.call(test_agent) == case.expected
+    assert clock.now == case.budget_seconds
+
+
+@scenarios.test_the_test
+@pytest.mark.parametrize("helper_name", list(_RAISING_WAIT_HELPERS))
+def test_wait_helper_raises_when_data_arrives_after_its_default_budget(
+    monkeypatch: pytest.MonkeyPatch, helper_name: str
+) -> None:
+    case = _RAISING_WAIT_HELPERS[helper_name]
+    arrival_seconds = case.budget_seconds + _polling.POLL_INTERVAL_SECONDS / 2
+    test_agent, clock = _test_agent_receiving_data_at(monkeypatch, case, arrival_seconds)
+
+    with pytest.raises(AssertionError):
+        case.call(test_agent)
+    assert clock.now == case.budget_seconds

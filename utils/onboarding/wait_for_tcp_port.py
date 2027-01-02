@@ -28,19 +28,20 @@ def wait_for_port(port: int, host: str = "localhost", timeout: float = 5.0) -> b
     Args:
         port: Port number.
         host: Host address on which the port should exist.
-        timeout: In seconds. How long to wait before raising errors.
+        timeout: In seconds. How long to wait for the port to accept a connection.
 
-    Raises:
-        TimeoutError: The port isn't accepting connection after time specified in `timeout`.
+    Returns:
+        True when the port accepts a connection, False when `timeout` elapses first.
 
     """
-    start_time = time.perf_counter()
+    deadline = time.perf_counter() + timeout
     while True:
         try:
             with socket.create_connection((host, port), timeout=timeout):
                 return True
         except OSError:
-            time.sleep(0.01)
-            if time.perf_counter() - start_time >= timeout:
+            remaining_seconds = deadline - time.perf_counter()
+            if remaining_seconds <= 0:
                 logger.error(f"Waited too long for the port {port} on host {host} to start accepting connections.")
                 return False
+            time.sleep(min(0.5, remaining_seconds))
