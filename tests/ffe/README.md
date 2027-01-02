@@ -102,6 +102,28 @@ PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=nodejs ./run.sh PARAMETRIC \
 
 Fixture provenance and deterministic expected behavior are documented in
 [`core-provider-rules-wire.md`](../parametric/test_ffe/core-provider-rules-wire.md).
+`Test_FFE_Core_Provider_Rules_Baseline` in the same file adds Node/Python contract
+coverage with [independent protobuf rules](../parametric/test_ffe/core-provider-baseline-wires.md):
+local readiness, per-call contexts, codec metadata, rejected replacement retention,
+and isolation between two provider instances. It also checks typed reads and
+errors, doLog=false, serial ID zero, post-publication update notifications, and
+rollback using the same assertions for both SDKs. The
+[parity fixtures](../parametric/test_ffe/core-provider-parity-wires.md) expose
+nested-attribute, prefix, and hashed-membership decoder gaps through separate
+Python method gates, not weaker expected results. Both fresh-process adapters
+reject unexpected network connections. Python uses public APIs for FFL-3848;
+its class remains `missing_feature` with no assumed release. A separate Python
+class gate excludes the advanced Node probes. No precomputed format, tracking
+factory, dependent-flag evaluator, raw UFC JSON startup mode, or Python fetch helper
+is implemented by this adapter. Python pre-fork and writer lifecycle tests belong
+in the SDK repository. Use Python 3.12 for the system-tests runner and a containing
+custom SDK build before forcing this class:
+
+```sh
+PYTEST_XDIST_AUTO_NUM_WORKERS=1 TEST_LIBRARY=python ./run.sh PARAMETRIC \
+  tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline \
+  -F tests/parametric/test_ffe/test_core_provider.py::Test_FFE_Core_Provider_Rules_Baseline
+```
 
 `tests/parametric/test_ffe/test_precomputed_configuration.py` covers the standalone
 Node `fetchPrecomputedConfiguration()` helper: JSON:API request fields,
