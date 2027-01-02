@@ -14,7 +14,7 @@ def validate_no_leak(needle: str, whitelist_pattern: str | None = None) -> Calla
 
     def crawler(data: dict | list | tuple | str | float | bool | None) -> None:  # noqa: FBT001
         if isinstance(data, str):
-            if whitelist is not None and not whitelist.match(data):
+            if whitelist is None or not whitelist.match(data):
                 assert needle not in data
         elif isinstance(data, (list, tuple)):
             for value in data:
