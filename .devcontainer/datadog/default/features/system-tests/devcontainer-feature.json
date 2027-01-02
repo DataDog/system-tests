@@ -1,0 +1,12 @@
+{
+  "id": "system-tests",
+  "version": "0.1.0",
+  "name": "system-tests development tools",
+  "description": "Installs Python 3.12 and the tools needed to build and run system-tests.",
+  "installsAfter": [
+    "registry.ddbuild.io/workspaces/features/base"
+  ],
+  "postCreateCommand": {
+    "system-tests": "/opt/doghome/devcontainer/features/system-tests/lifecycle/postCreate.sh"
+  }
+}

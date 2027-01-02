@@ -708,6 +708,7 @@ class Test_ComputeLibrariesAndScenarios:
             ".agents/config.json",
             ".claude/settings.json",
             ".cursor/mcp.json",
+            ".devcontainer/datadog/default/devcontainer.json",
             ".promptfoo/tests_overview.yaml",
             "format.sh",
             "utils/scripts/check_agent_instructions.py",

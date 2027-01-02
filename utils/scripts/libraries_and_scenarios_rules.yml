@@ -89,6 +89,8 @@ patterns:
         scenario_groups: null
     .cursor/*:
         scenario_groups: null
+    .devcontainer/*:
+        scenario_groups: null
     .circleci/*:
         scenario_groups: null
     .vscode/*:
