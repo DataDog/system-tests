@@ -510,6 +510,31 @@ Response:
 
 _not declared by the reference server_
 
+#### `POST /trace/otel/extract_headers`
+
+Called by `ParametricTestClientApi.otel_extract_headers()`. Extracts a context from the headers with the
+OpenTelemetry propagation API (the global propagator configured by `OTEL_PROPAGATORS`), not the Datadog one used by
+[`POST /trace/span/extract_headers`](#post-tracespanextract_headers). Header names are case-insensitive.
+
+`span_id` is the `parent_id` to give to [`POST /trace/otel/start_span`](#post-traceotelstart_span), which starts the
+span in the extracted context, baggage included:
+
+* the span id of the extracted span context,
+* when only baggage was extracted, a handle chosen by the app that is not a valid span id,
+* `null` when nothing was extracted.
+
+Request body:
+
+| Field | Type | Required |
+|--|--|--|
+| `http_headers` | list[tuple[string, string]] | yes |
+
+Response:
+
+| Field | Type | Required |
+|--|--|--|
+| `span_id` | integer |  |
+
 #### `POST /trace/otel/flush`
 
 Called by `ParametricTestClientApi.otel_flush()`.
@@ -523,6 +548,27 @@ Request body:
 Response:
 
 _not declared by the reference server_
+
+#### `POST /trace/otel/inject_headers`
+
+Called by `ParametricTestClientApi.otel_inject_headers()`. Injects the context of the span, and the baggage of the
+context it was started in, with the OpenTelemetry propagation API (the global propagator configured by
+`OTEL_PROPAGATORS`).
+
+`http_headers` lists every header write in order, so a header written twice must appear twice: it shows whether
+duplicate propagators are deduplicated.
+
+Request body:
+
+| Field | Type | Required |
+|--|--|--|
+| `span_id` | integer | yes |
+
+Response:
+
+| Field | Type | Required |
+|--|--|--|
+| `http_headers` | list[tuple[string, string]] | yes |
 
 #### `POST /trace/otel/is_recording`
 
@@ -635,6 +681,9 @@ _not declared by the reference server_
 #### `POST /trace/otel/start_span`
 
 Called by `ParametricTestClientApi._otel_trace_start_span()`.
+
+`parent_id` is the id of a span started with this endpoint, or a `span_id` returned by
+[`POST /trace/otel/extract_headers`](#post-traceotelextract_headers).
 
 Request body:
 
