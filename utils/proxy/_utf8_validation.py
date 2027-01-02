@@ -10,7 +10,7 @@ them (for a msgpack payload, only the first invalid string is described). Opaque
 (``meta_struct``, v1 bytes attributes) is decoded elsewhere and not checked.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -44,13 +44,26 @@ def _describe_decode_error(source: str, error: UnicodeDecodeError) -> str:
     return f"{source}: {error.reason} at byte {error.start}, around {bytes(raw)!r}"
 
 
-def unpackb(payload: bytes) -> Any:  # noqa: ANN401
-    """Unpack MessagePack, recording str values that are not valid UTF-8 and replacing them"""
+def unpackb(
+    payload: bytes,
+    *,
+    unicode_errors: str = "replace",
+    object_pairs_hook: Callable[[Iterable[tuple[Any, Any]]], Any] | None = None,
+) -> Any:  # noqa: ANN401
+    """Unpack MessagePack, recording str values that are not valid UTF-8 and replacing them
+
+    ``unicode_errors`` is the codec error handler used for invalid strings: "surrogateescape" keeps
+    their raw bytes, for a caller that must tell apart two invalid strings that "replace" makes equal.
+    """
     try:
-        return msgpack.unpackb(payload, unicode_errors="strict", strict_map_key=False)
+        return msgpack.unpackb(
+            payload, unicode_errors="strict", strict_map_key=False, object_pairs_hook=object_pairs_hook
+        )
     except UnicodeDecodeError as e:
         # decode first: if the payload is not msgpack at all, nothing is recorded
-        result = msgpack.unpackb(payload, unicode_errors="replace", strict_map_key=False)
+        result = msgpack.unpackb(
+            payload, unicode_errors=unicode_errors, strict_map_key=False, object_pairs_hook=object_pairs_hook
+        )
         _record_invalid_utf8(_describe_decode_error("msgpack str", e))
         return result
 

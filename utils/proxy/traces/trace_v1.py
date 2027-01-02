@@ -1,9 +1,12 @@
 import base64
-import contextlib
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from enum import IntEnum
 import gzip
 import json
-from typing import Any
+import re
+from typing import Any, TypedDict
 import warnings
 
 
@@ -36,26 +39,6 @@ class V1ChunkKeys(IntEnum):
     sampling_mechanism = 7
 
 
-V1SpanKeys = {
-    1: "service",
-    2: "name",
-    3: "resource",
-    4: "span_id",
-    5: "parent_id",
-    6: "start",
-    7: "duration",
-    8: "error",
-    9: "attributes",
-    10: "type",
-    11: "span_links",
-    12: "span_events",
-    13: "env",
-    14: "version",
-    15: "component",
-    16: "span_kind",
-}
-
-
 class V1SpanLinkKeys(IntEnum):
     trace_id = 1
     span_id = 2
@@ -80,18 +63,7 @@ class V1AnyValueKeys(IntEnum):
     key_value_list = 7
 
 
-# Keys that are strings so may arrive as indexes into the strings list
-_trace_key_strings = [
-    "container_id",
-    "language_name",
-    "language_version",
-    "tracer_version",
-    "runtime_id",
-    "env",
-    "hostname",
-    "app_version",
-]
-_chunk_key_strings = ["origin"]
+# Agent payload (idx protobuf) span fields holding a reference into the strings table
 _span_key_strings = [
     "service",
     "name",
@@ -150,22 +122,429 @@ def decode_appsec_s_value(
         raise ValueError(f"Invalid UTF-8 in gzip payload for _dd.appsec.s.*: {e}") from e
 
 
-def _uncompress_keys(trace_payload: dict, strings: list[str]) -> dict:
-    uncompressed_payload = {}
-    for k, v in trace_payload.items():
-        try:
-            enum_key = V1TracePayloadKeys(k)
-            if k == V1TracePayloadKeys.chunks:
-                uncompressed_payload[V1TracePayloadKeys.chunks.name] = _uncompress_chunks(v, strings)
-            else:
-                value = v
-                if enum_key.name in _trace_key_strings and isinstance(value, int):
-                    value = strings[value]
-                uncompressed_payload[enum_key.name] = value
-        except ValueError as e:
-            raise ValueError(f"Unknown V1TracePayloadKey: {k}") from e
+# ETP/v1 payloads sent by tracers to /v1.0/traces. The agent decodes them in
+# pkg/proto/pbgo/trace/idx (datadog-agent), and its spec lives in the trace-intake-v1 OpenSpec.
+#
+# Strings are streaming strings: an inline str appends to a payload-wide table, and an int is an
+# index into it. Indexes are positional, so the payload is walked in wire order, with msgpack maps
+# kept as their (key, value) pairs (_WireMap). Rules of the spec broken by the payload are recorded
+# as violations (see collect_v1_violations), and the decoder carries on with a best-effort output.
 
-    return uncompressed_payload
+
+class V1Violation(TypedDict):
+    rule: str
+    path: str
+    message: str
+
+
+_v1_violations: ContextVar[list[V1Violation] | None] = ContextVar("_v1_violations", default=None)
+
+
+@contextmanager
+def collect_v1_violations() -> Iterator[list[V1Violation]]:
+    """Collect the ETP/v1 spec violations found by deserialize_v1_trace inside the block"""
+    violations: list[V1Violation] = []
+    token = _v1_violations.set(violations)
+    try:
+        yield violations
+    finally:
+        _v1_violations.reset(token)
+
+
+class _WireMap:
+    """A msgpack map, as its (key, value) pairs in wire order: a dict would lose repeated keys"""
+
+    def __init__(self, pairs: Iterable[tuple[Any, Any]]) -> None:
+        self.pairs = list(pairs)
+
+
+class _Omit:
+    """Marker of a value that can't be decoded, and is left out of the output"""
+
+
+_OMIT = _Omit()
+
+_MAX_DEPTH = 64  # maxAnyValueDepth in the agent
+_UINT32_MAX = 2**32 - 1
+_UINT64_MAX = 2**64 - 1
+_INT32_RANGE = (-(2**31), 2**31 - 1)
+_INT64_RANGE = (-(2**63), 2**63 - 1)
+_TRACE_ID_LENGTH = 16
+_MESSAGE_LENGTH = 64  # max length of a string quoted in a violation message
+
+# kinds of fields, and the integer range of integer kinds
+_INTEGER_RANGES = {
+    "int32": _INT32_RANGE,
+    "uint32": (0, _UINT32_MAX),
+    "uint64": (0, _UINT64_MAX),
+    "int64": _INT64_RANGE,
+}
+
+_Fields = dict[int, tuple[str, str]]  # field number -> (output name, kind)
+
+_PAYLOAD_FIELDS: _Fields = {
+    V1TracePayloadKeys.strings: ("strings", "strings"),
+    V1TracePayloadKeys.container_id: ("container_id", "string"),
+    V1TracePayloadKeys.language_name: ("language_name", "string"),
+    V1TracePayloadKeys.language_version: ("language_version", "string"),
+    V1TracePayloadKeys.tracer_version: ("tracer_version", "string"),
+    V1TracePayloadKeys.runtime_id: ("runtime_id", "string"),
+    V1TracePayloadKeys.env: ("env", "string"),
+    V1TracePayloadKeys.hostname: ("hostname", "string"),
+    V1TracePayloadKeys.app_version: ("app_version", "string"),
+    V1TracePayloadKeys.attributes: ("attributes", "attributes"),
+    V1TracePayloadKeys.chunks: ("chunks", "chunks"),
+}
+
+_CHUNK_FIELDS: _Fields = {
+    V1ChunkKeys.priority: ("priority", "int32"),
+    V1ChunkKeys.origin: ("origin", "string"),
+    V1ChunkKeys.attributes: ("attributes", "attributes"),
+    V1ChunkKeys.spans: ("spans", "spans"),
+    V1ChunkKeys.dropped_trace: ("dropped_trace", "bool"),
+    V1ChunkKeys.trace_id: ("trace_id", "trace_id"),
+    V1ChunkKeys.sampling_mechanism: ("sampling_mechanism", "uint32"),
+}
+
+_SPAN_FIELDS: _Fields = {
+    1: ("service", "string"),
+    2: ("name", "string"),
+    3: ("resource", "string"),
+    4: ("span_id", "uint64"),
+    5: ("parent_id", "uint64"),
+    6: ("start", "uint64"),
+    7: ("duration", "uint64"),
+    8: ("error", "bool"),
+    9: ("attributes", "attributes"),
+    10: ("type", "string"),
+    11: ("span_links", "links"),
+    12: ("span_events", "events"),
+    13: ("env", "string"),
+    14: ("version", "string"),
+    15: ("component", "string"),
+    16: ("span_kind", "uint32"),
+}
+
+_LINK_FIELDS: _Fields = {
+    V1SpanLinkKeys.trace_id: ("trace_id", "link_trace_id"),
+    V1SpanLinkKeys.span_id: ("span_id", "uint64"),
+    V1SpanLinkKeys.attributes: ("attributes", "attributes"),
+    V1SpanLinkKeys.trace_state: ("tracestate", "string"),
+    V1SpanLinkKeys.flags: ("flags", "uint32"),
+}
+
+_EVENT_FIELDS: _Fields = {
+    V1SpanEventKeys.time: ("time_unix_nano", "uint64"),
+    V1SpanEventKeys.name_value: ("name", "string"),
+    V1SpanEventKeys.attributes: ("attributes", "attributes"),
+}
+
+_LIST_ITEM_FIELDS: dict[str, tuple[_Fields, str]] = {
+    "chunks": (_CHUNK_FIELDS, "chunk"),
+    "spans": (_SPAN_FIELDS, "span"),
+    "links": (_LINK_FIELDS, "span link"),
+    "events": (_EVENT_FIELDS, "span event"),
+}
+
+
+_ESCAPED_BYTE = re.compile("[\udc80-\udcff]")
+
+
+def _repair_utf8(raw: str) -> str:
+    """Replace each invalid byte by U+FFFD, like repairUTF8 in the agent"""
+    # the surrogateescape error handler decodes each invalid byte as U+DC80..U+DCFF
+    return _ESCAPED_BYTE.sub("\ufffd", raw)
+
+
+def _type_name(value: object) -> str:
+    if isinstance(value, _WireMap):
+        return "map"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, bytes):
+        return "bin"
+    return {bool: "bool", int: "int", float: "float", str: "str"}.get(type(value), type(value).__name__)
+
+
+def _short_repr(value: object) -> str:
+    text = repr(value)
+    return text if len(text) <= _MESSAGE_LENGTH else text[:_MESSAGE_LENGTH] + "..."
+
+
+class _V1Decoder:
+    """Decode one ETP/v1 payload, in wire order, recording every spec violation"""
+
+    def __init__(self) -> None:
+        self.strings: list[str] = [""]  # positional string table, holding repaired strings
+        # raw string -> index of its first inline copy. Keyed on the raw bytes (surrogateescape), so two
+        # strings that only UTF-8 repair makes equal are not duplicates, like addStreaming in the agent
+        self._inline_index: dict[str, int] = {}
+
+        collected = _v1_violations.get()
+        self.violations: list[V1Violation] = [] if collected is None else collected
+
+    def violation(self, rule: str, path: str, message: str) -> None:
+        self.violations.append({"rule": rule, "path": path, "message": message})
+
+    # Strings
+
+    def add_inline(self, raw: str, path: str) -> str:
+        """Append an inline string to the table, checking that it is sent inline only once"""
+        index = len(self.strings)
+        string = _repair_utf8(raw)
+        self.strings.append(string)  # even when invalid: the encoder counts it, so later indexes stay aligned
+
+        if raw == "":
+            self.violation("empty_string_inline", path, f'"" sent inline at index {index}: it must be sent as index 0')
+            return string
+
+        first = self._inline_index.setdefault(raw, index)
+        if first != index:
+            self.violation(
+                "duplicate_inline_string",
+                path,
+                f"{_short_repr(string)} sent inline at index {index}, but it is already at index {first}",
+            )
+        return string
+
+    def streaming_string(self, value: object, path: str) -> object:
+        """Resolve a streaming string: an inline str, or the index of a string already in the table"""
+        if isinstance(value, str):
+            return self.add_inline(value, path)
+        if type(value) is int and 0 <= value <= _UINT32_MAX:
+            if value >= len(self.strings):
+                self.violation(
+                    "unseen_string_index",
+                    path,
+                    f"string index {value} is not defined yet (the string table holds {len(self.strings)} strings)",
+                )
+                return _OMIT
+            return self.strings[value]
+        return self.wrong_type(value, path, "a streaming string (str, or uint32 index)")
+
+    def harvest(self, value: object, path: str, depth: int = 0) -> None:
+        """Add the inline strings of a value that is not decoded (unknown field...), map keys included"""
+        if depth > _MAX_DEPTH:
+            self.violation("nesting_too_deep", path, f"value nested more than {_MAX_DEPTH} levels deep")
+            return
+        if isinstance(value, str):
+            self.add_inline(value, path)
+        elif isinstance(value, _WireMap):
+            for key, item in value.pairs:
+                self.harvest(key, path, depth + 1)
+                self.harvest(item, path, depth + 1)
+        elif isinstance(value, list):
+            for item in value:
+                self.harvest(item, path, depth + 1)
+
+    def wrong_type(self, value: object, path: str, expected: str) -> object:
+        """Record a value of the wrong type. JSON scalars are kept in the output, so that they are visible"""
+        self.violation("invalid_field_type", path, f"expected {expected}, got {_type_name(value)}")
+        self.harvest(value, path)
+        if isinstance(value, str):
+            return _repair_utf8(value)
+        if value is None or isinstance(value, (bool, int, float, bytes)):
+            return value
+        return _OMIT  # arrays, maps, and msgpack extension types (e.g. Timestamp) that can't be dumped to JSON
+
+    # Scalars
+
+    def integer(self, value: object, path: str, kind: str) -> object:
+        low, high = _INTEGER_RANGES[kind]
+        if type(value) is not int or not low <= value <= high:
+            return self.wrong_type(value, path, f"an integer fitting {kind}")
+        return value
+
+    def boolean(self, value: object, path: str) -> object:
+        if type(value) is not bool:
+            return self.wrong_type(value, path, "a bool")
+        return value
+
+    def trace_id(self, value: object, path: str, *, check_length: bool) -> object:
+        if not isinstance(value, bytes):
+            return self.wrong_type(value, path, "a 16 bytes bin")
+        if check_length and len(value) != _TRACE_ID_LENGTH:
+            self.violation("trace_id_length", path, f"trace id is {len(value)} bytes long instead of 16")
+        return "0x" + value.hex().upper()
+
+    # Messages
+
+    def message(self, value: object, fields: _Fields, path: str, name: str) -> dict[str, Any] | _Omit:
+        """Decode a map keyed by field numbers, skipping unknown fields"""
+        if not isinstance(value, _WireMap):
+            self.wrong_type(value, path, f"a {name} map")
+            return _OMIT
+        result: dict[str, Any] = {}
+        for key, field_value in value.pairs:
+            if type(key) is not int or not 0 <= key <= _UINT32_MAX:
+                self.violation(
+                    "invalid_field_key", path, f"{name} key {_short_repr(key)} is not a field number (a uint32)"
+                )
+                self.harvest(field_value, path)
+                continue
+            field = fields.get(key)
+            if field is None:  # unknown field: skipped, but its inline strings take indexes
+                self.harvest(field_value, f"{path}.{key}")
+                continue
+            field_name, kind = field
+            decoded = self.field(field_value, kind, f"{path}.{field_name}")
+            if decoded is not _OMIT:
+                result[field_name] = decoded
+        return result
+
+    def field(self, value: object, kind: str, path: str) -> object:
+        if kind == "string":
+            return self.streaming_string(value, path)
+        if kind in _INTEGER_RANGES:
+            return self.integer(value, path, kind)
+        if kind == "bool":
+            return self.boolean(value, path)
+        if kind == "attributes":
+            return self.attributes(value, path)
+        if kind == "trace_id":
+            return self.trace_id(value, path, check_length=True)
+        if kind == "link_trace_id":
+            return self.trace_id(value, path, check_length=False)
+        if kind == "strings":
+            return self.string_table(value, path)
+        return self.message_list(value, kind, path)
+
+    def message_list(self, value: object, kind: str, path: str) -> list[Any] | _Omit:
+        fields, name = _LIST_ITEM_FIELDS[kind]
+        if not isinstance(value, list):
+            self.wrong_type(value, path, f"an array of {name}s")
+            return _OMIT
+        result = []
+        for i, item in enumerate(value):
+            item_path = f"{path}[{i}]"
+            decoded = self.message(item, fields, item_path, name)
+            if isinstance(decoded, _Omit):
+                continue
+            if kind == "chunks" and not any(key == V1ChunkKeys.trace_id for key, _ in item.pairs):
+                # an absent field takes its zero value, the empty bytes. A present one of the wrong type is
+                # already recorded as invalid_field_type
+                self.violation("trace_id_length", f"{item_path}.trace_id", "chunk has no trace id: it must be 16 bytes")
+            result.append(decoded)
+        return result
+
+    def string_table(self, value: object, path: str) -> list[Any] | _Omit:
+        """Field 1: the strings sent up front. They must come before any inline string"""
+        if not isinstance(value, list):
+            self.wrong_type(value, path, "an array of str")
+            return _OMIT
+        if len(self.strings) > 1:
+            self.violation(
+                "string_table_order",
+                path,
+                f"the string table comes after {len(self.strings) - 1} inline strings: it must come first",
+            )
+        result: list[Any] = []
+        for i, item in enumerate(value):
+            if not isinstance(item, str):
+                decoded = self.wrong_type(item, f"{path}[{i}]", "a str")
+                result.append(None if decoded is _OMIT else decoded)
+            elif i == 0 and item == "":
+                result.append(item)  # an optional leading "": index 0 already holds it
+            else:
+                result.append(self.add_inline(item, f"{path}[{i}]"))
+        return result
+
+    # Attributes and AnyValues
+
+    def attributes(self, value: object, path: str) -> dict[str, Any] | _Omit:
+        result = self.triples(value, path, 0, "attributes")
+        if not isinstance(result, _Omit):
+            _postprocess_attribute_values(result)
+        return result
+
+    def triples(self, value: object, path: str, depth: int, name: str) -> dict[str, Any] | _Omit:
+        """Decode a [key, valueType, value, ...] array: attributes, or a keyValueList"""
+        if not isinstance(value, list):
+            self.wrong_type(value, path, f"{name} as an array of [key, type, value] triples")
+            return _OMIT
+        remainder = len(value) % 3
+        if remainder:
+            self.violation("invalid_array_length", path, f"{name} length {len(value)} is not a multiple of 3")
+        result: dict[str, Any] = {}
+        for i in range(0, len(value) - remainder, 3):
+            key = self.streaming_string(value[i], f"{path}[{i}]")
+            item_path = f"{path}.{key}" if isinstance(key, str) else f"{path}[{i}]"
+            item = self.any_value(value[i + 1], value[i + 2], item_path, depth)
+            if isinstance(key, str) and item is not _OMIT:
+                result[key] = item  # the last value of a repeated key wins
+        self.harvest(value[len(value) - remainder :], path)
+        return result
+
+    def any_value(self, tag: object, value: object, path: str, depth: int) -> object:
+        if depth > _MAX_DEPTH:
+            self.violation("nesting_too_deep", path, f"AnyValue nested more than {_MAX_DEPTH} levels deep")
+            self.harvest([tag, value], path)
+            return _OMIT
+        if type(tag) is not int or not 0 <= tag <= _UINT32_MAX:
+            self.wrong_type(tag, path, "an AnyValue type tag (a uint32)")
+            self.harvest(value, path)
+            return _OMIT
+        if tag == V1AnyValueKeys.string:
+            return self.streaming_string(value, path)
+        if tag == V1AnyValueKeys.bool_value:
+            return self.boolean(value, path)
+        if tag == V1AnyValueKeys.double:
+            return value if isinstance(value, float) else self.wrong_type(value, path, "a float")
+        if tag == V1AnyValueKeys.int_value:
+            return self.integer(value, path, "int64")
+        if tag == V1AnyValueKeys.bytes_value:
+            if isinstance(value, bytes):
+                return decode_v1_bytes_value_attribute(value)
+            return self.wrong_type(value, path, "a bin")
+        if tag == V1AnyValueKeys.array:
+            return self.array(value, path, depth)
+        if tag == V1AnyValueKeys.key_value_list:
+            if depth + 1 > _MAX_DEPTH:
+                self.violation("nesting_too_deep", path, f"AnyValue nested more than {_MAX_DEPTH} levels deep")
+                self.harvest(value, path)
+                return _OMIT
+            # like unmarshalKeyValueList in the agent, a keyValueList counts as one level, and its values as another
+            return self.triples(value, path, depth + 2, "keyValueList")
+        self.violation("unknown_value_type", path, f"unknown AnyValue type tag {tag}")
+        self.harvest(value, path)
+        return _OMIT
+
+    def array(self, value: object, path: str, depth: int) -> list[Any] | _Omit:
+        if not isinstance(value, list):
+            self.wrong_type(value, path, "an arrayValue as an array of [type, value] pairs")
+            return _OMIT
+        remainder = len(value) % 2
+        if remainder:
+            self.violation("invalid_array_length", path, f"arrayValue length {len(value)} is not even")
+        result: list[Any] = []
+        for i in range(0, len(value) - remainder, 2):
+            item = self.any_value(value[i], value[i + 1], f"{path}[{i // 2}]", depth + 1)
+            result.append(None if item is _OMIT else item)  # keep the position of the other items
+        self.harvest(value[len(value) - remainder :], path)
+        return result
+
+
+def deserialize_v1_trace(content: bytes) -> dict:
+    """Decode an ETP/v1 payload. Spec violations are recorded in an enclosing collect_v1_violations() block"""
+    decoder = _V1Decoder()
+    try:
+        # surrogateescape keeps the raw bytes of invalid strings: two of them may be equal only after repair
+        data = unpackb(content, unicode_errors="surrogateescape", object_pairs_hook=_WireMap)
+    except Exception as e:
+        decoder.violation("invalid_payload", "$", f"body is not a single MessagePack value: {e}")
+        raise
+
+    if not isinstance(data, _WireMap):
+        decoder.violation("invalid_payload", "$", f"body must be a MessagePack map, got {_type_name(data)}")
+        warnings.warn(
+            f"v1.0 trace payload must be a msgpack map, got {_type_name(data)}. "
+            "The tracer may be sending a v0.4-style array payload to the v1.0 endpoint.",
+            stacklevel=2,
+        )
+        return {}
+
+    result = decoder.message(data, _PAYLOAD_FIELDS, "$", "payload")
+    return {} if isinstance(result, _Omit) else result
 
 
 def _uncompress_values(trace_payload: dict, strings: list[str]) -> dict:
@@ -177,21 +556,6 @@ def _uncompress_values(trace_payload: dict, strings: list[str]) -> dict:
             uncompressed_payload[k] = v
 
     return uncompressed_payload
-
-
-def _process_trace_attributes(trace_payload: dict, strings: list[str]) -> dict:
-    root_attrs = trace_payload.get("attributes")
-    if isinstance(root_attrs, list):
-        trace_payload["attributes"] = _attributes_to_dict(root_attrs, strings)
-    # Process attributes in chunks
-    for chunk in trace_payload.get("chunks", []):
-        if "attributes" in chunk:
-            chunk["attributes"] = _attributes_to_dict(chunk["attributes"], strings)
-        # Process attributes in spans
-        for span in chunk.get("spans", []):
-            if "attributes" in span:
-                span["attributes"] = _attributes_to_dict(span["attributes"], strings)
-    return trace_payload
 
 
 def _uncompress_proto_any_value(v: dict[str, Any], strings: list[str]) -> Any:  # noqa: ANN401
@@ -243,111 +607,6 @@ def _postprocess_attribute_values(attrs_dict: dict[str, Any]) -> None:
                 attrs_dict[key] = json.loads(val)
 
 
-def _attributes_to_dict(attrs: list, strings: list[str]) -> dict:
-    if len(attrs) % 3 != 0:
-        raise ValueError(f"Attributes list must be a multiple of 3: {attrs}")
-
-    attrs_dict: dict[str, Any] = {}
-
-    for i in range(0, len(attrs), 3):
-        k = attrs[i]
-        if isinstance(k, int):
-            k = strings[k]
-        v_type = attrs[i + 1]
-        v = attrs[i + 2]
-        if v_type == V1AnyValueKeys.string:  # Attribute value is a string
-            if isinstance(v, int):
-                v = strings[v]
-        elif v_type == V1AnyValueKeys.array:
-            v = _uncompress_array(v, strings)
-        elif v_type == V1AnyValueKeys.bytes_value and isinstance(v, bytes):
-            v = decode_v1_bytes_value_attribute(v)
-        elif v_type == V1AnyValueKeys.key_value_list:
-            v = _uncompress_key_value_list(v, strings)
-
-        attrs_dict[k] = v
-
-    _postprocess_attribute_values(attrs_dict)
-    return attrs_dict
-
-
-def _uncompress_key_value_list(kvl: list, strings: list[str]) -> dict[str, Any]:
-    """Uncompress a key_value_list AnyValue: a flat [key, type, value, ...] triplet array, like attributes.
-    Nested values are decoded recursively, without the top-level attribute post-processing.
-    """
-    if len(kvl) % 3 != 0:
-        raise ValueError(f"Key value list must be a multiple of 3: {kvl}")
-    result: dict[str, Any] = {}
-    for i in range(0, len(kvl), 3):
-        raw_key, v_type, v = kvl[i], kvl[i + 1], kvl[i + 2]
-        key = strings[raw_key] if isinstance(raw_key, int) else raw_key
-        if v_type == V1AnyValueKeys.string:
-            if isinstance(v, int):
-                v = strings[v]
-        elif v_type == V1AnyValueKeys.array:
-            v = _uncompress_array(v, strings)
-        elif v_type == V1AnyValueKeys.bytes_value and isinstance(v, bytes):
-            v = decode_v1_bytes_value_attribute(v)
-        elif v_type == V1AnyValueKeys.key_value_list:
-            v = _uncompress_key_value_list(v, strings)
-        result[key] = v
-    return result
-
-
-def _uncompress_array(array: list, strings: list[str]) -> list:
-    # Array is a list where each element is a tuple of (value type, value)
-    # The value type is an integer that corresponds to the V1AnyValueKeys enum
-    if len(array) % 2 != 0:
-        raise ValueError(f"Array must have an even number of elements (type, value pairs): {array}")
-    result: list[Any] = []
-    for i in range(0, len(array), 2):
-        v_type_int = array[i]
-        v = array[i + 1]
-        try:
-            v_type = V1AnyValueKeys(v_type_int)
-        except ValueError as e:
-            raise ValueError(f"Unknown V1AnyValueKeys in array: {v_type_int}") from e
-        if v_type == V1AnyValueKeys.string:
-            if isinstance(v, int):
-                v = strings[v]
-        elif v_type in {
-            V1AnyValueKeys.bool_value,
-            V1AnyValueKeys.double,
-            V1AnyValueKeys.int_value,
-        }:
-            pass  # keep as-is
-        elif v_type == V1AnyValueKeys.bytes_value:
-            if isinstance(v, bytes):
-                v = decode_v1_bytes_value_attribute(v)
-        elif v_type == V1AnyValueKeys.array:
-            v = _uncompress_array(v, strings)
-        elif v_type == V1AnyValueKeys.key_value_list:
-            v = _uncompress_key_value_list(v, strings)
-        result.append(v)
-    return result
-
-
-def _uncompress_chunks(chunks: list, strings: list[str]) -> list:
-    uncompressed_chunks = []
-    for chunk in chunks:
-        uncompressed_chunk = {}
-        for k, v in chunk.items():
-            value = v
-            try:
-                # Check if k is a valid enum value by trying to create the enum
-                enum_key = V1ChunkKeys(k)
-                if enum_key.name in _chunk_key_strings and isinstance(value, int):
-                    value = strings[value]
-                if k == V1ChunkKeys.spans:
-                    uncompressed_chunk[V1ChunkKeys.spans.name] = _uncompress_spans(value, strings)
-                else:
-                    uncompressed_chunk[enum_key.name] = value
-            except ValueError as e:
-                raise ValueError(f"Unknown V1ChunkKey: {k}") from e
-        uncompressed_chunks.append(uncompressed_chunk)
-    return uncompressed_chunks
-
-
 def _uncompress_chunks_values(chunks: list, strings: list[str]) -> list:
     uncompressed_chunks = []
     for chunk in chunks:
@@ -374,55 +633,6 @@ def _uncompress_spans_values(spans: list, strings: list[str]) -> list:
     return uncompressed_spans
 
 
-def _uncompress_spans(spans: list[dict], strings: list[str]) -> list:
-    uncompressed_spans = []
-    for span in spans:
-        uncompressed_span = {}
-        for k, v in span.items():
-            value = v
-            try:
-                # Get the key name from its numerical id
-                key_name = V1SpanKeys[k]
-                if key_name in _span_key_strings and isinstance(value, int):
-                    value = strings[v]
-                # Handle span_links specially - they need to be uncompressed
-                if key_name == "span_links":
-                    if value is not None:
-                        value = _uncompress_span_links_list(value, strings)
-                # Handle span_events specially - they need to be uncompressed
-                elif key_name == "span_events":
-                    if value is not None:
-                        value = _uncompress_span_events_list(value, strings)
-                uncompressed_span[key_name] = value
-            except ValueError as e:
-                raise ValueError(f"Unknown V1SpanKey: {k}") from e
-        uncompressed_spans.append(uncompressed_span)
-    return uncompressed_spans
-
-
-def _unstream_strings(content: None | str | dict | list, strings: list[str] | None = None) -> list[str]:
-    # TODO: is recursion here a bad idea?
-    if strings is None:
-        strings = [""]
-    if isinstance(content, str):
-        strings.append(content)
-    elif isinstance(content, dict):
-        for v in content.values():
-            _unstream_strings(v, strings)
-    elif isinstance(content, list):
-        for item in content:
-            _unstream_strings(item, strings)
-    return strings
-
-
-def _deserialize_trace_id(chunk: dict):
-    trace_id = chunk.get("trace_id")
-    if isinstance(trace_id, bytes):
-        chunk["trace_id"] = "0x" + trace_id.hex().upper()
-    else:
-        raise TypeError(f"Trace ID is not a bytes: {trace_id}")
-
-
 def _deserialize_base64_trace_id(chunk: dict):
     trace_id = chunk.get("traceID")
     if isinstance(trace_id, str):
@@ -434,129 +644,6 @@ def _deserialize_base64_trace_id(chunk: dict):
         chunk["traceID"] = "0x" + trace_id_bytes.hex().upper()
     else:
         raise TypeError(f"Trace ID is not a bytes: {trace_id}")
-
-
-def deserialize_v1_trace(content: bytes) -> dict:
-    data: dict = unpackb(content)
-
-    if not isinstance(data, dict):
-        warnings.warn(
-            f"v1.0 trace payload must be a msgpack map, got {type(data).__name__}. "
-            "The tracer may be sending a v0.4-style array payload to the v1.0 endpoint.",
-            stacklevel=2,
-        )
-        return {}
-
-    strings = _unstream_strings(data)
-    if len(data) == 0:
-        return {}
-
-    data = _uncompress_keys(data, strings)
-    data = _process_trace_attributes(data, strings)
-    for chunk in data.get("chunks", []):
-        _deserialize_trace_id(chunk)
-    return data
-
-
-def _uncompress_span_links_list(span_links: list | None, strings: list[str]) -> list | None:
-    """Uncompress a list of span links by converting integer keys to string keys."""
-    if span_links is None or not isinstance(span_links, list):
-        return span_links
-
-    uncompressed_links = []
-    for link in span_links:
-        if not isinstance(link, dict):
-            uncompressed_links.append(link)
-            continue
-        uncompressed_link = {}
-        for k, v in link.items():
-            value = v
-            try:
-                # Check if k is a valid enum value by trying to create the enum
-                enum_key = V1SpanLinkKeys(k)
-                # Convert integer key to string key name
-                uncompressed_link[enum_key.name] = value
-            except ValueError:
-                # Keep non-enum keys as-is (for backward compatibility)
-                uncompressed_link[k] = value
-
-        # Deserialize trace_id if present (handle both bytes and base64-encoded string)
-        if "trace_id" in uncompressed_link:
-            trace_id = uncompressed_link["trace_id"]
-            if isinstance(trace_id, bytes):
-                # Convert bytes to hex string (same as chunk trace IDs)
-                uncompressed_link["trace_id"] = "0x" + trace_id.hex().upper()
-            elif isinstance(trace_id, str):
-                try:
-                    # Decode the base64-encoded trace_id string to bytes, then to hex
-                    trace_id_bytes = base64.b64decode(trace_id)
-                    uncompressed_link["trace_id"] = "0x" + trace_id_bytes.hex().upper()
-                except Exception:  # noqa: S110
-                    # If it's not base64, it might already be in hex format
-                    pass
-
-        # Uncompress attributes
-        if "attributes" in uncompressed_link:
-            attrs = uncompressed_link["attributes"]
-            # Check if attributes are in list format (key, type, value triplets)
-            if isinstance(attrs, list):
-                uncompressed_link["attributes"] = _attributes_to_dict(attrs, strings)
-            else:
-                with contextlib.suppress(Exception):
-                    # If attributes can't be uncompressed, keep as-is
-                    uncompressed_link["attributes"] = _uncompress_attributes(attrs, strings)
-
-        # Field 4 is a streaming string: an inline string or an index in the string table
-        if "trace_state" in uncompressed_link:
-            trace_state = uncompressed_link.pop("trace_state")
-            uncompressed_link["tracestate"] = strings[trace_state] if isinstance(trace_state, int) else trace_state
-
-        uncompressed_links.append(uncompressed_link)
-    return uncompressed_links
-
-
-def _uncompress_span_events_list(span_events: list | None, strings: list[str]) -> list | None:
-    """Uncompress a list of span events by converting integer keys to string keys."""
-    if span_events is None or not isinstance(span_events, list):
-        return span_events
-
-    uncompressed_events = []
-    for event in span_events:
-        if not isinstance(event, dict):
-            uncompressed_events.append(event)
-            continue
-        uncompressed_event = {}
-        for k, v in event.items():
-            value = v
-            try:
-                # Check if k is a valid enum value by trying to create the enum
-                enum_key = V1SpanEventKeys(k)
-                # Convert integer key to string key name
-                # Map time -> time_unix_nano and name_value -> name for consistency
-                if enum_key == V1SpanEventKeys.time:
-                    uncompressed_event["time_unix_nano"] = value
-                elif enum_key == V1SpanEventKeys.name_value:
-                    # Field 2 is a streaming string: an inline string or an index in the string table
-                    uncompressed_event["name"] = strings[value] if isinstance(value, int) else value
-                else:
-                    uncompressed_event[enum_key.name] = value
-            except ValueError:
-                # Keep non-enum keys as-is (for backward compatibility)
-                uncompressed_event[k] = value
-
-        # Uncompress attributes
-        if "attributes" in uncompressed_event:
-            attrs = uncompressed_event["attributes"]
-            # Check if attributes are in list format (key, type, value triplets)
-            if isinstance(attrs, list):
-                uncompressed_event["attributes"] = _attributes_to_dict(attrs, strings)
-            else:
-                with contextlib.suppress(Exception):
-                    # If attributes can't be uncompressed, keep as-is
-                    uncompressed_event["attributes"] = _uncompress_attributes(attrs, strings)
-
-        uncompressed_events.append(uncompressed_event)
-    return uncompressed_events
 
 
 def _uncompress_span_link(link: dict, strings: list[str]) -> None:

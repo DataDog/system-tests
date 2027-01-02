@@ -2,7 +2,6 @@ from tests.schemas.utils.schemas_validators import SchemaValidator
 from utils import scenarios
 from utils.proxy.traces.trace_v1 import (
     V1AnyValueKeys,
-    _uncompress_array,
     decode_appsec_s_value,
     deserialize_v1_trace,
     _uncompress_agent_v1_trace,
@@ -158,16 +157,6 @@ def test_uncompress_agent_v1_trace_with_span_links():
 
 
 @scenarios.test_the_test
-def test_uncompress_array_direct():
-    """Test _uncompress_array with (type, value) pairs: string ref, double, bool."""
-    strings = ["", "first", "second"]
-    # Array: string at index 1, double 2.5, bool True
-    array = [1, 1, 3, 2.5, 2, True]
-    result = _uncompress_array(array, strings)
-    assert result == ["first", 2.5, True]
-
-
-@scenarios.test_the_test
 def test_deserialize_v1_trace_span_attributes_array():
     """Test that span attributes with array type (V1AnyValueKeys.array) are uncompressed."""
     # Build payload so that _unstream_strings yields strings = ["", "x", "s", "n", "tag"]
@@ -263,8 +252,7 @@ def test_deserialize_v1_trace_bytes_attributes_match_convert_bytes_values():
     chunk / link / event) attributes whose wire type is **bytes_value**:
     msgpack payloads become structured Python values; plain ASCII payloads
     become str. Implemented in ``utils/proxy/trace_bytes_decoding.py`` and
-    ``trace_v1._attributes_to_dict`` / ``_uncompress_array`` / agent
-    ``bytesValue`` handling.
+    ``deserialize_v1_trace`` / agent ``bytesValue`` handling.
     """
     msgpack_bytes = msgpack.packb({"nested": True})
     content = msgpack.packb(
