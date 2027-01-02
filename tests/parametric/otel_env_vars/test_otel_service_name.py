@@ -22,7 +22,14 @@ def _service_name(test_agent: TestAgentAPI, test_library: APMLibrary) -> str:
     return value
 
 
-def _signal_service_name_cases(signal: str, *, resource_precedence: bool | None = None) -> pytest.MarkDecorator:
+def _signal_service_name_cases(
+    signal: str, *, resource_precedence: bool | None = None, datadog: bool | None = None
+) -> pytest.MarkDecorator:
+    """resource_precedence and datadog select the case of OTEL_RESOURCE_ATTRIBUTES precedence, or the Datadog one.
+
+    The Datadog case gets its own tests: manifests can't disable a single case, and libraries without Datadog
+    configuration must still run the OpenTelemetry ones.
+    """
     environment = {
         "DD_TRACE_DEBUG": None,
         "DD_LOGS_OTEL_ENABLED": "true" if signal == "logs" else "false",
@@ -55,6 +62,8 @@ def _signal_service_name_cases(signal: str, *, resource_precedence: bool | None 
     ]
     if resource_precedence is not None:
         cases = [case for case in cases if (case.id == "otel-over-resource") == resource_precedence]
+    if datadog is not None:
+        cases = [case for case in cases if (case.id == "datadog-over-otel-and-resource") == datadog]
     return pytest.mark.parametrize(("library_env", "expected"), cases)
 
 
@@ -73,6 +82,26 @@ def _assert_log_service_name(test_agent: TestAgentAPI, test_library: APMLibrary,
     assert record is not None, "The test log record was not exported"
     assert resource_log is not None
     _assert_resource_service_name(resource_log["resource"], expected)
+
+
+def _assert_metric_service_name(test_agent: TestAgentAPI, test_library: APMLibrary, expected: str) -> None:
+    name = "otel_service_name"
+    with test_library as library:
+        generate_default_counter_data_point(library, name)
+
+    resources = [
+        resource_metric["resource"]
+        for payload in test_agent.wait_for_num_otlp_metrics(1)
+        for resource_metric in payload["resource_metrics"]
+        if any(
+            metric["name"] == name
+            for scope_metric in resource_metric.get("scope_metrics", [])
+            for metric in scope_metric.get("metrics", [])
+        )
+    ]
+    assert resources, "The test metric was not exported"
+    for resource in resources:
+        _assert_resource_service_name(resource, expected)
 
 
 SERVICE_NAMES = [
@@ -133,9 +162,16 @@ DEFAULT_VALUE = [
 @scenarios.parametric
 @features.otel_service_name
 class Test_OTEL_SERVICE_NAME:
-    @_signal_service_name_cases("logs", resource_precedence=False)
+    @_signal_service_name_cases("logs", resource_precedence=False, datadog=False)
     def test_logs_service_name(self, test_agent: TestAgentAPI, test_library: APMLibrary, *, expected: str) -> None:
-        """OTEL_SERVICE_NAME sets log resource service.name unless DD_SERVICE is set."""
+        """OTEL_SERVICE_NAME sets log resource service.name."""
+        _assert_log_service_name(test_agent, test_library, expected)
+
+    @_signal_service_name_cases("logs", datadog=True)
+    def test_logs_datadog_configuration_takes_precedence(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, *, expected: str
+    ) -> None:
+        """DD_SERVICE takes precedence over OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES for logs."""
         _assert_log_service_name(test_agent, test_library, expected)
 
     @_signal_service_name_cases("logs", resource_precedence=True)
@@ -155,26 +191,17 @@ class Test_OTEL_SERVICE_NAME:
         span = find_span_in_traces(traces, root.trace_id, root.span_id)
         assert span["service"] == expected
 
-    @_signal_service_name_cases("metrics")
+    @_signal_service_name_cases("metrics", datadog=False)
     def test_metrics_service_name(self, test_agent: TestAgentAPI, test_library: APMLibrary, *, expected: str) -> None:
         """OTEL_SERVICE_NAME sets metric resource service.name and overrides resource attributes."""
-        name = "otel_service_name"
-        with test_library as library:
-            generate_default_counter_data_point(library, name)
+        _assert_metric_service_name(test_agent, test_library, expected)
 
-        resources = [
-            resource_metric["resource"]
-            for payload in test_agent.wait_for_num_otlp_metrics(1)
-            for resource_metric in payload["resource_metrics"]
-            if any(
-                metric["name"] == name
-                for scope_metric in resource_metric.get("scope_metrics", [])
-                for metric in scope_metric.get("metrics", [])
-            )
-        ]
-        assert resources, "The test metric was not exported"
-        for resource in resources:
-            _assert_resource_service_name(resource, expected)
+    @_signal_service_name_cases("metrics", datadog=True)
+    def test_metrics_datadog_configuration_takes_precedence(
+        self, test_agent: TestAgentAPI, test_library: APMLibrary, *, expected: str
+    ) -> None:
+        """DD_SERVICE takes precedence over OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES for metrics."""
+        _assert_metric_service_name(test_agent, test_library, expected)
 
     @pytest.mark.parametrize(("library_env", "expected"), SERVICE_NAMES)
     def test_stable_values(
