@@ -1349,6 +1349,9 @@ manifest:
         "*": *ref_4_16_0
         fastify: *ref_5_57_0
         nextjs: missing_feature
+  tests/appsec/test_blocking_addresses.py::Test_Blocking_request_cookies_non_standard:
+    - weblog_declaration:
+        nextjs: missing_feature
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_headers: *ref_3_19_0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_method: *ref_3_19_0
   tests/appsec/test_blocking_addresses.py::Test_Blocking_request_path_params:

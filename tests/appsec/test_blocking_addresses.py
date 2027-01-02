@@ -476,6 +476,38 @@ class Test_Blocking_request_cookies:
 
 
 @rfc("https://datadoghq.atlassian.net/wiki/spaces/APS/pages/2667021177/Suspicious+requests+blocking")
+@features.appsec_request_blocking
+@scenarios.appsec_blocking
+@scenarios.appsec_lambda_blocking
+class Test_Blocking_request_cookies_non_standard:
+    """Test that a cookie that does not follow RFC 6265 does not hide the other cookies from the WAF"""
+
+    def setup_cookie_name(self):
+        self.r_name = weblog.get("/waf", headers={"Cookie": "a@b=1; foo=jdfoSDGFkivRG_234"})
+
+    def test_cookie_name(self):
+        """The name of the first cookie contains a separator character"""
+        assert self.r_name.status_code == 403
+        interfaces.library.assert_waf_attack(self.r_name, rule="tst-037-008")
+
+    def setup_json_cookie_value(self):
+        self.r_json = weblog.get("/waf", headers={"Cookie": 'prefs={"theme":"dark"}; foo=jdfoSDGFkivRG_234'})
+
+    def test_json_cookie_value(self):
+        """The value of the first cookie contains double quotes"""
+        assert self.r_json.status_code == 403
+        interfaces.library.assert_waf_attack(self.r_json, rule="tst-037-008")
+
+    def setup_cookie_without_value(self):
+        self.r_flag = weblog.get("/waf", headers={"Cookie": "flag; foo=jdfoSDGFkivRG_234"})
+
+    def test_cookie_without_value(self):
+        """The first cookie has no equals sign"""
+        assert self.r_flag.status_code == 403
+        interfaces.library.assert_waf_attack(self.r_flag, rule="tst-037-008")
+
+
+@rfc("https://datadoghq.atlassian.net/wiki/spaces/APS/pages/2667021177/Suspicious+requests+blocking")
 @scenarios.appsec_blocking
 @scenarios.appsec_lambda_blocking
 @features.appsec_request_blocking
