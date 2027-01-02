@@ -241,6 +241,30 @@ class Test_Trace_Sampling_Globs_Feb2024_Revision:
         assert span["metrics"].get(SAMPLING_PRIORITY_KEY) == 2
         assert span["metrics"].get(SAMPLING_RULE_PRIORITY_RATE) == 1.0
 
+    @pytest.mark.parametrize(
+        "library_env",
+        [
+            {
+                "DD_TRACE_SAMPLING_RULES": json.dumps([rule | {"sample_rate": 1}, {"sample_rate": 0}]),
+                "DD_TRACE_STATS_COMPUTATION_ENABLED": "false",
+            }
+            for rule in [{"service": "*-prod"}, {"name": "http.*.request"}, {"resource": "GET /api/*/users"}]
+        ],
+    )
+    def test_glob_matches_whole_value(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        """A glob must match the whole value: text after the part matched by the pattern means no match"""
+        with (
+            test_library,
+            test_library.dd_start_span(
+                name="http.server.request.queue", service="billing-prod-canary", resource="GET /api/v1/users/42"
+            ),
+        ):
+            pass
+        span = find_only_span(test_agent.wait_for_num_traces(1))
+
+        assert span["metrics"].get(SAMPLING_PRIORITY_KEY) == -1
+        assert span["metrics"].get(SAMPLING_RULE_PRIORITY_RATE) == 0.0
+
 
 @features.trace_sampling
 @features.adaptive_sampling
@@ -516,6 +540,16 @@ class Test_Trace_Sampling_Tags_Feb2024_Revision:
             span.set_meta("tag", "foo")
 
         self.assert_matching_span(test_agent, span.trace_id, span.span_id, name="matching-span", service="test")
+
+    @pytest.mark.parametrize(
+        "library_env", [tag_sampling_env("*-prod"), tag_sampling_env("x*prod"), tag_sampling_env("*-pro?")]
+    )
+    def test_globs_whole_value(self, test_agent: TestAgentAPI, test_library: APMLibrary):
+        """Test that a glob must match the whole tag value, not only a prefix of it"""
+        with test_library, test_library.dd_start_span(name="mismatching-span", service="test") as span:
+            span.set_meta("tag", "x-prod-canary")
+
+        self.assert_mismatching_span(test_agent, span.trace_id, span.span_id, name="mismatching-span", service="test")
 
     @pytest.mark.parametrize("library_env", [tag_sampling_env("[abc]")])
     def test_no_set_support(self, test_agent: TestAgentAPI, test_library: APMLibrary):
